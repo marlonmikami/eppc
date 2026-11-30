@@ -11,6 +11,7 @@
  */
 #include <stdlib.h>
 #include <windows.h>
+#include <xmmintrin.h>
 #include "runtime.h"
 #include "hw.h"
 #include "gs.h"
@@ -32,6 +33,115 @@ static void path3_sink(const uint32_t *q, uint32_t qwc) {
 
 static double g_gs_time;     /* host seconds spent in GIF/VIF/VU1/GS work */
 
+/* ---- the graphics feed thread --------------------------------------------------
+ * As on the PS2, VIF1/VU1/GIF/GS work runs beside the EE: DMA kicks copy the
+ * chain's data into a ring and complete at once; a thread runs VIF1 (and
+ * the VU1 programs it starts), the GIF paths and the GS front end. EE-side
+ * events that must stay in order with that work (display buffer flips,
+ * display captures, diagnostics) travel through the same ring as calls.
+ * EP_ASYNC_GS=1 enables it (default: on the EE thread). */
+enum { FEED_WRAP = 0, FEED_VIF1 = 1, FEED_PATH3 = 3, FEED_CALL = 9 };
+#define FEED_SIZE (8u << 20)
+static uint8_t *g_feed;
+static volatile uint64_t g_feed_w, g_feed_r;      /* bytes written / consumed (ever) */
+static volatile LONG g_feed_sleeping;
+static int g_async = 0;
+
+static void path3_sink(const uint32_t *q, uint32_t qwc);
+
+static uint64_t g_feed_wait_cyc, g_feed_busy_cyc, g_feed_maxfill;
+static void feed_put(uint32_t type, const void *a, uint32_t na, const void *b, uint32_t nb) {
+    uint32_t need = 16 + ((na + nb + 15) & ~15u);
+    uint64_t t0 = __builtin_ia32_rdtsc();
+    for (int tries = 0;; tries++) {
+        uint64_t w = g_feed_w, r = __atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE);
+        uint32_t off = (uint32_t)(w % FEED_SIZE), to_end = FEED_SIZE - off;
+        uint32_t want = need + (to_end < need ? to_end : 0);
+        if (w + want - r <= FEED_SIZE) {
+            if (to_end < need) {           /* not enough room before the end: wrap */
+                uint32_t hdr[4] = {FEED_WRAP, to_end, 0, 0};
+                memcpy(g_feed + off, hdr, to_end < 16 ? to_end : 16);
+                w += to_end;
+                off = 0;
+            }
+            uint32_t hdr[4] = {type, na + nb, 0, 0};
+            memcpy(g_feed + off, hdr, 16);
+            if (na) memcpy(g_feed + off + 16, a, na);
+            if (nb) memcpy(g_feed + off + 16 + na, b, nb);
+            __atomic_store_n(&g_feed_w, w + need, __ATOMIC_RELEASE);
+            if (g_feed_sleeping) WakeByAddressAll((void *)&g_feed_w);
+            if (tries) g_feed_wait_cyc += __builtin_ia32_rdtsc() - t0;
+            if (w + need - r > g_feed_maxfill) g_feed_maxfill = w + need - r;
+            return;
+        }
+        SwitchToThread();               /* the ring is full: the feed thread is behind */
+    }
+}
+
+static void feed_vif1(const uint32_t *q, uint32_t qwc) { feed_put(FEED_VIF1, q, qwc * 16, NULL, 0); }
+static void feed_path3(const uint32_t *q, uint32_t qwc) { feed_put(FEED_PATH3, q, qwc * 16, NULL, 0); }
+static void feed_call(void (*fn)(void *), void *arg) {
+    void *p[2] = {(void *)fn, arg};
+    feed_put(FEED_CALL, p, sizeof p, NULL, 0);
+}
+
+static DWORD WINAPI feed_thread(LPVOID arg) {
+    (void)arg;
+    _mm_setcsr(_mm_getcsr() | 0x8040);      /* flush-to-zero + denormals-are-zero, as the EE */
+    { void prof_target_this_thread(void); prof_target_this_thread(); }
+    for (;;) {
+        uint64_t r = g_feed_r;
+        uint64_t w = __atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE);
+        if (r == w) {
+            int spins = 0;
+            while (__atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE) == r && spins < 20000) { __builtin_ia32_pause(); spins++; }
+            if (__atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE) != r) continue;
+            InterlockedIncrement(&g_feed_sleeping);
+            if (__atomic_load_n(&g_feed_w, __ATOMIC_SEQ_CST) == r) {
+                uint64_t seen = r;
+                WaitOnAddress((volatile void *)&g_feed_w, &seen, sizeof seen, 20);
+            }
+            InterlockedDecrement(&g_feed_sleeping);
+            continue;
+        }
+        uint32_t off = (uint32_t)(r % FEED_SIZE);
+        uint32_t hdr[4];
+        memcpy(hdr, g_feed + off, FEED_SIZE - off < 16 ? FEED_SIZE - off : 16);
+        if (FEED_SIZE - off < 16 || hdr[0] == FEED_WRAP) {
+            __atomic_store_n(&g_feed_r, r + (FEED_SIZE - off), __ATOMIC_RELEASE);
+            continue;
+        }
+        const uint8_t *data = g_feed + off + 16;
+        uint64_t c0 = __builtin_ia32_rdtsc();
+        switch (hdr[0]) {
+        case FEED_VIF1: vif1_write((const uint32_t *)data, hdr[1] / 16); break;
+        case FEED_PATH3: path3_sink((const uint32_t *)data, hdr[1] / 16); break;
+        case FEED_CALL: {
+            void *p[2];
+            memcpy(p, data, sizeof p);
+            ((void (*)(void *))p[0])(p[1]);
+            break;
+        }
+        default: break;
+        }
+        g_feed_busy_cyc += __builtin_ia32_rdtsc() - c0;
+        __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_RELEASE);
+    }
+    return 0;
+}
+
+/* runs fn(arg) in order with the graphics work (at once when synchronous) */
+static void gfx_ordered(void (*fn)(void *), void *arg) {
+    if (g_async) feed_call(fn, arg); else fn(arg);
+}
+
+/* waits until the feed thread has done everything queued so far */
+static void feed_drain(void) {
+    if (!g_async) return;
+    uint64_t w = g_feed_w;
+    while (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) < w) SwitchToThread();
+}
+
 static void dma_vif1(int ch) {
     double t0 = host_seconds();
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
@@ -40,7 +150,7 @@ static void dma_vif1(int ch) {
     static int logged;
     if (logged++ < 5) ep_log("gfx", "VIF1 DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
     if (chcr & 1)           /* DIR 1: from memory; to memory (VIF1 readback) is not modelled */
-        dma_run_chain(chcr, madr, qwc, tadr, 1, vif1_write);
+        dma_run_chain(chcr, madr, qwc, tadr, 1, g_async ? feed_vif1 : vif1_write);
     *dma_reg(ch, 0x20) = 0;
     g_gs_time += host_seconds() - t0;
     dma_complete(ch);
@@ -53,27 +163,30 @@ static void dma_gif(int ch) {
     static int logged;
     if (logged++ < 5) ep_log("gfx", "GIF DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
     double t0 = host_seconds();
-    dma_run_chain(chcr, madr, qwc, tadr, 0, path3_sink);
+    dma_run_chain(chcr, madr, qwc, tadr, 0, g_async ? feed_path3 : path3_sink);
     g_gs_time += host_seconds() - t0;
     *dma_reg(ch, 0x20) = 0;
     dma_complete(ch);
 }
 
 static void fifo(uint32_t a, U128 v) {
-    if (a >= 0x10005000 && a < 0x10006000) vif1_write(v.uw, 1);
-    else if (a >= 0x10006000 && a < 0x10007000) path3_sink(v.uw, 1);
+    if (a >= 0x10005000 && a < 0x10006000) { if (g_async) feed_vif1(v.uw, 1); else vif1_write(v.uw, 1); }
+    else if (a >= 0x10006000 && a < 0x10007000) { if (g_async) feed_path3(v.uw, 1); else path3_sink(v.uw, 1); }
 }
 
 /* ---- privileged registers and events ----------------------------------------- */
+static void flip_cb(void *arg) { (void)arg; gs_frame_flip(); }
+static void display_cb(void *arg) { (void)arg; gs_display_request(); }
+
 static void priv_write(uint32_t off, uint64_t v) {
     GsPriv *p = &g_gs_priv_regs;
     switch (off) {
     case 0x00: p->pmode = v; break;
     case 0x10: p->smode1 = v; break;
     case 0x20: p->smode2 = v; break;
-    case 0x70: if (p->dispfb1 != v) gs_frame_flip(); p->dispfb1 = v; break;
+    case 0x70: if (p->dispfb1 != v) gfx_ordered(flip_cb, NULL); p->dispfb1 = v; break;
     case 0x80: p->display1 = v; break;
-    case 0x90: if (p->dispfb2 != v) gs_frame_flip(); p->dispfb2 = v; break;
+    case 0x90: if (p->dispfb2 != v) gfx_ordered(flip_cb, NULL); p->dispfb2 = v; break;
     case 0xA0: p->display2 = v; break;
     case 0xE0: p->bgcolor = v; break;
     case 0x1010: p->imr = v; break;
@@ -139,7 +252,7 @@ static void present(void) {
     if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
     /* the picture as of this vblank is captured in GS queue order; show the
      * newest capture (the EE does not wait for the GS) */
-    gs_display_request();
+    gfx_ordered(display_cb, NULL);
     uint32_t *px; int w, h;
     if (!gs_display_lock(&px, &w, &h)) return;
     {
@@ -189,6 +302,7 @@ static void screenshots(void) {
     }
     if (next >= n || host_seconds() < times[next]) return;
     uint32_t *px; int w, h;
+    feed_drain();
     {   /* also the two frame buffers as stored, for diagnosis */
         static uint32_t img[640 * 448];
         for (int fbk = 0; fbk < 2; fbk++) {
@@ -287,6 +401,7 @@ static void vsync(void) {
     double now_dl = host_seconds();
     if (dl_from >= 0 && now_dl >= dl_from && now_dl <= dl_to) {
         uint32_t *px; int w, h;
+        feed_drain();
         if (gs_display(&px, &w, &h)) {
             uint64_t sum = 0;
             for (int k = 0; k < w * h; k++) sum += (px[k] & 0xFF) + ((px[k] >> 8) & 0xFF) + ((px[k] >> 16) & 0xFF);
@@ -319,6 +434,19 @@ static void vsync(void) {
             char ws[512];
             gs_worker_stats(ws, sizeof ws);
             ep_log("perf", "GS %s", ws);
+            extern uint64_t g_vu1_cycles;
+            static uint64_t last_steps;
+            uint64_t steps = vu1_steps();
+            extern uint64_t g_vu1_kick_cycles;
+            ep_log("perf", "VU1: %.1f M pairs, %.0f host cycles per pair (%.0f without XGKICK)", (steps - last_steps) / 1e6,
+                   steps > last_steps ? (double)g_vu1_cycles / (double)(steps - last_steps) : 0.0,
+                   steps > last_steps ? (double)(g_vu1_cycles - g_vu1_kick_cycles) / (double)(steps - last_steps) : 0.0);
+            g_vu1_kick_cycles = 0;
+            last_steps = steps;
+            ep_log("perf", "feed: thread busy %.0f Mcycles (VU1 %.0f), EE waited %.0f Mcycles for room, max fill %.1f MB",
+                   g_feed_busy_cyc / 1e6, g_vu1_cycles / 1e6, g_feed_wait_cyc / 1e6, g_feed_maxfill / 1048576.0);
+            g_vu1_cycles = 0;
+            g_feed_busy_cyc = g_feed_wait_cyc = g_feed_maxfill = 0;
         }
         g_presents = g_black_presents = 0;
         last_t = now; last_gs = g_gs_time;
@@ -362,4 +490,14 @@ void gfx_init(void) {
     gs_event_hook = gs_event;
     vsync_hook = vsync;
     if (!getenv("EP_HEADLESS")) window_open();
+    /* EP_ASYNC_GS=1: the feed thread. Off by default for now: VU1 is the
+     * bottleneck in battles either way, and a full ring lets the game run
+     * frames ahead of the picture (input lag). Use again once VU1 is faster,
+     * with a ring of a frame or two. */
+    if (getenv("EP_ASYNC_GS")) {
+        g_feed = (uint8_t *)malloc(FEED_SIZE);
+        g_async = 1;
+        CreateThread(NULL, 0, feed_thread, NULL, 0, NULL);
+        ep_log("gfx", "graphics feed thread started");
+    }
 }

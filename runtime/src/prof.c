@@ -42,6 +42,14 @@ static void dump(void) {
     fclose(f);
 }
 
+/* EP_PROF_FEED=1: sample the graphics feed thread instead (it calls this) */
+void prof_target_this_thread(void) {
+    if (!getenv("EP_PROF") || !getenv("EP_PROF_FEED")) return;
+    HANDLE h;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &h, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    g_thread = h;
+}
+
 void prof_start(void) {
     if (!getenv("EP_PROF")) return;
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_thread, 0, FALSE,

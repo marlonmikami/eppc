@@ -59,7 +59,9 @@ static void p_start(float v, int latency) {
 }
 
 /* MAC flags from the components of a result: bit 3-k zero, 7-k sign */
+static int g_flags_used;
 static void set_mac(const U128 *v, int dest) {
+    if (!g_flags_used) return;
     uint32_t mac = 0;
     for (int k = 0; k < 4; k++) {
         if (!(dest & (8 >> k))) continue;
@@ -71,9 +73,88 @@ static void set_mac(const U128 *v, int dest) {
     g_status |= (g_status & 3) << 6;    /* sticky */
 }
 
+/* ---- decode cache: each instruction pair decoded once, until MPG rewrites it ---- */
+typedef struct Dec {
+    uint32_t lo, hi;
+    uint8_t a, b, c2, d;        /* VF registers the pair reads (for stalls) */
+    int8_t uw;                  /* VF the upper op writes when the lower op needs the old value, else -1 */
+    uint8_t lower_vf, valid;
+} Dec;
+static Dec g_dec[2048];
+static int g_flags_scan = 1;     /* code changed: rescan for flag readers (g_flags_used) */
+
+static void upper_reads(uint32_t w, int *a, int *b);
+static void lower_reads(uint32_t w, int *a, int *b);
+static int upper_writes(uint32_t w);
+static void decode_pair(uint32_t pc) {
+    Dec *d = &g_dec[pc];
+    memcpy(&d->lo, g_vu1_code + pc * 8, 4);
+    memcpy(&d->hi, g_vu1_code + pc * 8 + 4, 4);
+    int a, b, c2, dd;
+    upper_reads(d->hi, &a, &b);
+    lower_reads(d->lo, &c2, &dd);
+    d->a = (uint8_t)a; d->b = (uint8_t)b; d->c2 = (uint8_t)c2; d->d = (uint8_t)dd;
+    uint32_t lo = d->lo, lop = lo >> 25;
+    /* the lower op sees VF registers as they were before the upper op (and
+     * the upper result wins when both write one): only matters when the
+     * lower op touches VF registers */
+    d->lower_vf = !(d->hi & 0x80000000u) &&
+        !(lop == 0x04 || lop == 0x05 || lop == 0x08 || lop == 0x09 || (lop >= 0x10 && lop <= 0x2F) ||
+          lo == 0x8000033Cu /* move vf0, vf0: the usual lower nop */ || (lop == 0x40 && (lo & 0x3F) < 0x3C));
+    d->uw = (int8_t)(d->lower_vf ? upper_writes(d->hi) : -1);
+    d->valid = 1;
+}
+
+/* MPG wrote micro memory: forget those pairs */
+void vu1_code_changed(uint32_t byte_addr, uint32_t bytes) {
+    for (uint32_t a = byte_addr & ~7u; a < byte_addr + bytes; a += 8) g_dec[(a / 8) & 0x7FF].valid = 0;
+    g_flags_scan = 1;
+}
+
+/* flags are only computed when some code can read them (FSxx / FMxx) */
+static void scan_flag_use(void) {
+    g_flags_scan = 0;
+    g_flags_used = 0;
+    for (uint32_t pc = 0; pc < 2048; pc++) {
+        uint32_t lo, hi;
+        memcpy(&lo, g_vu1_code + pc * 8, 4);
+        memcpy(&hi, g_vu1_code + pc * 8 + 4, 4);
+        if (hi & 0x80000000u) continue;
+        uint32_t op = lo >> 25;
+        if ((op >= 0x14 && op <= 0x18) || op == 0x1A || op == 0x1B) { g_flags_used = 1; return; }
+    }
+}
+
 /* ---- upper ------------------------------------------------------------------- */
 /* executes the upper op; returns the VF register it writes (or -1) and
  * whether that write must be held back until the lower op has read */
+/* VU1's FMAC arithmetic: the operation picked once, PS2 float rules, no EE
+ * (macro mode) flag bookkeeping (VU1 keeps its own MAC/status) */
+static inline void v1_arith(int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
+    float b[4], s[4], r[4];
+    const float *vs = R.vf[fs].f, *vt = R.vf[ft].f;
+    float bq = 0;
+    if (kind == 2) memcpy(&bq, &R.vi[VI_Q], 4);
+    else if (kind == 3) memcpy(&bq, &R.vi[VI_I], 4);
+    for (int k = 0; k < 4; k++) {
+        s[k] = fpu_in(vs[k]);
+        b[k] = fpu_in(kind == 0 ? vt[k] : kind == 1 ? vt[bc] : bq);
+    }
+    const float *acc = R.vacc.f;
+    switch (op) {
+    case VOP_ADD: for (int k = 0; k < 4; k++) r[k] = s[k] + b[k]; break;
+    case VOP_SUB: for (int k = 0; k < 4; k++) r[k] = s[k] - b[k]; break;
+    case VOP_MUL: for (int k = 0; k < 4; k++) r[k] = s[k] * b[k]; break;
+    case VOP_MADD: for (int k = 0; k < 4; k++) r[k] = acc[k] + s[k] * b[k]; break;
+    case VOP_MSUB: for (int k = 0; k < 4; k++) r[k] = acc[k] - s[k] * b[k]; break;
+    case VOP_MAX: for (int k = 0; k < 4; k++) r[k] = s[k] > b[k] ? s[k] : b[k]; break;
+    default: for (int k = 0; k < 4; k++) r[k] = s[k] < b[k] ? s[k] : b[k]; break;
+    }
+    float *out = toacc ? R.vacc.f : (fd ? R.vf[fd].f : NULL);
+    if (!out) return;
+    for (int k = 0; k < 4; k++) if (dest & (8 >> k)) out[k] = vu_fix(r[k]);
+}
+
 static int upper(uint32_t w) {
     int fn = (int)(w & 63), dest = (int)((w >> 21) & 15);
     int ft = (int)((w >> 16) & 31), fs = (int)((w >> 11) & 31), fd = (int)((w >> 6) & 31), bc = (int)(w & 3);
@@ -104,7 +185,7 @@ static int upper(uint32_t w) {
         case 0x2F: op = VOP_MIN; break;
         default: return -1;
         }
-        vu_arith(&R, op, kind, 0, dest, fd, fs, ft, bc);
+        v1_arith(op, kind, 0, dest, fd, fs, ft, bc);
         if (op != VOP_MAX && op != VOP_MIN) set_mac(&R.vf[fd], dest);
         return fd;
     }
@@ -142,7 +223,7 @@ static int upper(uint32_t w) {
     case 0x2F: return -1;   /* NOP */
     default: return -1;
     }
-    vu_arith(&R, op, kind, 1, dest, fd, fs, ft, bc);
+    v1_arith(op, kind, 1, dest, fd, fs, ft, bc);
     set_mac(&R.vacc, dest);
     return -1;
 }
@@ -166,6 +247,7 @@ static void load_vf(uint32_t addr, int dest, int ft) {
     for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(&R.vf[ft].uw[k], p + 4 * k, 4);
 }
 
+extern uint64_t g_vu1_kick_cycles;
 static void xgkick(uint32_t addr) {
     /* PATH1 reads VU1 memory from addr until the end of the packet (EOP),
      * wrapping at the end of the 16 KB */
@@ -182,7 +264,9 @@ static void xgkick(uint32_t addr) {
             if (f) { fwrite(g_vu1_data, 1, 0x4000, f); fclose(f); }
         }
     }
+    uint64_t kc0 = __builtin_ia32_rdtsc();
     uint32_t used = gif_transfer(1, buf, 0x400);
+    g_vu1_kick_cycles += __builtin_ia32_rdtsc() - kc0;
     if (g_gs_debug)
         ep_log("vu1", "XGKICK %04x: tag %08x %08x %08x %08x, %u qwords", start, buf[0], buf[1], buf[2], buf[3], used);
     if (g_gs_debug > 1 && used <= 32)
@@ -344,7 +428,10 @@ static int upper_writes(uint32_t w) {
     return -1;
 }
 
+uint64_t g_vu1_cycles;     /* host cycles spent interpreting (statistics) */
+uint64_t g_vu1_kick_cycles; /* of which in XGKICK (GIF + GS front end) */
 void vu1_run(uint32_t addr) {
+    uint64_t host_c0 = __builtin_ia32_rdtsc();
     uint32_t pc = (addr / 8) & 0x7FF;
     int end_after = 0;          /* E bit seen: run the next pair, then stop */
     int branch_pending = 0;
@@ -355,6 +442,7 @@ void vu1_run(uint32_t addr) {
     R.vf[0].f[3] = 1.0f;
     uint32_t steps;
     int ended = 0;
+    if (g_flags_scan) scan_flag_use();
     /* EP_VU1_TRACE=1 with EP_GS_DEBUG_FRAME: every register change of the
      * frame's first program, one line per pair */
     static int trace_done;
@@ -366,30 +454,32 @@ void vu1_run(uint32_t addr) {
     for (steps = 0; steps < 4000000; steps++) {
         uint32_t lo, hi;
         if (trace) { memcpy(tvf, R.vf, sizeof tvf); memcpy(tvi, R.vi, sizeof tvi); tacc = R.vacc; }
-        memcpy(&lo, g_vu1_code + pc * 8, 4);
-        memcpy(&hi, g_vu1_code + pc * 8 + 4, 4);
+        Dec *dc = &g_dec[pc];
+        if (!dc->valid) decode_pair(pc);
+        lo = dc->lo; hi = dc->hi;
         /* stalls: wait until the registers this pair reads are ready */
-        int a, b, c2, d;
-        upper_reads(hi, &a, &b);
-        lower_reads(lo, &c2, &d);
-        uint64_t need = g_vf_ready[a];
-        if (g_vf_ready[b] > need) need = g_vf_ready[b];
-        if (g_vf_ready[c2] > need) need = g_vf_ready[c2];
-        if (g_vf_ready[d] > need) need = g_vf_ready[d];
+        uint64_t need = g_vf_ready[dc->a];
+        if (g_vf_ready[dc->b] > need) need = g_vf_ready[dc->b];
+        if (g_vf_ready[dc->c2] > need) need = g_vf_ready[dc->c2];
+        if (g_vf_ready[dc->d] > need) need = g_vf_ready[dc->d];
         if (need > g_cycle) g_cycle = need;
         commit_pending();
         if (hi & 0x80000000u) {                     /* I bit: the lower word is I */
             R.vi[VI_I] = lo;
         }
-        int uw = upper_writes(hi);
+        /* the lower op sees VF registers as they were before the upper op
+         * (and the upper result wins when both write one): needed only when
+         * the lower op touches VF registers at all */
+        int lower_vf = dc->lower_vf;
+        int uw = dc->uw;
         U128 old = {0};
         if (uw > 0) old = R.vf[uw];
         int written = upper(hi);
         U128 neu = {0};
-        if (written > 0) { neu = R.vf[written]; R.vf[written] = old; }
+        if (written > 0 && lower_vf) { neu = R.vf[written]; R.vf[written] = old; }
         LowerResult L = {0, 0, -1, 0};
         if (!(hi & 0x80000000u)) lower(lo, pc, &L, vi_hazard, vi_hazard_old);
-        if (written > 0) { R.vf[written] = neu; g_vf_ready[written] = g_cycle + 4; }
+        if (written > 0) { if (lower_vf) R.vf[written] = neu; g_vf_ready[written] = g_cycle + 4; }
         R.vf[0].f[0] = R.vf[0].f[1] = R.vf[0].f[2] = 0.0f;
         R.vf[0].f[3] = 1.0f;
         vi_hazard = L.vi_written;
@@ -418,6 +508,7 @@ void vu1_run(uint32_t addr) {
         pc = next;
     }
     commit_pending();
+    g_vu1_cycles += __builtin_ia32_rdtsc() - host_c0;
     static int warned;
     if (g_gs_debug || (!ended && warned++ < 5))
         ep_log("vu1", "program %04x: %u steps, %s at %04x", addr, steps, ended ? "ended" : "STEP LIMIT", pc * 8);

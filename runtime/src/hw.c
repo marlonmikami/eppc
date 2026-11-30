@@ -5,6 +5,8 @@
  * log shows what the game touches that is not modelled yet.
  */
 #include <stdlib.h>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include "runtime.h"
 #include "hw.h"
 #include "sif.h"
@@ -326,11 +328,17 @@ void hw_init(void) {
 static struct { int cause; double when; } g_delayed[16];
 static int g_ndelayed;
 
+/* the graphics feed thread raises GS interrupts too: the list is locked */
+static SRWLOCK g_delayed_lock = SRWLOCK_INIT;
+
 void hw_raise_intc_later(int cause, double delay) {
+    AcquireSRWLockExclusive(&g_delayed_lock);
     if (g_ndelayed < 16) { g_delayed[g_ndelayed].cause = cause; g_delayed[g_ndelayed].when = host_seconds() + delay; g_ndelayed++; }
+    ReleaseSRWLockExclusive(&g_delayed_lock);
 }
 
 static void delayed_update(double now) {
+    AcquireSRWLockExclusive(&g_delayed_lock);
     for (int k = 0; k < g_ndelayed;) {
         if (now >= g_delayed[k].when) {
             kernel_raise_intc(g_delayed[k].cause);
@@ -339,6 +347,7 @@ static void delayed_update(double now) {
             k++;
         }
     }
+    ReleaseSRWLockExclusive(&g_delayed_lock);
 }
 
 static double g_present_at;
@@ -366,6 +375,7 @@ void hw_update(void) {
         /* a GS FINISH still on its way lands before the vblank: on hardware
          * the GS is long done by then, and games check the FINISH flag
          * right after waiting for the vblank */
+        AcquireSRWLockExclusive(&g_delayed_lock);
         for (int k = 0; k < g_ndelayed;) {
             if (g_delayed[k].cause == INTC_GS) {
                 kernel_raise_intc(INTC_GS);
@@ -374,6 +384,7 @@ void hw_update(void) {
                 k++;
             }
         }
+        ReleaseSRWLockExclusive(&g_delayed_lock);
         if (hw_timeline()) ep_log("tl", "%.6f VBLANK flag %u", now, ld32(0x0055a3f0u - 21756u));
         kernel_raise_intc(INTC_VBLANK_S);
         kernel_raise_intc(INTC_VBLANK_E);
@@ -391,7 +402,9 @@ void hw_update(void) {
 double hw_next_event(void) {
     double s = sif_next_event(), t = timers_next(host_seconds());
     if (t < s) s = t;
+    AcquireSRWLockShared(&g_delayed_lock);
     for (int k = 0; k < g_ndelayed; k++) if (g_delayed[k].when < s) s = g_delayed[k].when;
+    ReleaseSRWLockShared(&g_delayed_lock);
     if (g_present_at && g_present_at < s) s = g_present_at;
     return s < g_next_vsync ? s : g_next_vsync;
 }
@@ -408,5 +421,5 @@ uint64_t hw_gs_priv64(uint32_t off) {
 }
 
 /* GS events (SIGNAL 1, FINISH 2, HSINT 4, VSINT 8, EDWINT 16) latch in CSR */
-void hw_gs_csr_set(uint32_t bits) { g_gs_priv[0x1000 >> 2] |= bits; }
+void hw_gs_csr_set(uint32_t bits) { __atomic_or_fetch(&g_gs_priv[0x1000 >> 2], bits, __ATOMIC_SEQ_CST); }
 void (*vsync_hook)(void);

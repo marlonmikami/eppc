@@ -30,8 +30,16 @@ committed with the code). Keep this file current: update "Where things stand" an
    with dialogue (75 s after boot with the pad script below). Saving in game works (preparation
    menu -> SAVE -> slot -> Yes rewrote BASLUS-21779-01 and the header file).
    Pad script to reach a battle: `EP_PAD_SCRIPT="34:start,41:cross,47:cross,64:up,65.5:cross,67:left,68:cross"`.
-3. Battle: first player turn (MOVE grid) renders; battle runs at ~46 Hz game / ~16 drawn fps:
-   VU1 interpretation is ~38% of the EE thread there and runs synchronously inside DMA kicks.
+3. Battle: first player turn (MOVE grid) renders. Speed: VU1 is the bottleneck (~450k VU1
+   instruction pairs per battle frame at ~105 host cycles each = ~10 ms; `perf] VU1` log line).
+   Tried and kept: decode cache (vu1.c `g_dec`, invalidated by MPG), VU1-only FMAC path, flag
+   elision when no FSxx/FMxx in the code, FTZ/DAZ on worker threads; gains were small.
+   Graphics feed thread (gfx.c, `EP_ASYNC_GS=1`): VIF1/VU1/GIF off the EE thread, correct
+   images, but no gain while VU1 is this slow and it lets the game run ahead (input lag); off by
+   default. Real fix: recompile the game's VU1 microprograms to C (see ROADMAP 7b).
+   Open: in some runs the MOVE phase shows the UI over a black 3D area for a while (seen with and
+   without the feed thread; unclear if a transition, a frame-skip side effect, or a bug). Timed
+   pad scripts drift with performance; needs event-based checks or the user's eyes.
 4. Sound effects (in progress): every frame the EE SIF-DMAs a 0x1400-byte block from EE 0x600b00
    to IOP 0 / 0x1400 (double buffer, the "Msin buf"; we answered address 0 at init) and then
    sends command 0x401 {half}. Block: word 0 = half toggle, then 10-word entries (per port?):

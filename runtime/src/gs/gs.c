@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <x86intrin.h>
+#include <xmmintrin.h>
 #include "gs.h"
 #include "gs_internal.h"
 
@@ -76,7 +77,9 @@ uint64_t gs_reg(int reg) {
     }
 }
 
+static void disp_lock_init(void);
 void gs_reset(void) {
+    disp_lock_init();
     static int tables;
     if (!tables) {
         tables = 1;
@@ -1086,6 +1089,7 @@ void gs_worker_stats(char *out, size_t n) {
 
 static DWORD WINAPI worker_main(LPVOID arg) {
     int id = (int)(intptr_t)arg;
+    _mm_setcsr(_mm_getcsr() | 0x8040);      /* flush-to-zero + denormals-are-zero */
     t_wid = id;
     int64_t mine = 0;
     for (;;) {
@@ -1349,8 +1353,6 @@ void gs_frame_flip(void) {
 }
 
 void gs_display_request(void) {
-    static int init;
-    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); }
     if (g_noskip < 0) g_noskip = getenv("EP_NO_FRAMESKIP") != NULL;
     g_skipped_prev2 = g_skipped_prev;
     g_skipped_prev = g_skipped_cur;
@@ -1369,6 +1371,11 @@ void gs_display_request(void) {
     if (!disp_params(d)) { free(d); return; }
     InterlockedIncrement(&g_disp_pending);
     submit_serial(disp_capture, d);
+}
+
+static void disp_lock_init(void) {
+    static int init;
+    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); }
 }
 
 int gs_display_lock(uint32_t **pixels, int *width, int *height) {

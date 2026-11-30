@@ -19,8 +19,10 @@ Order is a recommendation; the user's feature list is `goals.txt`.
 ## B. Performance (goal: 60 fps drawn, not just game logic)
 7. Find why the software GS is ~3x slower in the game than in gsreplay on the same scene
    (barriers, uploads, snapshot copies, CPU contention with the EE thread's spin waits).
-7b. VU1 speed: pre-decode microprograms (decode cache invalidated by MPG) or recompile the
-    game's VU1 programs to C like the EE code; optionally run VIF1/VU1 on its own thread.
+7b. VU1 speed (the battle bottleneck): recompile the game's VU1 microprograms to C like the EE
+    code (programs found by scanning MPG uploads in the ELF/data or recorded at run time; same
+    pipeline rules as the interpreter: FMAC hold-back, Q/P latency, VI branch quirk), falling back
+    to the interpreter for unknown code. Then enable the feed thread (EP_ASYNC_GS) with a small ring.
 8. GPU renderer: a second GS backend (Direct3D 11/12 or Vulkan, possibly through SDL3's GPU API
    for Linux later) with the software GS kept as the reference and fallback. Stages: sprites and
    triangles with textures/CLUTs -> blending and tests -> render targets reused as textures
