@@ -69,6 +69,13 @@ static void file_request(SifRpcCall *c) {
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   request %08x %08x %08x %08x %08x %08x %08x", rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12),
                    rd32(r, 16), rd32(r, 20), rd32(r, 24));
+    } else if (c->fno == 0x201 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
+        /* a voice clip: +0x0c byte position in the .ags archive, +0x14 size (mono ADPCM) */
+        void audio_voice_play(uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
+        static int rate = -1;
+        if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 22050;
+        audio_voice_play(dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
+        ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes)", path, rd32(r, 0x0c), size);
     } else if (c->fno == 0x201 && kind < 8) {
         /* BGM stream into slot <kind> (see audio.c) */
         void audio_stream_start(int slot, uint32_t lsn, uint32_t size);

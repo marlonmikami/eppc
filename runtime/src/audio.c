@@ -274,6 +274,36 @@ void audio_se_play(int bank, int prog, int vol, int pan) {
     LeaveCriticalSection(&g_lock);
 }
 
+/* a voice clip: mono PS2 ADPCM at a byte position in a .ags archive, played once */
+static int16_t *g_clip_pcm[SE_VOICES];
+void audio_voice_play(uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol) {
+    if (!g_ready || size < 16 || size > (8u << 20)) return;
+    uint8_t *raw = (uint8_t *)malloc(size);
+    EnterCriticalSection(&g_lock);
+    _fseeki64(g_disc, (long long)lsn * 2048 + pos, SEEK_SET);
+    size_t got = fread(raw, 1, size, g_disc);
+    uint32_t blocks = (uint32_t)got / 16;
+    int16_t *pcm = (int16_t *)malloc((size_t)blocks * 28 * 2 + 2);
+    int32_t hist[2] = {0, 0};
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < blocks; k++) {
+        adpcm_block(raw + k * 16, pcm + n, hist);
+        n += 28;
+        if (k && (raw[k * 16 + 1] & 1)) break;     /* end flag */
+    }
+    int v;
+    for (v = SE_VOICES - 1; v > 0 && g_voice[v].active; v--) {}
+    free(g_clip_pcm[v]);
+    g_clip_pcm[v] = pcm;
+    Voice *vo = &g_voice[v];
+    vo->pcm = pcm; vo->len = n; vo->pos = 0; vo->step = (double)rate / RATE;
+    vo->vl = vo->vr = (float)vol / 127.0f;
+    vo->active = 1;
+    if (getenv("EP_TRACE_SE")) ep_log("audio", "voice clip at +%x, %u bytes -> %u samples at %u Hz", pos, size, n, rate);
+    LeaveCriticalSection(&g_lock);
+    free(raw);
+}
+
 void audio_init(void) {
     InitializeCriticalSection(&g_lock);
     if (getenv("EP_NO_AUDIO")) return;
