@@ -75,6 +75,11 @@ static void file_request(SifRpcCall *c) {
         /* the slot: the one the game just stopped (command 2 with volume 1, no fade) */
         audio_stream_start(g_bgm_slot, dat.lsn + offset, size);
         ep_log("ezmidi", "BGM \"%s\" -> stream slot %d", path, g_bgm_slot);
+    } else if ((kind == 0x205 || kind == 0x208) && rd32(r, 0) >= 1) {
+        /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208), paired by request number */
+        void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size);
+        audio_se_bank_file((int)(rd32(r, 0) - 1) / 2, kind == 0x208, dat.lsn + offset, size);
+        ep_log("ezmidi", "SE bank %d %s \"%s\"", (int)(rd32(r, 0) - 1) / 2, kind == 0x208 ? "header" : "samples", path);
     } else {
         /* stays on the IOP: sound banks and sequences for the SPU2 */
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x, kind %x) -> IOP (kept for sound)", path, size, offset, kind);
@@ -103,6 +108,18 @@ void srv_ezmidi(SifRpcCall *c) {
     default:
         break;
     }
+    if (c->fno == 0x401) {
+        /* sound effect requests in the per-frame block (half w0): 10-word entries
+         * {serial, 0 = play, SE number, volume, pan, volume, ...}; entry 0 for now */
+        void audio_se_play(int bank, int prog, int vol, int pan);
+        const uint32_t *blk = (const uint32_t *)(g_iop_ram + (rd32(c->in, 0) & 1) * 0x1400);
+        static uint32_t last_serial;
+        const uint32_t *en = blk + 1;
+        if (en[0] != last_serial) {
+            last_serial = en[0];
+            if (en[1] == 0) audio_se_play(0, (int)en[2], (int)(en[3] & 0x7F), (int)(en[4] & 0x7F));
+        }
+    }
     if (c->fno == 0x401 && getenv("EP_DUMP_SEBLK")) {
         /* the per-frame sound block the EE copied to IOP RAM (half w0) */
         static uint32_t prev[0x1400 / 4];
@@ -112,9 +129,16 @@ void srv_ezmidi(SifRpcCall *c) {
             if (blk[k] != prev[k]) n += snprintf(line + n, sizeof line - (size_t)n, "[%x]=%08x ", k * 4, blk[k]);
         memcpy(prev, blk, sizeof prev);
         if (n) {
-            n = 0;
-            for (int k = 0; k < 0x80 / 4; k++) n += snprintf(line + n, sizeof line - (size_t)n, "%08x ", blk[k]);
-            ep_log("ezmidi", "seblk full: %s", line);
+            /* the 10-word entries that changed, in full */
+            for (int e = 0; e < (0x1400 / 4 - 1) / 10; e++) {
+                const uint32_t *en = blk + 1 + e * 10;
+                static uint32_t prev_e[512][10];
+                if (memcmp(prev_e[e], en, 40)) {
+                    ep_log("ezmidi", "seblk entry %d: %x %x %x %x %x %x %x %x %x %x", e, en[0], en[1], en[2], en[3], en[4],
+                           en[5], en[6], en[7], en[8], en[9]);
+                    memcpy(prev_e[e], en, 40);
+                }
+            }
         }
     }
     if (c->fno == 0x401 && getenv("EP_DUMP_401")) {

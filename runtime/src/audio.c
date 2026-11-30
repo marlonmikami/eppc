@@ -37,6 +37,81 @@ typedef struct Stream {
 } Stream;
 
 static Stream g_slot[SLOTS];
+
+/* ---- sound effects: Sony HD/BD banks ------------------------------------------
+ * A bank is a .th file (the game's SE table, then a standard Sony HD header:
+ * chunks Vers, Head, Vagi, Smpl, Sset, Prog) and a .bd file (PS2 ADPCM
+ * samples). Program n -> its first tone -> Sset -> Smpl -> Vagi entry
+ * {offset in the BD, sample rate}. Samples are decoded once and cached. */
+#define SE_BANKS 4
+#define SE_VOICES 24
+static void adpcm_block(const uint8_t *b, int16_t *out, int32_t *hist);
+typedef struct SeBank {
+    uint8_t *th, *bd;
+    uint32_t th_size, bd_size, hd;          /* hd: offset of the HD part in th */
+    int16_t *pcm[256];                      /* decoded samples by Vagi index */
+    uint32_t pcm_len[256], rate[256];
+} SeBank;
+static SeBank g_bank[SE_BANKS];
+typedef struct Voice { const int16_t *pcm; uint32_t len; double pos, step; float vl, vr; int active; } Voice;
+static Voice g_voice[SE_VOICES];
+
+static uint32_t rd32le(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
+static uint16_t rd16le(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
+
+/* offset (from the HD start) of chunk 'Head' field k, or 0 */
+static uint32_t hd_chunk(const SeBank *b, int field) {
+    uint32_t off = rd32le(b->th + b->hd + 0x10 + 0x14 + 4 * (uint32_t)field);
+    return off == 0xFFFFFFFFu || b->hd + off + 16 > b->th_size ? 0 : off;
+}
+
+/* entry k of a chunk (offset table at chunk+16) */
+static const uint8_t *hd_entry(const SeBank *b, uint32_t chunk, uint32_t k) {
+    const uint8_t *c = b->th + b->hd + chunk;
+    uint32_t maxi = rd32le(c + 12);
+    if (k > maxi) return NULL;
+    uint32_t off = rd32le(c + 16 + 4 * k);
+    if (off == 0xFFFFFFFFu || b->hd + chunk + off >= b->th_size) return NULL;
+    return c + off;
+}
+
+static int se_resolve(SeBank *b, int prog, uint32_t *vag) {
+    if (!b->th || !b->bd) return 0;
+    uint32_t cprog = hd_chunk(b, 0), csset = hd_chunk(b, 1), csmpl = hd_chunk(b, 2);
+    if (!cprog || !csset || !csmpl) return 0;
+    const uint8_t *pe = hd_entry(b, cprog, (uint32_t)prog);
+    if (!pe) return 0;
+    uint32_t hdr = rd32le(pe);                      /* program header size; the first tone follows */
+    uint16_t sset = rd16le(pe + hdr);
+    const uint8_t *se = hd_entry(b, csset, sset);
+    if (!se) return 0;
+    uint16_t smpl = rd16le(se + 4);
+    const uint8_t *sm = hd_entry(b, csmpl, smpl);
+    if (!sm) return 0;
+    *vag = rd16le(sm);
+    return 1;
+}
+
+static const int16_t *se_sample(SeBank *b, uint32_t vag, uint32_t *len, uint32_t *rate) {
+    if (vag >= 256) return NULL;
+    if (!b->pcm[vag]) {
+        uint32_t cvagi = hd_chunk(b, 3);
+        if (!cvagi) return NULL;
+        const uint8_t *ve = hd_entry(b, cvagi, vag);
+        if (!ve) return NULL;
+        uint32_t off = rd32le(ve), r = rd16le(ve + 4);
+        if (off >= b->bd_size) return NULL;
+        /* decode until the end flag (flag bit 0) or the end of the bank */
+        uint32_t blocks = 0;
+        for (uint32_t o = off; o + 16 <= b->bd_size; o += 16) { blocks++; if (o > off && (b->bd[o + 1] & 1)) break; }
+        int16_t *out = (int16_t *)malloc((size_t)blocks * 28 * 2);
+        int32_t hist[2] = {0, 0};
+        for (uint32_t k = 0; k < blocks; k++) adpcm_block(b->bd + off + k * 16, out + k * 28, hist);
+        b->pcm[vag] = out; b->pcm_len[vag] = blocks * 28; b->rate[vag] = r ? r : 22050;
+    }
+    *len = b->pcm_len[vag]; *rate = b->rate[vag];
+    return b->pcm[vag];
+}
 static CRITICAL_SECTION g_lock;
 static FILE *g_disc;
 static int g_ready;
@@ -94,6 +169,19 @@ static void mix(int16_t *out, int frames) {
             s->cursor++;
         }
     }
+    for (int v = 0; v < SE_VOICES; v++) {
+        Voice *vo = &g_voice[v];
+        if (!vo->active) continue;
+        for (int i = 0; i < frames; i++) {
+            uint32_t k = (uint32_t)vo->pos;
+            if (k + 1 >= vo->len) { vo->active = 0; break; }
+            float fr = (float)(vo->pos - k);
+            float x = vo->pcm[k] * (1 - fr) + vo->pcm[k + 1] * fr;
+            acc[2 * i] += x * vo->vl;
+            acc[2 * i + 1] += x * vo->vr;
+            vo->pos += vo->step;
+        }
+    }
     LeaveCriticalSection(&g_lock);
     for (int i = 0; i < frames * 2; i++) {
         float v = acc[i] * g_master;
@@ -140,6 +228,50 @@ static DWORD WINAPI audio_thread(LPVOID arg) {
             }
     }
     return 0;
+}
+
+/* a bank file kept on the IOP: index = (request number - 1) / 2, .bd or .th */
+void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
+    if (index < 0 || index >= SE_BANKS || !g_ready) return;
+    uint8_t *buf = (uint8_t *)malloc(size ? size : 1);
+    EnterCriticalSection(&g_lock);
+    _fseeki64(g_disc, (long long)lsn * 2048, SEEK_SET);
+    size_t got = fread(buf, 1, size, g_disc);
+    SeBank *b = &g_bank[index];
+    if (is_header) {
+        free(b->th); b->th = buf; b->th_size = (uint32_t)got; b->hd = 0;
+        for (uint32_t o = 0; o + 8 <= got; o += 16)
+            if (!memcmp(buf + o, "IECSsreV", 8)) { b->hd = o; break; }
+    } else {
+        free(b->bd); b->bd = buf; b->bd_size = (uint32_t)got;
+    }
+    for (int k = 0; k < 256; k++) { free(b->pcm[k]); b->pcm[k] = NULL; }
+    LeaveCriticalSection(&g_lock);
+}
+
+/* sound effect: program <prog> of bank <bank>, volume 0..127, pan 0..127 (64 centre) */
+void audio_se_play(int bank, int prog, int vol, int pan) {
+    if (!g_ready || bank < 0 || bank >= SE_BANKS) return;
+    EnterCriticalSection(&g_lock);
+    uint32_t vag, len, rate;
+    const int16_t *pcm;
+    if (se_resolve(&g_bank[bank], prog, &vag) && (pcm = se_sample(&g_bank[bank], vag, &len, &rate))) {
+        int v;
+        for (v = 0; v < SE_VOICES && g_voice[v].active; v++) {}
+        if (v == SE_VOICES) v = 0;
+        Voice *vo = &g_voice[v];
+        vo->pcm = pcm; vo->len = len; vo->pos = 0; vo->step = (double)rate / RATE;
+        float g = (float)vol / 127.0f;
+        vo->vl = g * (pan <= 64 ? 1.0f : (127 - pan) / 63.0f);
+        vo->vr = g * (pan >= 64 ? 1.0f : pan / 64.0f);
+        vo->active = 1;
+        if (getenv("EP_TRACE_SE"))
+            ep_log("audio", "SE bank %d program %d -> sample %u (%u samples at %u Hz) vol %d pan %d", bank, prog, vag, len,
+                   rate, vol, pan);
+    } else if (getenv("EP_TRACE_SE")) {
+        ep_log("audio", "SE bank %d program %d: not found", bank, prog);
+    }
+    LeaveCriticalSection(&g_lock);
 }
 
 void audio_init(void) {
