@@ -54,13 +54,13 @@ committed with the code). Keep this file current: update "Where things stand" an
 
 ## Open gameplay bugs (user playtest 2026-11-30)
 
-1. **Fixed (to confirm in play): no attack/skill range, enemies idle.** The range gatherer
+1. **Fixed (user confirmed): no attack/skill range, enemies idle, auto-turn right after moving.** The range gatherer
    (0x10f7c0, shared by the player cursor and the AI at 0x118f00) filters cells by height
    around the unit's own cell; that height comes from a max search (0x113ec0) seeded with
    0xFFFFFFFF, which is -3.4e38 on the PS2 FPU but NaN on x86, so no cell was ever found, the
    unit's height read 0 and every neighbour (height 240) failed the +-180 filter. FPU/VU
-   operands with exponent 255 now read as +-FLT_MAX (`fpu_in`). Possibly also the cause of
-   the auto-turn after moving (check).
+   operands with exponent 255 now read as +-FLT_MAX (`fpu_in`). The same fix cured the
+   character turning right on its own after a move.
 1b. **Battle 3D attack view (Options toggle) -> white screen, hangs.** With the toggle off,
    attacks work (user confirmed enemies attack now). F12 dumps in logs/battle_3d_view/
    (on_white_* = stuck, off_ok_* = toggle off). Deferred by the user; likely new data loads,
