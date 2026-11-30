@@ -43,8 +43,8 @@ build/Release/eternal-poison.exe
 That one command takes only the executable out of your ISO, recompiles it,
 builds, and records the ISO's path in `build/Release/ep.ini`. The program
 reads all game data from the ISO at run time; nothing from the disc is stored
-in the repository or copied out. Undub images work the same: their executable
-is the retail one (PCSX2 CRC `2BE55519`), only the audio data differs.
+in the repository or copied out. The executable must be the retail one
+(PCSX2 CRC `2BE55519`).
 
 The steps separately: `tools/extract_disc.py <iso> build/disc --elf-only`,
 `recomp/codegen.py build/disc/SLUS_217.79 generated`, `tools/build.sh`.
