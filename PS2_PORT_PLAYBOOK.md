@@ -173,6 +173,7 @@ busy-waits let interrupts in.
 | Frames run but the scene never updates / rendering skipped | the frame loop waits for the GS FINISH interrupt (handler sets a flag, measures draw time with timer 0) | latch FINISH in CSR, raise INTC 0 per `GsPutIMR` mask, a few ms after the DMA |
 | Scene logic runs but lags; game counts "frames over budget" | software GS on the EE thread is slower than 60 fps, and the game measures draw time | draw on worker threads (queue + row bands); the EE only waits at transfers/display |
 | Globals after a buffer turn to 0xFF, later crash far away | VIF carry buffer was fixed-size; one DMA block was bigger | size buffers from the data (a DMA block can be ~1 MB); use lldb write watchpoints to find the writer |
+| Game logic silently finds nothing (no attack range, idle AI) while data matches the emulator | **FPU exponent 255 is a normal number on the R5900/VU**: games seed max searches with `0xFFFFFFFF` (= -3.4e38 there); on x86 it is NaN and every compare is false | read operands with exponent 255 as +-FLT_MAX (`fpu_in`), like denormals as 0 |
 | 3D output collapses to one point, Q = FLT_MAX | EE-side VU0 macro code: **vf0 must be (0,0,0,1)** in every context; VDIV by vf0.w gave 0 | initialise vf0 for each thread/interrupt Cpu; never let writes reach it |
 | Cross products are zero | OPMSUB uses the same component products as OPMULA (`acc.x - fs.y*ft.z`, ...) | check every VU op against PCSX2 VUops.cpp, not memory |
 | Culling/visibility code always takes one branch | VU0 macro ops must update MAC (zero/sign per field) and STATUS; EE code reads them with `cfc2 $vi17/$vi16` | set flags in the FMAC helpers (not MAX/MINI/FTOI/ITOF/MOVE) |
@@ -348,6 +349,11 @@ is now handled.
 - 2026-11-30 Eternal Poison: the first VU1 3D output was garbage because of three EE-side VU0
   macro bugs (vf0, OPMSUB, MAC flags). When VU1 output is wrong, check the matrices the EE uploads
   (VIF trace) against a savestate before debugging the VU1 interpreter.
+- 2026-11-30 Eternal Poison: gameplay bug with identical data (no attack range): find the function
+  that produces the empty result, then instrument the generated C around it (log args/results to
+  a file; keep a copy of the original .c) and script the pad (`EP_PAD_SCRIPT`, `EP_SHOT`) to reach
+  the moment. Three runs narrowed it to one constant: 0xFFFFFFFF used as "minus infinity", a NaN
+  on x86. Diffing whole RAM against a savestate mostly shows heap-layout noise.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.

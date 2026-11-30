@@ -227,9 +227,15 @@ static inline float fpu_fix(float v) {
     else if (UNLIKELY((u & 0x7F800000u) == 0)) u &= 0x80000000u;   /* denormal -> 0 */
     memcpy(&v, &u, 4); return v;
 }
-static inline float fpu_in(float v) {        /* operands: denormals read as 0 */
+/* operands: denormals read as 0; exponent 255 is an ordinary number on the
+ * R5900/VU (no Inf/NaN), read as +-FLT_MAX. Games use 0xFFFFFFFF as "lowest
+ * value" (Eternal Poison's highest-cell search): as an x86 NaN every compare
+ * with it is false. */
+static inline float fpu_in(float v) {
     uint32_t u; memcpy(&u, &v, 4);
-    if (UNLIKELY((u & 0x7F800000u) == 0)) { u &= 0x80000000u; memcpy(&v, &u, 4); }
+    uint32_t e = u & 0x7F800000u;
+    if (UNLIKELY(e == 0)) { u &= 0x80000000u; memcpy(&v, &u, 4); }
+    else if (UNLIKELY(e == 0x7F800000u)) { u = (u & 0x80000000u) | FLT_MAXBITS; memcpy(&v, &u, 4); }
     return v;
 }
 #define FA(n) fpu_in(c->f[n].f)

@@ -54,13 +54,13 @@ committed with the code). Keep this file current: update "Where things stand" an
 
 ## Open gameplay bugs (user playtest 2026-11-30)
 
-1. **No attack/skill range** (green tiles) and so no attacking; **enemies do nothing** on their
-   turn. Movement range (blue) works. Not VU0 microcode (never called), boot data files are
-   byte-identical to PCSX2 (SS4), FPU acc/compare/convert codegen looks right. Classes involved:
-   `CURSOR::SyateiRange` (attack range), `KoukaRange` (effect range), `MovableRangeCursor`;
-   vtables near 0x4f6038-0x4f6098, methods 0x3a4xxx-0x3a6xxx; script calls `dobj_t.*`.
-   Next: compare RAM with a PCSX2 savestate taken at the same moment (attack range shown);
-   our side: F12 in the window saves `ram_F12_<n>.bin` + `shot_F12_<n>.png`.
+1. **Fixed (to confirm in play): no attack/skill range, enemies idle.** The range gatherer
+   (0x10f7c0, shared by the player cursor and the AI at 0x118f00) filters cells by height
+   around the unit's own cell; that height comes from a max search (0x113ec0) seeded with
+   0xFFFFFFFF, which is -3.4e38 on the PS2 FPU but NaN on x86, so no cell was ever found, the
+   unit's height read 0 and every neighbour (height 240) failed the +-180 filter. FPU/VU
+   operands with exponent 255 now read as +-FLT_MAX (`fpu_in`). Possibly also the cause of
+   the auto-turn after moving (check).
 2. No sound on START at "Press START" (later menu sounds fine): that sound is not in the SE
    block entry 0 path; look at the EZMIDI commands at that moment.
 3. Voices: 22.05 kHz and 32 kHz sounded too deep; now 44.1 kHz (confirm by ear).
