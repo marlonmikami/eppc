@@ -84,6 +84,7 @@ static void file_request(SifRpcCall *c) {
         void audio_stream_start(int slot, uint32_t lsn, uint32_t size);
         /* the slot: the one the game just stopped (command 2 with volume 1, no fade) */
         audio_stream_start(g_bgm_slot, dat.lsn + offset, size);
+        skip_logos_done();             /* the first music is the title */
         ep_log("ezmidi", "BGM \"%s\" -> stream slot %d", path, g_bgm_slot);
     } else if ((kind == 0x205 || kind == 0x208) && rd32(r, 0) >= 1) {
         /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208), paired by request number */

@@ -52,6 +52,13 @@ committed with the code). Keep this file current: update "Where things stand" an
    Old note: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
+## Fast boot
+
+The logos (atlus/bnglogo/fplogo.tm2) cannot be skipped with buttons. `host_seconds()` is now a
+game clock with a speed factor (log.c `clock_set_speed`); boot runs at 8x until the first BGM
+stream (title music) or 40 game seconds. Title after ~2.8 s real instead of 18 s. Pad scripts,
+EP_SHOT and EP_EXIT_AFTER are in game time, so existing scripts still line up.
+
 ## Open gameplay bugs (user playtest 2026-11-30)
 
 1. **Fixed (user confirmed): no attack/skill range, enemies idle, auto-turn right after moving.** The range gatherer
@@ -150,7 +157,7 @@ correctly; when touching related code, keep these in mind (e.g. config in ep.ini
 
 `EP_TRACE=1` syscalls, `EP_TRACE_RPC=1` RPC calls, `EP_SAMPLE=1` thread dumps every 2 s
 (Diag build shows guest call stacks), `EP_DUMP_EZMIDI=1` EZMIDI request buffers,
-`EP_PAD_SCRIPT="t:button,..."`, `EP_ISO=path`. gsreplay: `GS_DEBUG=1|2`,
+`EP_PAD_SCRIPT="t:button,..."` (game seconds), `EP_SKIP_LOGOS` (default 8x until the title music; 0 = off, N = speed), `EP_ISO=path`. gsreplay: `GS_DEBUG=1|2`,
 `GS_PROBE=x,y`, `GS_TEX=tbp,tbw,psm,w,h`, `GS_VRAM_OFF` (default 425), `GS_PROF=1` (sampling
 profile to gsprof.txt, resolve with `tools/profres.py exe gsprof.txt [function]`).
 Runtime: `EP_SHOT=s1,s2`, `EP_HEADLESS=1`, `EP_GS_DEBUG_FRAME=N` (also VIF trace and VU1

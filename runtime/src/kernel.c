@@ -253,6 +253,7 @@ static void wait_for_event(void) {
     double wait = next - host_seconds();
     /* sleep to about 1 ms before the event (1 ms timer resolution, set in
      * kernel_init), then spin: vblanks must land on time */
+    wait /= clock_speed();                     /* in host time */
     if (wait > 0.002) Sleep((DWORD)((wait - 0.001) * 1000.0));
     while (host_seconds() < next) YieldProcessor();
     hw_update();

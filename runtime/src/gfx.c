@@ -407,6 +407,7 @@ static void vsync(void) {
     static double exit_after = -2;
     if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
     if (exit_after > 0 && host_seconds() >= exit_after) { ep_log("gfx", "EP_EXIT_AFTER reached"); exit(0); }
+    if (clock_speed() != 1.0 && host_seconds() > 40.0) skip_logos_done();   /* safety net */
     static long debug_frame = -2;
     static long vs;
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;

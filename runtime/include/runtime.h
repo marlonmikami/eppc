@@ -28,7 +28,10 @@ void ep_log_stack(Cpu *c);   /* the guest call stack, in EP_DEBUG_STACK builds *
 extern int g_log_io;          /* log unhandled hardware register access */
 
 /* host time */
-double host_seconds(void);
+double host_seconds(void);        /* game clock (see clock_set_speed) */
+double clock_speed(void);
+void clock_set_speed(double speed);
+void skip_logos_done(void);        /* the title music started: back to normal speed */
 
 /* memory and hardware */
 void mem_init(void);

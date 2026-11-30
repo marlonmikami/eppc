@@ -51,6 +51,10 @@ static void load_elf(const char *path) {
     free(d);
 }
 
+void skip_logos_done(void) {
+    if (clock_speed() != 1.0) { clock_set_speed(1.0); ep_log("boot", "title reached: normal speed (%.1f s)", host_seconds()); }
+}
+
 int main(int argc, char **argv) {
     const char *elf = argc > 1 ? argv[1] : NULL;     /* default: from the disc image */
     /* the EE flushes denormals to zero */
@@ -58,6 +62,13 @@ int main(int argc, char **argv) {
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
     host_seconds();
     ep_log("boot", "Eternal Poison PC, %u recompiled functions", g_function_count);
+    {   /* EP_SKIP_LOGOS (default 1): run the boot (logos) at 8x until the title
+         * music starts (skip_logos_done); 0 turns it off, a number sets the speed */
+        const char *e = getenv("EP_SKIP_LOGOS");
+        double speed = !e || !strcmp(e, "1") ? 8.0 : atof(e);
+        if (speed < 1.0) speed = 1.0;
+        if (speed > 1.0) { clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
+    }
 #ifdef EP_DEBUG_STACK
     {
         extern uint32_t g_ep_break;
