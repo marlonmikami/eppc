@@ -5,6 +5,7 @@
  * UNPACK (all formats, masking, offset/difference modes, cycle skip/fill,
  * double buffering), MPG, MSCAL/MSCNT/MSCALF, DIRECT/DIRECTHL to PATH2.
  * VU1 programs run to their end at once (vu1_run). */
+#include <stdlib.h>
 #include <string.h>
 #include "gs.h"
 #include "gif.h"
@@ -115,8 +116,8 @@ static void unpack(uint32_t code, const uint32_t *data, uint32_t words) {
 /* ---- the VIF1 command stream ------------------------------------------------ */
 /* feeds 'words' 32-bit words; returns the number consumed (all, unless a
  * command's data is incomplete, which a well-formed packet never has) */
-static uint32_t g_vif_carry[0x10000 + 4];
-static uint32_t g_vif_ncarry;
+static uint32_t *g_vif_carry;      /* grows to fit (one DMA block can be ~1 MB) */
+static uint32_t g_vif_ncarry, g_vif_cap;
 
 int g_vif_trace;
 
@@ -169,11 +170,20 @@ static uint32_t g_vif_skip;
 
 void vif1_write(const uint32_t *q, uint32_t qwc) {
     uint32_t total = g_vif_ncarry + qwc * 4;
-    if (total > sizeof g_vif_carry / 4) { g_vif_ncarry = 0; g_vif_skip = 0; total = qwc * 4; }
-    memcpy(g_vif_carry + g_vif_ncarry, q, qwc * 16);
+    const uint32_t *buf;
+    if (!g_vif_ncarry) {
+        buf = q;            /* nothing carried over: parse the transfer where it is */
+    } else {
+        if (total > g_vif_cap) {
+            g_vif_cap = total * 2;
+            g_vif_carry = (uint32_t *)realloc(g_vif_carry, (size_t)g_vif_cap * 4);
+        }
+        memcpy(g_vif_carry + g_vif_ncarry, q, qwc * 16);
+        buf = g_vif_carry;
+    }
     uint32_t pos = g_vif_skip;
     while (pos < total) {
-        uint32_t code = g_vif_carry[pos];
+        uint32_t code = buf[pos];
         uint32_t cmd = (code >> 24) & 0x7F;
         if (cmd == 0x50 || cmd == 0x51) {
             /* DIRECT/DIRECTHL: the data starts at the next quadword boundary */
@@ -182,11 +192,11 @@ void vif1_write(const uint32_t *q, uint32_t qwc) {
             if (start + qwc_d * 4 > total) break;
             if (g_vif_trace) ep_log("vif", "DIRECT %u qwords", qwc_d);
             uint32_t done = 0;
-            while (done < qwc_d) done += gif_transfer(2, g_vif_carry + start + done * 4, qwc_d - done);
+            while (done < qwc_d) done += gif_transfer(2, buf + start + done * 4, qwc_d - done);
             pos = start + qwc_d * 4;
             continue;
         }
-        uint32_t used = vif_cmd(g_vif_carry + pos, total - pos);
+        uint32_t used = vif_cmd(buf + pos, total - pos);
         if (!used) break;
         pos += used;
     }
@@ -195,8 +205,12 @@ void vif1_write(const uint32_t *q, uint32_t qwc) {
     if (base > total) base = total & ~3u;
     g_vif_skip = pos - base;
     g_vif_ncarry = total - base;
-    memmove(g_vif_carry, g_vif_carry + base, g_vif_ncarry * 4);
-    if (g_vif_ncarry == g_vif_skip) { g_vif_ncarry = 0; g_vif_skip = 0; }
+    if (g_vif_ncarry == g_vif_skip) { g_vif_ncarry = 0; g_vif_skip = 0; return; }
+    if (g_vif_ncarry > g_vif_cap) {
+        g_vif_cap = g_vif_ncarry * 2;
+        g_vif_carry = (uint32_t *)realloc(g_vif_carry, (size_t)g_vif_cap * 4);
+    }
+    memmove(g_vif_carry, buf + base, g_vif_ncarry * 4);
 }
 
 /* ---- DMA chains ---------------------------------------------------------------- */

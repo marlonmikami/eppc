@@ -32,7 +32,8 @@ target_compile_options(ep_game PRIVATE
 # the GS and GIF, shared by the program and the dump replayer
 add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c)
 target_include_directories(ep_gs PUBLIC runtime/include)
-target_compile_options(ep_gs PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(ep_gs PUBLIC synchronization)
+target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -Wall -Wextra -Wno-unused-parameter)
 
 add_executable(gsreplay tools/gsreplay.c)
 target_link_libraries(gsreplay PRIVATE ep_gs)

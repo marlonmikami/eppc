@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include "gs.h"
 #include "gs_internal.h"
 
@@ -12,6 +14,7 @@ GsPriv g_gs_priv_regs;
 void (*gs_event_hook)(int event);
 uint32_t g_gs_prims, g_gs_pixels;
 int g_gs_debug;
+uint64_t g_gs_cyc[4];      /* rdtsc cycles: 0 sprites, 1 triangles, 2 uploads, 3 other prims */
 int g_gs_probe_x = -1, g_gs_probe_y = -1;
 
 typedef struct Ctx {
@@ -26,7 +29,15 @@ static struct {
     uint32_t cbp0, cbp1;
 } R;
 
-static uint16_t g_clut[512];
+/* CLUT copies: a load while queued primitives still use the current one
+ * moves to the next copy instead of waiting for them */
+#define CLUT_COPIES 64
+static uint16_t g_cluts[CLUT_COPIES][512];
+static int g_clut_cur, g_clut_used, g_clut_switches;
+#define g_clut (g_cluts[g_clut_cur])
+static void clut_prepare_write(void);
+static int vram_hazard(uint32_t lo, uint32_t hi);
+static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi);
 
 /* ---- vertex queue ------------------------------------------------------------ */
 typedef struct Vtx {
@@ -52,6 +63,13 @@ uint64_t gs_reg(int reg) {
 }
 
 void gs_reset(void) {
+    static int tables;
+    if (!tables) {
+        tables = 1;
+        int bad = gs_tables_init();
+        if (bad) fprintf(stderr, "GS address tables: %d mismatches\n", bad);
+    }
+    gs_flush();
     memset(&R, 0, sizeof R);
     R.q = 1.0f;
     R.prmodecont = 1;
@@ -76,6 +94,13 @@ static void clut_load(uint64_t tex0) {
     }
     uint32_t n = t8 ? 256 : 16;
     uint32_t cpsm_full = cpsm == 0 ? PSMCT32 : cpsm == 2 ? PSMCT16 : PSMCT16S;
+    {
+        uint32_t lo, hi;
+        if (csm == 0) buf_range(cbp, 1, cpsm_full, 16, 16, &lo, &hi);
+        else buf_range(cbp, BITS(R.texclut, 0, 6), cpsm_full, 1024, BITS(R.texclut, 12, 10) + 1, &lo, &hi);
+        if (vram_hazard(lo, hi)) gs_flush();
+    }
+    clut_prepare_write();
     if (g_gs_debug)
         fprintf(stderr, "clut load: psm %02x cbp %05x cpsm %u csm %u csa %u cld %u (%u entries)\n", psm, cbp, cpsm,
                 csm, csa, cld, n);
@@ -113,13 +138,14 @@ static inline uint32_t expand16(uint32_t c, uint64_t texa) {
     return r | (g << 8) | (b << 16) | (a << 24);
 }
 
-static inline uint32_t clut_lookup(uint32_t idx, uint32_t cpsm, uint32_t csa, int t4, uint64_t texa) {
+static inline uint32_t clut_lookup(const uint16_t *clut, uint32_t idx, uint32_t cpsm, uint32_t csa, int t4,
+                                   uint64_t texa) {
     if (cpsm == 0) {
         uint32_t k = t4 ? ((csa & 15) * 16 + idx) & 255 : idx & 255;
-        return g_clut[k] | ((uint32_t)g_clut[256 + k] << 16);
+        return clut[k] | ((uint32_t)clut[256 + k] << 16);
     }
     uint32_t k = t4 ? (csa * 16 + idx) & 511 : idx & 255;
-    return expand16(g_clut[k], texa);
+    return expand16(clut[k], texa);
 }
 
 /* ---- transfers ------------------------------------------------------------------ */
@@ -129,11 +155,12 @@ static struct {
     uint32_t bp, bw, psm;
     uint8_t carry[8];
     int ncarry;
+    GsSurf dst;
 } T;
 
 static void trx_put(uint32_t v) {
     if (!T.active) return;
-    gs_write_pixel(T.psm, T.bp, T.bw, T.sx + T.x, T.sy + T.y, v);
+    gs_surf_write(&T.dst, T.sx + T.x, T.sy + T.y, v);
     if (++T.x >= T.w) {
         T.x = 0;
         if (++T.y >= T.h) T.active = 0;
@@ -142,6 +169,7 @@ static void trx_put(uint32_t v) {
 
 void gs_hwreg(uint64_t data) {
     if (!T.active) return;
+    uint64_t c0 = __builtin_ia32_rdtsc();
     switch (gs_psm_bits(T.psm)) {
     case 32: trx_put((uint32_t)data); trx_put((uint32_t)(data >> 32)); break;
     case 24: {
@@ -158,9 +186,11 @@ void gs_hwreg(uint64_t data) {
     case 8: for (int k = 0; k < 8; k++) trx_put((uint32_t)(data >> (8 * k)) & 0xFF); break;
     case 4: for (int k = 0; k < 16; k++) trx_put((uint32_t)(data >> (4 * k)) & 0xF); break;
     }
+    g_gs_cyc[2] += __builtin_ia32_rdtsc() - c0;
 }
 
 static void trx_start(void) {
+    gs_flush();
     uint32_t dir = BITS(R.trxdir, 0, 2);
     uint64_t b = R.bitbltbuf, p = R.trxpos, r = R.trxreg;
     uint32_t w = BITS(r, 0, 12), h = BITS(r, 32, 12);
@@ -174,13 +204,17 @@ static void trx_start(void) {
         T.sx = BITS(p, 32, 11); T.sy = BITS(p, 48, 11);
         T.bp = BITS(b, 32, 14); T.bw = BITS(b, 48, 6); T.psm = BITS(b, 56, 6);
         T.ncarry = 0;
+        gs_surf_init(&T.dst, T.psm, T.bp, T.bw);
     } else if (dir == 2) {
         uint32_t sbp = BITS(b, 0, 14), sbw = BITS(b, 16, 6), spsm = BITS(b, 24, 6);
         uint32_t dbp = BITS(b, 32, 14), dbw = BITS(b, 48, 6), dpsm = BITS(b, 56, 6);
         uint32_t ssx = BITS(p, 0, 11), ssy = BITS(p, 16, 11), dsx = BITS(p, 32, 11), dsy = BITS(p, 48, 11);
+        GsSurf src, dst;
+        gs_surf_init(&src, spsm, sbp, sbw);
+        gs_surf_init(&dst, dpsm, dbp, dbw);
         for (uint32_t y = 0; y < h; y++)
             for (uint32_t x = 0; x < w; x++)
-                gs_write_pixel(dpsm, dbp, dbw, dsx + x, dsy + y, gs_read_pixel(spsm, sbp, sbw, ssx + x, ssy + y));
+                gs_surf_write(&dst, dsx + x, dsy + y, gs_surf_read(&src, ssx + x, ssy + y));
     }
 }
 
@@ -325,26 +359,41 @@ typedef struct Setup {
     /* fog */
     int fge;
     uint32_t fogr, fogg, fogb;
+    GsSurf fb, zb, tx;
+    const uint16_t *clut;
+    int bands;          /* row bands interleaved between workers (1: all rows) */
 } Setup;
+
+static __thread int t_wid;              /* this worker's band */
+static __thread uint32_t t_pixels;
+static inline int row_mine(const Setup *S, int y) {
+    return S->bands <= 1 || (int)(((uint32_t)y >> 3) % (uint32_t)S->bands) == t_wid;
+}
 
 static inline int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
-static uint32_t tex_fetch(const Setup *S, int32_t u, int32_t v) {
-    /* wrap modes */
-    int32_t tw = (int32_t)S->tw, th = (int32_t)S->th;
+static inline int32_t wrap_u(const Setup *S, int32_t u) {
+    int32_t tw = (int32_t)S->tw;
     switch (S->wms) {
-    case 0: u &= tw - 1; break;
-    case 1: u = u < 0 ? 0 : u >= tw ? tw - 1 : u; break;
-    case 2: u = u < S->minu ? S->minu : u > S->maxu ? S->maxu : u; break;
-    case 3: u = (u & S->minu) | S->maxu; break;
+    case 0: return u & (tw - 1);
+    case 1: return u < 0 ? 0 : u >= tw ? tw - 1 : u;
+    case 2: return u < S->minu ? S->minu : u > S->maxu ? S->maxu : u;
+    default: return (u & S->minu) | S->maxu;
     }
+}
+static inline int32_t wrap_v(const Setup *S, int32_t v) {
+    int32_t th = (int32_t)S->th;
     switch (S->wmt) {
-    case 0: v &= th - 1; break;
-    case 1: v = v < 0 ? 0 : v >= th ? th - 1 : v; break;
-    case 2: v = v < S->minv ? S->minv : v > S->maxv ? S->maxv : v; break;
-    case 3: v = (v & S->minv) | S->maxv; break;
+    case 0: return v & (th - 1);
+    case 1: return v < 0 ? 0 : v >= th ? th - 1 : v;
+    case 2: return v < S->minv ? S->minv : v > S->maxv ? S->maxv : v;
+    default: return (v & S->minv) | S->maxv;
     }
-    uint32_t c = gs_read_pixel(S->tpsm, S->tbp, S->tbw, (uint32_t)u, (uint32_t)v);
+}
+
+/* texel at already wrapped coordinates -> RGBA */
+static inline uint32_t tex_texel(const Setup *S, int32_t u, int32_t v) {
+    uint32_t c = gs_surf_read(&S->tx, (uint32_t)u, (uint32_t)v);
     switch (S->tpsm) {
     case PSMCT32: return c;
     case PSMCT24: {
@@ -353,13 +402,25 @@ static uint32_t tex_fetch(const Setup *S, int32_t u, int32_t v) {
         return (c & 0xFFFFFF) | (a << 24);
     }
     case PSMCT16: case PSMCT16S: return expand16(c, S->texa);
-    case PSMT8: return clut_lookup(c, S->cpsm, S->csa, 0, S->texa);
-    case PSMT8H: return clut_lookup(c >> 24, S->cpsm, S->csa, 0, S->texa);
-    case PSMT4: return clut_lookup(c, S->cpsm, S->csa, 1, S->texa);
-    case PSMT4HL: return clut_lookup((c >> 24) & 15, S->cpsm, S->csa, 1, S->texa);
-    case PSMT4HH: return clut_lookup(c >> 28, S->cpsm, S->csa, 1, S->texa);
+    case PSMT8: return clut_lookup(S->clut, c, S->cpsm, S->csa, 0, S->texa);
+    case PSMT8H: return clut_lookup(S->clut, c >> 24, S->cpsm, S->csa, 0, S->texa);
+    case PSMT4: return clut_lookup(S->clut, c, S->cpsm, S->csa, 1, S->texa);
+    case PSMT4HL: return clut_lookup(S->clut, (c >> 24) & 15, S->cpsm, S->csa, 1, S->texa);
+    case PSMT4HH: return clut_lookup(S->clut, c >> 28, S->cpsm, S->csa, 1, S->texa);
     default: return c;
     }
+}
+
+static inline uint32_t tex_fetch(const Setup *S, int32_t u, int32_t v) {
+    return tex_texel(S, wrap_u(S, u), wrap_v(S, v));
+}
+
+/* per-channel c0 + (c1 - c0) * w / 256, two channels at a time */
+static inline uint32_t lerp4(uint32_t c0, uint32_t c1, uint32_t w) {
+    uint32_t iw = 256 - w;
+    uint32_t rb = (((c0 & 0x00FF00FFu) * iw + (c1 & 0x00FF00FFu) * w + 0x00800080u) >> 8) & 0x00FF00FFu;
+    uint32_t ag = ((((c0 >> 8) & 0x00FF00FFu) * iw + ((c1 >> 8) & 0x00FF00FFu) * w + 0x00800080u)) & 0xFF00FF00u;
+    return rb | ag;
 }
 
 /* texture coordinates in texels (float) -> RGBA */
@@ -368,20 +429,15 @@ static uint32_t tex_sample(const Setup *S, float fu, float fv) {
     fu -= 0.5f; fv -= 0.5f;
     float bu = floorf(fu), bv = floorf(fv);
     int32_t u0 = (int32_t)bu, v0 = (int32_t)bv;
-    float wu = fu - bu, wv = fv - bv;
-    uint32_t c00 = tex_fetch(S, u0, v0), c10 = tex_fetch(S, u0 + 1, v0);
-    uint32_t c01 = tex_fetch(S, u0, v0 + 1), c11 = tex_fetch(S, u0 + 1, v0 + 1);
-    uint32_t out = 0;
-    for (int k = 0; k < 32; k += 8) {
-        float a = (float)((c00 >> k) & 255) * (1 - wu) + (float)((c10 >> k) & 255) * wu;
-        float b = (float)((c01 >> k) & 255) * (1 - wu) + (float)((c11 >> k) & 255) * wu;
-        out |= (uint32_t)(a * (1 - wv) + b * wv + 0.5f) << k;
-    }
-    return out;
+    uint32_t wu = (uint32_t)((fu - bu) * 256.0f + 0.5f), wv = (uint32_t)((fv - bv) * 256.0f + 0.5f);
+    int32_t ua = wrap_u(S, u0), ub = wrap_u(S, u0 + 1), va = wrap_v(S, v0), vb = wrap_v(S, v0 + 1);
+    uint32_t c00 = tex_texel(S, ua, va), c10 = tex_texel(S, ub, va);
+    uint32_t c01 = tex_texel(S, ua, vb), c11 = tex_texel(S, ub, vb);
+    return lerp4(lerp4(c00, c10, wu), lerp4(c01, c11, wu), wv);
 }
 
 static inline uint32_t fb_read(const Setup *S, int x, int y) {
-    uint32_t c = gs_read_pixel(S->fpsm, S->fbp, S->fbw, (uint32_t)x, (uint32_t)y);
+    uint32_t c = gs_surf_read(&S->fb, (uint32_t)x, (uint32_t)y);
     switch (S->fpsm) {
     case PSMCT24: case PSMZ24: return (c & 0xFFFFFF) | 0x80000000u;
     case PSMCT16: case PSMCT16S: case PSMZ16: case PSMZ16S:
@@ -467,7 +523,7 @@ static void pixel(const Setup *S, int x, int y, uint32_t z, float r, float g, fl
         if (z > zmax) z = zmax;
         if (S->ztst != 1) {
             if (S->ztst == 0) return;
-            uint32_t cur = gs_read_pixel(S->zpsm, S->zbp, S->fbw, (uint32_t)x, (uint32_t)y);
+            uint32_t cur = gs_surf_read(&S->zb, (uint32_t)x, (uint32_t)y);
             if (S->zpsm == PSMZ24) cur &= 0xFFFFFF;
             if (probe)
                 fprintf(stderr, "probe %d,%d prim %u: z %08x vs %08x (zbp %05x psm %02x) test %d -> %s\n", x, y,
@@ -476,7 +532,7 @@ static void pixel(const Setup *S, int x, int y, uint32_t z, float r, float g, fl
             if (S->ztst == 2 ? z < cur : z <= cur) return;
         }
     }
-    g_gs_pixels++;
+    t_pixels++;
     if (write_fb) {
         if (!have_dst && (S->abe || S->fbmsk)) { dst = fb_read(S, x, y); have_dst = 1; }
         if (S->abe && (!S->pabe || ca >= 0x80)) {
@@ -500,16 +556,16 @@ static void pixel(const Setup *S, int x, int y, uint32_t z, float r, float g, fl
         if (!write_alpha) mask |= 0xFF000000u;
         if (mask) col = (col & ~mask) | (dst & mask);
         switch (S->fpsm) {
-        case PSMCT32: case PSMZ32: gs_write_pixel(S->fpsm, S->fbp, S->fbw, (uint32_t)x, (uint32_t)y, col); break;
-        case PSMCT24: case PSMZ24: gs_write_pixel(S->fpsm, S->fbp, S->fbw, (uint32_t)x, (uint32_t)y, col & 0xFFFFFF); break;
+        case PSMCT32: case PSMZ32: gs_surf_write(&S->fb, (uint32_t)x, (uint32_t)y, col); break;
+        case PSMCT24: case PSMZ24: gs_surf_write(&S->fb, (uint32_t)x, (uint32_t)y, col & 0xFFFFFF); break;
         default: {
             uint32_t c16 = ((col >> 3) & 31) | (((col >> 11) & 31) << 5) | (((col >> 19) & 31) << 10) | ((col >> 31) << 15);
-            gs_write_pixel(S->fpsm, S->fbp, S->fbw, (uint32_t)x, (uint32_t)y, c16);
+            gs_surf_write(&S->fb, (uint32_t)x, (uint32_t)y, c16);
             break;
         }
         }
     }
-    if (S->zte && write_z) gs_write_pixel(S->zpsm, S->zbp, S->fbw, (uint32_t)x, (uint32_t)y, z);
+    if (S->zte && write_z) gs_surf_write(&S->zb, (uint32_t)x, (uint32_t)y, z);
 }
 
 static void setup(Setup *S, int ctx, uint64_t attr) {
@@ -546,7 +602,11 @@ static void setup(Setup *S, int ctx, uint64_t attr) {
         S->minu = (int32_t)BITS(c->clamp, 4, 10); S->maxu = (int32_t)BITS(c->clamp, 14, 10);
         S->minv = (int32_t)BITS(c->clamp, 24, 10); S->maxv = (int32_t)BITS(c->clamp, 34, 10);
         S->texa = R.texa;
+        gs_surf_init(&S->tx, S->tpsm, S->tbp, S->tbw);
+        S->clut = g_clut;
     }
+    gs_surf_init(&S->fb, S->fpsm, S->fbp, S->fbw);
+    gs_surf_init(&S->zb, S->zpsm, S->zbp, S->fbw);
 }
 
 /* ---- primitives ---------------------------------------------------------------------- */
@@ -571,15 +631,39 @@ static void draw_sprite(const Setup *S, const Vtx *a, const Vtx *b) {
     if (px1 > S->scax1 + 1) px1 = S->scax1 + 1;
     if (py1 > S->scay1 + 1) py1 = S->scay1 + 1;
     float dx = (float)(x1 - x0), dy = (float)(y1 - y0);
+    if (px1 <= px0 || py1 <= py0) return;
+    /* texture u per column, computed once (same formula as per pixel) */
+    static __thread float tus[2048];
+    int w = px1 - px0;
+    if (w > 2048) w = 2048;
+    if (S->tme)
+        for (int i = 0; i < w; i++) {
+            float fx = dx > 0 ? ((float)((px0 + i) * 16 - x0)) / dx : 0;
+            tus[i] = u0 + (u1 - u0) * fx;
+        }
     for (int y = py0; y < py1; y++) {
+        if (!row_mine(S, y)) continue;
         float fy = dy > 0 ? ((float)(y * 16 - y0)) / dy : 0;
         float tv = v0t + (v1t - v0t) * fy;
-        for (int x = px0; x < px1; x++) {
-            float fx = dx > 0 ? ((float)(x * 16 - x0)) / dx : 0;
-            float tu = u0 + (u1 - u0) * fx;
-            pixel(S, x, y, v1->z, v1->r, v1->g, v1->b, v1->a, tu, tv, v1->f);
-        }
+        for (int i = 0; i < w; i++)
+            pixel(S, px0 + i, y, v1->z, v1->r, v1->g, v1->b, v1->a, S->tme ? tus[i] : 0, tv, v1->f);
     }
+}
+
+/* narrows [lo, hi] to the k where w + s*k >= 0; 0 if none */
+static inline int span_clip(int64_t w, int64_t s, int64_t *lo, int64_t *hi) {
+    if (s == 0) return w >= 0;
+    if (s > 0) {
+        if (w < 0) {
+            int64_t k = (-w + s - 1) / s;     /* ceil(-w / s) */
+            if (k > *lo) *lo = k;
+        }
+    } else {
+        if (w < 0) return 0;
+        int64_t k = w / -s;                   /* floor(w / -s) */
+        if (k < *hi) *hi = k;
+    }
+    return *lo <= *hi;
 }
 
 static void draw_triangle(const Setup *S, const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud) {
@@ -603,18 +687,26 @@ static void draw_triangle(const Setup *S, const Vtx *v0, const Vtx *v1, const Vt
     if (S->tme && S->fst) { tu0 = v0->u; tv0 = v0->v; tu1 = v1->u; tv1 = v1->v; tu2 = v2->u; tv2 = v2->v; }
     double inv = 1.0 / (double)area;
     int zconst = v0->z == v1->z && v1->z == v2->z;
+    /* edge functions, stepped incrementally; top-left rule: include edges on the top/left */
+    int tl0 = (y2 - y1) < 0 || ((y2 - y1) == 0 && (x2 - x1) > 0);
+    int tl1 = (y0 - y2) < 0 || ((y0 - y2) == 0 && (x0 - x2) > 0);
+    int tl2 = (y1 - y0) < 0 || ((y1 - y0) == 0 && (x1 - x0) > 0);
+    int64_t sx0 = -(y2 - y1) * 16, sx1 = -(y0 - y2) * 16, sx2 = -(y1 - y0) * 16;
     for (int32_t y = miny; y <= maxy; y++) {
-        int64_t py = (int64_t)y * 16;
-        for (int32_t x = minx; x <= maxx; x++) {
-            int64_t px = (int64_t)x * 16;
-            /* edge functions; top-left rule: include edges on the top/left */
-            int64_t w0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
-            int64_t w1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2);
-            int64_t w2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
-            if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-            if (w0 == 0 && !((y2 - y1) < 0 || ((y2 - y1) == 0 && (x2 - x1) > 0))) continue;
-            if (w1 == 0 && !((y0 - y2) < 0 || ((y0 - y2) == 0 && (x0 - x2) > 0))) continue;
-            if (w2 == 0 && !((y1 - y0) < 0 || ((y1 - y0) == 0 && (x1 - x0) > 0))) continue;
+        if (!row_mine(S, y)) continue;
+        int64_t py = (int64_t)y * 16, px = (int64_t)minx * 16;
+        int64_t w0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
+        int64_t w1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2);
+        int64_t w2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
+        /* the columns where all three edge functions are >= 0 */
+        int64_t lo = 0, hi = (int64_t)maxx - minx;
+        if (!span_clip(w0, sx0, &lo, &hi) || !span_clip(w1, sx1, &lo, &hi) || !span_clip(w2, sx2, &lo, &hi)) continue;
+        w0 += sx0 * lo; w1 += sx1 * lo; w2 += sx2 * lo;
+        for (int32_t x = minx + (int32_t)lo; x <= minx + (int32_t)hi; x++, w0 += sx0, w1 += sx1, w2 += sx2) {
+            if ((w0 | w1 | w2) < 0) continue;
+            if (w0 == 0 && !tl0) continue;
+            if (w1 == 0 && !tl1) continue;
+            if (w2 == 0 && !tl2) continue;
             double b0 = w0 * inv, b1 = w1 * inv, b2 = w2 * inv;
             float r, g, b, a;
             if (gouraud) {
@@ -633,7 +725,7 @@ static void draw_triangle(const Setup *S, const Vtx *v0, const Vtx *v1, const Vt
                 double zf = (double)v0->z * b0 + (double)v1->z * b1 + (double)v2->z * b2 + 0.5;
                 z = zf >= 4294967295.0 ? 0xFFFFFFFFu : zf <= 0 ? 0 : (uint32_t)zf;
             }
-            float f = (float)(v0->f * b0 + v1->f * b1 + v2->f * b2);
+            float f = S->fge ? (float)(v0->f * b0 + v1->f * b1 + v2->f * b2) : 0;
             float tu = 0, tv = 0;
             if (persp) {
                 double s = v0->s * b0 + v1->s * b1 + v2->s * b2;
@@ -662,9 +754,18 @@ static void draw_line(const Setup *S, const Vtx *a, const Vtx *b, int gouraud) {
         float tu, tv;
         tex_coords(S, a->s + (b->s - a->s) * t, a->t + (b->t - a->t) * t, a->q + (b->q - a->q) * t,
                    a->u + (b->u - a->u) * t, a->v + (b->v - a->v) * t, &tu, &tv);
-        pixel(S, (int)(x0 + (x1 - x0) * t), (int)(y0 + (y1 - y0) * t), b->z, r, g, bl, al, tu, tv, b->f);
+        int py = (int)(y0 + (y1 - y0) * t);
+        if (!row_mine(S, py)) continue;
+        pixel(S, (int)(x0 + (x1 - x0) * t), py, b->z, r, g, bl, al, tu, tv, b->f);
     }
 }
+
+typedef struct Job {
+    Setup S;
+    Vtx v[3];
+    int type, gouraud;
+} Job;
+static void submit(const Setup *S, int type, int gouraud, const Vtx *v);
 
 static void draw_prim(int type, const Vtx *v) {
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
@@ -683,26 +784,235 @@ static void draw_prim(int type, const Vtx *v) {
                 v[1].a, S.wms, S.wmt, S.scax0, S.scax1, S.scay0, S.scay1);
     if (g_gs_debug > 1 && S.tme && (S.tpsm == PSMT8 || S.tpsm == PSMT4))
         fprintf(stderr, "    cbp %05x clut %08x %08x %08x %08x ... [32] %08x [128] %08x [255] %08x\n",
-                BITS(R.ctx[ctx].tex0, 37, 14), clut_lookup(0, 0, 0, 0, 0), clut_lookup(1, 0, 0, 0, 0),
-                clut_lookup(2, 0, 0, 0, 0), clut_lookup(3, 0, 0, 0, 0), clut_lookup(32, 0, 0, 0, 0),
-                clut_lookup(128, 0, 0, 0, 0), clut_lookup(255, 0, 0, 0, 0));
+                BITS(R.ctx[ctx].tex0, 37, 14), clut_lookup(g_clut, 0, 0, 0, 0, 0), clut_lookup(g_clut, 1, 0, 0, 0, 0),
+                clut_lookup(g_clut, 2, 0, 0, 0, 0), clut_lookup(g_clut, 3, 0, 0, 0, 0), clut_lookup(g_clut, 32, 0, 0, 0, 0),
+                clut_lookup(g_clut, 128, 0, 0, 0, 0), clut_lookup(g_clut, 255, 0, 0, 0, 0));
     if (g_gs_debug > 1)
         for (int k = 0; k < (type == 3 ? 3 : type == 0 ? 1 : 2); k++)
             fprintf(stderr, "    v%d xy %.2f %.2f z %08x stq %g %g %g uv %.2f %.2f rgba %.0f %.0f %.0f %.0f\n", k,
                     v[k].x / 16.0, v[k].y / 16.0, v[k].z, v[k].s, v[k].t, v[k].q, v[k].u, v[k].v, v[k].r, v[k].g,
                     v[k].b, v[k].a);
-    switch (type) {
+    submit(&S, type, gouraud, v);
+}
+
+static void run_job(const Job *j) {
+    const Setup *S = &j->S;
+    const Vtx *v = j->v;
+    uint64_t c0 = __builtin_ia32_rdtsc();
+    switch (j->type) {
     case 0: {
         float tu, tv;
-        tex_coords(&S, v[0].s, v[0].t, v[0].q, v[0].u, v[0].v, &tu, &tv);
-        pixel(&S, (v[0].x + 8) >> 4, (v[0].y + 8) >> 4, v[0].z, v[0].r, v[0].g, v[0].b, v[0].a, tu, tv, v[0].f);
+        if (!row_mine(S, (v[0].y + 8) >> 4)) break;
+        tex_coords(S, v[0].s, v[0].t, v[0].q, v[0].u, v[0].v, &tu, &tv);
+        pixel(S, (v[0].x + 8) >> 4, (v[0].y + 8) >> 4, v[0].z, v[0].r, v[0].g, v[0].b, v[0].a, tu, tv, v[0].f);
         break;
     }
-    case 1: draw_line(&S, &v[0], &v[1], gouraud); break;
-    case 3: draw_triangle(&S, &v[0], &v[1], &v[2], gouraud); break;
-    case 6: draw_sprite(&S, &v[0], &v[1]); break;
+    case 1: draw_line(S, &v[0], &v[1], j->gouraud); break;
+    case 3: draw_triangle(S, &v[0], &v[1], &v[2], j->gouraud); break;
+    case 6: draw_sprite(S, &v[0], &v[1]); break;
     default: break;
     }
+    if (S->bands <= 1) {       /* statistics only when drawn on the calling thread */
+        uint64_t dc = __builtin_ia32_rdtsc() - c0;
+        g_gs_cyc[j->type == 6 ? 0 : j->type == 3 ? 1 : 3] += dc;
+        if (g_gs_debug == -1)
+            fprintf(stderr, "STAT type %d tme %d psm %02x bil %d tfx %d abe %d ate %d zte %d ztst %d date %d fge %d "
+                    "fpsm %02x msk %08x kcyc %llu\n", j->type, S->tme, S->tpsm, S->bilinear, S->tfx, S->abe, S->ate,
+                    S->zte, S->ztst, S->date, S->fge, S->fpsm, S->fbmsk, (unsigned long long)(dc / 1000));
+    }
+}
+
+/* ---- worker threads -------------------------------------------------------------------
+ * Primitives are queued; each worker draws every primitive but only the
+ * 8-row bands it owns, so a pixel has a single writer and keeps primitive
+ * order. The queue is drained (gs_flush) before anything else touches local
+ * memory, and before a primitive reads memory drawn earlier in the queue or
+ * writes it in another layout. */
+#define JOB_RING 4096
+#define MAX_WORKERS 16
+static Job *g_jobs;
+static int g_nworkers = -1;
+static volatile int64_t g_head;                     /* jobs published */
+static volatile int64_t g_done[MAX_WORKERS][8];     /* jobs finished per worker (padded) */
+static volatile LONG g_sleepers;
+static volatile LONG g_pix_acc;
+
+typedef struct Range { uint32_t lo, hi, bw; int kind; } Range;
+static Range g_dirty[64];
+static int g_ndirty;
+
+/* blocks [lo, hi) that a w x h buffer can touch */
+static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi) {
+    int k = gs_layout_of(psm);
+    uint32_t pw = 64, ph = 32;
+    if (k == GL_16 || k == GL_16S || k == GL_16Z || k == GL_16SZ) ph = 64;
+    else if (k == GL_8) { pw = 128; ph = 64; }
+    else if (k == GL_4) { pw = 128; ph = 128; }
+    uint32_t bwp = k >= GL_8 ? bw / 2 : bw;
+    if (!bwp) bwp = 1;
+    uint32_t px = (w + pw - 1) / pw, py = (h + ph - 1) / ph;
+    if (px < bwp) px = bwp;
+    if (!py) py = 1;
+    *lo = bp;
+    *hi = bp + px * py * 32;
+}
+
+static int vram_hazard(uint32_t lo, uint32_t hi) {
+    for (int i = 0; i < g_ndirty; i++)
+        if (lo < g_dirty[i].hi && g_dirty[i].lo < hi) return 1;
+    return 0;
+}
+
+static int write_conflict(uint32_t lo, uint32_t hi, int kind, uint32_t bw) {
+    for (int i = 0; i < g_ndirty; i++)
+        if (lo < g_dirty[i].hi && g_dirty[i].lo < hi && (g_dirty[i].kind != kind || g_dirty[i].bw != bw)) return 1;
+    return 0;
+}
+
+static void mark_dirty(uint32_t lo, uint32_t hi, int kind, uint32_t bw) {
+    for (int i = 0; i < g_ndirty; i++)
+        if (g_dirty[i].kind == kind && g_dirty[i].bw == bw && lo < g_dirty[i].hi && g_dirty[i].lo < hi) {
+            if (lo < g_dirty[i].lo) g_dirty[i].lo = lo;
+            if (hi > g_dirty[i].hi) g_dirty[i].hi = hi;
+            return;
+        }
+    if (g_ndirty == 64) gs_flush();
+    g_dirty[g_ndirty++] = (Range){lo, hi, bw, kind};
+}
+
+static int64_t min_done(void) {
+    int64_t m = g_head;
+    for (int w = 0; w < g_nworkers; w++) {
+        int64_t d = __atomic_load_n(&g_done[w][0], __ATOMIC_ACQUIRE);
+        if (d < m) m = d;
+    }
+    return m;
+}
+
+void gs_flush(void) {
+    if (g_nworkers > 0) {
+        int64_t head = g_head;
+        for (int spins = 0; min_done() < head; spins++) {
+            if (spins < 4000) __builtin_ia32_pause();
+            else SwitchToThread();
+        }
+        g_gs_pixels += (uint32_t)InterlockedExchange(&g_pix_acc, 0);
+    }
+    g_ndirty = 0;
+    g_clut_switches = 0;
+    g_clut_used = 0;
+}
+
+static void clut_prepare_write(void) {
+    if (g_nworkers <= 0 || !g_clut_used) return;
+    if (++g_clut_switches >= CLUT_COPIES - 1) gs_flush();
+    int next = (g_clut_cur + 1) % CLUT_COPIES;
+    memcpy(g_cluts[next], g_cluts[g_clut_cur], sizeof g_cluts[0]);
+    g_clut_cur = next;
+    g_clut_used = 0;
+}
+
+static DWORD WINAPI worker_main(LPVOID arg) {
+    int id = (int)(intptr_t)arg;
+    t_wid = id;
+    int64_t mine = 0;
+    for (;;) {
+        int64_t head = __atomic_load_n(&g_head, __ATOMIC_ACQUIRE);
+        if (mine < head) {
+            run_job(&g_jobs[mine % JOB_RING]);
+            mine++;
+            __atomic_store_n(&g_done[id][0], mine, __ATOMIC_RELEASE);
+            if (t_pixels) { InterlockedExchangeAdd(&g_pix_acc, (LONG)t_pixels); t_pixels = 0; }
+            continue;
+        }
+        int spins = 0;
+        while (__atomic_load_n(&g_head, __ATOMIC_ACQUIRE) == head && spins < 20000) { __builtin_ia32_pause(); spins++; }
+        if (__atomic_load_n(&g_head, __ATOMIC_ACQUIRE) != head) continue;
+        InterlockedIncrement(&g_sleepers);
+        if (__atomic_load_n(&g_head, __ATOMIC_SEQ_CST) == head) {
+            int64_t seen = head;
+            WaitOnAddress((volatile void *)&g_head, &seen, sizeof seen, 50);
+        }
+        InterlockedDecrement(&g_sleepers);
+    }
+    return 0;
+}
+
+static void workers_start(void) {
+    const char *e = getenv("EP_GS_THREADS");
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    int n = e ? atoi(e) : (int)si.dwNumberOfProcessors - 2;
+    if (n > 8 && !e) n = 8;
+    if (n > MAX_WORKERS) n = MAX_WORKERS;
+    if (n < 2) n = 0;
+    g_nworkers = n;
+    if (!n) return;
+    g_jobs = (Job *)calloc(JOB_RING, sizeof(Job));
+    for (int i = 0; i < n; i++) CreateThread(NULL, 0, worker_main, (LPVOID)(intptr_t)i, 0, NULL);
+    fprintf(stderr, "GS: %d worker threads\n", n);
+}
+
+static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
+    if (g_nworkers < 0) workers_start();
+    Job j;
+    j.S = *S0;
+    j.type = type;
+    j.gouraud = gouraud;
+    memcpy(j.v, v, sizeof j.v);
+    if (g_nworkers == 0) {
+        j.S.bands = 1;
+        run_job(&j);
+        g_gs_pixels += t_pixels; t_pixels = 0;
+        return;
+    }
+    const Setup *S = &j.S;
+    /* what this primitive reads and writes */
+    uint32_t flo, fhi, zlo = 0, zhi = 0, tlo = 0, thi = 0;
+    uint32_t h = (uint32_t)S->scay1 + 1, w = (uint32_t)S->scax1 + 1;
+    buf_range(S->fbp, S->fbw, S->fpsm, w, h, &flo, &fhi);
+    int zw = S->zte && !S->zmsk;
+    if (zw) buf_range(S->zbp, S->fbw, S->zpsm, w, h, &zlo, &zhi);
+    if (S->tme) buf_range(S->tbp, S->tbw, S->tpsm, S->tw, S->th, &tlo, &thi);
+    int self = (S->tme && ((tlo < fhi && flo < thi) || (zw && tlo < zhi && zlo < thi))) ||
+               (zw && zlo < fhi && flo < zhi) || T.active;
+    if (g_gs_debug == -2)
+        fprintf(stderr, "SUBMIT self %d tme %d tex %05x-%05x fb %05x-%05x psm %02x z %05x-%05x hz %d wc %d %d T %d\n", self,
+                S->tme, tlo, thi, flo, fhi, S->fpsm, zlo, zhi, S->tme && vram_hazard(tlo, thi),
+                write_conflict(flo, fhi, gs_layout_of(S->fpsm), S->fbw),
+                zw && write_conflict(zlo, zhi, gs_layout_of(S->zpsm), S->fbw), T.active);
+    if (T.active) {
+        /* a transfer is in progress: draw it here, alone */
+        gs_flush();
+        j.S.bands = 1;
+        run_job(&j);
+        g_gs_pixels += t_pixels; t_pixels = 0;
+        return;
+    }
+    if (self && S->tme) {
+        /* reads what it writes (feedback effects): give it a snapshot of the
+         * texture as it was before the primitive, as the texture cache would */
+        static uint32_t *shadow;
+        if (!shadow) shadow = (uint32_t *)malloc(GS_VRAM_WORDS * 4);
+        gs_flush();     /* (also frees the snapshot from the previous such primitive) */
+        if (thi > GS_VRAM_WORDS / 64) memcpy(shadow, g_gs_vram, GS_VRAM_WORDS * 4);
+        else memcpy(shadow + tlo * 64, g_gs_vram + tlo * 64, (size_t)(thi - tlo) * 256);
+        j.S.tx.mem = shadow;
+    } else if (self) {
+        gs_flush();     /* frame and depth overlap: still one writer per row */
+    }
+    int fk = gs_layout_of(S->fpsm), zk = zw ? gs_layout_of(S->zpsm) : 0;
+    if ((S->tme && vram_hazard(tlo, thi)) || write_conflict(flo, fhi, fk, S->fbw) ||
+        (zw && write_conflict(zlo, zhi, zk, S->fbw)))
+        gs_flush();
+    mark_dirty(flo, fhi, fk, S->fbw);
+    if (zw) mark_dirty(zlo, zhi, zk, S->fbw);
+    if (S->tme) g_clut_used = 1;
+    j.S.bands = g_nworkers;
+    while (g_head - min_done() >= JOB_RING) __builtin_ia32_pause();
+    g_jobs[g_head % JOB_RING] = j;
+    __atomic_store_n(&g_head, g_head + 1, __ATOMIC_SEQ_CST);
+    if (g_sleepers) WakeByAddressAll((void *)&g_head);
 }
 
 /* ---- display ----------------------------------------------------------------------- */
@@ -719,10 +1029,13 @@ int gs_display(uint32_t **pixels, int *width, int *height) {
     uint32_t magh = BITS(dp, 23, 4) + 1, magv = BITS(dp, 27, 2) + 1;
     int w = (int)((BITS(dp, 32, 12) + 1) / magh), h = (int)((BITS(dp, 44, 11) + 1) / magv);
     if (w <= 0 || h <= 0 || w > 2048 || h > 2048) return 0;
+    gs_flush();
     if (w * h > cap) { cap = w * h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
+    GsSurf src;
+    gs_surf_init(&src, psm, fbp, fbw);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
-            uint32_t c = gs_read_pixel(psm, fbp, fbw, dbx + (uint32_t)x, dby + (uint32_t)y);
+            uint32_t c = gs_surf_read(&src, dbx + (uint32_t)x, dby + (uint32_t)y);
             if (psm == PSMCT16 || psm == PSMCT16S)
                 c = ((c & 31) << 3) | (((c >> 5) & 31) << 11) | (((c >> 10) & 31) << 19) | 0xFF000000u;
             else

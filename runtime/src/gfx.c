@@ -30,7 +30,10 @@ static void path3_sink(const uint32_t *q, uint32_t qwc) {
     while (done < qwc) done += gif_transfer(3, q + done * 4, qwc - done);
 }
 
+static double g_gs_time;     /* host seconds spent in GIF/VIF/VU1/GS work */
+
 static void dma_vif1(int ch) {
+    double t0 = host_seconds();
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
     g_vif_dmas++;
@@ -39,6 +42,7 @@ static void dma_vif1(int ch) {
     if (chcr & 1)           /* DIR 1: from memory; to memory (VIF1 readback) is not modelled */
         dma_run_chain(chcr, madr, qwc, tadr, 1, vif1_write);
     *dma_reg(ch, 0x20) = 0;
+    g_gs_time += host_seconds() - t0;
     dma_complete(ch);
 }
 
@@ -48,7 +52,9 @@ static void dma_gif(int ch) {
     g_gif_dmas++;
     static int logged;
     if (logged++ < 5) ep_log("gfx", "GIF DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
+    double t0 = host_seconds();
     dma_run_chain(chcr, madr, qwc, tadr, 0, path3_sink);
+    g_gs_time += host_seconds() - t0;
     *dma_reg(ch, 0x20) = 0;
     dma_complete(ch);
 }
@@ -185,7 +191,31 @@ static void screenshots(void) {
     next++;
 }
 
+/* EP_DUMP_RAM="3,6": write EE RAM to ram_N.bin at those seconds (to compare with savestates) */
+static void ram_dumps(void) {
+    static double times[16];
+    static int n = -1, next;
+    if (n < 0) {
+        n = 0;
+        const char *e = getenv("EP_DUMP_RAM");
+        while (e && *e && n < 16) {
+            char *end;
+            times[n++] = strtod(e, &end);
+            if (end == e) break;
+            e = *end == ',' ? end + 1 : end;
+        }
+    }
+    if (next >= n || host_seconds() < times[next]) return;
+    char name[64];
+    snprintf(name, sizeof name, "ram_%d.bin", next);
+    FILE *f = fopen(name, "wb");
+    if (f) { fwrite(g_ram, 1, 0x02000000, f); fclose(f); }
+    ep_log("gfx", "EE RAM -> %s", name);
+    next++;
+}
+
 static void vsync(void) {
+    ram_dumps();
     static long debug_frame = -2;
     static long vs;
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;
@@ -194,7 +224,13 @@ static void vsync(void) {
     present();
     screenshots();
     static uint64_t frames;
-    if (++frames % 300 == 0)
+    if (++frames % 300 == 0) {
+        static double last_t, last_gs;
+        double now = host_seconds();
+        ep_log("perf", "last 300 vsyncs: %.0f%% of the time in graphics", 100.0 * (g_gs_time - last_gs) / (now - last_t));
+        last_t = now; last_gs = g_gs_time;
+    }
+    if (frames % 300 == 0)
         ep_log("gfx", "%llu vsyncs, %u primitives and %u pixels in the last frame, %llu VU1 steps, "
                "%u VIF1 / %u GIF DMAs so far, GS events S/F/L %u/%u/%u IMR %llx, PMODE %llx DISPFB1 %llx",
                (unsigned long long)frames, g_gs_prims, g_gs_pixels, (unsigned long long)vu1_steps(), g_vif_dmas,

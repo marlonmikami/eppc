@@ -2,6 +2,7 @@
  * each block made of 4 columns. Where a pixel lands depends on its storage
  * mode. The 32- and 16-bit layouts are bit formulas; the 8- and 4-bit column
  * layouts are tables (hardware layout; cross-checked with PCSX2's tables). */
+#include <stdlib.h>
 #include <string.h>
 #include "gs.h"
 #include "gs_internal.h"
@@ -31,7 +32,7 @@ static inline uint32_t col16(uint32_t x, uint32_t y) {
     return ((y >> 1) & 3) * 32 + ((x >> 3) & 1) + ((x & 1) << 1) + ((y & 1) << 2) + ((x & 2) << 2) + ((x & 4) << 2);
 }
 
-static const uint8_t col8[16][16] = {
+const uint8_t g_gs_col8[16][16] = {
     {  0,   4,  16,  20,  32,  36,  48,  52,   2,   6,  18,  22,  34,  38,  50,  54},
     {  8,  12,  24,  28,  40,  44,  56,  60,  10,  14,  26,  30,  42,  46,  58,  62},
     { 33,  37,  49,  53,   1,   5,  17,  21,  35,  39,  51,  55,   3,   7,  19,  23},
@@ -50,7 +51,7 @@ static const uint8_t col8[16][16] = {
     {201, 205, 217, 221, 233, 237, 249, 253, 203, 207, 219, 223, 235, 239, 251, 255},
 };
 
-static const uint16_t col4[16][32] = {
+const uint16_t g_gs_col4[16][32] = {
     {  0,   8,  32,  40,  64,  72,  96, 104,   2,  10,  34,  42,  66,  74,  98, 106,
        4,  12,  36,  44,  68,  76, 100, 108,   6,  14,  38,  46,  70,  78, 102, 110},
     { 16,  24,  48,  56,  80,  88, 112, 120,  18,  26,  50,  58,  82,  90, 114, 122,
@@ -103,13 +104,117 @@ uint32_t gs_addr16(uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, int s, int 
 uint32_t gs_addr8(uint32_t bp, uint32_t bw, uint32_t x, uint32_t y) {
     uint32_t page = (y >> 6) * (bw >> 1) + (x >> 7);
     uint32_t b = blk32((x >> 4) & 7, (y >> 4) & 3);
-    return (page * 8192 + bp * 256 + b * 256 + col8[y & 15][x & 15]) & (GS_VRAM_WORDS * 4 - 1);
+    return (page * 8192 + bp * 256 + b * 256 + g_gs_col8[y & 15][x & 15]) & (GS_VRAM_WORDS * 4 - 1);
 }
 
 uint32_t gs_addr4(uint32_t bp, uint32_t bw, uint32_t x, uint32_t y) {
     uint32_t page = (y >> 7) * (bw >> 1) + (x >> 7);
     uint32_t b = blk16((x >> 5) & 3, (y >> 4) & 7);
-    return (page * 16384 + bp * 512 + b * 512 + col4[y & 15][x & 31]) & (GS_VRAM_WORDS * 8 - 1);
+    return (page * 16384 + bp * 512 + b * 512 + g_gs_col4[y & 15][x & 31]) & (GS_VRAM_WORDS * 8 - 1);
+}
+
+/* ---- separable address tables ---------------------------------------------
+ * Every layout's address is base + ytab[y] + xtab[x] (for 8 and 4 bit, plus
+ * the column table entry): the bits that come from x and from y never
+ * overlap, not even after the Z formats' block XOR 0x18. Units: words for
+ * 32-bit layouts, halfwords for 16-bit, bytes for 8-bit, nibbles for 4-bit. */
+uint32_t g_gs_xtab[GL_COUNT][2048];
+static uint32_t *g_gs_ytab[GL_COUNT][64];
+
+static uint32_t xpart(int kind, uint32_t x) {
+    uint32_t bx;
+    switch (kind) {
+    case GL_32: case GL_32Z:
+        bx = (x >> 3) & 7;
+        return (x >> 6) * 2048 + ((blk32(bx, 0) ^ (kind == GL_32Z ? 0x10u : 0)) * 64) + ((x & 1) + ((x & 6) << 1));
+    case GL_16: case GL_16Z:
+        bx = (x >> 4) & 3;
+        return (x >> 6) * 4096 + ((blk16(bx, 0) ^ (kind == GL_16Z ? 0x08u : 0)) * 128) +
+               (((x >> 3) & 1) + ((x & 1) << 1) + ((x & 2) << 2) + ((x & 4) << 2));
+    case GL_16S: case GL_16SZ:
+        bx = (x >> 4) & 3;
+        return (x >> 6) * 4096 + ((blk16s(bx, 0) ^ (kind == GL_16SZ ? 0x10u : 0)) * 128) +
+               (((x >> 3) & 1) + ((x & 1) << 1) + ((x & 2) << 2) + ((x & 4) << 2));
+    case GL_8: return (x >> 7) * 8192 + blk32((x >> 4) & 7, 0) * 256;
+    default: return (x >> 7) * 16384 + blk16((x >> 5) & 3, 0) * 512;
+    }
+}
+
+static uint32_t ypart(int kind, uint32_t bw, uint32_t y) {
+    uint32_t by;
+    switch (kind) {
+    case GL_32: case GL_32Z:
+        by = (y >> 3) & 3;
+        return (y >> 5) * bw * 2048 + ((blk32(0, by) ^ (kind == GL_32Z ? 0x08u : 0)) * 64) +
+               (((y >> 1) & 3) * 16 + ((y & 1) << 1));
+    case GL_16: case GL_16Z:
+        by = (y >> 3) & 7;
+        return (y >> 6) * bw * 4096 + ((blk16(0, by) ^ (kind == GL_16Z ? 0x10u : 0)) * 128) +
+               (((y >> 1) & 3) * 32 + ((y & 1) << 2));
+    case GL_16S: case GL_16SZ:
+        by = (y >> 3) & 7;
+        return (y >> 6) * bw * 4096 + ((blk16s(0, by) ^ (kind == GL_16SZ ? 0x08u : 0)) * 128) +
+               (((y >> 1) & 3) * 32 + ((y & 1) << 2));
+    case GL_8: return (y >> 6) * (bw >> 1) * 8192 + blk32(0, (y >> 4) & 3) * 256;
+    default: return (y >> 7) * (bw >> 1) * 16384 + blk16(0, (y >> 4) & 7) * 512;
+    }
+}
+
+const uint32_t *gs_ytab(int kind, uint32_t bw) {
+    bw &= 63;
+    uint32_t *t = g_gs_ytab[kind][bw];
+    if (!t) {
+        t = (uint32_t *)malloc(2048 * sizeof *t);
+        for (uint32_t y = 0; y < 2048; y++) t[y] = ypart(kind, bw, y);
+        g_gs_ytab[kind][bw] = t;
+    }
+    return t;
+}
+
+const uint8_t (*gs_col8(void))[16] { return g_gs_col8; }
+const uint16_t (*gs_col4(void))[32] { return g_gs_col4; }
+
+int gs_layout_of(uint32_t psm) {
+    switch (psm) {
+    case PSMCT32: case PSMCT24: case PSMT8H: case PSMT4HL: case PSMT4HH: return GL_32;
+    case PSMZ32: case PSMZ24: return GL_32Z;
+    case PSMCT16: return GL_16;
+    case PSMCT16S: return GL_16S;
+    case PSMZ16: return GL_16Z;
+    case PSMZ16S: return GL_16SZ;
+    case PSMT8: return GL_8;
+    default: return GL_4;
+    }
+}
+
+/* builds the x tables and checks the separable form against the reference
+ * address functions; returns the number of mismatches (0 expected) */
+int gs_tables_init(void) {
+    for (int k = 0; k < GL_COUNT; k++)
+        for (uint32_t x = 0; x < 2048; x++) g_gs_xtab[k][x] = xpart(k, x);
+    int bad = 0;
+    static const uint32_t psms[] = {PSMCT32, PSMZ32, PSMCT16, PSMCT16S, PSMZ16, PSMZ16S, PSMT8, PSMT4};
+    for (int i = 0; i < 8; i++) {
+        uint32_t psm = psms[i];
+        int k = gs_layout_of(psm);
+        for (uint32_t bw = 2; bw <= 16; bw += 2) {
+            const uint32_t *yt = gs_ytab(k, bw);
+            for (uint32_t y = 0; y < 512; y += 7)
+                for (uint32_t x = 0; x < 1024; x += 5) {
+                    uint32_t bp = 0x40, ref, got = bp * (k <= GL_32Z ? 64 : k <= GL_16SZ ? 128 : k == GL_8 ? 256 : 512)
+                                                  + yt[y] + g_gs_xtab[k][x];
+                    switch (k) {
+                    case GL_32: case GL_32Z: ref = gs_addr32(bp, bw, x, y, k == GL_32Z); got &= GS_VRAM_WORDS - 1; break;
+                    case GL_8: ref = gs_addr8(bp, bw, x, y); got = (got + g_gs_col8[y & 15][x & 15]) & (GS_VRAM_WORDS * 4 - 1); break;
+                    case GL_4: ref = gs_addr4(bp, bw, x, y); got = (got + g_gs_col4[y & 15][x & 31]) & (GS_VRAM_WORDS * 8 - 1); break;
+                    default: ref = gs_addr16(bp, bw, x, y, k == GL_16S || k == GL_16SZ, k == GL_16Z || k == GL_16SZ);
+                             got &= GS_VRAM_WORDS * 2 - 1; break;
+                    }
+                    if (ref != got) bad++;
+                }
+        }
+    }
+    return bad;
 }
 
 /* ---- pixel access in a storage mode ----------------------------------------------- */
@@ -194,5 +299,7 @@ int gs_psm_bits(uint32_t psm) {
 }
 
 uint32_t gs_debug_read(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y) {
+    gs_flush();
     return gs_read_pixel(psm, bp, bw, x, y);
 }
+

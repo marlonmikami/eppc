@@ -40,6 +40,8 @@ typedef struct GsPriv {
 extern GsPriv g_gs_priv_regs;
 
 void gs_reset(void);
+/* waits until every queued primitive is drawn (VRAM is then current) */
+void gs_flush(void);
 void gs_write(int reg, uint64_t value);          /* a GS register write */
 void gs_write_packed_rgbaq(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
 void gs_set_q(float q);

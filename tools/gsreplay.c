@@ -13,6 +13,41 @@
 #include "gif.h"
 
 #include "png.h"
+#include <windows.h>
+static double now_s(void) { LARGE_INTEGER f, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return (double)c.QuadPart / (double)f.QuadPart; }
+
+static double g_render_time;
+
+/* GS_PROF=1: sample the main thread's instruction pointer every ~0.2 ms and
+ * write "address count" lines to gsprof.txt (resolve with llvm-nm -n) */
+static HANDLE g_main_thread;
+static volatile int g_prof_stop;
+#define PROF_MAX 65536
+static uint64_t g_prof_pc[PROF_MAX];
+static uint32_t g_prof_n[PROF_MAX];
+static DWORD WINAPI prof_thread(LPVOID arg) {
+    (void)arg;
+    while (!g_prof_stop) {
+        for (volatile int spin = 0; spin < 200000; spin++) {}
+        if (SuspendThread(g_main_thread) == (DWORD)-1) break;
+        CONTEXT ctx; ctx.ContextFlags = CONTEXT_CONTROL;
+        if (GetThreadContext(g_main_thread, &ctx)) {
+            uint64_t pc = ctx.Rip;
+            uint32_t h = (uint32_t)((pc * 0x9E3779B97F4A7C15ull) >> 48);
+            while (g_prof_pc[h] && g_prof_pc[h] != pc) h = (h + 1) & (PROF_MAX - 1);
+            g_prof_pc[h] = pc; g_prof_n[h]++;
+        }
+        ResumeThread(g_main_thread);
+    }
+    return 0;
+}
+static void prof_dump(void) {
+    FILE *f = fopen("gsprof.txt", "w");
+    if (!f) return;
+    for (int i = 0; i < PROF_MAX; i++)
+        if (g_prof_pc[i]) fprintf(f, "%llx %u\n", (unsigned long long)(g_prof_pc[i] - (uint64_t)GetModuleHandle(NULL) + 0x140000000ull), g_prof_n[i]);
+    fclose(f);
+}
 
 static void load_priv(const uint8_t *r) {
     GsPriv *p = &g_gs_priv_regs;
@@ -47,6 +82,12 @@ int main(int argc, char **argv) {
     if (getenv("GS_PROBE")) sscanf(getenv("GS_PROBE"), "%d,%d", &g_gs_probe_x, &g_gs_probe_y);
     int frame = 0;
     unsigned transfers = 0;
+    HANDLE prof = NULL;
+    if (getenv("GS_PROF")) {
+        DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main_thread, 0, FALSE,
+                        DUPLICATE_SAME_ACCESS);
+        prof = CreateThread(NULL, 0, prof_thread, NULL, 0, NULL);
+    }
     while (p < d + n) {
         uint8_t type = *p++;
         if (type == 0) {
@@ -54,7 +95,9 @@ int main(int argc, char **argv) {
             uint32_t size; memcpy(&size, p + 1, 4);
             const uint8_t *data = p + 5;
             uint32_t qwc = size / 16, done = 0;
+            double t0 = now_s();
             while (done < qwc) done += gif_transfer(path, data + done * 16, qwc - done);
+            g_render_time += now_s() - t0;
             p += 5 + size;
             transfers++;
         } else if (type == 1) {
@@ -64,8 +107,13 @@ int main(int argc, char **argv) {
                 char name[512];
                 snprintf(name, sizeof name, "%s_%02d.png", argv[2], frame);
                 write_png(name, px, w, h);
-                printf("frame %d: %dx%d, %u transfers, %u prims, %u pixels -> %s\n", frame, w, h, transfers,
-                       g_gs_prims, g_gs_pixels, name);
+                printf("frame %d: %dx%d, %u transfers, %u prims, %u pixels, %.1f ms -> %s\n", frame, w, h,
+                       transfers, g_gs_prims, g_gs_pixels, g_render_time * 1000, name);
+                g_render_time = 0;
+                extern uint64_t g_gs_cyc[4];
+                printf("   Mcycles: sprites %.1f triangles %.1f uploads %.1f other %.1f\n", g_gs_cyc[0] / 1e6,
+                       g_gs_cyc[1] / 1e6, g_gs_cyc[2] / 1e6, g_gs_cyc[3] / 1e6);
+                for (int k = 0; k < 4; k++) g_gs_cyc[k] = 0;
             }
             frame++;
             g_gs_prims = g_gs_pixels = 0;
@@ -80,6 +128,7 @@ int main(int argc, char **argv) {
             break;
         }
     }
+    if (prof) { g_prof_stop = 1; WaitForSingleObject(prof, INFINITE); prof_dump(); }
     /* GS_TEX="tbp,tbw,psm,w,h" (hex tbp and psm): write that texture's raw
      * values (indices as grey, colours as is) to out_prefix_tex.png */
     const char *tex = getenv("GS_TEX");
