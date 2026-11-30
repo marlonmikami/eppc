@@ -71,12 +71,13 @@ static void file_request(SifRpcCall *c) {
                    rd32(r, 16), rd32(r, 20), rd32(r, 24));
     } else if ((c->fno >> 8) == 2 && kind < 8 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
         /* a voice clip on stream slot <kind>: +0x0c byte position in the .ags
-         * archive, +0x14 size (mono PS2 ADPCM). 32 kHz by ear and by pitch
-         * (EP_VOICE_RATE to override). */
+         * archive, +0x14 size (mono PS2 ADPCM). 44.1 kHz by ear (22.05 and 32
+         * sounded too deep; EP_VOICE_RATE to override). */
         void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
         static int rate = -1;
-        if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 32000;
-        audio_voice_play((int)kind, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
+        if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 44100;
+        /* lines without a recording point at a 2 KB filler entry (not silence) */
+        if (size > 0x800) audio_voice_play((int)kind, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
         ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes) on slot %u", path, rd32(r, 0x0c), size, kind);
     } else if (c->fno == 0x201 && kind < 8) {
         /* BGM stream into slot <kind> (see audio.c) */
