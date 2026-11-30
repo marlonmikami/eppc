@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.25)
+project(eternal_poison_pc C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# The recompiled game code is generated from the user's own executable:
+#   python tools/extract_disc.py "<your Eternal Poison (USA).iso>"
+#   python recomp/codegen.py build/disc/SLUS_217.79 generated
+set(EP_GENERATED_DIR ${CMAKE_SOURCE_DIR}/generated)
+if(NOT EXISTS ${EP_GENERATED_DIR}/sources.cmake)
+    message(FATAL_ERROR "generated/ is missing: run recomp/codegen.py first (see README.md)")
+endif()
+include(${EP_GENERATED_DIR}/sources.cmake)
+
+# The generated code: semantics of the EE, not of C. Optimised even in Debug
+# builds so it runs at a playable speed; warnings are about the shape of
+# machine-translated code, not bugs.
+add_library(ep_game OBJECT ${EP_GENERATED_SOURCES})
+target_include_directories(ep_game PRIVATE runtime/include ${EP_GENERATED_DIR})
+target_compile_options(ep_game PRIVATE
+    -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off -fno-fast-math
+    -Wno-unused-label -Wno-unused-variable -Wno-unused-but-set-variable
+    -Wno-unused-value -Wno-parentheses-equality -Wno-tautological-compare)
+
+add_executable(eternal-poison
+    runtime/src/main.c
+    runtime/src/log.c
+    runtime/src/memory.c
+    runtime/src/hw.c
+    runtime/src/kernel.c
+    runtime/src/sif.c
+    runtime/src/vu0.c
+    runtime/src/dispatch_rt.c
+    $<TARGET_OBJECTS:ep_game>)
+target_include_directories(eternal-poison PRIVATE runtime/include ${EP_GENERATED_DIR})
+target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-parameter
+    -fwrapv -fno-strict-aliasing -ffp-contract=off)
+# fibers need a big reserve on the main thread too
+target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)

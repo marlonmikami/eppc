@@ -1,0 +1,57 @@
+/* Host-side runtime shared by the runtime's own modules. */
+#ifndef EP_RUNTIME_H
+#define EP_RUNTIME_H
+
+#include <stdarg.h>
+#include <stdio.h>
+#include "ps2cpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct FnEntry {
+    uint32_t addr;
+    GuestFn fn;
+} FnEntry;
+
+extern const FnEntry g_functions[];
+extern const unsigned g_function_count;
+extern const uint32_t g_entry_point;
+
+GuestFn lookup_function(uint32_t addr);
+
+/* logging: EP_LOG goes to stderr and ep.log */
+void ep_log(const char *chan, const char *fmt, ...);
+_Noreturn void ep_fatal(const char *fmt, ...);
+extern int g_log_io;          /* log unhandled hardware register access */
+
+/* host time */
+double host_seconds(void);
+
+/* memory and hardware */
+void mem_init(void);
+void hw_init(void);
+uint32_t hw_read32(uint32_t a);
+void hw_write32(uint32_t a, uint32_t v);
+uint64_t hw_read64(uint32_t a);
+void hw_write64(uint32_t a, uint64_t v);
+void hw_write128(uint32_t a, U128 v);
+U128 hw_read128(uint32_t a);
+void hw_update(void);         /* advance timers; raise vblank */
+
+/* the EE kernel */
+void kernel_init(void);
+_Noreturn void kernel_run_main(uint32_t entry);
+void kernel_raise_intc(int cause);
+void kernel_raise_dmac(int channel);
+void kernel_poll(Cpu *c);     /* deliver pending interrupts, maybe reschedule */
+Cpu *kernel_current_cpu(void);
+
+/* guest address of a host pointer into RAM, and back */
+static inline void *gptr(uint32_t a) { return g_ram + (a & 0x01FFFFFFu); }
+
+#ifdef __cplusplus
+}
+#endif
+#endif
