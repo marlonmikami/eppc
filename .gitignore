@@ -21,3 +21,9 @@ ram_*.bin
 ep*.log
 gsprof.txt
 vu1_*.bin
+
+# The owner's captures (savestates, memory cards, dumps) and local builds
+/logs/
+/dist/
+/place_game_iso_here/*
+!/place_game_iso_here/README.txt

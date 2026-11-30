@@ -44,6 +44,28 @@ int iso_read(uint32_t lsn, uint32_t offset, uint32_t size, void *dst) {
     return fread(dst, 1, size, g_iso) == size;
 }
 
+/* the first .iso in a "place_game_iso_here" folder next to the program or
+ * up to three levels above it (build/Release/, dist/) */
+static void find_iso_folder(char *out, size_t n) {
+    char dir[MAX_PATH];
+    DWORD len = GetModuleFileNameA(NULL, dir, sizeof dir);
+    if (!len || len >= sizeof dir) return;
+    for (int up = 0; up <= 3; up++) {
+        char *slash = strrchr(dir, '\\');
+        if (!slash) return;
+        *slash = 0;
+        char pat[MAX_PATH + 64];
+        snprintf(pat, sizeof pat, "%s\\place_game_iso_here\\*.iso", dir);
+        WIN32_FIND_DATAA fd;
+        HANDLE h = FindFirstFileA(pat, &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            FindClose(h);
+            snprintf(out, n, "%s\\place_game_iso_here\\%s", dir, fd.cFileName);
+            return;
+        }
+    }
+}
+
 void iso_init(void) {
     char path[1024] = {0};
     const char *env = getenv("EP_ISO");
@@ -57,6 +79,12 @@ void iso_init(void) {
         }
     }
     if (!path[0]) read_ini_path("ep.ini", path, sizeof path);
+    /* a configured path that no longer exists: fall back to the search below */
+    if (path[0] && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
+        ep_log("iso", "%s not found, looking in place_game_iso_here", path);
+        path[0] = 0;
+    }
+    if (!path[0]) find_iso_folder(path, sizeof path);
     if (!path[0]) {
         ep_log("iso", "no disc image configured (ep.ini or EP_ISO): disc reads will fail");
         return;

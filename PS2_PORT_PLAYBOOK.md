@@ -1,0 +1,279 @@
+# PS2 → PC port playbook
+
+How we take a PlayStation 2 game from a disc image to a native Windows program
+by **static recompilation**, then decompile it gradually. Written from the
+Eternal Poison port (`eternal-poison-pc/`, first game done this way); update it
+whenever a step changes or a new pitfall shows up (see [Lessons log](#lessons-log)).
+
+Who does what: **you** (the owner) supply the disc, run PCSX2 captures and
+playtest; **Claude** does the analysis, code and debugging. Each phase lists
+what Claude needs from you.
+
+---
+
+## 0. Before starting a new game
+
+Answer these first; they decide how hard the port is.
+
+| Question | How to check | Why it matters |
+| --- | --- | --- |
+| Which disc/region? | `SYSTEM.CNF` (`BOOT2` line) | the executable name and the serial |
+| Is there already a decomp/port? | search GitHub / decomp.dev for the title and serial | reuse beats redoing |
+| Symbols in the ELF? | `.symtab` section, or a debug build on a demo disc | names make everything faster |
+| C or C++? compiler? | `.gcc_except_table`/`.eh_frame` → C++; strings like `GNU`, `PsIIlibXXX 3000` → SDK version | C++ adds vtables and RTTI (`N5EVENT5EventE` strings give class names) |
+| Code size | `.text` size | 1 MB is a small game, 3 MB+ a big one |
+| Overlays / code loaded at run time? | code-like data in big `.DAT` files, `LoadExecPS2` calls | each overlay must be recompiled too |
+| IOP modules | `MODULES/*.IRX` on the disc, module names in a savestate's IOP RAM | decides the IOP work (sound especially) |
+| Graphics path | GS dump: transfers on path 1/2/3 | path 1 (VU1 `XGKICK`) means a VU1 implementation is needed |
+| Movies | `.PSS`/`.IPU` files, `sceMpeg` strings | an MPEG-2 player is needed |
+
+## 1. Set up (once per machine)
+
+Windows has no MSVC here; everything builds with **llvm-mingw** (a
+self-contained clang + MinGW-w64 UCRT).
+
+- Python 3.12+ (`python`), Git (Git Bash is the shell Claude uses).
+- `winget install LLVM.LLVM Kitware.CMake Ninja-build.Ninja`
+- llvm-mingw **20260922** `ucrt-x86_64` zip from
+  `github.com/mstorsjo/llvm-mingw/releases` → `<repo>/tools/toolchain/` (git-ignored).
+  Prefer releases at least two weeks old.
+- `pip install --user zstandard` (to read PCSX2 GS dumps).
+- PCSX2 (`D:\Projects\PCSX2`) with a BIOS dumped from your own console.
+
+## 2. Phase plan
+
+| # | Phase | Done when | Claude needs from you |
+| --- | --- | --- | --- |
+| 1 | Extract the disc, identify the ELF | ELF SHA-1 pinned in `extract_disc.py` | the ISO path |
+| 2 | Decode every instruction | `analyze.py` reports 0 invalid | — |
+| 3 | Find functions + switch tables | 0 jump tables unresolved, 0 jumps to unknown targets | — |
+| 4 | Generate C, build | `tools/build.sh` links | — |
+| 5 | Boot crt0 → `main` | static constructors run, game prints its own TTY output | — |
+| 6 | SIF + IOP (modules, CD, pad, memory card) | game passes its loading screens with no graphics | boot log from PCSX2 (optional), a savestate |
+| 7 | GS + VIF1/VU1 renderer | GS dumps replay to match PCSX2 screenshots | GS dumps of key screens |
+| 8 | Sound (SPU2 + IOP sound modules) | music and effects play | nothing (savestate helps) |
+| 9 | Movies (IPU/PSS) | FMVs play | — |
+| 10 | Input, saves, options, widescreen | playable start to end | playtesting, memory card files |
+| 11 | Gradual decompilation | — | — |
+
+## 3. Commands (Eternal Poison names; replace the serial)
+
+The whole build from a disc image, with no game data stored anywhere:
+
+```sh
+tools/build_from_iso.sh "<game>.iso"     # executable only -> C -> exe; ISO path into ep.ini
+```
+
+The pieces:
+
+```sh
+python tools/extract_disc.py "<game>.iso" build/disc        # disc -> build/disc/
+python recomp/analyze.py build/disc/SLUS_217.79              # opcode stats, rough function list
+python recomp/program.py build/disc/SLUS_217.79              # function/jump-table report
+python recomp/codegen.py build/disc/SLUS_217.79 generated    # C into generated/
+tools/build.sh                                                # -> build/Release/eternal-poison.exe
+./build/Release/eternal-poison.exe                            # log also in ep.log
+EP_TRACE=1 ./build/Release/eternal-poison.exe                 # log every syscall
+python tools/mcd.py Mcd001.ps2 [--extract dir]                # list/extract memory card saves
+```
+
+Starting a new game: copy `recomp/`, `runtime/`, `tools/`, `CMakeLists.txt`
+from the latest port into a new repo. The recompiler and most of the runtime
+are game-independent; game-specific bits are the ELF name/hash, the
+RPC servers the game binds, and any per-game workarounds (keep those in
+clearly marked places).
+
+## 4. Captures from PCSX2 (what to ask the owner for)
+
+Menu names move between PCSX2 versions; describe what you see if they differ.
+
+- **Replaying GS dumps** with the port's own GS: `python tools/...` to
+  decompress (`zstandard`), then `gsreplay dump.gs out` writes each displayed
+  frame as PNG. Debug: `GS_DEBUG=1|2` (every primitive, vertices, CLUT),
+  `GS_PROBE=x,y` (one pixel through the pipeline: texel, index, depth test),
+  `GS_TEX=tbp,tbw,psm,w,h` (view a texture's raw contents). Compare with
+  `tools/pngtool.py crop/diff`. **The VRAM in a version-9 state block starts at
+  byte 425** (registers 4+15×8, 2 contexts×12×8, 6×8 vertex, transfer state 52).
+  A check: CLUT palettes made of alpha ramps only look clean at the right offset.
+- **Savestate** (F1 to save; `sstates/*.p2s`). A zip holding `eeMemory.bin`
+  (32 MB), `iopMemory.bin` (2 MB), hardware registers, VU memory, GS state.
+  Use it for: the IOP module list (strings in `iopMemory.bin`), known-good RAM
+  to compare against, VU microcode.
+- **GS dump** (Settings → Hotkeys → "GS Dump" single frame; `snaps/*.gs.zst`
+  plus a `.png`). Format: `u32 0xFFFFFFFF, u32 header_len`, header
+  (`state_version, state_size, serial_off, serial_len, crc, shot_w, shot_h,
+  shot_off, shot_len` + serial + screenshot), then `state_size` bytes of GS
+  state (incl. 4 MB VRAM), 8 KB privileged registers, then packets: `0`
+  transfer (`u8 path, u32 size, data`), `1` vsync (`u8`), `2` read FIFO
+  (`u32`), `3` registers (8 KB). The renderer's test vectors.
+- **Memory card** (`memcards/Mcd001.ps2`, 8 MB with ECC). Read with
+  `tools/mcd.py`.
+- **Boot log**: enable EE and IOP console output + file logging (advanced
+  settings) → `logs/emulog.txt`. Only useful if those options were on.
+- **PCSX2's patch file for the game**: `resources/patches.zip` →
+  `<SERIAL>_<CRC>.pnach`. Gives widescreen/no-interlace addresses for free.
+- **GameDB entry**: `resources/GameIndex.yaml` lists the fixes PCSX2 needs for
+  the game (FPU clamping, GS hacks): hints about precision the port needs.
+
+## 5. Recompiler rules that matter (keep in sync with the code)
+
+Function discovery without symbols (`recomp/program.py`):
+1. Seeds: entry point, `jal` targets, `.ctors`/`.dtors` entries (always),
+   data words pointing into `.text` (only if right after a function-ending
+   instruction), and addresses built in code by `lui`+`addiu`/`ori`
+   (callbacks, thread entries; **a delay slot still belongs to the
+   sequence**).
+2. Drop pointer seeds that a branch of the preceding code crosses (data that
+   only looks like an address).
+3. Tail calls: `j`/branch targets outside the jumping function that sit right
+   after a terminator are function starts.
+4. Code after `jr ra`/tail-call `j` that no branch reaches starts a new
+   function. Rules 3 and 4 run to a fixed point together.
+5. Jump tables: forward constant propagation over ~24 instructions before
+   `jr` (lui/addiu/addu/lw), bound from `sltiu`. Expect **all** non-`ra` `jr`s
+   to be switch tables in GCC code; anything else is a real indirect jump.
+6. Jumps into the middle of another function (shared epilogues) get a
+   **secondary entry point**: a copy of the function entered at that label.
+
+Code generation (`recomp/codegen.py`): evaluate the branch condition, then the
+delay slot, then jump; likely branches run the slot only when taken; label
+the delay slot separately if something jumps straight to it; `jal` = C call,
+`jalr` = table lookup, `jr ra` = return, backward branches tick a budget so
+busy-waits let interrupts in.
+
+## 6. Runtime pitfalls already solved (check these first on a new game)
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `SetSyscall` then a search over `0x80000000-0x80080000` | SDK `_InitSys` looks for the kernel's syscall table | keep a real syscall table in kernel RAM (`0x80020000`); dispatch reads it |
+| `SetSyscall(0x5b, 0x8007xxxx)` and calls into kernel memory | SDK kernel patches (alarm, thread, OSD) copied into kernel RAM | skip handlers that point into kernel memory; return 0 |
+| InitAlarm copies kernel code | it checks timer 3 MODE bit 8 to see if already installed | start T3 MODE at `0x0180` |
+| OSD patch installs | Set/GetOsdConfigParam must round-trip the value | store it; English = `1<<16` |
+| `eret` in game code | kernel-mode trampolines (`mtc0 ErrorEPC=ra; eret`) | treat as return when the target is `ra`; Status is **global** |
+| Endless `Deci2Call(4)` | printf to the debugger link | `Deci2Call` open fails (-1); `kputs` (0x10) goes to the log |
+| SIF init spins on `SifGetReg(4)` | waits for IOP boot flags | SMFLG reads `SIFINIT|CMDINIT|BOOTEND` (0x70000) |
+| `sceSifInitRpc` spins after INIT_CMD opt 1 | waits for **software register 0** (Sony), not 2 | reply `SET_SREG {index 0, value 1}` |
+| IOP reset packet | `{hdr, arglen, mode, "rom0:UDNL ...IOPRP300.IMG"}` | log, keep IOP "booted" |
+| Syscall `0x6b` | `SifStopDma` | no-op |
+| Module loads never happen, no error shown | Sony's loadfile client asks RPC function 255 for the version and compares it as text | reply the ASCII string `"3000"` (SDK 3.0 IOP) |
+| A higher-priority thread spins on an RPC forever | the HLE IOP answered instantly, so the thread never blocked and lower-priority threads (module loaders, servers) never ran | deliver IOP replies after a latency (~200 µs) as a timed event |
+| "call to 0x... no recompiled function" | a function only reached through a pointer the analysis missed | the runtime appends it to `config/extra_functions.txt`; regenerate and rebuild. Then find why it was missed and extend discovery (section 5) |
+| Game never reads its data files; boot ends in a quiet frame loop | `sceCdGetDiskType` (cdvdfsv S-command 3) answered 0, so the game skipped the disc | answer `0x14` (PS2 DVD) |
+| `sceOpen` etc. never return | **Sony SDK 3.0 fileio is asynchronous**: the RPC reply only means "accepted" (nonzero); the result goes into a slot block in EE memory (address from function 255) followed by SIF command `0x80000011` | block: `+0 sema, +4 fn, +8 dest, +12 size, +16 data`; requests: `+0 sema, +4 dest, +8 size, +12 fd, +16..` args (open: `+12 mode, +20 path[1024]`) |
+| fileio/libpad/libmc init then "version mismatch" | each Sony client asks its module's version with RPC function 255 or similar | answer the version the EE library expects (loadfile/fileio: `"3000"`) |
+| Vsync wait (`INTC_STAT` bit 2 poll) spins forever | the kernel cleared INTC_STAT after running the handlers | leave INTC_STAT bits for the game to clear; delivery is edge-based anyway |
+| Data file "decode failed", game calls `exit` | a game-specific loader's offsets are in sectors, not bytes | check the archive index (`.HED`) against the request; look for a known magic in the data |
+| Functions after `jal abort`/`_Unwind_Resume` missed | calls to never-returning functions end a function too | detect them: most of their call sites are followed by a prologue (`addiu sp, sp, -N`) |
+| A bogus function start splits a function (switch labels undeclared in generated C) | weak pointer seeds (data/code-built) inside a real function | check branch/switch crossings in both directions across the whole region between trusted starts |
+| A task thread is deleted while still queued; two threads share a stack | `PollSema` returned the IOP error code (-419); EE game code compares with **-1** | EE kernel errors are -1 |
+| `DelayThread` / alarms never return | the SDK's alarm library runs on **timer compare interrupts** (here timer 2, INTC 11) | model timer COUNT/COMP/MODE with CMPE/OVFE interrupts and EQUF/OVFF flags (write 1 clears) |
+| Nothing reaches the GS though DMAs are kicked | CHCR bit 0 (DIR) = 1 means *from* memory | check the direction bit the right way round |
+| VIF stream misparsed after a DIRECT (opcodes like 0x41) | DIRECT data starts at the next stream quadword; carrying leftovers lost the alignment | carry from a quadword boundary + offset |
+| Frames run but the scene never updates / rendering skipped | the frame loop waits for the GS FINISH interrupt (handler sets a flag, measures draw time with timer 0) | latch FINISH in CSR, raise INTC 0 per `GsPutIMR` mask, a few ms after the DMA |
+| Scene logic runs but lags; game counts "frames over budget" | software GS on the EE thread is slower than 60 fps, and the game measures draw time | draw on worker threads (queue + row bands); the EE only waits at transfers/display |
+| Globals after a buffer turn to 0xFF, later crash far away | VIF carry buffer was fixed-size; one DMA block was bigger | size buffers from the data (a DMA block can be ~1 MB); use lldb write watchpoints to find the writer |
+| 3D output collapses to one point, Q = FLT_MAX | EE-side VU0 macro code: **vf0 must be (0,0,0,1)** in every context; VDIV by vf0.w gave 0 | initialise vf0 for each thread/interrupt Cpu; never let writes reach it |
+| Cross products are zero | OPMSUB uses the same component products as OPMULA (`acc.x - fs.y*ft.z`, ...) | check every VU op against PCSX2 VUops.cpp, not memory |
+| Culling/visibility code always takes one branch | VU0 macro ops must update MAC (zero/sign per field) and STATUS; EE code reads them with `cfc2 $vi17/$vi16` | set flags in the FMAC helpers (not MAX/MINI/FTOI/ITOF/MOVE) |
+| Pad never reads buttons; the game stays in "pad setup" | libpad (4.0) reads results of SetMainMode/actuator/info commands from reply **word 5**, others from word 3 | write the result to both |
+
+## 7. Debugging tools in the runtime
+
+- `EP_TRACE=1`: every syscall with thread, pc, args, ra. `EP_TRACE_RPC=1`:
+  every RPC call (server, function, sizes).
+- `tools/build.sh Diag`: an optimised build with a **guest call stack**
+  (shadow stack recorded on function entry, popped by clang's `cleanup`
+  attribute). Fatal errors and stalls print it; `EP_SAMPLE=1` prints the
+  running thread's stack, every other thread's state/wait/stack and the
+  semaphores with waiters every 2 s. This finds "what is it waiting for" fast.
+- Stall detector: a thread that makes no syscall for 3 s logs its pc → read
+  the loop there with `program.py` helpers.
+- A game that keeps running frames but never moves on: run with `EP_SAMPLE=1`,
+  find the frame loop in the main thread's stack, then read what it polls.
+- Fatal errors dump all GPRs; `ra` usually points just after the call that
+  went wrong.
+- `EP_GS_DEBUG_FRAME=N` (primitive list with vertices, VIF trace with UNPACK data, VU1
+  program/XGKICK log), `EP_VU1_DUMP=1` + `tools/vudis.py` (VU micro disassembler),
+  `EP_VU1_TRACE=1` (every VU1 register change of one program), `EP_GS_TRX=1` (all uploads).
+- `EP_DUMP_RAM=s` + the owner's savestate `eeMemory.bin`: compare guest structures (matrices,
+  state machines) at the same scene. This found the VU0 bugs in minutes.
+- **lldb hardware watchpoints on guest memory** (llvm-mingw ships lldb): `b kernel_run_main`,
+  `run`, `watchpoint set expression -w write -s 4 -- (*(char **)&g_ram) + 0xADDR`, then
+  `continue` + `bt`: names the recompiled `f_XXXXXXXX` that writes (or `-w read`: reads) it.
+  Also finds host-side corruption (a watch on a host global).
+- gsreplay `GS_PROF=1` + `tools/profres.py`: sampling profiler for the renderer.
+- Quick disassembly in Python:
+  ```py
+  import sys; sys.path.insert(0, 'recomp'); from program import Program
+  p = Program('build/disc/SLUS_217.79'); f = p.function_at(0x369348)
+  for pc in range(f.start, f.end, 4): print(f"{pc:08x} {p.insn(pc)}")
+  ```
+
+## 8. Environment gotchas (this machine)
+
+- Git Bash rewrites arguments starting with `/` into Windows paths: set
+  `MSYS_NO_PATHCONV=1` when passing ISO paths like `/SYSTEM.CNF`.
+- In shell heredocs the tool collapses `\\` to `\`: never write C escape
+  sequences (`'\n'`) through a heredoc; use the editor, or `chr(92)` in Python.
+- `python -I` hides user-installed packages (zstandard): run without `-I` for
+  scripts that need them.
+- New winget installs are not on the PATH until a new shell: `tools/build.sh`
+  falls back to full paths.
+
+## 9. Per-game sheet (copy for each new game)
+
+```
+Title / serial / region:
+ELF name, SHA-1:
+Compiler / SDK version:
+.text size, function count:
+IOP modules (from savestate):
+RPC server IDs the game binds:
+Graphics path (GS dump paths):
+Movies:
+PCSX2 GameDB fixes / patches:
+Status:
+```
+
+### Eternal Poison (SLUS-21779)
+
+- ELF `SLUS_217.79`, SHA-1 `62c2fb3a8480f35f52ea2e6276bb063ed53cb9e0`; C++, GCC 3.x, SDK 3.0 (`PsIIlib* 3000`).
+- `.text` 3.1 MB, 14,495 functions, 227 switch tables; never-returning functions
+  `0x350368 0x350528 0x355498 (_Unwind_Resume) 0x358a10`.
+- IOP: IOPRP300.IMG (cdvdman, cdvdfsv, fileio, ...), sio2man, mcman 3010,
+  mcserv, padman, libsd, sdrdrv, modmidi, modsein, modsesq, modhsyn 3010,
+  EZMIDI.IRX (game's sound driver, RPC `0x12346`; EE-side server `0x12349`).
+- **EZMIDI also does all game file loading**: command `0x1xx`/`0x2xx` with
+  `+0x04 kind, +0x08 EE dest, +0x10 offset in sectors, +0x14 size, +0x18
+  thread to wake, +0x1c path`; `/dir/...` lives in `DATA/DIR.DAT`, indexed by
+  `DATA/DIR.HED` (44-byte entries: offset/first child, size/count, name[32],
+  timestamp). The game reads the `.HED` files itself through fileio at boot.
+- Graphics: everything through path 1 (VU1).
+- PCSX2: no FPU clamping; GS half-pixel offset fix; widescreen pnach exists.
+- Status: see `docs/STATUS.md`. Layout: one folder (`eternal-poison-pc/`) with the code, this playbook, `goals.txt`, `logs/` (owner captures, ignored), `place_game_iso_here/` (the ISO, ignored), `dist/` (runnable build, ignored).
+
+## Lessons log
+
+Add one line per new lesson, newest last: date, game, what happened, where it
+is now handled.
+
+- 2026-11-29 Eternal Poison: all lessons in section 6 found while booting to SIF init.
+- 2026-11-29 To check which executable an image has, compare its PCSX2 CRC (XOR of all 32-bit words
+  of the ELF) with the CRC in PCSX2's log/GameDB. Modded images (undubs, translations) may or may not
+  change the executable; if they do, the recompiled code is specific to that image.
+- 2026-11-29 Builds go from the ISO in one command (`tools/build_from_iso.sh`); the recompiled C is derived
+  from the game's code, so it is generated on the user's machine and never shipped or committed.
+- 2026-11-30 GS renderer: interpolate depth exactly when it is constant across a primitive. 2D layers
+  drawn at one depth with a GEQUAL test against that same depth fail on a 0.9999 interpolation
+  error (looks like scrambled text). Games reinterpret memory across formats (render 16S, read T8;
+  T8 CLUT loads read by T4 with CSA), so implement the hardware layouts exactly (bit formulas for
+  32/16/16S, PCSX2's column tables for 8/4 bit, Z = block XOR 0x18).
+- 2026-11-30 Eternal Poison: games often route file loading through their own IOP module (here
+  EZMIDI), not Sony's cdvdfsv. Dump the module's request buffers (`EP_DUMP_EZMIDI=1`) and read
+  the EE side of the protocol before guessing. The new pitfalls are in section 6.
+- 2026-11-30 Eternal Poison: rendering speed is a correctness issue: games measure frame/draw time
+  and change behaviour (lag counters, skipped logic). Threading the software GS (bands per worker,
+  output identical to single-threaded) got the intro to 60 fps and unblocked VU1/title code paths.
+- 2026-11-30 Eternal Poison: the first VU1 3D output was garbage because of three EE-side VU0
+  macro bugs (vf0, OPMSUB, MAC flags). When VU1 output is wrong, check the matrices the EE uploads
+  (VIF trace) against a savestate before debugging the VU1 interpreter.

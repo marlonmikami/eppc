@@ -1,8 +1,8 @@
 # Status and handoff
 
 Read this first when resuming work (also after a context reset). The general
-method and every solved pitfall are in `../PS2_PORT_PLAYBOOK.md` (one level up,
-outside this repo). Keep this file current: update "Where things stand" and
+method and every solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root,
+committed with the code). Keep this file current: update "Where things stand" and
 "Resume here" whenever a piece lands.
 
 ## Where things stand (2026-11-30, evening)
@@ -36,7 +36,7 @@ outside this repo). Keep this file current: update "Where things stand" and
 
 ## Future goals
 
-The user keeps `../goals.txt` (ISO picker, button remap and prompt styles, save location,
+The user keeps `goals.txt` (ISO picker, button remap and prompt styles, save location,
 GPU renderer, skip logos, 16:9, fast forward, Discord, Linux). Priority is still running
 correctly; when touching related code, keep these in mind (e.g. config in ep.ini).
 
@@ -79,7 +79,7 @@ correctly; when touching related code, keep these in mind (e.g. config in ep.ini
   `mcd.py` (memory cards), `gsdump.py` + `gsreplay.c` + `pngtool.py` (GS testing).
 - Reference data (git-ignored): `build/ref/state/` (unzipped savestate),
   `build/ref/gsdumps/*.gs` (decompressed GS dumps), `build/ref/out/` (renders).
-  The user's captures are in `../logs/` (PCSX2 savestate, memory cards, GS dumps with PNGs).
+  The user's captures are in `logs/` (git-ignored) (PCSX2 savestate, memory cards, GS dumps with PNGs).
 - PCSX2 reference sources fetched for layout checks (scratchpad, may be gone):
   GSState.cpp (dump format), GSTables.cpp, GSLocalMemory.h, GSClut.cpp.
 
