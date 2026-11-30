@@ -1,7 +1,7 @@
 /* Eternal Poison PC: load the game's executable into EE RAM and run the
  * recompiled code from its entry point.
  *
- * usage: eternal-poison.exe [path to SLUS_217.79]   (default: build/disc/SLUS_217.79)
+ * usage: eternal-poison.exe [path to SLUS_217.79]   (default: read it from the disc image)
  */
 #include <stdlib.h>
 #include <xmmintrin.h>
@@ -12,14 +12,24 @@
 void gfx_init(void);
 
 static void load_elf(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) ep_fatal("cannot open %s (extract the disc with tools/extract_disc.py)", path);
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    uint8_t *d = (uint8_t *)malloc((size_t)size);
-    if (fread(d, 1, (size_t)size, f) != (size_t)size) ep_fatal("short read on %s", path);
-    fclose(f);
+    uint8_t *d;
+    if (!path) {
+        /* straight from the disc image */
+        IsoFile e;
+        path = "SLUS_217.79 on the disc";
+        if (!iso_find("/SLUS_217.79", &e)) ep_fatal("SLUS_217.79 not found: check the disc image in ep.ini");
+        d = (uint8_t *)malloc(e.size);
+        if (!iso_read(e.lsn, 0, e.size, d)) ep_fatal("cannot read SLUS_217.79 from the disc image");
+    } else {
+        FILE *f = fopen(path, "rb");
+        if (!f) ep_fatal("cannot open %s", path);
+        fseek(f, 0, SEEK_END);
+        long size = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        d = (uint8_t *)malloc((size_t)size);
+        if (fread(d, 1, (size_t)size, f) != (size_t)size) ep_fatal("short read on %s", path);
+        fclose(f);
+    }
     if (memcmp(d, "\x7f" "ELF", 4) != 0) ep_fatal("%s is not an ELF file", path);
     uint32_t entry, phoff;
     uint16_t phnum, phentsize;
@@ -42,7 +52,7 @@ static void load_elf(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    const char *elf = argc > 1 ? argv[1] : "build/disc/SLUS_217.79";
+    const char *elf = argc > 1 ? argv[1] : NULL;     /* default: from the disc image */
     /* the EE flushes denormals to zero */
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
