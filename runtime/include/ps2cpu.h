@@ -170,7 +170,13 @@ extern uint8_t g_vu0_data[0x1000];
  * entry and drops it on every return path (clang's cleanup attribute) */
 #ifdef EP_DEBUG_STACK
 static inline void shadow_pop(Cpu **cp) { if ((*cp)->depth > 0) (*cp)->depth--; }
-#define FN_ENTER(c, a)     Cpu *shadow_guard __attribute__((cleanup(shadow_pop))) = (c);     if ((c)->depth < 512) (c)->stack[(c)->depth] = (a); (c)->depth++
+extern uint32_t g_ep_break;
+void ep_break_hit(Cpu *c, uint32_t addr);
+#define FN_ENTER(c, a)                                                    \
+    if (UNLIKELY((a) == g_ep_break)) ep_break_hit((c), (a));             \
+    Cpu *shadow_guard __attribute__((cleanup(shadow_pop))) = (c);         \
+    if ((c)->depth < 512) (c)->stack[(c)->depth] = (a);                   \
+    (c)->depth++
 #else
 #define FN_ENTER(c, a) ((void)0)
 #endif

@@ -66,3 +66,20 @@ void ep_log_stack(Cpu *c) {
     (void)c;
 #endif
 }
+
+uint32_t g_ep_break = 0xFFFFFFFFu;
+
+/* EP_BREAK=addr (Diag builds): log registers and the stack when that
+ * function is entered, the first 5 times */
+void ep_break_hit(Cpu *c, uint32_t addr) {
+    static int hits;
+    if (hits++ >= 5) return;
+    static const char *n[32] = {"zr","at","v0","v1","a0","a1","a2","a3","t0","t1","t2","t3","t4","t5","t6","t7",
+                                "s0","s1","s2","s3","s4","s5","s6","s7","t8","t9","k0","k1","gp","sp","fp","ra"};
+    ep_log("break", "entered %08x", addr);
+    for (int k = 0; k < 32; k += 8)
+        ep_log("break", "%s=%08x %s=%08x %s=%08x %s=%08x %s=%08x %s=%08x %s=%08x %s=%08x", n[k], c->r[k].uw[0],
+               n[k + 1], c->r[k + 1].uw[0], n[k + 2], c->r[k + 2].uw[0], n[k + 3], c->r[k + 3].uw[0], n[k + 4],
+               c->r[k + 4].uw[0], n[k + 5], c->r[k + 5].uw[0], n[k + 6], c->r[k + 6].uw[0], n[k + 7], c->r[k + 7].uw[0]);
+    ep_log_stack(c);
+}

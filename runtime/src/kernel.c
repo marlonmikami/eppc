@@ -28,8 +28,8 @@
 
 enum { THS_RUN = 1, THS_READY = 2, THS_WAIT = 4, THS_SUSPEND = 8, THS_DORMANT = 0x10 };
 enum { WAIT_NONE = 0, WAIT_SLEEP = 1, WAIT_SEMA = 2 };
-#define KE_SEMA_ZERO (-419)
-#define KE_ILLEGAL_THID (-406)
+#define KE_SEMA_ZERO (-1)     /* the EE kernel returns -1 (the game compares with -1) */
+#define KE_ILLEGAL_THID (-1)
 
 typedef struct Thread {
     int used, status, prio, init_prio;
@@ -266,11 +266,15 @@ void ee_preempt(Cpu *c, uint32_t pc) {
     /* stall detector: a thread that makes no syscall for seconds is likely
      * waiting on something the runtime does not provide yet */
     double now = host_seconds();
-    static double next_sample;
+    static double next_sample, sample_every;
     static int sample = -1;
-    if (sample < 0) sample = getenv("EP_SAMPLE") != NULL;
-    if (sample && now >= next_sample) {     /* EP_SAMPLE=1: where is the game? */
-        next_sample = now + 2.0;
+    if (sample < 0) {
+        sample = getenv("EP_SAMPLE") != NULL;
+        sample_every = sample ? atof(getenv("EP_SAMPLE")) : 0;
+        if (sample_every < 0.01 || sample_every == 1.0) sample_every = 2.0;
+    }
+    if (sample && now >= next_sample) {     /* EP_SAMPLE=1 (every 2 s) or EP_SAMPLE=seconds */
+        next_sample = now + sample_every;
         ep_log("sample", "thread %d at %08x", g_current, pc);
         ep_log_stack(c);
         for (int k = 1; k < MAX_THREADS; k++) {
@@ -398,7 +402,7 @@ static Sema *sema(int id) {
 
 static void sema_signal(Cpu *c, int id) {
     Sema *s = sema(id);
-    if (!s) { RET(-408); return; }
+    if (!s) { RET(-1); return; }
     RET(id);
     if (s->waiters) {
         /* wake the waiter that waited first */
@@ -602,11 +606,11 @@ void ee_syscall(Cpu *c, uint32_t pc) {
         RET(-1);
         break;
     }
-    case 0x41: { Sema *s = sema((int)A(0)); if (s) { s->used = 0; RET(A(0)); } else RET(-408); break; }
+    case 0x41: { Sema *s = sema((int)A(0)); if (s) { s->used = 0; RET(A(0)); } else RET(-1); break; }
     case 0x42: case 0x43: sema_signal(c, (int)A(0)); break;
     case 0x44: {  /* WaitSema */
         Sema *s = sema((int)A(0));
-        if (!s) { RET(-408); break; }
+        if (!s) { RET(-1); break; }
         RET(A(0));
         if (s->count > 0) { s->count--; break; }
         if (g_in_interrupt) ep_fatal("WaitSema in an interrupt handler");
@@ -617,13 +621,13 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     }
     case 0x45: case 0x46: {  /* PollSema */
         Sema *s = sema((int)A(0));
-        if (!s) { RET(-408); break; }
+        if (!s) { RET(-1); break; }
         if (s->count > 0) { s->count--; RET(A(0)); } else RET(KE_SEMA_ZERO);
         break;
     }
     case 0x47: case 0x48: {  /* ReferSemaStatus */
         Sema *s = sema((int)A(0));
-        if (!s) { RET(-408); break; }
+        if (!s) { RET(-1); break; }
         uint32_t p = A(1);
         st32(p + 0, (uint32_t)s->count); st32(p + 4, (uint32_t)s->max); st32(p + 8, (uint32_t)s->count);
         st32(p + 12, (uint32_t)s->waiters); st32(p + 16, (uint32_t)s->attr); st32(p + 20, s->option);

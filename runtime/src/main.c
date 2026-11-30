@@ -9,6 +9,7 @@
 #include "runtime.h"
 #include "hw.h"
 #include "iso.h"
+void gfx_init(void);
 
 static void load_elf(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -47,10 +48,17 @@ int main(int argc, char **argv) {
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
     host_seconds();
     ep_log("boot", "Eternal Poison PC, %u recompiled functions", g_function_count);
+#ifdef EP_DEBUG_STACK
+    {
+        extern uint32_t g_ep_break;
+        if (getenv("EP_BREAK")) g_ep_break = (uint32_t)strtoul(getenv("EP_BREAK"), NULL, 16);
+    }
+#endif
     mem_init();
     hw_init();
     iso_init();
     sif_init();
+    gfx_init();
     load_elf(elf);
     kernel_init();
     kernel_run_main(g_entry_point);

@@ -52,7 +52,10 @@ extern void (*gs_crt_hook)(uint32_t interlace, uint32_t mode, uint32_t ffmd);
 extern int (*hw_read_hook)(uint32_t a, uint32_t *v);
 extern int (*hw_write_hook)(uint32_t a, uint32_t v);
 extern void (*fifo_hook)(uint32_t a, U128 v);
-extern void (*gs_priv_hook)(uint32_t off, uint32_t v);
+extern void (*gs_priv_hook)(uint32_t off, uint64_t v);
+uint64_t hw_gs_priv64(uint32_t off);
+void hw_gs_csr_set(uint32_t bits);
+void hw_raise_intc_later(int cause, double delay);
 extern void (*vsync_hook)(void);
 
 extern uint8_t g_vu0_code[0x1000];

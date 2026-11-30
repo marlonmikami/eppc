@@ -10,6 +10,7 @@
 #include "gif.h"
 #include "vif.h"
 #include "vu1.h"
+#include "runtime.h"
 
 static struct {
     uint32_t cl, wl, mode, mask;
@@ -45,67 +46,70 @@ static uint32_t unpack_elem(const uint8_t *src, uint32_t idx, int vl, int usn) {
     }
 }
 
-/* returns the number of data words the command consumed */
-static uint32_t unpack(uint32_t code, const uint32_t *data, uint32_t avail_words) {
+/* UNPACK, following PCSX2's loop (Vif_Unpack.cpp): every one of the NUM
+ * writes unpacks the vector at the current data position; with skipping
+ * (CL >= WL) the data always advances and the address skips CL-WL rows after
+ * WL writes; with filling (CL < WL) the data advances only during the first
+ * CL writes of each WL cycle, so the fill writes repeat the next vector
+ * without consuming it. The mask row is min(cycle, 3). V3 reads its W from the
+ * following data (V4 logic); V2 writes x,y,x,y; V4-5 ignores MODE. */
+static void unpack(uint32_t code, const uint32_t *data, uint32_t words) {
     uint32_t cmd = (code >> 24) & 0x7F, num = (code >> 16) & 0xFF, imm = code & 0xFFFF;
     if (num == 0) num = 256;
     int vn = (int)((cmd >> 2) & 3), vl = (int)(cmd & 3), masked = (cmd >> 4) & 1;
     int usn = (imm >> 14) & 1, flg = (imm >> 15) & 1;
     uint32_t addr = (imm & 0x3FF) + (flg ? V.tops : 0);
     int comps = vn + 1;
-    int bits = vl == 3 ? 16 : 32 >> vl;           /* V4-5 packs 16 bits per vector */
-    uint32_t in_vectors;
-    if (V.wl <= V.cl) in_vectors = num;
-    else in_vectors = (num / V.wl) * V.cl + ((num % V.wl) < V.cl ? num % V.wl : V.cl);
-    uint32_t bytes = vl == 3 ? in_vectors * 2 : in_vectors * (uint32_t)comps * (uint32_t)bits / 8;
-    uint32_t words = (bytes + 3) / 4;
-    if (words > avail_words) words = avail_words;     /* truncated packet: use what is there */
+    uint32_t vsize = vl == 3 ? 2 : (uint32_t)comps * (32u >> vl) / 8;   /* bytes per input vector */
+    uint32_t wl = V.wl ? V.wl : 256, cl = V.cl;
+    int fill = cl < wl;
+    uint32_t skip = fill ? 0 : cl - wl;
     const uint8_t *src = (const uint8_t *)data;
-    uint32_t in = 0;
+    uint32_t avail = words * 4 + 16;            /* reads of V3's W may peek past the end */
+    uint32_t pos = 0, cyc = 0;
     for (uint32_t i = 0; i < num; i++) {
-        uint32_t cycle = V.wl <= V.cl ? i % V.wl : i % V.wl;
-        uint32_t dest;
-        int fill;
-        if (V.wl <= V.cl) { dest = addr + (i / V.wl) * V.cl + (i % V.wl); fill = 0; }
-        else { dest = addr + i; fill = (i % V.wl) >= V.cl; }
-        uint32_t *q = (uint32_t *)(g_vu1_mem + ((dest * 16) & 0x3FFF));
+        uint32_t *q = (uint32_t *)(g_vu1_data + ((addr * 16) & 0x3FF0));
         uint32_t val[4] = {0, 0, 0, 0};
-        int have = 0;
-        if (!fill && in < in_vectors && (in + 1) * (vl == 3 ? 2 : (uint32_t)comps * bits / 8) <= bytes + 3) {
+        if (pos + vsize <= avail) {
+            const uint8_t *e = src + pos;
             if (vl == 3) {
-                uint16_t c; memcpy(&c, src + in * 2, 2);
-                val[0] = (c & 31) << 3; val[1] = ((c >> 5) & 31) << 3; val[2] = ((c >> 10) & 31) << 3;
-                val[3] = (c >> 15) << 7;
+                uint16_t c; memcpy(&c, e, 2);
+                val[0] = (c & 31u) << 3; val[1] = (c & 0x3E0u) >> 2; val[2] = (c & 0x7C00u) >> 7;
+                val[3] = (c & 0x8000u) >> 8;
             } else if (vn == 0) {
-                uint32_t s = unpack_elem(src, in, vl, usn);
-                val[0] = val[1] = val[2] = val[3] = s;
+                val[0] = val[1] = val[2] = val[3] = unpack_elem(e, 0, vl, usn);
+            } else if (vn == 1) {
+                val[0] = val[2] = unpack_elem(e, 0, vl, usn);
+                val[1] = val[3] = unpack_elem(e, 1, vl, usn);
             } else {
-                for (int k = 0; k < comps; k++) val[k] = unpack_elem(src, in * (uint32_t)comps + (uint32_t)k, vl, usn);
-                if (vn == 1) { val[2] = val[0]; val[3] = val[1]; }
-                if (vn == 2) val[3] = 0;
+                for (int k = 0; k < 4; k++) val[k] = unpack_elem(e, (uint32_t)k, vl, usn);
             }
-            in++;
-            have = 1;
         }
-        uint32_t row_sel = cycle > 3 ? 3 : cycle;
+        uint32_t row = cyc > 3 ? 3 : cyc;
+        int mode = vl == 3 ? 0 : (int)V.mode;
         for (int k = 0; k < 4; k++) {
-            uint32_t m = masked ? (V.mask >> (row_sel * 8 + k * 2)) & 3 : 0;
-            if (!masked && fill) m = 1;     /* filling writes ROW without a mask? (hardware: mask decides) */
-            if (fill && masked && m == 0) m = 1;
+            uint32_t m = masked ? (V.mask >> (row * 8 + (uint32_t)k * 2)) & 3 : 0;
             switch (m) {
             case 0:
-                if (!have) break;
-                if (V.mode == 1) q[k] = val[k] + V.row[k];
-                else if (V.mode == 2) { V.row[k] += val[k]; q[k] = V.row[k]; }
+                if (mode == 1) q[k] = val[k] + V.row[k];
+                else if (mode == 2) { V.row[k] += val[k]; q[k] = V.row[k]; }
                 else q[k] = val[k];
                 break;
             case 1: q[k] = V.row[k]; break;
-            case 2: q[k] = V.col[row_sel]; break;
+            case 2: q[k] = V.col[row]; break;
             default: break;     /* write protected */
             }
         }
+        addr++;
+        cyc++;
+        if (fill) {
+            if (cyc <= cl) pos += vsize;
+            else if (cyc == wl) cyc = 0;
+        } else {
+            pos += vsize;
+            if (cyc >= wl) { addr += skip; cyc = 0; }
+        }
     }
-    return words;
 }
 
 /* ---- the VIF1 command stream ------------------------------------------------ */
@@ -114,9 +118,12 @@ static uint32_t unpack(uint32_t code, const uint32_t *data, uint32_t avail_words
 static uint32_t g_vif_carry[0x10000 + 4];
 static uint32_t g_vif_ncarry;
 
+int g_vif_trace;
+
 static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
     uint32_t code = w[0];
     uint32_t cmd = (code >> 24) & 0x7F, num = (code >> 16) & 0xFF, imm = code & 0xFFFF;
+    if (g_vif_trace) ep_log("vif", "cmd %02x num %u imm %04x (%u words available)", cmd, num, imm, n);
     switch (cmd) {
     case 0x00: return 1;                                      /* NOP */
     case 0x01: V.cl = imm & 0xFF; V.wl = (imm >> 8) & 0xFF; if (!V.wl) V.wl = 256; return 1;  /* STCYCL */
@@ -139,16 +146,6 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
         for (uint32_t k = 0; k < words; k++) memcpy(g_vu1_code + ((addr + k * 4) & 0x3FFF), &w[1 + k], 4);
         return 1 + words;
     }
-    case 0x50: case 0x51: {                                   /* DIRECT/DIRECTHL */
-        uint32_t qwc = imm ? imm : 65536;
-        /* the data starts at the next quadword boundary: callers keep the
-         * stream quadword-aligned, so it is 3 words after this code */
-        uint32_t pad = 3, words = qwc * 4;
-        if (n < 1 + pad + words) return 0;
-        uint32_t done = 0;
-        while (done < qwc) done += gif_transfer(2, w + 1 + pad + done * 4, qwc - done);
-        return 1 + pad + words;
-    }
     default:
         if (cmd >= 0x60) {
             uint32_t numv = num ? num : 256;
@@ -165,40 +162,41 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
     }
 }
 
-/* the VIF1 FIFO: whole quadwords; commands can span transfers */
+/* the VIF1 FIFO: whole quadwords; commands can span transfers. The carry
+ * buffer always starts on a stream quadword boundary (g_vif_skip words into
+ * it is where parsing resumes), so DIRECT's quadword alignment is exact. */
+static uint32_t g_vif_skip;
+
 void vif1_write(const uint32_t *q, uint32_t qwc) {
     uint32_t total = g_vif_ncarry + qwc * 4;
-    if (total > sizeof g_vif_carry / 4) { g_vif_ncarry = 0; total = qwc * 4; }
+    if (total > sizeof g_vif_carry / 4) { g_vif_ncarry = 0; g_vif_skip = 0; total = qwc * 4; }
     memcpy(g_vif_carry + g_vif_ncarry, q, qwc * 16);
-    uint32_t pos = 0;
-    /* DIRECT data must start quadword-aligned relative to the stream: the
-     * code before it sits at word 3 of a quadword (after padding NOPs) */
+    uint32_t pos = g_vif_skip;
     while (pos < total) {
-        uint32_t cmd = (g_vif_carry[pos] >> 24) & 0x7F;
-        if ((cmd == 0x50 || cmd == 0x51) && ((pos + 1) & 3) != 0) {
-            /* hardware aligns DIRECT data to the next qword */
-            uint32_t qwc_d = g_vif_carry[pos] & 0xFFFF ? g_vif_carry[pos] & 0xFFFF : 65536;
+        uint32_t code = g_vif_carry[pos];
+        uint32_t cmd = (code >> 24) & 0x7F;
+        if (cmd == 0x50 || cmd == 0x51) {
+            /* DIRECT/DIRECTHL: the data starts at the next quadword boundary */
+            uint32_t qwc_d = (code & 0xFFFF) ? (code & 0xFFFF) : 65536;
             uint32_t start = (pos + 1 + 3) & ~3u;
             if (start + qwc_d * 4 > total) break;
+            if (g_vif_trace) ep_log("vif", "DIRECT %u qwords", qwc_d);
             uint32_t done = 0;
             while (done < qwc_d) done += gif_transfer(2, g_vif_carry + start + done * 4, qwc_d - done);
             pos = start + qwc_d * 4;
-            continue;
-        }
-        if (cmd == 0x50 || cmd == 0x51) {
-            uint32_t qwc_d = g_vif_carry[pos] & 0xFFFF ? g_vif_carry[pos] & 0xFFFF : 65536;
-            if (pos + 1 + qwc_d * 4 > total) break;
-            uint32_t done = 0;
-            while (done < qwc_d) done += gif_transfer(2, g_vif_carry + pos + 1 + done * 4, qwc_d - done);
-            pos += 1 + qwc_d * 4;
             continue;
         }
         uint32_t used = vif_cmd(g_vif_carry + pos, total - pos);
         if (!used) break;
         pos += used;
     }
-    g_vif_ncarry = total - pos;
-    memmove(g_vif_carry, g_vif_carry + pos, g_vif_ncarry * 4);
+    /* keep what is left, from its quadword boundary */
+    uint32_t base = pos & ~3u;
+    if (base > total) base = total & ~3u;
+    g_vif_skip = pos - base;
+    g_vif_ncarry = total - base;
+    memmove(g_vif_carry, g_vif_carry + base, g_vif_ncarry * 4);
+    if (g_vif_ncarry == g_vif_skip) { g_vif_ncarry = 0; g_vif_skip = 0; }
 }
 
 /* ---- DMA chains ---------------------------------------------------------------- */
@@ -223,6 +221,8 @@ void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, in
         uint32_t t0 = tag[0], t1 = tag[1];
         uint32_t tq = t0 & 0xFFFF, id = (t0 >> 28) & 7, addr = t1 & 0x7FFFFFF0u;
         int spr = (t1 >> 31) & 1;
+        if (g_vif_trace && vif)
+            ep_log("vif", "tag at %08x: id %u qwc %u addr %08x | %08x %08x", tadr, id, tq, t1, tag[2], tag[3]);
         if (vif && tte) {
             uint32_t q[4] = {0, 0, tag[2], tag[3]};
             /* the tag's upper half carries two VIF codes; send them as

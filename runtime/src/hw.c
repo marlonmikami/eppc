@@ -16,11 +16,15 @@ static uint8_t g_logged[0x10000 / 4];
 
 #define EE(a) g_ee_regs[((a) & 0xFFFF) >> 2]
 
-/* ---- timers: counts derived from host time ---------------------------- */
+/* ---- timers: counts derived from host time ----------------------------
+ * Each timer keeps an unwrapped tick count anchored at its last COUNT/MODE
+ * write. Compare (CMPE) and overflow (OVFE) events found between updates set
+ * EQUF/OVFF in MODE and raise INTC cause 9+n; ZRET wraps the count at COMP.
+ * The SDK's alarms and DelayThread run on these interrupts. */
 #define BUSCLK 147456000.0
 #define HBLANK_HZ 15734.0
 static double t_base[4];
-static uint32_t t_start[4];
+static uint64_t t_start[4], t_last[4];
 
 static double timer_rate(uint32_t mode) {
     switch (mode & 3) {
@@ -31,11 +35,67 @@ static double timer_rate(uint32_t mode) {
     }
 }
 static uint32_t timer_base(int n) { return 0x10000000u + (uint32_t)n * 0x800; }
-static uint32_t timer_count(int n) {
-    uint32_t mode = EE(timer_base(n) + 0x10);
+static uint32_t timer_mode(int n) { return EE(timer_base(n) + 0x10); }
+static uint32_t timer_comp(int n) { return EE(timer_base(n) + 0x20) & 0xFFFF; }
+
+static uint64_t timer_total(int n, double now) {
+    uint32_t mode = timer_mode(n);
     if (!(mode & 0x80)) return t_start[n];            /* CUE: counting disabled */
-    double ticks = (host_seconds() - t_base[n]) * timer_rate(mode);
-    return (t_start[n] + (uint32_t)(uint64_t)ticks) & 0xFFFF;
+    double t = (now - t_base[n]) * timer_rate(mode);
+    return t_start[n] + (t > 0 ? (uint64_t)t : 0);
+}
+static uint64_t timer_period(int n) {
+    uint32_t mode = timer_mode(n), comp = timer_comp(n);
+    return (mode & 0x40) && comp ? (uint64_t)comp + 1 : 0x10000;   /* ZRET */
+}
+static uint32_t timer_count(int n) {
+    return (uint32_t)(timer_total(n, host_seconds()) % timer_period(n));
+}
+static void timer_anchor(int n, uint32_t count) {
+    t_start[n] = count;
+    t_last[n] = count;
+    t_base[n] = host_seconds();
+}
+
+static void timers_update(double now) {
+    static int off = -1;
+    if (off < 0) off = getenv("EP_NO_TIMER_IRQ") != NULL;
+    if (off) return;
+    for (int n = 0; n < 4; n++) {
+        uint32_t mode = timer_mode(n);
+        if (!(mode & 0x80) || !(mode & 0x300)) continue;
+        uint64_t total = timer_total(n, now), last = t_last[n];
+        if (total <= last) continue;
+        uint64_t period = timer_period(n), comp = timer_comp(n);
+        int fire = 0;
+        if ((mode & 0x100) && (total + period - comp) / period != (last + period - comp) / period) {
+            EE(timer_base(n) + 0x10) |= 0x400;          /* EQUF */
+            fire = 1;
+        }
+        if ((mode & 0x200) && !(mode & 0x40) && total / 0x10000 != last / 0x10000) {
+            EE(timer_base(n) + 0x10) |= 0x800;          /* OVFF */
+            fire = 1;
+        }
+        t_last[n] = total;
+        if (fire) kernel_raise_intc(INTC_TIM0 + n);
+    }
+}
+
+/* host time of the next timer event, for the idle loop */
+static double timers_next(double now) {
+    double best = 1e300;
+    for (int n = 0; n < 4; n++) {
+        uint32_t mode = timer_mode(n);
+        if (!(mode & 0x80) || !(mode & 0x300)) continue;
+        uint64_t total = timer_total(n, now), period = timer_period(n);
+        uint64_t to_comp = (timer_comp(n) + period - total % period) % period;
+        if (to_comp == 0) to_comp = period;
+        uint64_t d = to_comp;
+        if ((mode & 0x200) && !(mode & 0x100)) d = 0x10000 - total % 0x10000;
+        double t = now + (double)d / timer_rate(mode);
+        if (t < best) best = t;
+    }
+    return best;
 }
 
 /* ---- INTC ---------------------------------------------------------------- */
@@ -155,16 +215,18 @@ void hw_write32(uint32_t a, uint32_t v) {
             return;
         }
         g_gs_priv[off >> 2] = v;
-        if (gs_priv_hook) gs_priv_hook(off, v);
+        if (gs_priv_hook) gs_priv_hook(off & ~7u, hw_gs_priv64(off & ~7u));
         return;
     }
     if ((p & 0xFFFFE7CF) == 0x10000000 && p < 0x10002000) {
         int n = (int)((p - 0x10000000) >> 11);
         uint32_t reg = p & 0x7F0;
-        if (reg == 0x00) { t_start[n] = v & 0xFFFF; t_base[n] = host_seconds(); }
+        if (reg == 0x00) { EE(p) = v & 0xFFFF; timer_anchor(n, v & 0xFFFF); return; }
         if (reg == 0x10) {
-            t_start[n] = timer_count(n); t_base[n] = host_seconds();
-            EE(p) = v & ~0xC00u;      /* the equal/overflow flags clear on write 1 */
+            uint32_t count = timer_count(n), old = EE(p);
+            /* EQUF/OVFF clear when written with 1 */
+            EE(p) = (v & ~0xC00u) | (old & 0xC00u & ~v);
+            timer_anchor(n, count);
             return;
         }
         EE(p) = v;
@@ -218,7 +280,7 @@ void hw_write64(uint32_t a, uint64_t v) {
         if (off == 0x1000) { hw_write32(p, (uint32_t)v); return; }
         g_gs_priv[off >> 2] = (uint32_t)v;
         g_gs_priv[(off >> 2) + 1] = (uint32_t)(v >> 32);
-        if (gs_priv_hook) gs_priv_hook(off, (uint32_t)v);
+        if (gs_priv_hook) gs_priv_hook(off, v);
         return;
     }
     hw_write32(p, (uint32_t)v);
@@ -257,9 +319,30 @@ void hw_init(void) {
 }
 
 /* called often: raises VBLANK_START/END from host time */
+/* interrupts that fire after a delay (the GS finishing a frame, ...) */
+static struct { int cause; double when; } g_delayed[16];
+static int g_ndelayed;
+
+void hw_raise_intc_later(int cause, double delay) {
+    if (g_ndelayed < 16) { g_delayed[g_ndelayed].cause = cause; g_delayed[g_ndelayed].when = host_seconds() + delay; g_ndelayed++; }
+}
+
+static void delayed_update(double now) {
+    for (int k = 0; k < g_ndelayed;) {
+        if (now >= g_delayed[k].when) {
+            kernel_raise_intc(g_delayed[k].cause);
+            g_delayed[k] = g_delayed[--g_ndelayed];
+        } else {
+            k++;
+        }
+    }
+}
+
 void hw_update(void) {
     sif_update();
     double now = host_seconds();
+    timers_update(now);
+    delayed_update(now);
     if (now >= g_next_vsync) {
         g_vsync_count++;
         g_next_vsync += 1.0 / 59.94;
@@ -273,7 +356,9 @@ void hw_update(void) {
 }
 
 double hw_next_event(void) {
-    double s = sif_next_event();
+    double s = sif_next_event(), t = timers_next(host_seconds());
+    if (t < s) s = t;
+    for (int k = 0; k < g_ndelayed; k++) if (g_delayed[k].when < s) s = g_delayed[k].when;
     return s < g_next_vsync ? s : g_next_vsync;
 }
 
@@ -281,5 +366,13 @@ double hw_next_event(void) {
 int (*hw_read_hook)(uint32_t a, uint32_t *v);
 int (*hw_write_hook)(uint32_t a, uint32_t v);
 void (*fifo_hook)(uint32_t a, U128 v);
-void (*gs_priv_hook)(uint32_t off, uint32_t v);
+void (*gs_priv_hook)(uint32_t off, uint64_t v);
+
+uint64_t hw_gs_priv64(uint32_t off) {
+    off &= 0x1FF8;
+    return g_gs_priv[off >> 2] | ((uint64_t)g_gs_priv[(off >> 2) + 1] << 32);
+}
+
+/* GS events (SIGNAL 1, FINISH 2, HSINT 4, VSINT 8, EDWINT 16) latch in CSR */
+void hw_gs_csr_set(uint32_t bits) { g_gs_priv[0x1000 >> 2] |= bits; }
 void (*vsync_hook)(void);

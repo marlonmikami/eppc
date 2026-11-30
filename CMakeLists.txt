@@ -30,7 +30,7 @@ target_compile_options(ep_game PRIVATE
     -Wno-unused-value -Wno-parentheses-equality -Wno-tautological-compare)
 
 # the GS and GIF, shared by the program and the dump replayer
-add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c)
+add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c)
 target_include_directories(ep_gs PUBLIC runtime/include)
 target_compile_options(ep_gs PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
 
@@ -49,6 +49,9 @@ add_executable(eternal-poison
     runtime/src/iop_ezmidi.c
     runtime/src/iop_pad.c
     runtime/src/iop_mc.c
+    runtime/src/gfx.c
+    runtime/src/gs/vif.c
+    runtime/src/gs/vu1.c
     runtime/src/iso.c
     runtime/src/vu0.c
     runtime/src/dispatch_rt.c
@@ -58,4 +61,4 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
-target_link_libraries(eternal-poison PRIVATE xinput ep_gs)
+target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32)
