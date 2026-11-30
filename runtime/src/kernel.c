@@ -182,6 +182,7 @@ static VOID CALLBACK fiber_main(LPVOID param) {
 static void run_handler(const Handler *h, uint32_t a0) {
     Cpu *ic = &g_intr_cpu;
     memset(ic, 0, sizeof *ic);
+    cpu_vu_init(ic);
     ic->r[4].ud[0] = a0;
     ic->r[5].ud[0] = h->arg;
     ic->r[28].ud[0] = h->gp;
@@ -228,6 +229,8 @@ static void deliver_interrupts(void) {
         a->used = 0;
         Cpu *ic = &g_intr_cpu;
         memset(ic, 0, sizeof *ic);
+        cpu_vu_init(ic);
+    cpu_vu_init(ic);
         ic->r[4].ud[0] = (uint32_t)k + 1;
         ic->r[5].ud[0] = a->ticks & 0xFFFF;
         ic->r[6].ud[0] = a->arg;
@@ -375,6 +378,7 @@ static void sys_start_thread(Cpu *c) {
     if (!t) { RET(KE_ILLEGAL_THID); return; }
     if (t->fiber && t->fiber_done) { DeleteFiber(t->fiber); t->fiber = NULL; t->fiber_done = 0; }
     memset(&t->cpu, 0, sizeof t->cpu);
+    cpu_vu_init(&t->cpu);
     t->cpu.r[4].ud[0] = A(1);
     t->cpu.r[28].ud[0] = t->gp;
     t->cpu.r[29].ud[0] = (t->stack + t->stack_size - 16) & ~15u;
@@ -696,6 +700,7 @@ void kernel_init(void) {
     t->status = THS_RUN;
     t->prio = t->init_prio = 1;
     t->fiber = g_main_fiber;
+    cpu_vu_init(&t->cpu);
     t->cpu.budget = SLICE;
     t->cpu.thread = t;
     g_current = 1;

@@ -10,10 +10,13 @@
  * The upper operations reuse the VU0 macro-mode helpers of ps2cpu.h on a
  * Cpu-shaped register file. */
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "runtime.h"
 #include "hw.h"
 #include "gif.h"
+#include "gs.h"
 #include "vif.h"
 #include "vu1.h"
 
@@ -170,7 +173,18 @@ static void xgkick(uint32_t addr) {
     uint32_t start = (addr * 16) & 0x3FF0;
     memcpy(buf, g_vu1_data + start, 0x4000 - start);
     memcpy((uint8_t *)buf + (0x4000 - start), g_vu1_data, start);
-    gif_transfer(1, buf, 0x400);
+    if (g_gs_debug && getenv("EP_VU1_DUMP")) {
+        static int dumped;
+        if (!dumped++) {
+            FILE *f = fopen("vu1_code.bin", "wb");
+            if (f) { fwrite(g_vu1_code, 1, 0x4000, f); fclose(f); }
+            f = fopen("vu1_data.bin", "wb");
+            if (f) { fwrite(g_vu1_data, 1, 0x4000, f); fclose(f); }
+        }
+    }
+    uint32_t used = gif_transfer(1, buf, 0x400);
+    if (g_gs_debug)
+        ep_log("vu1", "XGKICK %04x: tag %08x %08x %08x %08x, %u qwords", start, buf[0], buf[1], buf[2], buf[3], used);
 }
 
 typedef struct LowerResult {
@@ -332,8 +346,18 @@ void vu1_run(uint32_t addr) {
     uint16_t vi_hazard_old = 0;
     R.vf[0].f[0] = R.vf[0].f[1] = R.vf[0].f[2] = 0.0f;
     R.vf[0].f[3] = 1.0f;
-    for (uint32_t steps = 0; steps < 4000000; steps++) {
+    uint32_t steps;
+    int ended = 0;
+    /* EP_VU1_TRACE=1 with EP_GS_DEBUG_FRAME: every register change of the
+     * frame's first program, one line per pair */
+    static int trace_done;
+    int trace = g_gs_debug && !trace_done && getenv("EP_VU1_TRACE");
+    if (trace) { trace_done = 1; ep_log("vu1", "trace of program %04x", addr); }
+    U128 tvf[32], tacc;
+    uint32_t tvi[32];
+    for (steps = 0; steps < 4000000; steps++) {
         uint32_t lo, hi;
+        if (trace) { memcpy(tvf, R.vf, sizeof tvf); memcpy(tvi, R.vi, sizeof tvi); tacc = R.vacc; }
         memcpy(&lo, g_vu1_code + pc * 8, 4);
         memcpy(&hi, g_vu1_code + pc * 8 + 4, 4);
         /* stalls: wait until the registers this pair reads are ready */
@@ -362,16 +386,33 @@ void vu1_run(uint32_t addr) {
         R.vf[0].f[3] = 1.0f;
         vi_hazard = L.vi_written;
         vi_hazard_old = L.vi_old;
+        if (trace) {
+            char line[1024];
+            int n = snprintf(line, sizeof line, "%04x:", pc * 8);
+            for (int r = 1; r < 32; r++)
+                if (memcmp(&tvf[r], &R.vf[r], 16) && n < 900)
+                    n += snprintf(line + n, sizeof line - (size_t)n, " vf%d=(%g %g %g %g)", r, R.vf[r].f[0], R.vf[r].f[1],
+                                  R.vf[r].f[2], R.vf[r].f[3]);
+            if (memcmp(&tacc, &R.vacc, 16) && n < 900)
+                n += snprintf(line + n, sizeof line - (size_t)n, " acc=(%g %g %g %g)", R.vacc.f[0], R.vacc.f[1],
+                              R.vacc.f[2], R.vacc.f[3]);
+            for (int r = 1; r < 32; r++)
+                if (tvi[r] != R.vi[r] && n < 980) n += snprintf(line + n, sizeof line - (size_t)n, " vi%d=%x", r, R.vi[r]);
+            ep_log("vu1", "%s", line);
+        }
         g_cycle++;
         g_vu1_steps++;
         uint32_t next = (pc + 1) & 0x7FF;
         if (branch_pending) { next = branch_target & 0x7FF; branch_pending = 0; }
         if (L.branch) { branch_pending = 1; branch_target = L.target; }
-        if (end_after) { g_tpc = next; break; }
+        if (end_after) { g_tpc = next; ended = 1; break; }
         if (hi & 0x40000000u) end_after = 1;        /* E bit */
         pc = next;
     }
     commit_pending();
+    static int warned;
+    if (g_gs_debug || (!ended && warned++ < 5))
+        ep_log("vu1", "program %04x: %u steps, %s at %04x", addr, steps, ended ? "ended" : "STEP LIMIT", pc * 8);
 }
 
 void vu1_reset(void) {

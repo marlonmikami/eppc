@@ -221,6 +221,10 @@ static void vsync(void) {
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;
     vs++;
     g_gs_debug = vs == debug_frame || vs == debug_frame + 1 ? 2 : 0;
+    extern int g_vif_trace;
+    static int vif_env = -1;
+    if (vif_env < 0) vif_env = getenv("EP_TRACE_VIF") != NULL;
+    g_vif_trace = vif_env || g_gs_debug;
     present();
     screenshots();
     static uint64_t frames;

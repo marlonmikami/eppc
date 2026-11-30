@@ -37,6 +37,8 @@ static void start_program(uint32_t addr) {
     vu1_run(addr);
 }
 
+int g_vif_trace;
+
 /* ---- UNPACK ----------------------------------------------------------------- */
 static uint32_t unpack_elem(const uint8_t *src, uint32_t idx, int vl, int usn) {
     switch (vl) {
@@ -68,6 +70,15 @@ static void unpack(uint32_t code, const uint32_t *data, uint32_t words) {
     const uint8_t *src = (const uint8_t *)data;
     uint32_t avail = words * 4 + 16;            /* reads of V3's W may peek past the end */
     uint32_t pos = 0, cyc = 0;
+    if (g_vif_trace) {
+        const uint32_t *d = data;
+        uintptr_t ee = (uintptr_t)data - (uintptr_t)dma_ram_base();
+        if (ee < 0x2000000) ep_log("vif", "UNPACK data at EE %08x", (uint32_t)ee);
+        ep_log("vif", "UNPACK %02x to %03x (+tops %d) num %u cl %u wl %u mode %u mask %08x: %08x %08x %08x %08x %08x %08x %08x %08x",
+               cmd, addr, flg, num, cl, wl, V.mode, masked ? V.mask : 0, d[0], words > 1 ? d[1] : 0,
+               words > 2 ? d[2] : 0, words > 3 ? d[3] : 0, words > 4 ? d[4] : 0, words > 5 ? d[5] : 0,
+               words > 6 ? d[6] : 0, words > 7 ? d[7] : 0);
+    }
     for (uint32_t i = 0; i < num; i++) {
         uint32_t *q = (uint32_t *)(g_vu1_data + ((addr * 16) & 0x3FF0));
         uint32_t val[4] = {0, 0, 0, 0};
@@ -119,7 +130,6 @@ static void unpack(uint32_t code, const uint32_t *data, uint32_t words) {
 static uint32_t *g_vif_carry;      /* grows to fit (one DMA block can be ~1 MB) */
 static uint32_t g_vif_ncarry, g_vif_cap;
 
-int g_vif_trace;
 
 static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
     uint32_t code = w[0];

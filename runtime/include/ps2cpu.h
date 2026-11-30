@@ -372,8 +372,9 @@ static inline void vu_opmula(Cpu *c, int fs, int ft) {
 }
 static inline void vu_opmsub(Cpu *c, int fd, int fs, int ft) {
     U128 s = c->vf[fs], t = c->vf[ft];
-    float r[4] = { c->vacc.f[0] - s.f[2] * t.f[1], c->vacc.f[1] - s.f[0] * t.f[2],
-                   c->vacc.f[2] - s.f[1] * t.f[0], 0 };
+    /* same products as OPMULA: the pair gives fs x ft when called (a, b) then (b, a) */
+    float r[4] = { c->vacc.f[0] - s.f[1] * t.f[2], c->vacc.f[1] - s.f[2] * t.f[0],
+                   c->vacc.f[2] - s.f[0] * t.f[1], 0 };
     vu_write(c, fd, 0xE, r);
 }
 static inline void vu_abs(Cpu *c, int dest, int ft, int fs) {
@@ -406,6 +407,8 @@ static inline void vu_clipw(Cpu *c, int fs, int ft) {
     }
     c->vi[VI_CLIP] = ((c->vi[VI_CLIP] << 6) | f) & 0xFFFFFF;
 }
+/* VU0's vf0 is hard-wired to (0, 0, 0, 1); writes to it are dropped */
+static inline void cpu_vu_init(Cpu *c) { c->vf[0].f[0] = c->vf[0].f[1] = c->vf[0].f[2] = 0.0f; c->vf[0].f[3] = 1.0f; }
 static inline void vu_setq(Cpu *c, float q) { q = vu_fix(q); memcpy(&c->vi[VI_Q], &q, 4); }
 static inline void vu_div(Cpu *c, int fs, int fsf, int ft, int ftf) {
     float a = c->vf[fs].f[fsf], b = c->vf[ft].f[ftf];
