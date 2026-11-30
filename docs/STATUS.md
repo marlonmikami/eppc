@@ -52,6 +52,20 @@ committed with the code). Keep this file current: update "Where things stand" an
    Old note: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
+## Open gameplay bugs (user playtest 2026-11-30)
+
+1. **No attack/skill range** (green tiles) and so no attacking; **enemies do nothing** on their
+   turn. Movement range (blue) works. Not VU0 microcode (never called), boot data files are
+   byte-identical to PCSX2 (SS4), FPU acc/compare/convert codegen looks right. Classes involved:
+   `CURSOR::SyateiRange` (attack range), `KoukaRange` (effect range), `MovableRangeCursor`;
+   vtables near 0x4f6038-0x4f6098, methods 0x3a4xxx-0x3a6xxx; script calls `dobj_t.*`.
+   Next: compare RAM with a PCSX2 savestate taken at the same moment (attack range shown);
+   our side: F12 in the window saves `ram_F12_<n>.bin` + `shot_F12_<n>.png`.
+2. No sound on START at "Press START" (later menu sounds fine): that sound is not in the SE
+   block entry 0 path; look at the EZMIDI commands at that moment.
+3. Voices: 22.05 kHz and 32 kHz sounded too deep; now 44.1 kHz (confirm by ear).
+4. Fixed: snorting after dialogue (2 KB filler voice entries), SE repeats, voice status (0x205).
+
 ## Flicker / frame pacing
 
 Cause found: the game draws a frame's scene only if the previous frame's GS FINISH interrupt
