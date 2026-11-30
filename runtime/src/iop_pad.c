@@ -208,7 +208,10 @@ static void srv_padman(SifRpcCall *c) {
     case CMD_GET_BTNMASK: result = 0x3FFFF; break;
     default: result = 1; break;
     }
+    /* libpad reads the result from word 3 for most commands but from word 5
+     * for the mode/actuator ones (SetMainMode, SetActDirect/Align, Info*) */
     if (c->out && c->out_size >= 16) memcpy(c->out + 12, &result, 4);
+    if (c->out && c->out_size >= 24 && cmd != CMD_OPEN) memcpy(c->out + 20, &result, 4);
 }
 
 void iop_pad_register(void) {

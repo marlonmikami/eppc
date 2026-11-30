@@ -194,7 +194,9 @@ static void trx_start(void) {
     uint32_t dir = BITS(R.trxdir, 0, 2);
     uint64_t b = R.bitbltbuf, p = R.trxpos, r = R.trxreg;
     uint32_t w = BITS(r, 0, 12), h = BITS(r, 32, 12);
-    if (g_gs_debug)
+    static int trx_log = -1;
+    if (trx_log < 0) trx_log = getenv("EP_GS_TRX") != NULL;
+    if (g_gs_debug || trx_log)
         fprintf(stderr, "transfer dir %u: %ux%u to dbp %05x dbw %u dpsm %02x at %u,%u (from sbp %05x)\n", dir, w, h,
                 BITS(b, 32, 14), BITS(b, 48, 6), BITS(b, 56, 6), BITS(p, 32, 11), BITS(p, 48, 11), BITS(b, 0, 14));
     if (dir == 0) {
@@ -235,6 +237,9 @@ static void kick(int draw) {
     v.v = BITS(R.uv, 16, 14) / 16.0f;
     v.f = (float)BITS(R.fog, 56, 8);
     int type = BITS(R.prim, 0, 3);
+    if (!draw && g_gs_debug > 1)
+        fprintf(stderr, "no-draw vertex (prim type %d): xy %.2f %.2f z %08x stq %g %g %g\n", type, v.x / 16.0, v.y / 16.0,
+                v.z, v.s, v.t, v.q);
     switch (type) {
     case 0:     /* point */
         if (draw) draw_prim(0, &v);

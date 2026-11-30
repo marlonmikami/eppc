@@ -349,6 +349,20 @@ static inline float vu_t(Cpu *c, int kind, int ft, int bc, int k) {
     }
 }
 enum { VOP_ADD, VOP_SUB, VOP_MUL, VOP_MADD, VOP_MSUB, VOP_MAX, VOP_MIN };
+/* MAC flags of a result (bit 3-k zero, 7-k sign, for the dest fields) and the
+ * STATUS Z/S bits with their sticky copies; EE code tests them with cfc2 */
+static inline void vu_flags(Cpu *c, int dest, const float r[4]) {
+    uint32_t mac = 0;
+    for (int k = 0; k < 4; k++) {
+        if (!(dest & (8 >> k))) continue;
+        uint32_t u; float v = vu_fix(r[k]); memcpy(&u, &v, 4);
+        if (!(u & 0x7F800000u)) mac |= 1u << (3 - k);
+        if (u & 0x80000000u) mac |= 1u << (7 - k);
+    }
+    c->vi[VI_MAC] = mac;
+    uint32_t st = (c->vi[VI_STATUS] & ~3u) | ((mac & 0xF) ? 1u : 0u) | ((mac & 0xF0) ? 2u : 0u);
+    c->vi[VI_STATUS] = st | ((st & 3u) << 6);
+}
 static inline void vu_arith(Cpu *c, int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
     float r[4];
     for (int k = 0; k < 4; k++) {
@@ -363,11 +377,13 @@ static inline void vu_arith(Cpu *c, int op, int kind, int toacc, int dest, int f
         default: r[k] = a < b ? a : b; break;
         }
     }
+    if (op != VOP_MAX && op != VOP_MIN) vu_flags(c, dest, r);
     if (toacc) vu_acc(c, dest, r); else vu_write(c, fd, dest, r);
 }
 static inline void vu_opmula(Cpu *c, int fs, int ft) {
     U128 s = c->vf[fs], t = c->vf[ft];
     float r[4] = { s.f[1] * t.f[2], s.f[2] * t.f[0], s.f[0] * t.f[1], 0 };
+    vu_flags(c, 0xE, r);
     vu_acc(c, 0xE, r);
 }
 static inline void vu_opmsub(Cpu *c, int fd, int fs, int ft) {
@@ -375,6 +391,7 @@ static inline void vu_opmsub(Cpu *c, int fd, int fs, int ft) {
     /* same products as OPMULA: the pair gives fs x ft when called (a, b) then (b, a) */
     float r[4] = { c->vacc.f[0] - s.f[1] * t.f[2], c->vacc.f[1] - s.f[2] * t.f[0],
                    c->vacc.f[2] - s.f[0] * t.f[1], 0 };
+    vu_flags(c, 0xE, r);
     vu_write(c, fd, 0xE, r);
 }
 static inline void vu_abs(Cpu *c, int dest, int ft, int fs) {
