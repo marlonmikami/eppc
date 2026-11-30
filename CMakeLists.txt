@@ -40,6 +40,7 @@ target_link_libraries(gsreplay PRIVATE ep_gs)
 
 add_executable(eternal-poison
     runtime/src/main.c
+    runtime/src/prof.c
     runtime/src/log.c
     runtime/src/memory.c
     runtime/src/hw.c

@@ -241,6 +241,9 @@ static void ram_dumps(void) {
 
 static void vsync(void) {
     ram_dumps();
+    static double exit_after = -2;
+    if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
+    if (exit_after > 0 && host_seconds() >= exit_after) { ep_log("gfx", "EP_EXIT_AFTER reached"); exit(0); }
     static long debug_frame = -2;
     static long vs;
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;
@@ -281,7 +284,10 @@ static void vsync(void) {
         ep_log("perf", "last 300 vsyncs: %.0f%% of the time in graphics; %llu waits for the GS workers, %.0f Mcycles",
                100.0 * (g_gs_time - last_gs) / (now - last_t), (unsigned long long)g_gs_flushes, g_gs_flush_cycles / 1e6);
         g_gs_flushes = g_gs_flush_cycles = 0;
-        if (g_presents) ep_log("perf", "presented %u frames, %u black", g_presents, g_black_presents);
+        extern uint32_t g_gs_skipped_prims;
+        if (g_presents) ep_log("perf", "presented %u frames, %u black; %u primitives skipped (GS behind)", g_presents,
+                               g_black_presents, g_gs_skipped_prims);
+        g_gs_skipped_prims = 0;
         g_presents = g_black_presents = 0;
         last_t = now; last_gs = g_gs_time;
     }

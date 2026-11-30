@@ -103,6 +103,9 @@ int main(int argc, char **argv) {
         } else if (type == 1) {
             p++;
             uint32_t *px; int w, h;
+            double td = now_s();
+            gs_flush();
+            g_render_time += now_s() - td;
             if (gs_display(&px, &w, &h)) {
                 char name[512];
                 snprintf(name, sizeof name, "%s_%02d.png", argv[2], frame);

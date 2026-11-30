@@ -43,9 +43,14 @@ GS at every present and every upload) the next frame is drawn empty (clears only
 flicker. Fixed so far: present captures the display asynchronously in GS queue order
 (`gs_display_request`), uploads/CLUT loads/hazards are queue jobs, bulk IMAGE path, 1 ms
 timer resolution for idle waits. Logos: 0 black frames, 60 fps.
-Still: the title runs ~53 fps with ~18% empty frames because VU1 runs on the EE thread
-(45% of EE time). Next: a VIF1/VU1 thread (EE copies the DMA chain, a thread runs VIF/VU1/GIF
-and submits to the GS queue, raising FINISH when it gets there), like PCSX2 MTVU.
+Profiling the EE (`EP_PROF=1` + `EP_EXIT_AFTER=s`, then `tools/profres.py
+build/Release/eternal-poison.exe eeprof.txt`) showed VU1 is cheap (~2%); the GS workers are the
+bottleneck (title ~15 ms/frame, battle ~17-22 ms with 8 workers). Frame skipping now drops
+primitives for a vblank interval when the GS is a frame behind (`EP_NO_FRAMESKIP=1` disables);
+the window never shows a half-drawn frame. Result: 60 fps, no black frames on the title, ~20%
+of title primitives skipped. Next for speed: a faster rasterizer (specialised span loops) or
+the GPU renderer from goals.txt. One unexplained slow stretch: 300 vsyncs took 8.7 s around
+30-38 s after boot in one run.
 Measure with `EP_COUNT_BLACK=1` (perf line "presented N frames, M black"; note mostly-black
 screens such as the copyright count as black), `EP_TIMELINE=from,to` (vblank / FINISH /
 GS handler times), `EP_DISPLAY_LOG` (perturbs timing: it drains the GS every vsync).

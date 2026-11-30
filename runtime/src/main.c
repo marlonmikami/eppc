@@ -64,6 +64,7 @@ int main(int argc, char **argv) {
         if (getenv("EP_BREAK")) g_ep_break = (uint32_t)strtoul(getenv("EP_BREAK"), NULL, 16);
     }
 #endif
+    { void prof_start(void); prof_start(); }
     mem_init();
     hw_init();
     iso_init();

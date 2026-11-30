@@ -855,7 +855,13 @@ static void submit(const Setup *S, int type, int gouraud, const Vtx *v);
 static void enqueue(const Job *j);
 static void workers_start(void);
 
+/* frame skipping (see gs_display_request) */
+static int g_skip_now, g_skipped_cur, g_skipped_prev, g_skipped_prev2;
+static volatile LONG g_disp_pending;
+uint32_t g_gs_skipped_prims;
+
 static void draw_prim(int type, const Vtx *v) {
+    if (g_skip_now) { g_skipped_cur = 1; g_gs_skipped_prims++; return; }
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
     int ctx = BITS(attr, 9, 1);
     Setup S;
@@ -1219,6 +1225,7 @@ static void disp_capture(void *arg) {
         g_disp_img[back] = (uint32_t *)realloc(g_disp_img[back], (size_t)g_disp_cap[back] * 4);
     }
     disp_read(d, g_disp_img[back]);
+    InterlockedDecrement(&g_disp_pending);
     EnterCriticalSection(&g_disp_lock);
     g_disp_front = back; g_disp_w = d->w; g_disp_h = d->h;
     LeaveCriticalSection(&g_disp_lock);
@@ -1226,10 +1233,21 @@ static void disp_capture(void *arg) {
 }
 
 void gs_display_request(void) {
-    static int init;
-    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); }
+    static int init, noskip;
+    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); noskip = getenv("EP_NO_FRAMESKIP") != NULL; }
+    /* The GS is a frame behind when the capture asked for at the previous
+     * vblank has not been reached yet: then drop the primitives until the
+     * next vblank (state, uploads and CLUT loads still go through), so the
+     * game is never held up. A picture is captured only when the last two
+     * vblank intervals were drawn completely, never a half-drawn frame. */
+    g_skipped_prev2 = g_skipped_prev;
+    g_skipped_prev = g_skipped_cur;
+    g_skipped_cur = 0;
+    g_skip_now = !noskip && g_nworkers > 0 && g_disp_pending > 0;
+    if (g_skipped_prev || g_skipped_prev2) return;
     DispReq *d = (DispReq *)malloc(sizeof *d);
     if (!disp_params(d)) { free(d); return; }
+    InterlockedIncrement(&g_disp_pending);
     submit_serial(disp_capture, d);
 }
 
