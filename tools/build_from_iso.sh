@@ -17,6 +17,8 @@ CONFIG=${2:-Release}
 PY=${PYTHON:-python}
 MSYS_NO_PATHCONV=1 "$PY" -I tools/extract_disc.py "$ISO" build/disc --elf-only
 "$PY" -I recomp/codegen.py build/disc/SLUS_217.79 generated
+# VU1 microprograms recompiled earlier (images the game saved; see tools/vu1_update.sh)
+[ -d build/vu1_images ] && "$PY" -I tools/vu1gen.py build/vu1_images generated/vu1
 tools/build.sh "$CONFIG"
 ISO_ABS=$(cd "$(dirname "$ISO")" && pwd -W 2>/dev/null || pwd)/$(basename "$ISO")
 printf '[game]\niso = %s\n' "$ISO_ABS" > "build/$CONFIG/ep.ini"

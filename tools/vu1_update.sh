@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Recompile the VU1 micro memory images the game has saved, then rebuild.
+#
+#   tools/vu1_update.sh [Release|Debug|Diag]
+#
+# The program saves each image it had to interpret to vu1_images next to the
+# executable (build/<config>/vu1_images, dist/vu1_images). This gathers them
+# into build/vu1_images, generates generated/vu1/*.c (tools/vu1gen.py) and
+# rebuilds. Run the game through new content first so its images are saved.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+CONFIG=${1:-Release}
+mkdir -p build/vu1_images
+for d in build/*/vu1_images dist/vu1_images; do
+    [ -d "$d" ] && [ "$d" != build/vu1_images ] && cp -n "$d"/*.bin build/vu1_images/ 2>/dev/null || true
+done
+python -I tools/vu1gen.py build/vu1_images generated/vu1
+tools/build.sh "$CONFIG"

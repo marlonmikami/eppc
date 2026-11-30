@@ -27,3 +27,5 @@ vu1_*.bin
 /dist/
 /place_game_iso_here/*
 !/place_game_iso_here/README.txt
+eeprof.txt
+vu1_images/
