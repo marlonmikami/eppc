@@ -951,6 +951,24 @@ static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32
     *hi = bp + px * py * 32;
 }
 
+/* texture ranges read by queued primitives since the last barrier: a later
+ * write there must wait for them (write after read) */
+static Range g_reads[64];
+static int g_nreads;
+
+static int read_conflict(uint32_t lo, uint32_t hi) {
+    for (int i = 0; i < g_nreads; i++)
+        if (lo < g_reads[i].hi && g_reads[i].lo < hi) return 1;
+    return 0;
+}
+
+static void mark_read(uint32_t lo, uint32_t hi) {
+    for (int i = 0; i < g_nreads; i++)
+        if (lo >= g_reads[i].lo && hi <= g_reads[i].hi) return;
+    if (g_nreads == 64) { g_nreads = 0; g_reads[0] = (Range){0, 0x7FFFFFFF, 0, 0}; g_nreads = 1; return; }
+    g_reads[g_nreads++] = (Range){lo, hi, 0, 0};
+}
+
 static int vram_hazard(uint32_t lo, uint32_t hi) {
     for (int i = 0; i < g_ndirty; i++)
         if (lo < g_dirty[i].hi && g_dirty[i].lo < hi) return 1;
@@ -1008,6 +1026,7 @@ void gs_flush(void) {
         g_gs_flush_cycles += __builtin_ia32_rdtsc() - c0;
     }
     g_ndirty = 0;
+    g_nreads = 0;
     g_clut_switches = 0;
     g_clut_used = 0;
 }
@@ -1023,6 +1042,7 @@ static void nop_job(void *arg) { (void)arg; }
 static void queue_barrier(void) {
     submit_serial(nop_job, NULL);
     g_ndirty = 0;
+    g_nreads = 0;
 }
 
 typedef struct Snapshot { uint32_t lo, hi; } Snapshot;
@@ -1141,8 +1161,10 @@ static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
     }
     int fk = gs_layout_of(S->fpsm), zk = zw ? gs_layout_of(S->zpsm) : 0;
     if ((S->tme && vram_hazard(tlo, thi)) || write_conflict(flo, fhi, fk, S->fbw) ||
-        (zw && write_conflict(zlo, zhi, zk, S->fbw)))
+        (zw && write_conflict(zlo, zhi, zk, S->fbw)) || read_conflict(flo, fhi) ||
+        (zw && read_conflict(zlo, zhi)))
         queue_barrier();
+    if (S->tme && j.S.tx.mem == g_gs_vram) mark_read(tlo, thi);
     mark_dirty(flo, fhi, fk, S->fbw);
     if (zw) mark_dirty(zlo, zhi, zk, S->fbw);
     if (S->tme) g_clut_used = 1;
@@ -1166,6 +1188,8 @@ static void submit_serial(void (*fn)(void *), void *arg) {
     j.fn = fn; j.arg = arg;
     j.arrived = j.finished = 0;
     enqueue(&j);
+    g_ndirty = 0;           /* a serial job is also a barrier */
+    g_nreads = 0;
 }
 
 /* ---- display ----------------------------------------------------------------------- */

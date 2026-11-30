@@ -175,6 +175,9 @@ busy-waits let interrupts in.
 | 3D output collapses to one point, Q = FLT_MAX | EE-side VU0 macro code: **vf0 must be (0,0,0,1)** in every context; VDIV by vf0.w gave 0 | initialise vf0 for each thread/interrupt Cpu; never let writes reach it |
 | Cross products are zero | OPMSUB uses the same component products as OPMULA (`acc.x - fs.y*ft.z`, ...) | check every VU op against PCSX2 VUops.cpp, not memory |
 | Culling/visibility code always takes one branch | VU0 macro ops must update MAC (zero/sign per field) and STATUS; EE code reads them with `cfc2 $vi17/$vi16` | set flags in the FMAC helpers (not MAX/MINI/FTOI/ITOF/MOVE) |
+| Large/partly off-screen polygons missing (VU1 clipping rejects them) | VU1 branch "VI delay" applied to flag ops: a branch right after FCOR/FCAND/FSAND/FMAND must see the new VI01 | only integer ALU/load results get the old-value branch quirk |
+| Black frames, game draws empty frames periodically | the game draws a scene only if the GS FINISH interrupt of the previous frame arrived; the EE thread waited for the GS (present, uploads) and ran late | never block the EE on the GS: async display capture in queue order, uploads as queue jobs, frame skipping when the GS is behind |
+| Random black blocks in textures with a threaded GS | a texture area reused as a render target later in the same frame (write after read) | track texture read ranges of queued primitives; barrier before writing there |
 | Pad never reads buttons; the game stays in "pad setup" | libpad (4.0) reads results of SetMainMode/actuator/info commands from reply **word 5**, others from word 3 | write the result to both |
 
 ## 7. Debugging tools in the runtime

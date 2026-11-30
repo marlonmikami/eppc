@@ -20,14 +20,10 @@ committed with the code). Keep this file current: update "Where things stand" an
 
 ## Resume here
 
-1. **Title background art missing.** PCSX2's title dump draws the background as 4 opaque
-   3D triangles textured from `tbp 0x3200` (512x512 8-bit, CLUT `0x3f14`), plus 16 triangles
-   from `0x3500` and ~384 sparkle triangles from `0x3400`. Ours draws only ~30 of the sparkles,
-   none of the others; the textures *are* uploaded every frame (EP_GS_TRX=1) and VU1 neither
-   culls them (no ADC vertices) nor skips kicks. So the EE does not submit them: look for an
-   EE-side visibility/fade/animation condition (timer, sound/stream status, something read
-   with cfc2, a FPU op). Ask the user for a PCSX2 savestate on the "Press START" screen to diff
-   RAM (object list, fade values).
+1. ~~Title background art missing~~ fixed: the VU1 interpreter applied the VI branch delay to
+   FCOR/FCAND/FSxx/FMxx results, so the clipping code rejected every partly off-screen triangle.
+   Then black blocks from a GS write-after-read race (texture area reused as a render target in
+   the same frame) were fixed with read-range tracking.
 2. Menu shows "Prologue / Options" instead of "New Game / Load Game / Options / Gallery":
    mcserv has no file operations, so the game sees no save data. Implement mcserv
    open/read/getdir on top of the user's `Mcd001.ps2` (tools/mcd.py parses it).

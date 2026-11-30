@@ -139,9 +139,6 @@ static void present(void) {
     if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
     /* the picture as of this vblank is captured in GS queue order; show the
      * newest capture (the EE does not wait for the GS) */
-    static int count_black = -1;
-    if (count_black < 0) count_black = getenv("EP_COUNT_BLACK") != NULL;
-    if (!g_wnd && !count_black) return;
     gs_display_request();
     uint32_t *px; int w, h;
     if (!gs_display_lock(&px, &w, &h)) return;
@@ -207,10 +204,12 @@ static void screenshots(void) {
                (unsigned long long)g_gs_priv_regs.display2, (unsigned long long)g_gs_priv_regs.dispfb1,
                (unsigned long long)g_gs_priv_regs.display1);
     }
-    if (gs_display(&px, &w, &h)) {
+    /* the newest captured picture: what the window shows */
+    if (gs_display_lock(&px, &w, &h)) {
         char name[64];
         snprintf(name, sizeof name, "shot_%d.png", next);
         write_png(name, px, w, h);
+        gs_display_unlock();
         ep_log("gfx", "screenshot %s (%dx%d)", name, w, h);
     }
     next++;

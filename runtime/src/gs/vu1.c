@@ -185,6 +185,9 @@ static void xgkick(uint32_t addr) {
     uint32_t used = gif_transfer(1, buf, 0x400);
     if (g_gs_debug)
         ep_log("vu1", "XGKICK %04x: tag %08x %08x %08x %08x, %u qwords", start, buf[0], buf[1], buf[2], buf[3], used);
+    if (g_gs_debug > 1 && used <= 32)
+        for (uint32_t k = 1; k < used; k++)
+            ep_log("vu1", "   qw %2u: %08x %08x %08x %08x", k, buf[4 * k], buf[4 * k + 1], buf[4 * k + 2], buf[4 * k + 3]);
 }
 
 typedef struct LowerResult {
@@ -317,6 +320,10 @@ static void lower(uint32_t w, uint32_t pc, LowerResult *L, int vi_hazard, uint16
     }
     default: break;
     }
+    /* the flag instructions (FCxx/FSxx/FMxx) are not subject to the branch
+     * delay on VI registers: a branch right after FCOR sees its result (the
+     * game's VU1 clipping code depends on it) */
+    if (op >= 0x10 && op <= 0x1C) L->vi_written = -1;
 #undef BVI
 #undef SETVI
 }
@@ -351,7 +358,8 @@ void vu1_run(uint32_t addr) {
     /* EP_VU1_TRACE=1 with EP_GS_DEBUG_FRAME: every register change of the
      * frame's first program, one line per pair */
     static int trace_done;
-    int trace = g_gs_debug && !trace_done && getenv("EP_VU1_TRACE");
+    const char *tr = getenv("EP_VU1_TRACE");   /* "1": first program; or a hex address */
+    int trace = g_gs_debug && !trace_done && tr && (!strcmp(tr, "1") || strtoul(tr, NULL, 16) == addr);
     if (trace) { trace_done = 1; ep_log("vu1", "trace of program %04x", addr); }
     U128 tvf[32], tacc;
     uint32_t tvi[32];
