@@ -39,6 +39,7 @@ typedef struct Thread {
     Cpu cpu;
     void *fiber;
     int fiber_done;
+    int delete_on_exit;     /* ExitDeleteThread: free the slot once off its fiber */
 } Thread;
 
 typedef struct Sema {
@@ -116,6 +117,16 @@ static int pick_next(void) {
 
 static VOID CALLBACK fiber_main(LPVOID param);
 
+static void reap_deleted(void) {
+    for (int k = 2; k < MAX_THREADS; k++) {
+        Thread *t = &g_threads[k];
+        if (t->used && t->delete_on_exit && t->status == THS_DORMANT && k != g_current) {
+            if (t->fiber) DeleteFiber(t->fiber);
+            memset(t, 0, sizeof *t);
+        }
+    }
+}
+
 static void switch_to(int id) {
     Thread *t = &g_threads[id];
     Thread *cur = &g_threads[g_current];
@@ -128,7 +139,9 @@ static void switch_to(int id) {
     }
     g_current = id;
     SwitchToFiber(t->fiber);
-    /* back on this thread's fiber */
+    /* back on this thread's fiber: free threads that exited with
+     * ExitDeleteThread (a fiber cannot delete itself) */
+    reap_deleted();
 }
 
 /* run another thread if one should run instead of the current one; returns
@@ -473,7 +486,8 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     case 0x21: { Thread *t = thread((int)A(0)); if (t && t->status == THS_DORMANT) {
             if (t->fiber) DeleteFiber(t->fiber); memset(t, 0, sizeof *t); RET(0);} else RET(-1); break; }
     case 0x22: sys_start_thread(c); break;
-    case 0x23: case 0x24: RET(0); thread_exit();
+    case 0x23: RET(0); thread_exit();
+    case 0x24: RET(0); g_threads[g_current].delete_on_exit = 1; thread_exit();
     case 0x25: case 0x26: {  /* TerminateThread */
         Thread *t = thread((int)A(0));
         if (!t || t == &g_threads[g_current]) { RET(-1); break; }

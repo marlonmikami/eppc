@@ -8,6 +8,7 @@
 #include "runtime.h"
 #include "hw.h"
 #include "sif.h"
+void pad_vsync(void);
 
 static uint32_t g_ee_regs[0x10000 / 4];    /* 0x10000000 .. 0x1000FFFF */
 static uint32_t g_gs_priv[0x2000 / 4];     /* 0x12000000 .. 0x12001FFF, 64-bit regs */
@@ -264,6 +265,7 @@ void hw_update(void) {
         g_next_vsync += 1.0 / 59.94;
         if (now > g_next_vsync + 0.1) g_next_vsync = now + 1.0 / 59.94;   /* fell behind */
         g_gs_priv[0x1000 >> 2] |= 0x8;          /* CSR.VSINT */
+        pad_vsync();
         if (vsync_hook) vsync_hook();
         kernel_raise_intc(INTC_VBLANK_S);
         kernel_raise_intc(INTC_VBLANK_E);

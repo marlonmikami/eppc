@@ -39,6 +39,8 @@ add_executable(eternal-poison
     runtime/src/iop_servers.c
     runtime/src/iop_cdvd.c
     runtime/src/iop_ezmidi.c
+    runtime/src/iop_pad.c
+    runtime/src/iop_mc.c
     runtime/src/iso.c
     runtime/src/vu0.c
     runtime/src/dispatch_rt.c
@@ -48,3 +50,4 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
+target_link_libraries(eternal-poison PRIVATE xinput)

@@ -25,9 +25,6 @@ static void zero_out(SifRpcCall *c) {
 
 #define STUB(fn, label)                                       \
     static void fn(SifRpcCall *c) { log_call(label, c); zero_out(c); }
-STUB(srv_padman, "padman")
-STUB(srv_padman_ext, "padman ext")
-STUB(srv_mcserv, "mcserv")
 STUB(srv_sdrdrv, "sdrdrv")
 void srv_ezmidi(SifRpcCall *c);   /* iop_ezmidi.c */
 
@@ -64,15 +61,15 @@ static void srv_iopheap(SifRpcCall *c) {
 }
 
 void iop_cdvd_register(void);
+void iop_pad_register(void);
+void iop_mc_register(void);
 
 void iop_servers_init(void) {
     iop_cdvd_register();
+    iop_pad_register();
+    iop_mc_register();
     sif_register_server(0x80000003, "iopheap", srv_iopheap);
     sif_register_server(0x80000006, "loadfile", srv_loadfile);
-    sif_register_server(0x80000100, "padman", srv_padman);
-    sif_register_server(0x80000101, "padman ext", srv_padman_ext);
-    sif_register_server(0x8000010F, "padman", srv_padman);
-    sif_register_server(0x80000400, "mcserv", srv_mcserv);
     sif_register_server(0x80000701, "sdrdrv", srv_sdrdrv);
     /* the game's own sound driver, EZMIDI.IRX (built on Sony's ezmidi sample) */
     sif_register_server(0x00012346, "ezmidi", srv_ezmidi);
