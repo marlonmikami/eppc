@@ -34,6 +34,12 @@ outside this repo). Keep this file current: update "Where things stand" and
 3. Sound: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
+## Future goals
+
+The user keeps `../goals.txt` (ISO picker, button remap and prompt styles, save location,
+GPU renderer, skip logos, 16:9, fast forward, Discord, Linux). Priority is still running
+correctly; when touching related code, keep these in mind (e.g. config in ep.ini).
+
 ## How the title bugs were found (method worth reusing)
 
 - `EP_GS_DEBUG_FRAME=N` lists primitives (with vertices); VU1 output with all XY at the
