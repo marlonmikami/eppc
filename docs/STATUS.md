@@ -32,7 +32,11 @@ committed with the code). Keep this file current: update "Where things stand" an
    Pad script to reach a battle: `EP_PAD_SCRIPT="34:start,41:cross,47:cross,64:up,65.5:cross,67:left,68:cross"`.
 3. Battle: first player turn (MOVE grid) renders; battle runs at ~46 Hz game / ~16 drawn fps:
    VU1 interpretation is ~38% of the EE thread there and runs synchronously inside DMA kicks.
-4. Sound: EZMIDI commands are accepted but produce nothing (no SPU2).
+4. Sound: **BGM plays** (audio.c, see its header for the EZMIDI stream protocol). Still
+   missing: sound effects (mainse.bd/.th banks, SE sequences via modhsyn/modsesq commands
+   0x3xx/0x4xx/0x6xx), voices (.ags loaded into EE memory, played by another command),
+   BGM loop points (loops the whole file), status replies (cmd 0x401 polled every frame).
+   Old note: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
 ## Flicker / frame pacing
