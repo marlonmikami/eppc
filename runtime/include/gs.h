@@ -56,6 +56,8 @@ int gs_display(uint32_t **pixels, int *width, int *height);
 /* asynchronous display: queue a capture of the displayed buffer at this
  * point of the stream; lock/unlock give the newest captured picture */
 void gs_display_request(void);
+/* the game switched its display buffer (a frame is complete) */
+void gs_frame_flip(void);
 int gs_display_lock(uint32_t **pixels, int *width, int *height);
 void gs_display_unlock(void);
 

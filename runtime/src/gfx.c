@@ -71,9 +71,9 @@ static void priv_write(uint32_t off, uint64_t v) {
     case 0x00: p->pmode = v; break;
     case 0x10: p->smode1 = v; break;
     case 0x20: p->smode2 = v; break;
-    case 0x70: p->dispfb1 = v; break;
+    case 0x70: if (p->dispfb1 != v) gs_frame_flip(); p->dispfb1 = v; break;
     case 0x80: p->display1 = v; break;
-    case 0x90: p->dispfb2 = v; break;
+    case 0x90: if (p->dispfb2 != v) gs_frame_flip(); p->dispfb2 = v; break;
     case 0xA0: p->display2 = v; break;
     case 0xE0: p->bgcolor = v; break;
     case 0x1010: p->imr = v; break;
@@ -238,6 +238,32 @@ static void ram_dumps(void) {
     next++;
 }
 
+/* frame rates, once a second, in the window title (and the log with EP_FPS=1):
+ * vblanks per second, game frames (display buffer flips) and frames drawn and shown */
+static void fps_counter(void) {
+    extern volatile LONG g_gs_new_frames_shown;
+    static double t0;
+    static unsigned vblanks, flips;
+    static uint64_t last_fb = ~0ull;
+    static LONG shown0;
+    static int log_fps = -1;
+    if (log_fps < 0) log_fps = getenv("EP_FPS") != NULL;
+    uint64_t fb = g_gs_priv_regs.dispfb2 ^ (g_gs_priv_regs.dispfb1 << 1);
+    if (fb != last_fb) { flips++; last_fb = fb; }
+    vblanks++;
+    double now = host_seconds();
+    if (t0 == 0) { t0 = now; shown0 = g_gs_new_frames_shown; return; }
+    if (now - t0 < 1.0) return;
+    double dt = now - t0;
+    LONG shown = g_gs_new_frames_shown;
+    char title[128];
+    snprintf(title, sizeof title, "Eternal Poison  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps", vblanks / dt,
+             flips / dt, (shown - shown0) / dt);
+    if (g_wnd) SetWindowTextA(g_wnd, title);
+    if (log_fps) ep_log("fps", "%s", title + 17);
+    t0 = now; vblanks = flips = 0; shown0 = shown;
+}
+
 static void vsync(void) {
     ram_dumps();
     static double exit_after = -2;
@@ -274,6 +300,7 @@ static void vsync(void) {
         }
     }
     present();
+    fps_counter();
     screenshots();
     static uint64_t frames;
     if (++frames % 300 == 0) {

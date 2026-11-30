@@ -857,11 +857,12 @@ static void workers_start(void);
 
 /* frame skipping (see gs_display_request) */
 static int g_skip_now, g_skipped_cur, g_skipped_prev, g_skipped_prev2;
+static int g_frame_skipped, g_flip_new, g_flip_ok, g_vblanks_since_flip = 100, g_noskip = -1;
 static volatile LONG g_disp_pending;
 uint32_t g_gs_skipped_prims;
 
 static void draw_prim(int type, const Vtx *v) {
-    if (g_skip_now) { g_skipped_cur = 1; g_gs_skipped_prims++; return; }
+    if (g_skip_now) { g_skipped_cur = 1; g_frame_skipped = 1; g_gs_skipped_prims++; return; }
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
     int ctx = BITS(attr, 9, 1);
     Setup S;
@@ -1241,8 +1242,11 @@ static CRITICAL_SECTION g_disp_lock;
 static uint32_t *g_disp_img[2];
 static int g_disp_cap[2], g_disp_w, g_disp_h, g_disp_front = -1;
 
+volatile LONG g_gs_new_frames_shown;     /* captures of a different buffer than the previous one */
 static void disp_capture(void *arg) {
     DispReq *d = (DispReq *)arg;
+    static uint32_t last_fbp = 0xFFFFFFFFu;
+    if (d->fbp != last_fbp) { last_fbp = d->fbp; InterlockedIncrement(&g_gs_new_frames_shown); }
     int back = g_disp_front == 0 ? 1 : 0;      /* only this job writes 'back' */
     if (d->w * d->h > g_disp_cap[back]) {
         g_disp_cap[back] = d->w * d->h;
@@ -1256,19 +1260,38 @@ static void disp_capture(void *arg) {
     free(d);
 }
 
+/* Frame skipping. The GS is behind when the capture asked for earlier has
+ * not been reached yet. Double-buffered games: decided per game frame at
+ * each display-buffer flip (skip the frame about to be drawn; show a flipped
+ * in buffer only if it was drawn completely). Without flips (static or
+ * single-buffered screens): decided per vblank, showing a picture only after
+ * two complete intervals. The game itself is never held up. */
+void gs_frame_flip(void) {
+    if (g_noskip < 0) g_noskip = getenv("EP_NO_FRAMESKIP") != NULL;
+    g_flip_ok = !g_frame_skipped;
+    g_frame_skipped = 0;
+    g_flip_new = 1;
+    g_vblanks_since_flip = 0;
+    g_skip_now = !g_noskip && g_nworkers > 0 && g_disp_pending > 0;
+}
+
 void gs_display_request(void) {
-    static int init, noskip;
-    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); noskip = getenv("EP_NO_FRAMESKIP") != NULL; }
-    /* The GS is a frame behind when the capture asked for at the previous
-     * vblank has not been reached yet: then drop the primitives until the
-     * next vblank (state, uploads and CLUT loads still go through), so the
-     * game is never held up. A picture is captured only when the last two
-     * vblank intervals were drawn completely, never a half-drawn frame. */
+    static int init;
+    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); }
+    if (g_noskip < 0) g_noskip = getenv("EP_NO_FRAMESKIP") != NULL;
     g_skipped_prev2 = g_skipped_prev;
     g_skipped_prev = g_skipped_cur;
     g_skipped_cur = 0;
-    g_skip_now = !noskip && g_nworkers > 0 && g_disp_pending > 0;
-    if (g_skipped_prev || g_skipped_prev2) return;
+    int want;
+    if (++g_vblanks_since_flip <= 3) {
+        /* flipping: one capture per flip, of a completely drawn frame */
+        want = g_flip_new && g_flip_ok;
+        g_flip_new = 0;
+    } else {
+        g_skip_now = !g_noskip && g_nworkers > 0 && g_disp_pending > 0;
+        want = !g_skipped_prev && !g_skipped_prev2;
+    }
+    if (!want) return;
     DispReq *d = (DispReq *)malloc(sizeof *d);
     if (!disp_params(d)) { free(d); return; }
     InterlockedIncrement(&g_disp_pending);
