@@ -41,8 +41,23 @@ path index 3 = Path1New). So the order is:
 2. **`runtime/src/gs/vu1.c` — not written.** VU1 micro interpreter. Decisions:
    - 64-bit instructions: upper word = high 32 bits (I/E/M/D/T flags in bits
      31..27; ops numbered like the VU0 macro table in `recomp/r5900.py`
-     VU_SP1/VU_SP2), lower word = low 32 bits (lower opcode table: see the
-     list in the conversation summary or PCSX2 `VUops.cpp`).
+     VU_SP1/VU_SP2), lower word = low 32 bits. Lower opcodes (bits 31..25):
+     `00` LQ, `01` SQ, `04` ILW, `05` ISW, `08` IADDIU, `09` ISUBIU, `10` FCEQ,
+     `11` FCSET, `12` FCAND, `13` FCOR, `14` FSEQ, `15` FSSET, `16` FSAND, `17` FSOR,
+     `18` FMEQ, `1A` FMAND, `1B` FMOR, `1C` FCGET, `20` B, `21` BAL, `24` JR, `25` JALR,
+     `28` IBEQ, `29` IBNE, `2C` IBLTZ, `2D` IBGTZ, `2E` IBLEZ, `2F` IBGEZ,
+     `40` = special: funct (bits 5..0) `30` IADD, `31` ISUB, `32` IADDI, `34` IAND,
+     `35` IOR; funct `3C..3F` = special2 with index (bits 10..6)<<2 | funct&3:
+     `30` MOVE, `31` MR32, `34` LQI, `35` SQI, `36` LQD, `37` SQD, `38` DIV, `39` SQRT,
+     `3A` RSQRT, `3B` WAITQ, `3C` MTIR, `3D` MFIR, `3E` ILWR, `3F` ISWR, `40` RNEXT,
+     `41` RGET, `42` RINIT, `43` RXOR, `64` MFP, `68` XTOP, `69` XITOP, `6C` XGKICK,
+     `70` ESADD, `71` ERSADD, `72` ELENG, `73` ERLENG, `74` EATANxy, `75` EATANxz,
+     `76` ESUM, `78` ESQRT, `79` ERSQRT, `7A` ERCPR, `7B` WAITP, `7C` ESIN, `7D` EATAN,
+     `7E` EEXP. Fields: dest 24..21, ft/it 20..16, fs/is 15..11, fd/id 10..6;
+     imm11 = bits 10..0 signed (LQ/SQ/ILW/ISW offsets, branch offset in
+     8-byte units from pc+8); imm15 (IADDIU/ISUBIU) = bits 24..21 <<11 | 10..0;
+     imm5 (IADDI) = bits 10..6 signed; imm24 (FC*) = bits 23..0; imm12 (FS*) =
+     bit 21 <<11 | 10..0. Verify against PCSX2 `VUops.cpp` if anything renders wrong.
    - Execute upper and lower of a pair against the same old register values;
      write both; if both write the same VF register, the upper result wins.
    - **Model Q and P latency** (DIV/SQRT 7, RSQRT 13, EFU per op): results become
