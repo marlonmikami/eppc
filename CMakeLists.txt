@@ -29,6 +29,14 @@ target_compile_options(ep_game PRIVATE
     -Wno-unused-label -Wno-unused-variable -Wno-unused-but-set-variable
     -Wno-unused-value -Wno-parentheses-equality -Wno-tautological-compare)
 
+# the GS and GIF, shared by the program and the dump replayer
+add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c)
+target_include_directories(ep_gs PUBLIC runtime/include)
+target_compile_options(ep_gs PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
+
+add_executable(gsreplay tools/gsreplay.c)
+target_link_libraries(gsreplay PRIVATE ep_gs)
+
 add_executable(eternal-poison
     runtime/src/main.c
     runtime/src/log.c
@@ -50,4 +58,4 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
-target_link_libraries(eternal-poison PRIVATE xinput)
+target_link_libraries(eternal-poison PRIVATE xinput ep_gs)
