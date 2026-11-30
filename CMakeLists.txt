@@ -38,6 +38,17 @@ target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -Wall -Wextra -Wno-unu
 add_executable(gsreplay tools/gsreplay.c)
 target_link_libraries(gsreplay PRIVATE ep_gs)
 
+# recompiled VU1 micro memory images (tools/vu1gen.py); an empty registry until there are any
+set(EP_VU1_DIR ${EP_GENERATED_DIR}/vu1)
+if(NOT EXISTS ${EP_VU1_DIR}/vu1_registry.c)
+    file(WRITE ${EP_VU1_DIR}/vu1_registry.c
+        "#include \"vu1_compiled.h\"
+const Vu1Compiled g_vu1_compiled[] = {{0, 0}};
+const int g_vu1_ncompiled = 0;
+")
+endif()
+file(GLOB EP_VU1_SOURCES CONFIGURE_DEPENDS ${EP_VU1_DIR}/*.c)
+
 add_executable(eternal-poison
     runtime/src/main.c
     runtime/src/prof.c
@@ -58,8 +69,9 @@ add_executable(eternal-poison
     runtime/src/iso.c
     runtime/src/vu0.c
     runtime/src/dispatch_rt.c
+    ${EP_VU1_SOURCES}
     $<TARGET_OBJECTS:ep_game>)
-target_include_directories(eternal-poison PRIVATE runtime/include ${EP_GENERATED_DIR})
+target_include_directories(eternal-poison PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
 target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-parameter
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too

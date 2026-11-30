@@ -937,7 +937,7 @@ static void run_job(const Job *j) {
  * order. The queue is drained (gs_flush) before anything else touches local
  * memory, and before a primitive reads memory drawn earlier in the queue or
  * writes it in another layout. */
-#define JOB_RING 4096
+#define JOB_RING 32768
 #define MAX_WORKERS 16
 static Job *g_jobs;
 static int g_nworkers = -1;

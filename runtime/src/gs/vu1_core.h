@@ -1,0 +1,414 @@
+/* VU1 semantics, shared by the interpreter (vu1.c) and the recompiled
+ * microprograms (generated/vu1).
+ *
+ * Everything is always_inline: the interpreter calls vu1_step() with the
+ * instruction words it fetched; a recompiled program calls it with the words
+ * as constants, and the compiler folds the decoding away. Both run exactly
+ * the same code, so they behave identically by construction.
+ *
+ * Each 64-bit instruction is an upper (FMAC) and a lower (integer, memory,
+ * branch, divider, EFU) operation executed together: both read the old
+ * registers; if both write the same VF register the upper result wins.
+ * Timing that microcode depends on is modelled in cycles (one per pair plus
+ * FMAC stalls): Q (DIV/SQRT/RSQRT) and P (EFU) results appear after their
+ * latency; a branch reading a VI register the previous pair wrote sees the
+ * old value (not for the flag instructions). MAC/clip flags update at once.
+ */
+#ifndef EP_VU1_CORE_H
+#define EP_VU1_CORE_H
+
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+#include "runtime.h"
+#include "vif.h"
+#include "vu1.h"
+
+#define V1INLINE static inline __attribute__((always_inline))
+
+typedef struct Vu1State {
+    Cpu R;                      /* vf, vacc, vi[0..15] and the control registers */
+    uint64_t cycle;
+    uint64_t vf_ready[32];
+    float q_next, p, p_next;
+    uint64_t q_ready, p_ready;
+    int q_pending, p_pending;
+    uint32_t mac, status;
+    int flags_used;             /* does the loaded code read MAC/status flags at all? */
+    uint32_t tpc;               /* where the last program stopped (MSCNT) */
+    uint64_t steps;
+} Vu1State;
+extern Vu1State g_v1;
+
+/* per program run */
+typedef struct Vu1Run {
+    int end_after;              /* E bit seen: run the next pair, then stop */
+    int branch_pending;
+    uint32_t branch_target;
+    int vi_hazard;              /* VI written by the previous pair (branch sees the old value) */
+    uint16_t vi_hazard_old;
+} Vu1Run;
+#define VU1RUN_INIT {0, 0, 0, -1, 0}
+
+void vu1_xgkick(uint32_t addr);
+
+#define V1R (g_v1.R)
+#define VI(n) (V1R.vi[(n) & 15])
+#define DMEM(addr) (g_vu1_data + ((addr) & 0x3FF0))
+
+V1INLINE void v1_commit_pending(void) {
+    if (g_v1.q_pending && g_v1.cycle >= g_v1.q_ready) { vu_setq(&V1R, g_v1.q_next); g_v1.q_pending = 0; }
+    if (g_v1.p_pending && g_v1.cycle >= g_v1.p_ready) { g_v1.p = g_v1.p_next; g_v1.p_pending = 0; }
+}
+V1INLINE void v1_q_wait(void) {
+    if (g_v1.q_pending) { if (g_v1.cycle < g_v1.q_ready) g_v1.cycle = g_v1.q_ready; v1_commit_pending(); }
+}
+V1INLINE void v1_p_wait(void) {
+    if (g_v1.p_pending) { if (g_v1.cycle < g_v1.p_ready) g_v1.cycle = g_v1.p_ready; v1_commit_pending(); }
+}
+V1INLINE void v1_q_start(float v, int latency) {
+    v1_q_wait();        /* a new divide waits for the previous one */
+    g_v1.q_next = vu_fix(v);
+    g_v1.q_ready = g_v1.cycle + (uint64_t)latency;
+    g_v1.q_pending = 1;
+}
+V1INLINE void v1_p_start(float v, int latency) {
+    v1_p_wait();
+    g_v1.p_next = v;
+    g_v1.p_ready = g_v1.cycle + (uint64_t)latency;
+    g_v1.p_pending = 1;
+}
+
+/* MAC flags from the components of a result: bit 3-k zero, 7-k sign */
+V1INLINE void v1_set_mac(const U128 *v, int dest) {
+    if (!g_v1.flags_used) return;
+    uint32_t mac = 0;
+    for (int k = 0; k < 4; k++) {
+        if (!(dest & (8 >> k))) continue;
+        if (v->f[k] == 0.0f) mac |= 1u << (3 - k);
+        if (v->uw[k] & 0x80000000u) mac |= 1u << (7 - k);
+    }
+    g_v1.mac = mac;
+    g_v1.status = (g_v1.status & ~3u) | ((mac & 0xF) ? 1 : 0) | ((mac & 0xF0) ? 2 : 0);
+    g_v1.status |= (g_v1.status & 3) << 6;    /* sticky */
+}
+
+/* FMAC arithmetic: PS2 float rules, VU1's own flags (set by the caller) */
+V1INLINE void v1_arith(int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
+    float b[4], s[4], r[4];
+    const float *vs = V1R.vf[fs].f, *vt = V1R.vf[ft].f;
+    float bq = 0;
+    if (kind == 2) memcpy(&bq, &V1R.vi[VI_Q], 4);
+    else if (kind == 3) memcpy(&bq, &V1R.vi[VI_I], 4);
+    for (int k = 0; k < 4; k++) {
+        s[k] = fpu_in(vs[k]);
+        b[k] = fpu_in(kind == 0 ? vt[k] : kind == 1 ? vt[bc] : bq);
+    }
+    const float *acc = V1R.vacc.f;
+    switch (op) {
+    case VOP_ADD: for (int k = 0; k < 4; k++) r[k] = s[k] + b[k]; break;
+    case VOP_SUB: for (int k = 0; k < 4; k++) r[k] = s[k] - b[k]; break;
+    case VOP_MUL: for (int k = 0; k < 4; k++) r[k] = s[k] * b[k]; break;
+    case VOP_MADD: for (int k = 0; k < 4; k++) r[k] = acc[k] + s[k] * b[k]; break;
+    case VOP_MSUB: for (int k = 0; k < 4; k++) r[k] = acc[k] - s[k] * b[k]; break;
+    case VOP_MAX: for (int k = 0; k < 4; k++) r[k] = s[k] > b[k] ? s[k] : b[k]; break;
+    default: for (int k = 0; k < 4; k++) r[k] = s[k] < b[k] ? s[k] : b[k]; break;
+    }
+    float *out = toacc ? V1R.vacc.f : (fd ? V1R.vf[fd].f : NULL);
+    if (!out) return;
+    for (int k = 0; k < 4; k++) if (dest & (8 >> k)) out[k] = vu_fix(r[k]);
+}
+
+/* executes the upper op; returns the VF register it writes with FMAC latency (or -1) */
+V1INLINE int v1_upper(uint32_t w) {
+    int fn = (int)(w & 63), dest = (int)((w >> 21) & 15);
+    int ft = (int)((w >> 16) & 31), fs = (int)((w >> 11) & 31), fd = (int)((w >> 6) & 31), bc = (int)(w & 3);
+    if (fn < 0x3C) {
+        int op = -1, kind = 0;
+        if (fn < 0x1C) {
+            static const int ops[7] = {VOP_ADD, VOP_SUB, VOP_MADD, VOP_MSUB, VOP_MAX, VOP_MIN, VOP_MUL};
+            op = ops[fn >> 2]; kind = 1;
+        } else switch (fn) {
+        case 0x1C: op = VOP_MUL; kind = 2; break;
+        case 0x1D: op = VOP_MAX; kind = 3; break;
+        case 0x1E: op = VOP_MUL; kind = 3; break;
+        case 0x1F: op = VOP_MIN; kind = 3; break;
+        case 0x20: op = VOP_ADD; kind = 2; break;
+        case 0x21: op = VOP_MADD; kind = 2; break;
+        case 0x22: op = VOP_ADD; kind = 3; break;
+        case 0x23: op = VOP_MADD; kind = 3; break;
+        case 0x24: op = VOP_SUB; kind = 2; break;
+        case 0x25: op = VOP_MSUB; kind = 2; break;
+        case 0x26: op = VOP_SUB; kind = 3; break;
+        case 0x27: op = VOP_MSUB; kind = 3; break;
+        case 0x28: op = VOP_ADD; break;
+        case 0x29: op = VOP_MADD; break;
+        case 0x2A: op = VOP_MUL; break;
+        case 0x2B: op = VOP_MAX; break;
+        case 0x2C: op = VOP_SUB; break;
+        case 0x2D: op = VOP_MSUB; break;
+        case 0x2E: vu_opmsub(&V1R, fd, fs, ft); v1_set_mac(&V1R.vf[fd], 0xE); return fd;
+        case 0x2F: op = VOP_MIN; break;
+        default: return -1;
+        }
+        v1_arith(op, kind, 0, dest, fd, fs, ft, bc);
+        if (op != VOP_MAX && op != VOP_MIN) v1_set_mac(&V1R.vf[fd], dest);
+        return fd;
+    }
+    int idx = (int)(((w >> 6) & 31) << 2) | (int)(w & 3);
+    int op = -1, kind = 0;
+    if (idx < 0x10) {
+        static const int aops[4] = {VOP_ADD, VOP_SUB, VOP_MADD, VOP_MSUB};
+        op = aops[idx >> 2]; kind = 1;
+    } else switch (idx) {
+    case 0x10: vu_itof(&V1R, dest, ft, fs, 1.0f); return ft;
+    case 0x11: vu_itof(&V1R, dest, ft, fs, 1.0f / 16); return ft;
+    case 0x12: vu_itof(&V1R, dest, ft, fs, 1.0f / 4096); return ft;
+    case 0x13: vu_itof(&V1R, dest, ft, fs, 1.0f / 32768); return ft;
+    case 0x14: vu_ftoi(&V1R, dest, ft, fs, 1.0f); return ft;
+    case 0x15: vu_ftoi(&V1R, dest, ft, fs, 16.0f); return ft;
+    case 0x16: vu_ftoi(&V1R, dest, ft, fs, 4096.0f); return ft;
+    case 0x17: vu_ftoi(&V1R, dest, ft, fs, 32768.0f); return ft;
+    case 0x18: case 0x19: case 0x1A: case 0x1B: op = VOP_MUL; kind = 1; break;
+    case 0x1C: op = VOP_MUL; kind = 2; break;
+    case 0x1D: vu_abs(&V1R, dest, ft, fs); return ft;
+    case 0x1E: op = VOP_MUL; kind = 3; break;
+    case 0x1F: vu_clipw(&V1R, fs, ft); return -1;
+    case 0x20: op = VOP_ADD; kind = 2; break;
+    case 0x21: op = VOP_MADD; kind = 2; break;
+    case 0x22: op = VOP_ADD; kind = 3; break;
+    case 0x23: op = VOP_MADD; kind = 3; break;
+    case 0x24: op = VOP_SUB; kind = 2; break;
+    case 0x25: op = VOP_MSUB; kind = 2; break;
+    case 0x26: op = VOP_SUB; kind = 3; break;
+    case 0x27: op = VOP_MSUB; kind = 3; break;
+    case 0x28: op = VOP_ADD; break;
+    case 0x29: op = VOP_MADD; break;
+    case 0x2A: op = VOP_MUL; break;
+    case 0x2C: op = VOP_SUB; break;
+    case 0x2D: op = VOP_MSUB; break;
+    case 0x2E: vu_opmula(&V1R, fs, ft); v1_set_mac(&V1R.vacc, 0xE); return -1;
+    case 0x2F: return -1;   /* NOP */
+    default: return -1;
+    }
+    v1_arith(op, kind, 1, dest, fd, fs, ft, bc);
+    v1_set_mac(&V1R.vacc, dest);
+    return -1;
+}
+
+V1INLINE int32_t v1_imm11(uint32_t w) { return (int32_t)(w << 21) >> 21; }
+
+V1INLINE void v1_store_vf(uint32_t addr, int dest, int fs) {
+    uint8_t *p = DMEM(addr * 16);
+    for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(p + 4 * k, &V1R.vf[fs].uw[k], 4);
+}
+V1INLINE void v1_load_vf(uint32_t addr, int dest, int ft) {
+    if (!ft) return;
+    const uint8_t *p = DMEM(addr * 16);
+    for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(&V1R.vf[ft].uw[k], p + 4 * k, 4);
+}
+
+typedef struct Vu1Lower {
+    int branch;         /* 1: take the branch after the delay slot */
+    uint32_t target;    /* instruction index */
+    int vi_written;     /* VI register written, or -1 */
+    uint16_t vi_old;
+} Vu1Lower;
+
+V1INLINE void v1_lower(uint32_t w, uint32_t pc, Vu1Lower *L, int vi_hazard, uint16_t vi_hazard_old) {
+    uint32_t op = w >> 25;
+    int dest = (int)((w >> 21) & 15), it = (int)((w >> 16) & 31), is = (int)((w >> 11) & 31);
+    int id = (int)((w >> 6) & 31);
+    L->branch = 0;
+    L->vi_written = -1;
+    /* the value a branch sees: the old one if the previous pair just wrote it */
+#define BVI(r) ((int)(r) == vi_hazard ? vi_hazard_old : VI(r))
+#define SETVI(r, v) do { int r_ = (r) & 15; if (r_) { L->vi_written = r_; L->vi_old = VI(r_); VI(r_) = (uint16_t)(v); } } while (0)
+    switch (op) {
+    case 0x00: v1_load_vf((uint32_t)((int)VI(is) + v1_imm11(w)), dest, it); break;        /* LQ */
+    case 0x01: v1_store_vf((uint32_t)((int)VI(it) + v1_imm11(w)), dest, is); break;       /* SQ */
+    case 0x04: {                                                                        /* ILW */
+        const uint8_t *p = DMEM((uint32_t)((int)VI(is) + v1_imm11(w)) * 16);
+        for (int k = 0; k < 4; k++) if (dest & (8 >> k)) { uint16_t v; memcpy(&v, p + 4 * k, 2); SETVI(it, v); break; }
+        break;
+    }
+    case 0x05: {                                                                        /* ISW */
+        uint8_t *p = DMEM((uint32_t)((int)VI(is) + v1_imm11(w)) * 16);
+        uint32_t v = VI(it);
+        for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(p + 4 * k, &v, 4);
+        break;
+    }
+    case 0x08: SETVI(it, VI(is) + (((w >> 10) & 0x7800) | (w & 0x7FF))); break;        /* IADDIU */
+    case 0x09: SETVI(it, VI(is) - (((w >> 10) & 0x7800) | (w & 0x7FF))); break;        /* ISUBIU */
+    case 0x10: SETVI(1, (V1R.vi[VI_CLIP] & 0xFFFFFF) == (w & 0xFFFFFF)); break;         /* FCEQ */
+    case 0x11: V1R.vi[VI_CLIP] = w & 0xFFFFFF; break;                                  /* FCSET */
+    case 0x12: SETVI(1, (V1R.vi[VI_CLIP] & w & 0xFFFFFF) != 0); break;                  /* FCAND */
+    case 0x13: SETVI(1, ((V1R.vi[VI_CLIP] | w) & 0xFFFFFF) == 0xFFFFFF); break;         /* FCOR */
+    case 0x14: SETVI(it, (g_v1.status & 0xFFF) == ((((w >> 10) & 0x800) | (w & 0x7FF)))); break;  /* FSEQ */
+    case 0x15: g_v1.status = (g_v1.status & 0x3F) | ((((w >> 10) & 0x800) | (w & 0x7FF)) & 0xFC0); break; /* FSSET */
+    case 0x16: SETVI(it, g_v1.status & (((w >> 10) & 0x800) | (w & 0x7FF))); break;     /* FSAND */
+    case 0x17: SETVI(it, g_v1.status | (((w >> 10) & 0x800) | (w & 0x7FF))); break;     /* FSOR */
+    case 0x18: SETVI(it, VI(is) == (g_v1.mac & 0xFFFF)); break;                         /* FMEQ */
+    case 0x1A: SETVI(it, VI(is) & g_v1.mac); break;                                     /* FMAND */
+    case 0x1B: SETVI(it, VI(is) | g_v1.mac); break;                                     /* FMOR */
+    case 0x1C: SETVI(it, V1R.vi[VI_CLIP] & 0xFFF); break;                               /* FCGET */
+    case 0x20: L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); break;        /* B */
+    case 0x21: SETVI(it, pc + 2); L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); break;  /* BAL */
+    case 0x24: L->branch = 1; L->target = BVI(is); break;                               /* JR */
+    case 0x25: { uint32_t t = BVI(is); SETVI(it, pc + 2); L->branch = 1; L->target = t; break; }  /* JALR */
+    case 0x28: if (BVI(it) == BVI(is)) { L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); } break;
+    case 0x29: if (BVI(it) != BVI(is)) { L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); } break;
+    case 0x2C: if ((int16_t)BVI(is) < 0) { L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); } break;
+    case 0x2D: if ((int16_t)BVI(is) > 0) { L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); } break;
+    case 0x2E: if ((int16_t)BVI(is) <= 0) { L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); } break;
+    case 0x2F: if ((int16_t)BVI(is) >= 0) { L->branch = 1; L->target = pc + 1 + (uint32_t)v1_imm11(w); } break;
+    case 0x40: {
+        int fn = (int)(w & 63);
+        if (fn < 0x3C) {
+            switch (fn) {
+            case 0x30: SETVI(id, VI(is) + VI(it)); break;                                 /* IADD */
+            case 0x31: SETVI(id, VI(is) - VI(it)); break;                                 /* ISUB */
+            case 0x32: SETVI(it, VI(is) + (((int32_t)(w << 21) >> 27))); break;           /* IADDI */
+            case 0x34: SETVI(id, VI(is) & VI(it)); break;                                 /* IAND */
+            case 0x35: SETVI(id, VI(is) | VI(it)); break;                                 /* IOR */
+            default: break;
+            }
+            break;
+        }
+        int idx = (int)(((w >> 6) & 31) << 2) | (int)(w & 3);
+        int fsf = (int)((w >> 21) & 3), ftf = (int)((w >> 23) & 3);
+        switch (idx) {
+        case 0x30: vu_move(&V1R, dest, it, is); break;                                    /* MOVE */
+        case 0x31: vu_mr32(&V1R, dest, it, is); break;                                    /* MR32 */
+        case 0x34: v1_load_vf(VI(is), dest, it); SETVI(is, VI(is) + 1); break;            /* LQI */
+        case 0x35: v1_store_vf(VI(it), dest, is); SETVI(it, VI(it) + 1); break;           /* SQI */
+        case 0x36: SETVI(is, VI(is) - 1); v1_load_vf(VI(is), dest, it); break;            /* LQD */
+        case 0x37: SETVI(it, VI(it) - 1); v1_store_vf(VI(it), dest, is); break;           /* SQD */
+        case 0x38: {                                                                       /* DIV */
+            float a = V1R.vf[is].f[fsf], b = V1R.vf[it].f[ftf];
+            v1_q_start(b == 0.0f ? fpu_div(&V1R, a, b) : a / b, 7);
+            break;
+        }
+        case 0x39: v1_q_start(sqrtf(fabsf(V1R.vf[it].f[ftf])), 7); break;                  /* SQRT */
+        case 0x3A: {                                                                       /* RSQRT */
+            float a = V1R.vf[is].f[fsf], b = sqrtf(fabsf(V1R.vf[it].f[ftf]));
+            v1_q_start(b == 0.0f ? fpu_div(&V1R, a, b) : a / b, 13);
+            break;
+        }
+        case 0x3B: v1_q_wait(); break;                                                     /* WAITQ */
+        case 0x3C: SETVI(it, V1R.vf[is].uw[fsf] & 0xFFFF); break;                          /* MTIR */
+        case 0x3D:                                                                         /* MFIR */
+            if (it) for (int k = 0; k < 4; k++) if (dest & (8 >> k)) V1R.vf[it].sw[k] = (int16_t)VI(is);
+            break;
+        case 0x3E: { uint16_t v; const uint8_t *p = DMEM(VI(is) * 16u);                    /* ILWR */
+            for (int k = 0; k < 4; k++) if (dest & (8 >> k)) { memcpy(&v, p + 4 * k, 2); SETVI(it, v); break; }
+            break; }
+        case 0x3F: { uint8_t *p = DMEM(VI(is) * 16u); uint32_t v = VI(it);                 /* ISWR */
+            for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(p + 4 * k, &v, 4);
+            break; }
+        case 0x40: vu_rnext(&V1R, dest, it); break;                                        /* RNEXT */
+        case 0x41: if (it) for (int k = 0; k < 4; k++) if (dest & (8 >> k)) V1R.vf[it].uw[k] = V1R.vi[VI_R]; break;  /* RGET */
+        case 0x42: vu_rinit(&V1R, is, fsf); break;                                         /* RINIT */
+        case 0x43: V1R.vi[VI_R] = 0x3F800000u | ((V1R.vi[VI_R] ^ V1R.vf[is].uw[fsf]) & 0x007FFFFFu); break;  /* RXOR */
+        case 0x64: if (it) for (int k = 0; k < 4; k++) if (dest & (8 >> k)) V1R.vf[it].f[k] = g_v1.p; break; /* MFP */
+        case 0x68: SETVI(it, vif1_top()); break;                                           /* XTOP */
+        case 0x69: SETVI(it, vif1_itop()); break;                                          /* XITOP */
+        case 0x6C: vu1_xgkick(VI(is)); break;                                              /* XGKICK */
+        case 0x70: case 0x71: case 0x72: case 0x73: {                                      /* ESADD ERSADD ELENG ERLENG */
+            const U128 *v = &V1R.vf[is];
+            float s = v->f[0] * v->f[0] + v->f[1] * v->f[1] + v->f[2] * v->f[2];
+            static const int lat[4] = {11, 18, 18, 24};
+            float r = idx == 0x70 ? s : idx == 0x71 ? 1.0f / s : idx == 0x72 ? sqrtf(s) : 1.0f / sqrtf(s);
+            v1_p_start(r, lat[idx - 0x70]);
+            break;
+        }
+        case 0x74: v1_p_start(atan2f(V1R.vf[is].f[1], V1R.vf[is].f[0]), 54); break;       /* EATANxy */
+        case 0x75: v1_p_start(atan2f(V1R.vf[is].f[2], V1R.vf[is].f[0]), 54); break;       /* EATANxz */
+        case 0x76: v1_p_start(V1R.vf[is].f[0] + V1R.vf[is].f[1] + V1R.vf[is].f[2] + V1R.vf[is].f[3], 12); break; /* ESUM */
+        case 0x78: v1_p_start(sqrtf(fabsf(V1R.vf[is].f[fsf])), 12); break;                /* ESQRT */
+        case 0x79: v1_p_start(1.0f / sqrtf(fabsf(V1R.vf[is].f[fsf])), 18); break;         /* ERSQRT */
+        case 0x7A: v1_p_start(1.0f / V1R.vf[is].f[fsf], 12); break;                        /* ERCPR */
+        case 0x7B: v1_p_wait(); break;                                                     /* WAITP */
+        case 0x7C: v1_p_start(sinf(V1R.vf[is].f[fsf]), 29); break;                         /* ESIN */
+        case 0x7D: v1_p_start(atanf(V1R.vf[is].f[fsf]), 54); break;                        /* EATAN */
+        case 0x7E: v1_p_start(expf(-V1R.vf[is].f[fsf]), 44); break;                        /* EEXP */
+        default: break;
+        }
+        break;
+    }
+    default: break;
+    }
+    /* the flag instructions (FCxx/FSxx/FMxx) are not subject to the branch
+     * delay on VI registers: a branch right after FCOR sees its result (the
+     * game's VU1 clipping code depends on it) */
+    if (op >= 0x10 && op <= 0x1C) L->vi_written = -1;
+#undef BVI
+#undef SETVI
+}
+
+/* the VF registers an op reads (for stalls), roughly: fs and ft */
+V1INLINE void v1_upper_reads(uint32_t w, int *a, int *b) { *a = (int)((w >> 11) & 31); *b = (int)((w >> 16) & 31); }
+V1INLINE void v1_lower_reads(uint32_t w, int *a, int *b) {
+    uint32_t op = w >> 25;
+    if (op == 0x01 || op == 0x40) { *a = (int)((w >> 11) & 31); *b = (int)((w >> 16) & 31); }
+    else { *a = 0; *b = 0; }
+}
+/* the VF register an upper op writes with FMAC latency */
+V1INLINE int v1_upper_writes(uint32_t w) {
+    int fn = (int)(w & 63);
+    if (fn < 0x3C) return (int)((w >> 6) & 31);
+    int idx = (int)(((w >> 6) & 31) << 2) | (int)(w & 3);
+    if ((idx >= 0x10 && idx <= 0x17) || idx == 0x1D) return (int)((w >> 16) & 31);
+    return -1;
+}
+/* does the lower op touch VF registers (then it must see them as before the upper op)? */
+V1INLINE int v1_lower_vf(uint32_t hi, uint32_t lo) {
+    uint32_t lop = lo >> 25;
+    return !(hi & 0x80000000u) &&
+        !(lop == 0x04 || lop == 0x05 || lop == 0x08 || lop == 0x09 || (lop >= 0x10 && lop <= 0x2F) ||
+          lo == 0x8000033Cu /* move vf0, vf0: the usual lower nop */ || (lop == 0x40 && (lo & 0x3F) < 0x3C));
+}
+
+/* one instruction pair; returns the next pair's index, or -1 when the
+ * program has ended (E bit, after its delay slot) */
+V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) {
+    /* stalls: wait until the registers this pair reads are ready */
+    int a, b, c2, d;
+    v1_upper_reads(hi, &a, &b);
+    v1_lower_reads(lo, &c2, &d);
+    uint64_t need = g_v1.vf_ready[a];
+    if (g_v1.vf_ready[b] > need) need = g_v1.vf_ready[b];
+    /* (with the I bit the lower word is a constant, yet it is decoded for
+     * stalls here as the interpreter always did; revisit separately) */
+    if (g_v1.vf_ready[c2] > need) need = g_v1.vf_ready[c2];
+    if (g_v1.vf_ready[d] > need) need = g_v1.vf_ready[d];
+    if (need > g_v1.cycle) g_v1.cycle = need;
+    v1_commit_pending();
+    if (hi & 0x80000000u) V1R.vi[VI_I] = lo;       /* I bit: the lower word is I */
+    /* the lower op sees VF registers as they were before the upper op (and
+     * the upper result wins when both write one) */
+    int lower_vf = v1_lower_vf(hi, lo);
+    int uw = lower_vf ? v1_upper_writes(hi) : -1;
+    U128 old = {0};
+    if (uw > 0) old = V1R.vf[uw];
+    int written = v1_upper(hi);
+    U128 neu = {0};
+    if (written > 0 && lower_vf) { neu = V1R.vf[written]; V1R.vf[written] = old; }
+    Vu1Lower L = {0, 0, -1, 0};
+    if (!(hi & 0x80000000u)) v1_lower(lo, pc, &L, st->vi_hazard, st->vi_hazard_old);
+    if (written > 0) { if (lower_vf) V1R.vf[written] = neu; g_v1.vf_ready[written] = g_v1.cycle + 4; }
+    V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;
+    V1R.vf[0].f[3] = 1.0f;
+    st->vi_hazard = L.vi_written;
+    st->vi_hazard_old = L.vi_old;
+    g_v1.cycle++;
+    g_v1.steps++;
+    uint32_t next = (pc + 1) & 0x7FF;
+    if (st->branch_pending) { next = st->branch_target & 0x7FF; st->branch_pending = 0; }
+    if (L.branch) { st->branch_pending = 1; st->branch_target = L.target; }
+    if (st->end_after) { g_v1.tpc = next; return -1; }
+    if (hi & 0x40000000u) st->end_after = 1;     /* E bit */
+    return (int)next;
+}
+
+#endif
