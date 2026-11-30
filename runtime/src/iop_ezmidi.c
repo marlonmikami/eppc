@@ -10,7 +10,8 @@
  *
  * File request layout (as the EE fills it, see EE 0x0018be60):
  *   +0x04 u16 kind (< 0x100: into EE memory; 0x2xx: sound data for the IOP)
- *   +0x08 EE destination  +0x10 offset in the archive, in 2048-byte sectors
+ *   +0x08 EE destination  +0x0c byte position in the file (big files come in chunks)
+ *   +0x10 offset of the file in the archive, in 2048-byte sectors
  *   +0x14 size in bytes
  *   +0x18 thread to wake  +0x1c path ("/sound/ETC/mainse.bd")
  */
@@ -57,12 +58,15 @@ static void file_request(SifRpcCall *c) {
         /* into EE memory */
         uint32_t n = dest_size && dest_size < size ? dest_size : size;
         uint8_t *buf = (uint8_t *)malloc(n ? n : 1);
-        if (n && iso_read(dat.lsn + offset, 0, n, buf))
+        if (n && iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf))   /* +0x0c: byte position (chunked loads) */
             for (uint32_t k = 0; k < n; k++) st8(dest + k, buf[k]);
         else if (n)
             ep_log("ezmidi", "load \"%s\": read failed", path);
         free(buf);
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x) -> EE %08x", path, n, offset, dest);
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "   request %08x %08x %08x %08x %08x %08x %08x", rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12),
+                   rd32(r, 16), rd32(r, 20), rd32(r, 24));
     } else {
         /* stays on the IOP: sound banks and sequences for the SPU2 */
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x, kind %x) -> IOP (kept for sound)", path, size, offset, kind);

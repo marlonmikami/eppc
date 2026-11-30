@@ -328,6 +328,26 @@ class Program:
             if nxt.op == "addiu" and nxt.rs == 29 and nxt.rt == 29 and nxt.imm < 0:
                 before_prologue[i.target] = before_prologue.get(i.target, 0) + 1
         self._noreturn = {t for t, n in before_prologue.items() if n >= 3 and n * 2 >= calls[t]}
+        # Structural rule for wrappers with few callers (std::terminate and
+        # friends): straight from its entry, the function reaches a call that
+        # is followed by another function's prologue before any jr/j.
+        for t in calls:
+            if t in self._noreturn or not (self.lo <= t < self.hi):
+                continue
+            pc = t
+            for _ in range(64):
+                i = self.insn(pc)
+                if i.op in ("jr", "j", "eret"):
+                    break
+                if i.op in ("jal", "jalr"):
+                    k = pc + 8
+                    while k < self.hi and self.insn(k).op == "nop" and k < pc + 40:
+                        k += 4
+                    nxt = self.insn(k)
+                    if nxt.op == "addiu" and nxt.rs == 29 and nxt.rt == 29 and nxt.imm < 0:
+                        self._noreturn.add(t)
+                        break
+                pc += 4
         return self._noreturn
 
     def _follows_terminator(self, a):
