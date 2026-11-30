@@ -103,6 +103,29 @@ void srv_ezmidi(SifRpcCall *c) {
     default:
         break;
     }
+    if (c->fno == 0x401 && getenv("EP_DUMP_SEBLK")) {
+        /* the per-frame sound block the EE copied to IOP RAM (half w0) */
+        static uint32_t prev[0x1400 / 4];
+        const uint32_t *blk = (const uint32_t *)(g_iop_ram + rd32(c->in, 0) * 0x1400);
+        char line[2048]; int n = 0;
+        for (int k = 0; k < 0x1400 / 4 && n < 1900; k++)
+            if (blk[k] != prev[k]) n += snprintf(line + n, sizeof line - (size_t)n, "[%x]=%08x ", k * 4, blk[k]);
+        memcpy(prev, blk, sizeof prev);
+        if (n) {
+            n = 0;
+            for (int k = 0; k < 0x80 / 4; k++) n += snprintf(line + n, sizeof line - (size_t)n, "%08x ", blk[k]);
+            ep_log("ezmidi", "seblk full: %s", line);
+        }
+    }
+    if (c->fno == 0x401 && getenv("EP_DUMP_401")) {
+        static uint8_t last[308];
+        if (c->in_size <= 308 && memcmp(last, c->in, c->in_size)) {
+            memcpy(last, c->in, c->in_size);
+            char line[1400]; int n = 0;
+            for (uint32_t k = 0; k < c->in_size && n < 1300; k += 4) n += snprintf(line + n, sizeof line - (size_t)n, "%08x ", rd32(c->in, k));
+            ep_log("ezmidi", "401: %s", line);
+        }
+    }
     if (getenv("EP_DUMP_EZMIDI")) {
         const uint8_t *r = c->in;
         ep_log("ezmidi", "cmd %x in %u: %08x %08x %08x %08x %08x %08x %08x %08x", c->fno, c->in_size, rd32(r, 0), rd32(r, 4),

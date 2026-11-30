@@ -225,6 +225,10 @@ int sif_set_dma(uint32_t list, int count) {
             memcpy(g_iop_ram + d + k, &w, size - k < 4 ? size - k : 4);
         }
         if (d == IOP_CMDBUF) handle_command(dest);
+        else if (getenv("EP_TRACE_SIFDMA")) {
+            uint32_t w0 = ld32(src), w1 = ld32(src + 4), w2 = ld32(src + 8), w3 = ld32(src + 12);
+            ep_log("sif", "DMA %08x -> IOP %08x size %x: %08x %08x %08x %08x", src, dest, size, w0, w1, w2, w3);
+        }
     }
     return ++g_dma_id;
 }

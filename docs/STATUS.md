@@ -32,7 +32,15 @@ committed with the code). Keep this file current: update "Where things stand" an
    Pad script to reach a battle: `EP_PAD_SCRIPT="34:start,41:cross,47:cross,64:up,65.5:cross,67:left,68:cross"`.
 3. Battle: first player turn (MOVE grid) renders; battle runs at ~46 Hz game / ~16 drawn fps:
    VU1 interpretation is ~38% of the EE thread there and runs synchronously inside DMA kicks.
-4. Sound: **BGM plays** (audio.c, see its header for the EZMIDI stream protocol). Still
+4. Sound effects (in progress): every frame the EE SIF-DMAs a 0x1400-byte block from EE 0x600b00
+   to IOP 0 / 0x1400 (double buffer, the "Msin buf"; we answered address 0 at init) and then
+   sends command 0x401 {half}. Block: word 0 = half toggle, then 10-word entries (per port?):
+   {request counter, a, b, 0x7f, 0x40 (pan), 0x7f, 1, 0, x, y}; on a menu cursor move the
+   counter increments and (a, b) go (1, 0x7f) -> (0, 2). Next: read EZMIDI.IRX's msin handler
+   (tools: scratchpad irxdis.py approach = recomp/r5900 decode of .text at file offset 0xa0) and
+   the .th/.bd bank formats (Sony modhsyn/modsesq), then mix SE voices in audio.c.
+   `EP_DUMP_SEBLK=1` logs block changes, `EP_TRACE_SIFDMA=1` all EE->IOP DMAs.
+5. Sound: **BGM plays** (audio.c, see its header for the EZMIDI stream protocol). Still
    missing: sound effects (mainse.bd/.th banks, SE sequences via modhsyn/modsesq commands
    0x3xx/0x4xx/0x6xx), voices (.ags loaded into EE memory, played by another command),
    BGM loop points (loops the whole file), status replies (cmd 0x401 polled every frame).

@@ -13,21 +13,28 @@ with hand-written (decompiled) C++.
 
 ## Status
 
-Early. The CPU side works end to end; the graphics, sound and IOP side are
-not written yet.
+Playable up to the start of a battle: logos, title screen, menus, loading and
+saving games, the preparation menu and the battle map render, with music.
+See `docs/STATUS.md` for details and `docs/ROADMAP.md` for what comes next.
 
 | Part | State |
 | --- | --- |
-| Disc extraction (`tools/extract_disc.py`) | done |
-| R5900 decoder (all 217 mnemonics the game uses, incl. MMI and VU0 macro) | done |
-| Function discovery (14,495 functions, 227/227 switch tables, tail calls, shared epilogues) | done |
-| C generator, builds in ~30 s with clang | done |
-| EE kernel HLE: threads (fibers), semaphores, INTC/DMAC handlers, alarms, SDK kernel patches | first version |
-| Boot | crt0, runtime init, SIF/RPC, IOP reboot and module loads, all `.HED` indexes and ~40 data files read from the ISO (text, parameters, fonts, menu textures); reaches the main frame loop and issues its first VIF1 draw DMA |
-| SIF / IOP | SIF commands and RPC; loadfile, iopheap, fileio (Sony's async protocol), cdvdfsv and EZMIDI file loads from the ISO. Next: padman and mcserv versions and data, then EZMIDI sound commands |
-| GS + VIF1/VU1 (graphics) | not started |
-| IPU / PSS movies | not started |
-| VU0 microprograms (`vcallms`) | not started |
+| Recompiler (decoder, function discovery, C generator) | done for this game (14,533 functions) |
+| EE kernel HLE: threads, semaphores, interrupts, alarms, timers | working |
+| SIF / IOP: loadfile, fileio, cdvdfsv, padman, mcserv, EZMIDI file loads | working |
+| Graphics: VIF1, VU1 interpreter, software GS (multithreaded) | working; ~25-30 drawn fps on the title, frame skipping keeps the game at 60 |
+| Input: keyboard and XInput controller | working (no remapping yet) |
+| Memory card | host folders (`saves\mc0` next to the exe), load and save work |
+| Sound | music (BGM streams); sound effects and voices not yet |
+| Movies, VU0 microprograms | not started (not needed so far) |
+| GPU renderer | planned (see the roadmap) |
+
+## Running
+
+Put your disc image in `place_game_iso_here/` (it is found automatically), then
+run the program. The window title shows the frame rates (vblanks, game frames,
+frames drawn). Keyboard: arrows, Enter = Start, Backspace = Select,
+Z/X/A/S = Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2.
 
 ## Building
 
@@ -40,8 +47,8 @@ tools/build_from_iso.sh "path/to/Eternal Poison (USA).iso"   # -> build/Release/
 build/Release/eternal-poison.exe
 ```
 
-That one command takes only the executable out of your ISO, recompiles it,
-builds, and records the ISO's path in `build/Release/ep.ini`. The program
+That one command takes only the executable out of your ISO, recompiles it
+and builds. The program
 reads all game data from the ISO at run time; nothing from the disc is stored
 in the repository or copied out. The executable must be the retail one
 (PCSX2 CRC `2BE55519`).
@@ -49,7 +56,7 @@ in the repository or copied out. The executable must be the retail one
 The steps separately: `tools/extract_disc.py <iso> build/disc --elf-only`,
 `recomp/codegen.py build/disc/SLUS_217.79 generated`, `tools/build.sh`.
 
-`EP_TRACE=1` logs every syscall. The log also goes to `ep.log`.
+Debug switches are listed in `docs/STATUS.md`; the log also goes to `ep.log`.
 
 ## How it works
 
@@ -63,7 +70,10 @@ The steps separately: `tools/extract_disc.py <iso> build/disc --elf-only`,
 - `runtime/include/ps2cpu.h`: the EE register file and the primitives the
   generated code uses (memory, FPU with PS2 float rules, MMI, VU0 macro ops).
 - `runtime/src/`: memory and hardware registers (`memory.c`, `hw.c`), the EE
-  kernel (`kernel.c`), SIF (`sif.c`), VU0 (`vu0.c`).
+  kernel (`kernel.c`), SIF (`sif.c`), the IOP modules in high level (`iop_*.c`),
+  audio (`audio.c`), and the graphics chips in `gs/` (GS, GIF, VIF1, VU1).
+- `tools/`: build scripts, `gsreplay` (renders PCSX2 GS dumps with this GS),
+  `vudis.py` (VU disassembler), `mcd.py` (PS2 memory card images), profilers.
 
 The design follows the same split as
 [ico-pc](https://github.com/nathanialf/ico-pc) (game code compiled natively,
