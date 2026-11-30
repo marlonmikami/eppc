@@ -238,6 +238,12 @@ void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     _fseeki64(g_disc, (long long)lsn * 2048, SEEK_SET);
     size_t got = fread(buf, 1, size, g_disc);
     SeBank *b = &g_bank[index];
+    if (getenv("EP_DUMP_BANKS")) {              /* game data: keep out of the repo */
+        char name[32];
+        snprintf(name, sizeof name, "bank%d.%s", index, is_header ? "th" : "bd");
+        FILE *f = fopen(name, "wb");
+        if (f) { fwrite(buf, 1, got, f); fclose(f); }
+    }
     if (is_header) {
         free(b->th); b->th = buf; b->th_size = (uint32_t)got; b->hd = 0;
         for (uint32_t o = 0; o + 8 <= got; o += 16)
