@@ -276,7 +276,8 @@ void audio_se_play(int bank, int prog, int vol, int pan) {
 
 /* a voice clip: mono PS2 ADPCM at a byte position in a .ags archive, played once */
 static int16_t *g_clip_pcm[SE_VOICES];
-void audio_voice_play(uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol) {
+static int g_slot_voice[SLOTS];     /* voice index + 1 playing a clip on a stream slot */
+void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol) {
     if (!g_ready || size < 16 || size > (8u << 20)) return;
     uint8_t *raw = (uint8_t *)malloc(size);
     EnterCriticalSection(&g_lock);
@@ -299,9 +300,20 @@ void audio_voice_play(uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, 
     vo->pcm = pcm; vo->len = n; vo->pos = 0; vo->step = (double)rate / RATE;
     vo->vl = vo->vr = (float)vol / 127.0f;
     vo->active = 1;
+    if (slot >= 0 && slot < SLOTS) { g_slot_voice[slot] = v + 1; g_slot[slot].active = 0; }
     if (getenv("EP_TRACE_SE")) ep_log("audio", "voice clip at +%x, %u bytes -> %u samples at %u Hz", pos, size, n, rate);
     LeaveCriticalSection(&g_lock);
     free(raw);
+}
+
+/* EZMIDI 0x205: has the stream on a slot finished (1) or is it still playing (0)?
+ * Music loops, so a slot playing music never finishes. */
+int audio_stream_done(int slot) {
+    if (slot < 0 || slot >= SLOTS) return 1;
+    EnterCriticalSection(&g_lock);
+    int playing = g_slot[slot].active || (g_slot_voice[slot] && g_voice[g_slot_voice[slot] - 1].active);
+    LeaveCriticalSection(&g_lock);
+    return !playing;
 }
 
 void audio_init(void) {
@@ -322,6 +334,7 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
     memset(s, 0, sizeof *s);
     s->lsn = lsn; s->size = size;
     s->active = 1;
+    g_slot_voice[slot] = 0;
     s->vol = s->target = 0;
     LeaveCriticalSection(&g_lock);
 }

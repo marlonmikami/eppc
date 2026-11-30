@@ -69,13 +69,15 @@ static void file_request(SifRpcCall *c) {
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   request %08x %08x %08x %08x %08x %08x %08x", rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12),
                    rd32(r, 16), rd32(r, 20), rd32(r, 24));
-    } else if (c->fno == 0x201 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
-        /* a voice clip: +0x0c byte position in the .ags archive, +0x14 size (mono ADPCM) */
-        void audio_voice_play(uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
+    } else if ((c->fno >> 8) == 2 && kind < 8 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
+        /* a voice clip on stream slot <kind>: +0x0c byte position in the .ags
+         * archive, +0x14 size (mono PS2 ADPCM). 32 kHz by ear and by pitch
+         * (EP_VOICE_RATE to override). */
+        void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
         static int rate = -1;
-        if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 22050;
-        audio_voice_play(dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
-        ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes)", path, rd32(r, 0x0c), size);
+        if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 32000;
+        audio_voice_play((int)kind, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
+        ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes) on slot %u", path, rd32(r, 0x0c), size, kind);
     } else if (c->fno == 0x201 && kind < 8) {
         /* BGM stream into slot <kind> (see audio.c) */
         void audio_stream_start(int slot, uint32_t lsn, uint32_t size);
@@ -99,6 +101,13 @@ static void file_request(SifRpcCall *c) {
 
 void srv_ezmidi(SifRpcCall *c) {
     if (c->out && c->out_size) memset(c->out, 0, c->out_size);
+    if (c->fno == 0x205) {
+        /* stream finished? (EZMIDI polls an event flag bit per slot; the slot is at +284) */
+        int audio_stream_done(int slot);
+        int32_t done = audio_stream_done((int)rd32(c->in, 284));
+        if (c->out && c->out_size >= 4) memcpy(c->out, &done, 4);
+        return;
+    }
     if (c->fno == 2) {
         /* stream volume: {0, slot, volume 0..255, fade frames} */
         void audio_stream_volume(int slot, int volume, int frames);
@@ -120,9 +129,10 @@ void srv_ezmidi(SifRpcCall *c) {
          * {serial, 0 = play, SE number, volume, pan, volume, ...}; entry 0 for now */
         void audio_se_play(int bank, int prog, int vol, int pan);
         const uint32_t *blk = (const uint32_t *)(g_iop_ram + (rd32(c->in, 0) & 1) * 0x1400);
+        /* only newer requests: the game rewrites old ones into the block later */
         static uint32_t last_serial;
         const uint32_t *en = blk + 1;
-        if (en[0] != last_serial) {
+        if ((int32_t)(en[0] - last_serial) > 0) {
             last_serial = en[0];
             if (en[1] == 0) audio_se_play(0, (int)en[2], (int)(en[3] & 0x7F), (int)(en[4] & 0x7F));
         }
