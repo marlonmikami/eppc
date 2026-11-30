@@ -16,3 +16,4 @@ __pycache__/
 out/
 tools/toolchain/
 ep.log
+shot_*.png
