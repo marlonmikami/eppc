@@ -178,6 +178,8 @@ busy-waits let interrupts in.
 | Large/partly off-screen polygons missing (VU1 clipping rejects them) | VU1 branch "VI delay" applied to flag ops: a branch right after FCOR/FCAND/FSAND/FMAND must see the new VI01 | only integer ALU/load results get the old-value branch quirk |
 | Black frames, game draws empty frames periodically | the game draws a scene only if the GS FINISH interrupt of the previous frame arrived; the EE thread waited for the GS (present, uploads) and ran late | never block the EE on the GS: async display capture in queue order, uploads as queue jobs, frame skipping when the GS is behind |
 | Random black blocks in textures with a threaded GS | a texture area reused as a render target later in the same frame (write after read) | track texture read ranges of queued primitives; barrier before writing there |
+| "no recompiled function" for vtable targets right after `jal X; nop` | X never returns (std::terminate wrapper, fatal exit) but has few callers | structural rule: a callee that reaches a call followed by another prologue before any jr/j never returns |
+| A second chunk of a big file repeats the first | the game's loader passes a byte position inside the file (EZMIDI +0x0c) | dump the request words of consecutive loads of the same file |
 | Pad never reads buttons; the game stays in "pad setup" | libpad (4.0) reads results of SetMainMode/actuator/info commands from reply **word 5**, others from word 3 | write the result to both |
 
 ## 7. Debugging tools in the runtime
