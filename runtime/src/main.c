@@ -68,6 +68,7 @@ int main(int argc, char **argv) {
     mem_init();
     hw_init();
     iso_init();
+    { void audio_init(void); audio_init(); }
     sif_init();
     gfx_init();
     load_elf(elf);

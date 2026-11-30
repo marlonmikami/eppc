@@ -43,6 +43,8 @@ static int archive_for(const char *path, IsoFile *out) {
     return ok;
 }
 
+static int g_bgm_slot = 3;     /* stream slot the next BGM load goes to */
+
 static void file_request(SifRpcCall *c) {
     const uint8_t *r = c->in;
     uint16_t kind; memcpy(&kind, r + 4, 2);
@@ -67,15 +69,32 @@ static void file_request(SifRpcCall *c) {
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   request %08x %08x %08x %08x %08x %08x %08x", rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12),
                    rd32(r, 16), rd32(r, 20), rd32(r, 24));
+    } else if (c->fno == 0x201 && kind < 8) {
+        /* BGM stream into slot <kind> (see audio.c) */
+        void audio_stream_start(int slot, uint32_t lsn, uint32_t size);
+        /* the slot: the one the game just stopped (command 2 with volume 1, no fade) */
+        audio_stream_start(g_bgm_slot, dat.lsn + offset, size);
+        ep_log("ezmidi", "BGM \"%s\" -> stream slot %d", path, g_bgm_slot);
     } else {
         /* stays on the IOP: sound banks and sequences for the SPU2 */
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x, kind %x) -> IOP (kept for sound)", path, size, offset, kind);
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x", c->fno, rd32(r, 0), rd32(r, 4), rd32(r, 8),
+                   rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24));
     }
     if (thread) kernel_wakeup_thread((int)thread);
 }
 
 void srv_ezmidi(SifRpcCall *c) {
     if (c->out && c->out_size) memset(c->out, 0, c->out_size);
+    if (c->fno == 2) {
+        /* stream volume: {0, slot, volume 0..255, fade frames} */
+        void audio_stream_volume(int slot, int volume, int frames);
+        int slot = (int)rd32(c->in, 4), vol = (int)rd32(c->in, 8), frames = (int)rd32(c->in, 12);
+        if (vol <= 1 && frames == 0) g_bgm_slot = slot;
+        audio_stream_volume(slot, vol, frames);
+        return;
+    }
     switch (c->fno >> 8) {
     case 1:     /* file loads */
     case 2:
@@ -83,6 +102,11 @@ void srv_ezmidi(SifRpcCall *c) {
         break;
     default:
         break;
+    }
+    if (getenv("EP_DUMP_EZMIDI")) {
+        const uint8_t *r = c->in;
+        ep_log("ezmidi", "cmd %x in %u: %08x %08x %08x %08x %08x %08x %08x %08x", c->fno, c->in_size, rd32(r, 0), rd32(r, 4),
+               rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 28));
     }
     static uint32_t seen[64]; static int nseen;
     for (int k = 0; k < nseen; k++) if (seen[k] == c->fno) return;

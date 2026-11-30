@@ -13,6 +13,8 @@ typedef struct IsoFile {
 } IsoFile;
 
 void iso_init(void);
+/* the image's path (for opening a second handle, e.g. audio streaming) */
+const char *iso_image_path(void);
 /* path like "cdrom0:\DATA\SUBDIR.HED;1" or "/data/root.hed"; case-insensitive */
 int iso_find(const char *path, IsoFile *out);
 int iso_read_sectors(uint32_t lsn, uint32_t count, void *dst);

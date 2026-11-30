@@ -12,6 +12,7 @@
 
 static FILE *g_iso;
 static uint32_t g_root_lsn, g_root_size;
+static char g_iso_path[1024];
 
 static int read_ini_path(const char *ini, char *out, size_t n) {
     FILE *f = fopen(ini, "r");
@@ -101,7 +102,10 @@ void iso_init(void) {
     memcpy(&g_root_lsn, pvd + 156 + 2, 4);
     memcpy(&g_root_size, pvd + 156 + 10, 4);
     ep_log("iso", "disc image %s", path);
+    snprintf(g_iso_path, sizeof g_iso_path, "%s", path);
 }
+
+const char *iso_image_path(void) { return g_iso_path; }
 
 /* compare a path component with a directory record name, ignoring case and
  * the ";1" version suffix */
