@@ -22,7 +22,7 @@ See `docs/STATUS.md` for details and `docs/ROADMAP.md` for what comes next.
 | Recompiler (decoder, function discovery, C generator) | done for this game (14,533 functions) |
 | EE kernel HLE: threads, semaphores, interrupts, alarms, timers | working |
 | SIF / IOP: loadfile, fileio, cdvdfsv, padman, mcserv, EZMIDI file loads | working |
-| Graphics: VIF1, VU1 interpreter, software GS (multithreaded) | working; ~25-30 drawn fps on the title, frame skipping keeps the game at 60 |
+| Graphics: VIF1, VU1 (recompiled to C, interpreter fallback), software GS (multithreaded) | working; game logic at 60 fps incl. battles, ~25-30 frames drawn (frame skipping) |
 | Input: keyboard and XInput controller | working (no remapping yet) |
 | Memory card | host folders (`saves\mc0` next to the exe), load and save work |
 | Sound | music (BGM streams); sound effects and voices not yet |
