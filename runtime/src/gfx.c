@@ -378,8 +378,32 @@ static void fps_counter(void) {
     t0 = now; vblanks = flips = 0; shown0 = shown;
 }
 
+/* F12 in the window: save EE RAM and the current picture (ram_F12_<n>.bin,
+ * shot_F12_<n>.png) for comparing with an emulator savestate */
+static void f12_dump(void) {
+    static int down, n;
+    if (!g_wnd || GetForegroundWindow() != g_wnd) return;
+    int now = (GetAsyncKeyState(VK_F12) & 0x8000) != 0;
+    if (now && !down) {
+        char name[64];
+        snprintf(name, sizeof name, "ram_F12_%d.bin", n);
+        FILE *f = fopen(name, "wb");
+        if (f) { fwrite(g_ram, 1, 0x02000000, f); fclose(f); }
+        uint32_t *px; int w, h;
+        if (gs_display_lock(&px, &w, &h)) {
+            snprintf(name, sizeof name, "shot_F12_%d.png", n);
+            write_png(name, px, w, h);
+            gs_display_unlock();
+        }
+        ep_log("gfx", "F12: saved ram_F12_%d.bin and shot_F12_%d.png", n, n);
+        n++;
+    }
+    down = now;
+}
+
 static void vsync(void) {
     ram_dumps();
+    f12_dump();
     static double exit_after = -2;
     if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
     if (exit_after > 0 && host_seconds() >= exit_after) { ep_log("gfx", "EP_EXIT_AFTER reached"); exit(0); }
