@@ -7,6 +7,7 @@
 #include <string.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <x86intrin.h>
 #include "gs.h"
 #include "gs_internal.h"
 
@@ -34,13 +35,22 @@ static struct {
 #define CLUT_COPIES 64
 static uint16_t g_cluts[CLUT_COPIES][512];
 static int g_clut_cur, g_clut_used, g_clut_switches;
-#define g_clut (g_cluts[g_clut_cur])
+#define g_clut (g_cluts[0])
+/* each worker keeps its own CLUT copy (index = worker id; the EE thread uses 0) */
+static __thread int t_wid;
 static void clut_prepare_write(void);
 /* runs fn(arg) in queue order: after every primitive queued before it and
  * before every one queued after it (on the calling thread when there are no
  * workers); fn frees arg */
 static void submit_serial(void (*fn)(void *), void *arg);
+/* fn(arg) run by every worker on its own, in queue order, without waiting
+ * for the others; arg is freed after the last one */
+static void submit_each(void (*fn)(void *), void *arg);
+/* fn(arg, part, parts) run by all workers together after everything before
+ * it (a barrier), each doing its part; arg is freed after */
+static void submit_parallel(void (*fn)(void *, int, int), void *arg);
 static int vram_hazard(uint32_t lo, uint32_t hi);
+static void queue_barrier(void);
 static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi);
 
 /* ---- vertex queue ------------------------------------------------------------ */
@@ -90,8 +100,7 @@ typedef struct ClutLoad {
 /* reads the CLUT from local memory into copy 'next' (starting from 'prev') */
 static void clut_do(void *arg) {
     ClutLoad *L = (ClutLoad *)arg;
-    uint16_t *clut = g_cluts[L->next];
-    if (L->next != L->prev) memcpy(clut, g_cluts[L->prev], sizeof g_cluts[0]);
+    uint16_t *clut = g_cluts[t_wid];
     for (uint32_t i = 0; i < L->n; i++) {
         if (L->csm == 0) {
             uint32_t x, y;
@@ -115,7 +124,6 @@ static void clut_do(void *arg) {
             clut[i & 511] = (uint16_t)gs_read_pixel(L->cpsm_full, L->cbp, L->cbw, L->cou + i, L->cov);
         }
     }
-    free(L);
 }
 
 static void clut_load(uint64_t tex0) {
@@ -142,11 +150,16 @@ static void clut_load(uint64_t tex0) {
     if (g_gs_debug)
         fprintf(stderr, "clut load: psm %02x cbp %05x cpsm %u csm %u csa %u cld %u (%u entries)\n", psm, cbp, cpsm,
                 csm, csa, cld, L->n);
-    /* the load goes into a fresh copy: primitives already queued keep theirs */
-    L->prev = g_clut_cur;
-    clut_prepare_write();
-    L->next = g_clut_cur;
-    submit_serial(clut_do, L);
+    /* each worker loads its own copy when it gets here in the queue (earlier
+     * uploads are complete by then); a source drawn by queued primitives
+     * needs them finished first */
+    {
+        uint32_t lo, hi;
+        if (csm == 0) buf_range(cbp, 1, L->cpsm_full, 16, 16, &lo, &hi);
+        else buf_range(cbp, L->cbw, L->cpsm_full, 1024, L->cov + 1, &lo, &hi);
+        if (vram_hazard(lo, hi)) queue_barrier();
+    }
+    submit_each(clut_do, L);
 }
 
 static inline uint32_t expand16(uint32_t c, uint64_t texa) {
@@ -183,16 +196,14 @@ typedef struct Upload {
     uint32_t px[];
 } Upload;
 
-static void upload_do(void *arg) {
+static void upload_do(void *arg, int part, int parts) {
     Upload *u = (Upload *)arg;
-    const uint32_t *p = u->px;
-    for (uint32_t y = 0, left = u->n; left; y++) {
-        uint32_t cnt = left < u->w ? left : u->w;
+    uint32_t rows = (u->n + u->w - 1) / u->w;
+    for (uint32_t y = (uint32_t)part; y < rows; y += (uint32_t)parts) {
+        const uint32_t *p = u->px + (size_t)y * u->w;
+        uint32_t cnt = u->n - y * u->w < u->w ? u->n - y * u->w : u->w;
         for (uint32_t x = 0; x < cnt; x++) gs_surf_write(&u->dst, u->sx + x, u->sy + y, p[x]);
-        p += cnt;
-        left -= cnt;
     }
-    free(u);
 }
 
 /* hands the staged pixels to the queue (the whole transfer, or what arrived) */
@@ -202,7 +213,7 @@ static void trx_submit(void) {
         Upload *u = (Upload *)malloc(sizeof(Upload) + (size_t)n * 4);
         u->dst = T.dst; u->sx = T.sx; u->sy = T.sy; u->w = T.w; u->n = n;
         memcpy(u->px, T.stage, (size_t)n * 4);
-        submit_serial(upload_do, u);
+        submit_parallel(upload_do, u);
     }
     free(T.stage);
     T.stage = NULL;
@@ -446,7 +457,6 @@ typedef struct Setup {
     int bands;          /* row bands interleaved between workers (1: all rows) */
 } Setup;
 
-static __thread int t_wid;              /* this worker's band */
 static __thread uint32_t t_pixels;
 static inline int row_mine(const Setup *S, int y) {
     return S->bands <= 1 || (int)(((uint32_t)y >> 3) % (uint32_t)S->bands) == t_wid;
@@ -484,11 +494,11 @@ static inline uint32_t tex_texel(const Setup *S, int32_t u, int32_t v) {
         return (c & 0xFFFFFF) | (a << 24);
     }
     case PSMCT16: case PSMCT16S: return expand16(c, S->texa);
-    case PSMT8: return clut_lookup(S->clut, c, S->cpsm, S->csa, 0, S->texa);
-    case PSMT8H: return clut_lookup(S->clut, c >> 24, S->cpsm, S->csa, 0, S->texa);
-    case PSMT4: return clut_lookup(S->clut, c, S->cpsm, S->csa, 1, S->texa);
-    case PSMT4HL: return clut_lookup(S->clut, (c >> 24) & 15, S->cpsm, S->csa, 1, S->texa);
-    case PSMT4HH: return clut_lookup(S->clut, c >> 28, S->cpsm, S->csa, 1, S->texa);
+    case PSMT8: return clut_lookup(g_cluts[t_wid], c, S->cpsm, S->csa, 0, S->texa);
+    case PSMT8H: return clut_lookup(g_cluts[t_wid], c >> 24, S->cpsm, S->csa, 0, S->texa);
+    case PSMT4: return clut_lookup(g_cluts[t_wid], c, S->cpsm, S->csa, 1, S->texa);
+    case PSMT4HL: return clut_lookup(g_cluts[t_wid], (c >> 24) & 15, S->cpsm, S->csa, 1, S->texa);
+    case PSMT4HH: return clut_lookup(g_cluts[t_wid], c >> 28, S->cpsm, S->csa, 1, S->texa);
     default: return c;
     }
 }
@@ -842,12 +852,13 @@ static void draw_line(const Setup *S, const Vtx *a, const Vtx *b, int gouraud) {
     }
 }
 
-enum { JOB_SERIAL = 100 };
+enum { JOB_SERIAL = 100, JOB_EACH = 101, JOB_PARALLEL = 102 };
 typedef struct Job {
     Setup S;
     Vtx v[3];
     int type, gouraud;
-    void (*fn)(void *);         /* JOB_SERIAL */
+    void (*fn)(void *);         /* JOB_SERIAL, JOB_EACH */
+    void (*fnp)(void *, int, int);  /* JOB_PARALLEL */
     void *arg;
     volatile LONG arrived, finished;
 } Job;
@@ -1055,6 +1066,24 @@ static void snapshot_do(void *arg) {
     free(sn);
 }
 
+/* worker statistics (cycles), read and reset by gs_worker_stats */
+static struct { uint64_t draw, barrier, pad[6]; } g_wstat[MAX_WORKERS];
+static uint64_t g_wstat_serial, g_wstat_serialwork, g_wstat_kind[5], g_wstat_kindc[5];
+void gs_worker_stats(char *out, size_t n) {
+    uint64_t d = 0, b = 0;
+    for (int w = 0; w < g_nworkers; w++) { d += g_wstat[w].draw; b += g_wstat[w].barrier; g_wstat[w].draw = g_wstat[w].barrier = 0; }
+    int nw = g_nworkers > 0 ? g_nworkers : 1;
+    snprintf(out, n, "per worker: drawing %.0f Mcycles, at barriers %.0f Mcycles; %llu serial jobs (%.0f Mcycles of work)",
+             d / 1e6 / nw, b / 1e6 / nw, (unsigned long long)g_wstat_serial, g_wstat_serialwork / 1e6);
+    g_wstat_serial = g_wstat_serialwork = 0;
+    size_t l = strlen(out);
+    static const char *nm[5] = {"clut", "upload", "snapshot", "barrier", "display"};
+    for (int k = 0; k < 5; k++) {
+        l += (size_t)snprintf(out + l, n - l, " | %s %llu (%.0f Mc)", nm[k], (unsigned long long)g_wstat_kind[k], g_wstat_kindc[k] / 1e6);
+        g_wstat_kind[k] = g_wstat_kindc[k] = 0;
+    }
+}
+
 static DWORD WINAPI worker_main(LPVOID arg) {
     int id = (int)(intptr_t)arg;
     t_wid = id;
@@ -1063,19 +1092,41 @@ static DWORD WINAPI worker_main(LPVOID arg) {
         int64_t head = __atomic_load_n(&g_head, __ATOMIC_ACQUIRE);
         if (mine < head) {
             Job *jb = &g_jobs[mine % JOB_RING];
+            uint64_t c0 = __rdtsc();
             if (jb->type == JOB_SERIAL) {
+                if (id == 0) g_wstat_serial++;
                 /* every worker gets here only after its earlier jobs; worker 0
                  * runs it once all have arrived, the others wait for it */
                 InterlockedIncrement(&jb->arrived);
                 if (id == 0) {
                     for (int sp = 0; jb->arrived < g_nworkers; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
+                    uint64_t c1 = __rdtsc();
                     jb->fn(jb->arg);
+                    uint64_t dc = __rdtsc() - c1;
+                    g_wstat_serialwork += dc;
+                    int kind = jb->fn == (void (*)(void *))clut_do ? 0 : 0 ? 1
+                             : jb->fn == (void (*)(void *))snapshot_do ? 2 : jb->fn == (void (*)(void *))nop_job ? 3 : 4;
+                    g_wstat_kind[kind]++; g_wstat_kindc[kind] += dc;
                     InterlockedExchange(&jb->finished, 1);
                 } else {
                     for (int sp = 0; !jb->finished; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
                 }
+                g_wstat[id].barrier += __rdtsc() - c0;
+            } else if (jb->type == JOB_EACH) {
+                jb->fn(jb->arg);
+                if (InterlockedIncrement(&jb->finished) == g_nworkers) free(jb->arg);
+            } else if (jb->type == JOB_PARALLEL) {
+                if (id == 0) g_wstat_serial++;
+                InterlockedIncrement(&jb->arrived);
+                for (int sp = 0; jb->arrived < g_nworkers; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
+                jb->fnp(jb->arg, id, g_nworkers);
+                LONG f = InterlockedIncrement(&jb->finished);
+                if (f == g_nworkers) { free(jb->arg); InterlockedExchange(&jb->arrived, -1000); }
+                for (int sp = 0; jb->finished < g_nworkers; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
+                g_wstat[id].barrier += __rdtsc() - c0;
             } else {
                 run_job(jb);
+                g_wstat[id].draw += __rdtsc() - c0;
             }
             mine++;
             __atomic_store_n(&g_done[id][0], mine, __ATOMIC_RELEASE);
@@ -1179,6 +1230,28 @@ static void enqueue(const Job *j) {
     g_jobs[g_head % JOB_RING] = *j;
     __atomic_store_n(&g_head, g_head + 1, __ATOMIC_SEQ_CST);
     if (g_sleepers) WakeByAddressAll((void *)&g_head);
+}
+
+static void submit_each(void (*fn)(void *), void *arg) {
+    if (g_nworkers < 0) workers_start();
+    if (g_nworkers == 0) { fn(arg); free(arg); return; }
+    static Job j;
+    j.type = JOB_EACH;
+    j.fn = fn; j.fnp = NULL; j.arg = arg;
+    j.arrived = j.finished = 0;
+    enqueue(&j);
+}
+
+static void submit_parallel(void (*fn)(void *, int, int), void *arg) {
+    if (g_nworkers < 0) workers_start();
+    if (g_nworkers == 0) { fn(arg, 0, 1); free(arg); return; }
+    static Job j;
+    j.type = JOB_PARALLEL;
+    j.fn = NULL; j.fnp = fn; j.arg = arg;
+    j.arrived = j.finished = 0;
+    enqueue(&j);
+    g_ndirty = 0;           /* also a barrier */
+    g_nreads = 0;
 }
 
 static void submit_serial(void (*fn)(void *), void *arg) {

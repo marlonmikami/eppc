@@ -314,6 +314,12 @@ static void vsync(void) {
         if (g_presents) ep_log("perf", "presented %u frames, %u black; %u primitives skipped (GS behind)", g_presents,
                                g_black_presents, g_gs_skipped_prims);
         g_gs_skipped_prims = 0;
+        {
+            void gs_worker_stats(char *out, size_t n);
+            char ws[512];
+            gs_worker_stats(ws, sizeof ws);
+            ep_log("perf", "GS %s", ws);
+        }
         g_presents = g_black_presents = 0;
         last_t = now; last_gs = g_gs_time;
     }
