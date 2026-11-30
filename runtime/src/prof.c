@@ -14,6 +14,8 @@ static volatile int g_stop;
 
 static DWORD WINAPI sampler(LPVOID arg) {
     (void)arg;
+    double start = atof(getenv("EP_PROF"));     /* EP_PROF=seconds: start sampling then (1 = at once) */
+    if (start > 1) Sleep((DWORD)(start * 1000));
     while (!g_stop) {
         Sleep(1);
         if (SuspendThread(g_thread) == (DWORD)-1) break;

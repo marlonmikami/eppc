@@ -27,9 +27,12 @@ committed with the code). Keep this file current: update "Where things stand" an
 2. ~~Saves~~ done: mcserv on host folders (`saves\mc0\<save>\` next to the exe; `EP_SAVES`).
    The user's saves were imported with `tools/mcd.py logs/Mcd001.ps2 --extract <saves>\mc0`
    (only `BASLUS-21779` copied). Load Game -> preparation menu -> START -> battle map renders
-   with dialogue (75 s after boot with the pad script below). Writing saves is untested.
+   with dialogue (75 s after boot with the pad script below). Saving in game works (preparation
+   menu -> SAVE -> slot -> Yes rewrote BASLUS-21779-01 and the header file).
    Pad script to reach a battle: `EP_PAD_SCRIPT="34:start,41:cross,47:cross,64:up,65.5:cross,67:left,68:cross"`.
-3. Sound: EZMIDI commands are accepted but produce nothing (no SPU2).
+3. Battle: first player turn (MOVE grid) renders; battle runs at ~46 Hz game / ~16 drawn fps:
+   VU1 interpretation is ~38% of the EE thread there and runs synchronously inside DMA kicks.
+4. Sound: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
 ## Flicker / frame pacing
