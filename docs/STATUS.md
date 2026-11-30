@@ -65,7 +65,7 @@ committed with the code). Keep this file current: update "Where things stand" an
    attacks work (user confirmed enemies attack now). F12 dumps in logs/battle_3d_view/
    (on_white_* = stuck, off_ok_* = toggle off). Deferred by the user; likely new data loads,
    VU1 images or IPU. The user wants this view to load faster than on the PS2.
-2. Fixed (to confirm by ear): no sound on START at "Press START". The EE maps its SE numbers
+2. Fixed (user confirmed): no sound on START at "Press START". The EE maps its SE numbers
    to (bank, id) through a table it builds from the start of each .th (the 1 KB SEINTBL), which
    EZMIDI copies to the EE address in the load request (+296, size +300; EE 0x602028) before
    the completion callback (0x190488). We never copied it, so the map kept its defaults and SE 0
