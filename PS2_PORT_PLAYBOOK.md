@@ -363,6 +363,10 @@ is now handled.
   runtime's clock a game clock with a speed factor instead of patching the game: vsync, timers,
   IOP latency and alarms all read it, so the game sees a consistent machine. Sleeps must divide
   by the speed. End the boost on an event (first BGM stream) with a time limit as safety net.
+- 2026-11-30 Eternal Poison: add the user settings file early (before big features like the GPU
+  renderer) so new options land there from the start. runtime/src/config.c is game-independent:
+  an options table (section, key, default, env override, help), file written with defaults when
+  missing, new keys appended, bad values fall back to defaults. Keep debug switches in env vars.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.
