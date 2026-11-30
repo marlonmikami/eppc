@@ -338,6 +338,8 @@ static void delayed_update(double now) {
     }
 }
 
+static double g_present_at;
+
 void hw_update(void) {
     sif_update();
     double now = host_seconds();
@@ -349,9 +351,16 @@ void hw_update(void) {
         if (now > g_next_vsync + 0.1) g_next_vsync = now + 1.0 / 59.94;   /* fell behind */
         g_gs_priv[0x1000 >> 2] |= 0x8;          /* CSR.VSINT */
         pad_vsync();
-        if (vsync_hook) vsync_hook();
         kernel_raise_intc(INTC_VBLANK_S);
         kernel_raise_intc(INTC_VBLANK_E);
+        /* show the picture once the game's vblank handlers have run (they
+         * swap the display buffer); presenting now could show the back
+         * buffer the next frame has just cleared */
+        g_present_at = now + 0.002;
+    }
+    if (g_present_at && now >= g_present_at) {
+        g_present_at = 0;
+        if (vsync_hook) vsync_hook();
     }
 }
 
@@ -359,6 +368,7 @@ double hw_next_event(void) {
     double s = sif_next_event(), t = timers_next(host_seconds());
     if (t < s) s = t;
     for (int k = 0; k < g_ndelayed; k++) if (g_delayed[k].when < s) s = g_delayed[k].when;
+    if (g_present_at && g_present_at < s) s = g_present_at;
     return s < g_next_vsync ? s : g_next_vsync;
 }
 

@@ -14,7 +14,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Hardware | timers with compare/overflow interrupts, delayed interrupts, DMAC, vsync |
 | SIF / IOP HLE | loadfile, iopheap, fileio, cdvdfsv, EZMIDI file loads, padman (**input works**), mcserv (version + GetInfo only: no saves) |
 | VU0 macro | vf0 = (0,0,0,1), OPMSUB fixed, MAC/STATUS flags set; camera matrices match PCSX2 bit for bit |
-| GS | software rasterizer, **threaded** (EP_GS_THREADS, default cores-2 up to 8), identical output to single-threaded; ~14 ms for the title dump |
+| GS | software rasterizer, **threaded**; uploads, CLUT loads and hazards are ordered jobs/barriers in the worker queue, so the EE thread only waits at display (EP_GS_THREADS, default cores-2 up to 8), identical output to single-threaded; ~14 ms for the title dump |
 | VIF1 / VU1 | working: the title logo and menu are drawn by VU1 |
 | Boot | Atlus logo (4 s), Bandai Namco logo (8 s), copyright screen, title with "Press START" (~30 s), START opens the menu (Prologue / Options) at 60 fps |
 
@@ -33,6 +33,16 @@ committed with the code). Keep this file current: update "Where things stand" an
    open/read/getdir on top of the user's `Mcd001.ps2` (tools/mcd.py parses it).
 3. Sound: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
+
+## Flicker (reported by the user, under investigation)
+
+Black frames in the window: `EP_DISPLAY_LOG=9,14` logs each vsync's DISPFB and mean brightness.
+During the Bandai logo exactly 3 of every 8 vsyncs show a cleared (black) buffer, in both
+buffers; in those runs DISPFB alternates every vsync, elsewhere every other vsync. Not EE
+lateness (graphics now 12% of the time; GS waits ~137 per 300 vsyncs), not the GS IRQ
+delay (`EP_GS_IRQ_DELAY` ms, default 0.5; 4 gives the same), lag counter `0x555734` stays 0.
+Next: `EP_GS_DEBUG_FRAME` on a black vsync (e.g. 547) vs a good one, and read the game's
+frame/vsync loop (what decides a frame is drawn empty). Compare with the user's SS4 savestate.
 
 ## Future goals
 

@@ -83,6 +83,9 @@ static void priv_write(uint32_t off, uint64_t v) {
 
 static unsigned g_gs_events[3];
 
+/* how long after a SIGNAL/FINISH write the GS interrupt is raised (EP_GS_IRQ_DELAY ms) */
+static double g_gs_irq_delay = 0.0005;
+
 static void gs_event(int ev) {
     g_gs_events[ev]++;
     /* CSR bit and IMR mask bit for SIGNAL (0) / FINISH (1) / LABEL (none) */
@@ -91,10 +94,13 @@ static void gs_event(int ev) {
     hw_gs_csr_set(bit);
     /* IMR is set through the GsPutIMR syscall */
     static int off = -1;
-    if (off < 0) off = getenv("EP_NO_GS_IRQ") != NULL;
+    if (off < 0) {
+        off = getenv("EP_NO_GS_IRQ") != NULL;
+        if (getenv("EP_GS_IRQ_DELAY")) g_gs_irq_delay = atof(getenv("EP_GS_IRQ_DELAY")) / 1000.0;
+    }
     /* the GS reports FINISH once it has drawn what came before: a few
      * milliseconds after the DMA that carried it, not during it */
-    if (!off && !(gs_imr & (0x100u << ev))) hw_raise_intc_later(INTC_GS, 0.004);
+    if (!off && !(gs_imr & (0x100u << ev))) hw_raise_intc_later(INTC_GS, g_gs_irq_delay);
 }
 
 /* ---- the window ----------------------------------------------------------------- */
@@ -225,13 +231,32 @@ static void vsync(void) {
     static int vif_env = -1;
     if (vif_env < 0) vif_env = getenv("EP_TRACE_VIF") != NULL;
     g_vif_trace = vif_env || g_gs_debug;
+    /* EP_DISPLAY_LOG="from,to" (seconds): each vsync's displayed buffer and its mean brightness */
+    static double dl_from = -2, dl_to;
+    if (dl_from == -2) {
+        dl_from = -1;
+        if (getenv("EP_DISPLAY_LOG")) sscanf(getenv("EP_DISPLAY_LOG"), "%lf,%lf", &dl_from, &dl_to);
+    }
+    double now_dl = host_seconds();
+    if (dl_from >= 0 && now_dl >= dl_from && now_dl <= dl_to) {
+        uint32_t *px; int w, h;
+        if (gs_display(&px, &w, &h)) {
+            uint64_t sum = 0;
+            for (int k = 0; k < w * h; k++) sum += (px[k] & 0xFF) + ((px[k] >> 8) & 0xFF) + ((px[k] >> 16) & 0xFF);
+            ep_log("display", "vsync %ld DISPFB2 %04x mean %.1f", vs, (unsigned)(g_gs_priv_regs.dispfb2 & 0x1FF),
+                   (double)sum / (3.0 * w * h));
+        }
+    }
     present();
     screenshots();
     static uint64_t frames;
     if (++frames % 300 == 0) {
         static double last_t, last_gs;
         double now = host_seconds();
-        ep_log("perf", "last 300 vsyncs: %.0f%% of the time in graphics", 100.0 * (g_gs_time - last_gs) / (now - last_t));
+        extern uint64_t g_gs_flush_cycles, g_gs_flushes;
+        ep_log("perf", "last 300 vsyncs: %.0f%% of the time in graphics; %llu waits for the GS workers, %.0f Mcycles",
+               100.0 * (g_gs_time - last_gs) / (now - last_t), (unsigned long long)g_gs_flushes, g_gs_flush_cycles / 1e6);
+        g_gs_flushes = g_gs_flush_cycles = 0;
         last_t = now; last_gs = g_gs_time;
     }
     if (frames % 300 == 0)

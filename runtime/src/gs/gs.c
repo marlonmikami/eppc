@@ -36,6 +36,10 @@ static uint16_t g_cluts[CLUT_COPIES][512];
 static int g_clut_cur, g_clut_used, g_clut_switches;
 #define g_clut (g_cluts[g_clut_cur])
 static void clut_prepare_write(void);
+/* runs fn(arg) in queue order: after every primitive queued before it and
+ * before every one queued after it (on the calling thread when there are no
+ * workers); fn frees arg */
+static void submit_serial(void (*fn)(void *), void *arg);
 static int vram_hazard(uint32_t lo, uint32_t hi);
 static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi);
 
@@ -77,6 +81,43 @@ void gs_reset(void) {
 }
 
 /* ---- CLUT ---------------------------------------------------------------------- */
+typedef struct ClutLoad {
+    int prev, next;
+    int t8;
+    uint32_t cbp, cpsm_full, csm, csa, n, cbw, cou, cov;
+} ClutLoad;
+
+/* reads the CLUT from local memory into copy 'next' (starting from 'prev') */
+static void clut_do(void *arg) {
+    ClutLoad *L = (ClutLoad *)arg;
+    uint16_t *clut = g_cluts[L->next];
+    if (L->next != L->prev) memcpy(clut, g_cluts[L->prev], sizeof g_cluts[0]);
+    for (uint32_t i = 0; i < L->n; i++) {
+        if (L->csm == 0) {
+            uint32_t x, y;
+            if (L->t8) {
+                uint32_t p = (i & 0xE7) | ((i & 0x08) << 1) | ((i & 0x10) >> 1);
+                x = p & 15; y = p >> 4;
+            } else {
+                x = i & 7; y = i >> 3;
+            }
+            uint32_t c = gs_read_pixel(L->cpsm_full, L->cbp, 1, x, y);
+            if (L->cpsm_full == PSMCT32) {
+                uint32_t k = L->t8 ? i : ((L->csa & 15) * 16 + i);
+                clut[k & 255] = (uint16_t)c;
+                clut[256 + (k & 255)] = (uint16_t)(c >> 16);
+            } else {
+                uint32_t k = L->t8 ? i : (L->csa * 16 + i);
+                clut[k & 511] = (uint16_t)c;
+            }
+        } else {
+            /* CSM2: a line of a 16-bit image at TEXCLUT's offset */
+            clut[i & 511] = (uint16_t)gs_read_pixel(L->cpsm_full, L->cbp, L->cbw, L->cou + i, L->cov);
+        }
+    }
+    free(L);
+}
+
 static void clut_load(uint64_t tex0) {
     uint32_t psm = BITS(tex0, 20, 6), cbp = BITS(tex0, 37, 14), cpsm = BITS(tex0, 51, 4);
     uint32_t csm = BITS(tex0, 55, 1), csa = BITS(tex0, 56, 5), cld = BITS(tex0, 61, 3);
@@ -92,43 +133,20 @@ static void clut_load(uint64_t tex0) {
     case 5: if (cbp == R.cbp1) return; R.cbp1 = cbp; break;
     default: return;
     }
-    uint32_t n = t8 ? 256 : 16;
-    uint32_t cpsm_full = cpsm == 0 ? PSMCT32 : cpsm == 2 ? PSMCT16 : PSMCT16S;
-    {
-        uint32_t lo, hi;
-        if (csm == 0) buf_range(cbp, 1, cpsm_full, 16, 16, &lo, &hi);
-        else buf_range(cbp, BITS(R.texclut, 0, 6), cpsm_full, 1024, BITS(R.texclut, 12, 10) + 1, &lo, &hi);
-        if (vram_hazard(lo, hi)) gs_flush();
-    }
-    clut_prepare_write();
+    ClutLoad *L = (ClutLoad *)malloc(sizeof *L);
+    L->t8 = t8;
+    L->n = t8 ? 256 : 16;
+    L->cbp = cbp; L->csm = csm; L->csa = csa;
+    L->cpsm_full = cpsm == 0 ? PSMCT32 : cpsm == 2 ? PSMCT16 : PSMCT16S;
+    L->cbw = BITS(R.texclut, 0, 6); L->cou = BITS(R.texclut, 6, 6) * 16; L->cov = BITS(R.texclut, 12, 10);
     if (g_gs_debug)
         fprintf(stderr, "clut load: psm %02x cbp %05x cpsm %u csm %u csa %u cld %u (%u entries)\n", psm, cbp, cpsm,
-                csm, csa, cld, n);
-    for (uint32_t i = 0; i < n; i++) {
-        uint32_t x, y;
-        if (csm == 0) {
-            if (t8) {
-                uint32_t p = (i & 0xE7) | ((i & 0x08) << 1) | ((i & 0x10) >> 1);
-                x = p & 15; y = p >> 4;
-            } else {
-                x = i & 7; y = i >> 3;
-            }
-            uint32_t c = gs_read_pixel(cpsm_full, cbp, 1, x, y);
-            if (cpsm_full == PSMCT32) {
-                uint32_t k = t8 ? i : ((csa & 15) * 16 + i);
-                g_clut[k & 255] = (uint16_t)c;
-                g_clut[256 + (k & 255)] = (uint16_t)(c >> 16);
-            } else {
-                uint32_t k = t8 ? i : (csa * 16 + i);
-                g_clut[k & 511] = (uint16_t)c;
-            }
-        } else {
-            /* CSM2: a line of a 16-bit image at TEXCLUT's offset */
-            uint32_t cbw = BITS(R.texclut, 0, 6), cou = BITS(R.texclut, 6, 6) * 16, cov = BITS(R.texclut, 12, 10);
-            uint32_t c = gs_read_pixel(cpsm_full, cbp, cbw, cou + i, cov);
-            g_clut[i & 511] = (uint16_t)c;
-        }
-    }
+                csm, csa, cld, L->n);
+    /* the load goes into a fresh copy: primitives already queued keep theirs */
+    L->prev = g_clut_cur;
+    clut_prepare_write();
+    L->next = g_clut_cur;
+    submit_serial(clut_do, L);
 }
 
 static inline uint32_t expand16(uint32_t c, uint64_t texa) {
@@ -156,14 +174,40 @@ static struct {
     uint8_t carry[8];
     int ncarry;
     GsSurf dst;
+    uint32_t *stage;        /* pixels of the transfer so far (w*h) */
 } T;
+
+typedef struct Upload {
+    GsSurf dst;
+    uint32_t sx, sy, w, n;
+    uint32_t px[];
+} Upload;
+
+static void upload_do(void *arg) {
+    Upload *u = (Upload *)arg;
+    for (uint32_t k = 0; k < u->n; k++) gs_surf_write(&u->dst, u->sx + k % u->w, u->sy + k / u->w, u->px[k]);
+    free(u);
+}
+
+/* hands the staged pixels to the queue (the whole transfer, or what arrived) */
+static void trx_submit(void) {
+    uint32_t n = T.y * T.w + T.x;
+    if (T.stage && n) {
+        Upload *u = (Upload *)malloc(sizeof(Upload) + (size_t)n * 4);
+        u->dst = T.dst; u->sx = T.sx; u->sy = T.sy; u->w = T.w; u->n = n;
+        memcpy(u->px, T.stage, (size_t)n * 4);
+        submit_serial(upload_do, u);
+    }
+    free(T.stage);
+    T.stage = NULL;
+}
 
 static void trx_put(uint32_t v) {
     if (!T.active) return;
-    gs_surf_write(&T.dst, T.sx + T.x, T.sy + T.y, v);
+    T.stage[T.y * T.w + T.x] = v;
     if (++T.x >= T.w) {
         T.x = 0;
-        if (++T.y >= T.h) T.active = 0;
+        if (++T.y >= T.h) { T.active = 0; trx_submit(); }
     }
 }
 
@@ -190,8 +234,9 @@ void gs_hwreg(uint64_t data) {
 }
 
 static void trx_start(void) {
-    gs_flush();
+    if (T.active) { T.active = 0; trx_submit(); }     /* an unfinished upload */
     uint32_t dir = BITS(R.trxdir, 0, 2);
+    if (dir != 0) gs_flush();
     uint64_t b = R.bitbltbuf, p = R.trxpos, r = R.trxreg;
     uint32_t w = BITS(r, 0, 12), h = BITS(r, 32, 12);
     static int trx_log = -1;
@@ -207,6 +252,7 @@ static void trx_start(void) {
         T.bp = BITS(b, 32, 14); T.bw = BITS(b, 48, 6); T.psm = BITS(b, 56, 6);
         T.ncarry = 0;
         gs_surf_init(&T.dst, T.psm, T.bp, T.bw);
+        if (T.active) T.stage = (uint32_t *)malloc((size_t)w * h * 4);
     } else if (dir == 2) {
         uint32_t sbp = BITS(b, 0, 14), sbw = BITS(b, 16, 6), spsm = BITS(b, 24, 6);
         uint32_t dbp = BITS(b, 32, 14), dbw = BITS(b, 48, 6), dpsm = BITS(b, 56, 6);
@@ -765,12 +811,18 @@ static void draw_line(const Setup *S, const Vtx *a, const Vtx *b, int gouraud) {
     }
 }
 
+enum { JOB_SERIAL = 100 };
 typedef struct Job {
     Setup S;
     Vtx v[3];
     int type, gouraud;
+    void (*fn)(void *);         /* JOB_SERIAL */
+    void *arg;
+    volatile LONG arrived, finished;
 } Job;
 static void submit(const Setup *S, int type, int gouraud, const Vtx *v);
+static void enqueue(const Job *j);
+static void workers_start(void);
 
 static void draw_prim(int type, const Vtx *v) {
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
@@ -894,27 +946,55 @@ static int64_t min_done(void) {
     return m;
 }
 
+uint64_t g_gs_flush_cycles, g_gs_flushes;
 void gs_flush(void) {
     if (g_nworkers > 0) {
         int64_t head = g_head;
+        uint64_t c0 = __builtin_ia32_rdtsc();
+        if (min_done() < head) {
+            g_gs_flushes++;
+            if (getenv("EP_FLUSH_SITES")) {
+                static uintptr_t site[16]; static unsigned cnt[16];
+                uintptr_t ra = (uintptr_t)__builtin_return_address(0) - (uintptr_t)GetModuleHandle(NULL) + 0x140000000u;
+                int k = 0;
+                while (k < 16 && site[k] && site[k] != ra) k++;
+                if (k < 16) { site[k] = ra; cnt[k]++; }
+                if (g_gs_flushes % 500 == 0)
+                    for (k = 0; k < 16 && site[k]; k++) fprintf(stderr, "flush site %llx: %u\n", (unsigned long long)site[k], cnt[k]);
+            }
+        }
         for (int spins = 0; min_done() < head; spins++) {
             if (spins < 4000) __builtin_ia32_pause();
             else SwitchToThread();
         }
         g_gs_pixels += (uint32_t)InterlockedExchange(&g_pix_acc, 0);
+        g_gs_flush_cycles += __builtin_ia32_rdtsc() - c0;
     }
     g_ndirty = 0;
     g_clut_switches = 0;
     g_clut_used = 0;
 }
 
-static void clut_prepare_write(void) {
-    if (g_nworkers <= 0 || !g_clut_used) return;
-    if (++g_clut_switches >= CLUT_COPIES - 1) gs_flush();
-    int next = (g_clut_cur + 1) % CLUT_COPIES;
-    memcpy(g_cluts[next], g_cluts[g_clut_cur], sizeof g_cluts[0]);
-    g_clut_cur = next;
-    g_clut_used = 0;
+/* CLUT loads run in queue order (submit_serial), so one table serves:
+ * primitives before a load see the old entries, those after see the new */
+static void clut_prepare_write(void) {}
+
+static void nop_job(void *arg) { (void)arg; }
+
+/* the workers finish everything queued so far before going on; the EE
+ * thread does not wait */
+static void queue_barrier(void) {
+    submit_serial(nop_job, NULL);
+    g_ndirty = 0;
+}
+
+typedef struct Snapshot { uint32_t lo, hi; } Snapshot;
+static uint32_t *g_shadow;
+static void snapshot_do(void *arg) {
+    Snapshot *sn = (Snapshot *)arg;
+    if (sn->hi > GS_VRAM_WORDS / 64) memcpy(g_shadow, g_gs_vram, GS_VRAM_WORDS * 4);
+    else memcpy(g_shadow + sn->lo * 64, g_gs_vram + sn->lo * 64, (size_t)(sn->hi - sn->lo) * 256);
+    free(sn);
 }
 
 static DWORD WINAPI worker_main(LPVOID arg) {
@@ -924,7 +1004,21 @@ static DWORD WINAPI worker_main(LPVOID arg) {
     for (;;) {
         int64_t head = __atomic_load_n(&g_head, __ATOMIC_ACQUIRE);
         if (mine < head) {
-            run_job(&g_jobs[mine % JOB_RING]);
+            Job *jb = &g_jobs[mine % JOB_RING];
+            if (jb->type == JOB_SERIAL) {
+                /* every worker gets here only after its earlier jobs; worker 0
+                 * runs it once all have arrived, the others wait for it */
+                InterlockedIncrement(&jb->arrived);
+                if (id == 0) {
+                    for (int sp = 0; jb->arrived < g_nworkers; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
+                    jb->fn(jb->arg);
+                    InterlockedExchange(&jb->finished, 1);
+                } else {
+                    for (int sp = 0; !jb->finished; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
+                }
+            } else {
+                run_job(jb);
+            }
             mine++;
             __atomic_store_n(&g_done[id][0], mine, __ATOMIC_RELEASE);
             if (t_pixels) { InterlockedExchangeAdd(&g_pix_acc, (LONG)t_pixels); t_pixels = 0; }
@@ -997,27 +1091,44 @@ static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
     if (self && S->tme) {
         /* reads what it writes (feedback effects): give it a snapshot of the
          * texture as it was before the primitive, as the texture cache would */
-        static uint32_t *shadow;
-        if (!shadow) shadow = (uint32_t *)malloc(GS_VRAM_WORDS * 4);
-        gs_flush();     /* (also frees the snapshot from the previous such primitive) */
-        if (thi > GS_VRAM_WORDS / 64) memcpy(shadow, g_gs_vram, GS_VRAM_WORDS * 4);
-        else memcpy(shadow + tlo * 64, g_gs_vram + tlo * 64, (size_t)(thi - tlo) * 256);
-        j.S.tx.mem = shadow;
+        if (!g_shadow) g_shadow = (uint32_t *)malloc(GS_VRAM_WORDS * 4);
+        /* taken in queue order, after everything before (including the
+         * previous primitive that read the snapshot) */
+        Snapshot *sn = (Snapshot *)malloc(sizeof *sn);
+        sn->lo = tlo; sn->hi = thi;
+        submit_serial(snapshot_do, sn);
+        g_ndirty = 0;
+        j.S.tx.mem = g_shadow;
     } else if (self) {
         gs_flush();     /* frame and depth overlap: still one writer per row */
     }
     int fk = gs_layout_of(S->fpsm), zk = zw ? gs_layout_of(S->zpsm) : 0;
     if ((S->tme && vram_hazard(tlo, thi)) || write_conflict(flo, fhi, fk, S->fbw) ||
         (zw && write_conflict(zlo, zhi, zk, S->fbw)))
-        gs_flush();
+        queue_barrier();
     mark_dirty(flo, fhi, fk, S->fbw);
     if (zw) mark_dirty(zlo, zhi, zk, S->fbw);
     if (S->tme) g_clut_used = 1;
     j.S.bands = g_nworkers;
+    j.fn = NULL; j.arg = NULL; j.arrived = j.finished = 0;
+    enqueue(&j);
+}
+
+static void enqueue(const Job *j) {
     while (g_head - min_done() >= JOB_RING) __builtin_ia32_pause();
-    g_jobs[g_head % JOB_RING] = j;
+    g_jobs[g_head % JOB_RING] = *j;
     __atomic_store_n(&g_head, g_head + 1, __ATOMIC_SEQ_CST);
     if (g_sleepers) WakeByAddressAll((void *)&g_head);
+}
+
+static void submit_serial(void (*fn)(void *), void *arg) {
+    if (g_nworkers < 0) workers_start();
+    if (g_nworkers == 0) { fn(arg); return; }
+    static Job j;           /* only fn/arg matter; the Setup stays unused */
+    j.type = JOB_SERIAL;
+    j.fn = fn; j.arg = arg;
+    j.arrived = j.finished = 0;
+    enqueue(&j);
 }
 
 /* ---- display ----------------------------------------------------------------------- */
