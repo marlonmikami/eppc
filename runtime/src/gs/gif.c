@@ -89,12 +89,13 @@ uint32_t gif_transfer(int path, const void *data, uint32_t qwc) {
             }
             used++;
             break;
-        default:    /* IMAGE (and the disabled format 3) */
-            gs_hwreg((uint64_t)w[0] | ((uint64_t)w[1] << 32));
-            gs_hwreg((uint64_t)w[2] | ((uint64_t)w[3] << 32));
-            p->nloop--;
-            used++;
+        default: {  /* IMAGE (and the disabled format 3): in bulk */
+            uint32_t n = qwc - used < p->nloop ? qwc - used : p->nloop;
+            gs_image(w, n);
+            p->nloop -= n;
+            used += n;
             break;
+        }
         }
         if (p->nloop == 0 && p->eop) return used;
     }

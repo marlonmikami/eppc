@@ -170,7 +170,9 @@ DmaHandler dma_handlers[10];
 static uint32_t gs_csr_read(void) {
     uint32_t csr = g_gs_priv[(0x1000 >> 2)];
     /* FIELD (bit 13) alternates every vsync; the vsync bit (3) is sticky */
-    if (g_vsync_count & 1) csr |= 0x2000; else csr &= ~0x2000u;
+    static int inv = -1;
+    if (inv < 0) inv = getenv("EP_FIELD_INVERT") != NULL;
+    if ((g_vsync_count ^ (uint64_t)inv) & 1) csr |= 0x2000; else csr &= ~0x2000u;
     return csr | 0x00000000;
 }
 
@@ -224,6 +226,7 @@ void hw_write32(uint32_t a, uint32_t v) {
         if (reg == 0x00) { EE(p) = v & 0xFFFF; timer_anchor(n, v & 0xFFFF); return; }
         if (reg == 0x10) {
             uint32_t count = timer_count(n), old = EE(p);
+            if ((old & 0x3FF) != (v & 0x3FF)) ep_log("timer", "T%d MODE %03x", n, v & 0x3FF);
             /* EQUF/OVFF clear when written with 1 */
             EE(p) = (v & ~0xC00u) | (old & 0xC00u & ~v);
             timer_anchor(n, count);
@@ -340,6 +343,15 @@ static void delayed_update(double now) {
 
 static double g_present_at;
 
+/* EP_TIMELINE="from,to": log vblanks, GS FINISH writes and GS interrupt
+ * handlers with microsecond times (frame pacing problems) */
+int hw_timeline(void) {
+    static double from = -2, to;
+    if (from == -2) { from = -1; if (getenv("EP_TIMELINE")) sscanf(getenv("EP_TIMELINE"), "%lf,%lf", &from, &to); }
+    double now = host_seconds();
+    return from >= 0 && now >= from && now <= to;
+}
+
 void hw_update(void) {
     sif_update();
     double now = host_seconds();
@@ -351,6 +363,18 @@ void hw_update(void) {
         if (now > g_next_vsync + 0.1) g_next_vsync = now + 1.0 / 59.94;   /* fell behind */
         g_gs_priv[0x1000 >> 2] |= 0x8;          /* CSR.VSINT */
         pad_vsync();
+        /* a GS FINISH still on its way lands before the vblank: on hardware
+         * the GS is long done by then, and games check the FINISH flag
+         * right after waiting for the vblank */
+        for (int k = 0; k < g_ndelayed;) {
+            if (g_delayed[k].cause == INTC_GS) {
+                kernel_raise_intc(INTC_GS);
+                g_delayed[k] = g_delayed[--g_ndelayed];
+            } else {
+                k++;
+            }
+        }
+        if (hw_timeline()) ep_log("tl", "%.6f VBLANK flag %u", now, ld32(0x0055a3f0u - 21756u));
         kernel_raise_intc(INTC_VBLANK_S);
         kernel_raise_intc(INTC_VBLANK_E);
         /* show the picture once the game's vblank handlers have run (they

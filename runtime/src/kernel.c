@@ -14,6 +14,7 @@
  */
 #include <stdlib.h>
 #include <windows.h>
+#include <mmsystem.h>
 #include "runtime.h"
 #include "hw.h"
 #include "sif.h"
@@ -179,7 +180,9 @@ static VOID CALLBACK fiber_main(LPVOID param) {
 }
 
 /* ---- interrupts ------------------------------------------------------------ */
+int hw_timeline(void);
 static void run_handler(const Handler *h, uint32_t a0) {
+    if (a0 == 0 && hw_timeline()) ep_log("tl", "%.6f GS handler", host_seconds());
     Cpu *ic = &g_intr_cpu;
     memset(ic, 0, sizeof *ic);
     cpu_vu_init(ic);
@@ -248,8 +251,10 @@ static void wait_for_event(void) {
     for (int k = 0; k < MAX_ALARMS; k++)
         if (g_alarms[k].used && g_alarms[k].when < next) next = g_alarms[k].when;
     double wait = next - host_seconds();
-    if (wait > 0.002) Sleep((DWORD)(wait * 1000.0));
-    else while (host_seconds() < next) YieldProcessor();
+    /* sleep to about 1 ms before the event (1 ms timer resolution, set in
+     * kernel_init), then spin: vblanks must land on time */
+    if (wait > 0.002) Sleep((DWORD)((wait - 0.001) * 1000.0));
+    while (host_seconds() < next) YieldProcessor();
     hw_update();
 }
 
@@ -692,6 +697,7 @@ uint32_t gs_imr = 0x7F00;
 void (*gs_crt_hook)(uint32_t interlace, uint32_t mode, uint32_t ffmd);
 
 void kernel_init(void) {
+    timeBeginPeriod(1);
     g_trace_syscalls = getenv("EP_TRACE") != NULL;
     g_main_fiber = ConvertThreadToFiber(NULL);
     if (!g_main_fiber) ep_fatal("ConvertThreadToFiber failed");

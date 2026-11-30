@@ -42,6 +42,8 @@ extern GsPriv g_gs_priv_regs;
 void gs_reset(void);
 /* waits until every queued primitive is drawn (VRAM is then current) */
 void gs_flush(void);
+/* GIF IMAGE data for the transfer in progress (whole quadwords) */
+uint32_t gs_image(const uint32_t *q, uint32_t qwc);
 void gs_write(int reg, uint64_t value);          /* a GS register write */
 void gs_write_packed_rgbaq(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
 void gs_set_q(float q);
@@ -51,6 +53,11 @@ uint64_t gs_reg(int reg);                        /* current register value (debu
 /* the displayed picture, in RGBA8 (0xAABBGGRR), at its own resolution;
  * returns 0 when no circuit is enabled */
 int gs_display(uint32_t **pixels, int *width, int *height);
+/* asynchronous display: queue a capture of the displayed buffer at this
+ * point of the stream; lock/unlock give the newest captured picture */
+void gs_display_request(void);
+int gs_display_lock(uint32_t **pixels, int *width, int *height);
+void gs_display_unlock(void);
 
 /* restore a PCSX2 GS dump's state block (version 9) */
 int gs_load_pcsx2_state(const uint8_t *data, uint32_t size);

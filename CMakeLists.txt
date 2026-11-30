@@ -62,4 +62,4 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
-target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32)
+target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm)

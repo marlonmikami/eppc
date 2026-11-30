@@ -88,6 +88,10 @@ static double g_gs_irq_delay = 0.0005;
 
 static void gs_event(int ev) {
     g_gs_events[ev]++;
+    {
+        int hw_timeline(void);
+        if (ev == 1 && hw_timeline()) ep_log("tl", "%.6f FINISH written", host_seconds());
+    }
     /* CSR bit and IMR mask bit for SIGNAL (0) / FINISH (1) / LABEL (none) */
     if (ev == 2) return;
     uint32_t bit = 1u << ev;
@@ -128,13 +132,27 @@ static void window_open(void) {
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
 }
 
+static unsigned g_black_presents, g_presents;
 static void present(void) {
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
     if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
-    if (!g_wnd) return;
+    /* the picture as of this vblank is captured in GS queue order; show the
+     * newest capture (the EE does not wait for the GS) */
+    static int count_black = -1;
+    if (count_black < 0) count_black = getenv("EP_COUNT_BLACK") != NULL;
+    if (!g_wnd && !count_black) return;
+    gs_display_request();
     uint32_t *px; int w, h;
-    if (!gs_display(&px, &w, &h)) return;
+    if (!gs_display_lock(&px, &w, &h)) return;
+    {
+        /* count presented frames that are (almost) entirely black */
+        uint32_t lit = 0;
+        for (int k = 0; k < w * h; k += 97) lit |= px[k] & 0xF0F0F0u;
+        g_black_presents += !lit;
+        g_presents++;
+    }
+    if (!g_wnd) { gs_display_unlock(); return; }
     /* the GS writes RGBA (0xAABBGGRR); GDI wants BGRA */
     static uint32_t *bgra;
     static int cap;
@@ -143,6 +161,7 @@ static void present(void) {
         uint32_t c = px[k];
         bgra[k] = (c & 0xFF00FF00u) | ((c & 0xFF) << 16) | ((c >> 16) & 0xFF);
     }
+    gs_display_unlock();
     BITMAPINFO bi = {0};
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = w;
@@ -243,8 +262,13 @@ static void vsync(void) {
         if (gs_display(&px, &w, &h)) {
             uint64_t sum = 0;
             for (int k = 0; k < w * h; k++) sum += (px[k] & 0xFF) + ((px[k] >> 8) & 0xFF) + ((px[k] >> 16) & 0xFF);
-            ep_log("display", "vsync %ld DISPFB2 %04x mean %.1f", vs, (unsigned)(g_gs_priv_regs.dispfb2 & 0x1FF),
-                   (double)sum / (3.0 * w * h));
+            static uint32_t last_prims;
+            static unsigned last_vif, last_gif;
+            ep_log("display", "vsync %ld DISPFB2 %04x mean %.1f prims %u finish %u vif1 %u gif %u", vs,
+                   (unsigned)(g_gs_priv_regs.dispfb2 & 0x1FF), (double)sum / (3.0 * w * h), g_gs_prims - last_prims,
+                   g_gs_events[1], g_vif_dmas - last_vif, g_gif_dmas - last_gif);
+            last_vif = g_vif_dmas; last_gif = g_gif_dmas;
+            last_prims = g_gs_prims;
         }
     }
     present();
@@ -257,6 +281,8 @@ static void vsync(void) {
         ep_log("perf", "last 300 vsyncs: %.0f%% of the time in graphics; %llu waits for the GS workers, %.0f Mcycles",
                100.0 * (g_gs_time - last_gs) / (now - last_t), (unsigned long long)g_gs_flushes, g_gs_flush_cycles / 1e6);
         g_gs_flushes = g_gs_flush_cycles = 0;
+        if (g_presents) ep_log("perf", "presented %u frames, %u black", g_presents, g_black_presents);
+        g_presents = g_black_presents = 0;
         last_t = now; last_gs = g_gs_time;
     }
     if (frames % 300 == 0)

@@ -34,15 +34,21 @@ committed with the code). Keep this file current: update "Where things stand" an
 3. Sound: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
-## Flicker (reported by the user, under investigation)
+## Flicker / frame pacing
 
-Black frames in the window: `EP_DISPLAY_LOG=9,14` logs each vsync's DISPFB and mean brightness.
-During the Bandai logo exactly 3 of every 8 vsyncs show a cleared (black) buffer, in both
-buffers; in those runs DISPFB alternates every vsync, elsewhere every other vsync. Not EE
-lateness (graphics now 12% of the time; GS waits ~137 per 300 vsyncs), not the GS IRQ
-delay (`EP_GS_IRQ_DELAY` ms, default 0.5; 4 gives the same), lag counter `0x555734` stays 0.
-Next: `EP_GS_DEBUG_FRAME` on a black vsync (e.g. 547) vs a good one, and read the game's
-frame/vsync loop (what decides a frame is drawn empty). Compare with the user's SS4 savestate.
+Cause found: the game draws a frame's scene only if the previous frame's GS FINISH interrupt
+set flag `gp-21756` (handler `0x1b3560`; `f_001b3500` clears it right after the DMA kick;
+the check is right after `sceGsSyncV`). Whenever the EE thread is late (it used to wait for the
+GS at every present and every upload) the next frame is drawn empty (clears only) = black
+flicker. Fixed so far: present captures the display asynchronously in GS queue order
+(`gs_display_request`), uploads/CLUT loads/hazards are queue jobs, bulk IMAGE path, 1 ms
+timer resolution for idle waits. Logos: 0 black frames, 60 fps.
+Still: the title runs ~53 fps with ~18% empty frames because VU1 runs on the EE thread
+(45% of EE time). Next: a VIF1/VU1 thread (EE copies the DMA chain, a thread runs VIF/VU1/GIF
+and submits to the GS queue, raising FINISH when it gets there), like PCSX2 MTVU.
+Measure with `EP_COUNT_BLACK=1` (perf line "presented N frames, M black"; note mostly-black
+screens such as the copyright count as black), `EP_TIMELINE=from,to` (vblank / FINISH /
+GS handler times), `EP_DISPLAY_LOG` (perturbs timing: it drains the GS every vsync).
 
 ## Future goals
 

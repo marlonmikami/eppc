@@ -185,7 +185,13 @@ typedef struct Upload {
 
 static void upload_do(void *arg) {
     Upload *u = (Upload *)arg;
-    for (uint32_t k = 0; k < u->n; k++) gs_surf_write(&u->dst, u->sx + k % u->w, u->sy + k / u->w, u->px[k]);
+    const uint32_t *p = u->px;
+    for (uint32_t y = 0, left = u->n; left; y++) {
+        uint32_t cnt = left < u->w ? left : u->w;
+        for (uint32_t x = 0; x < cnt; x++) gs_surf_write(&u->dst, u->sx + x, u->sy + y, p[x]);
+        p += cnt;
+        left -= cnt;
+    }
     free(u);
 }
 
@@ -209,6 +215,31 @@ static void trx_put(uint32_t v) {
         T.x = 0;
         if (++T.y >= T.h) { T.active = 0; trx_submit(); }
     }
+}
+
+/* IMAGE data in bulk: whole quadwords; returns how many were taken */
+uint32_t gs_image(const uint32_t *q, uint32_t qwc) {
+    if (!T.active) return qwc;
+    int bits = gs_psm_bits(T.psm);
+    if (bits != 8 && bits != 32 && bits != 16) {
+        for (uint32_t k = 0; k < qwc; k++) {
+            gs_hwreg((uint64_t)q[4 * k] | ((uint64_t)q[4 * k + 1] << 32));
+            gs_hwreg((uint64_t)q[4 * k + 2] | ((uint64_t)q[4 * k + 3] << 32));
+        }
+        return qwc;
+    }
+    uint32_t per = 128 / (uint32_t)bits;                    /* pixels per quadword */
+    uint32_t pos = T.y * T.w + T.x, total = T.w * T.h;
+    uint32_t n = qwc * per;
+    if (n > total - pos) n = total - pos;
+    uint32_t *dst = T.stage + pos;
+    if (bits == 8) { const uint8_t *b = (const uint8_t *)q; for (uint32_t k = 0; k < n; k++) dst[k] = b[k]; }
+    else if (bits == 16) { const uint16_t *h = (const uint16_t *)q; for (uint32_t k = 0; k < n; k++) dst[k] = h[k]; }
+    else memcpy(dst, q, (size_t)n * 4);
+    pos += n;
+    T.y = pos / T.w; T.x = pos % T.w;
+    if (pos >= total) { T.active = 0; trx_submit(); }
+    return qwc;
 }
 
 void gs_hwreg(uint64_t data) {
@@ -1132,35 +1163,84 @@ static void submit_serial(void (*fn)(void *), void *arg) {
 }
 
 /* ---- display ----------------------------------------------------------------------- */
-int gs_display(uint32_t **pixels, int *width, int *height) {
-    static uint32_t *buf;
-    static int cap;
+typedef struct DispReq { uint32_t fbp, fbw, psm, dbx, dby; int w, h; } DispReq;
+
+/* which buffer the display circuits show and its size; 0 when off */
+static int disp_params(DispReq *d) {
     uint64_t pmode = g_gs_priv_regs.pmode;
     int circuit = (pmode & 1) ? 1 : (pmode & 2) ? 2 : 0;
     if (!circuit) return 0;
     uint64_t fb = circuit == 1 ? g_gs_priv_regs.dispfb1 : g_gs_priv_regs.dispfb2;
     uint64_t dp = circuit == 1 ? g_gs_priv_regs.display1 : g_gs_priv_regs.display2;
-    uint32_t fbp = BITS(fb, 0, 9) * 32, fbw = BITS(fb, 9, 6), psm = BITS(fb, 15, 5);
-    uint32_t dbx = BITS(fb, 32, 11), dby = BITS(fb, 43, 11);
+    d->fbp = BITS(fb, 0, 9) * 32; d->fbw = BITS(fb, 9, 6); d->psm = BITS(fb, 15, 5);
+    d->dbx = BITS(fb, 32, 11); d->dby = BITS(fb, 43, 11);
     uint32_t magh = BITS(dp, 23, 4) + 1, magv = BITS(dp, 27, 2) + 1;
-    int w = (int)((BITS(dp, 32, 12) + 1) / magh), h = (int)((BITS(dp, 44, 11) + 1) / magv);
-    if (w <= 0 || h <= 0 || w > 2048 || h > 2048) return 0;
-    gs_flush();
-    if (w * h > cap) { cap = w * h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
+    d->w = (int)((BITS(dp, 32, 12) + 1) / magh); d->h = (int)((BITS(dp, 44, 11) + 1) / magv);
+    return d->w > 0 && d->h > 0 && d->w <= 2048 && d->h <= 2048;
+}
+
+static void disp_read(const DispReq *d, uint32_t *buf) {
     GsSurf src;
-    gs_surf_init(&src, psm, fbp, fbw);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            uint32_t c = gs_surf_read(&src, dbx + (uint32_t)x, dby + (uint32_t)y);
-            if (psm == PSMCT16 || psm == PSMCT16S)
+    gs_surf_init(&src, d->psm, d->fbp, d->fbw);
+    for (int y = 0; y < d->h; y++)
+        for (int x = 0; x < d->w; x++) {
+            uint32_t c = gs_surf_read(&src, d->dbx + (uint32_t)x, d->dby + (uint32_t)y);
+            if (d->psm == PSMCT16 || d->psm == PSMCT16S)
                 c = ((c & 31) << 3) | (((c >> 5) & 31) << 11) | (((c >> 10) & 31) << 19) | 0xFF000000u;
             else
                 c |= 0xFF000000u;
-            buf[y * w + x] = c;
+            buf[y * d->w + x] = c;
         }
-    *pixels = buf; *width = w; *height = h;
+}
+
+int gs_display(uint32_t **pixels, int *width, int *height) {
+    static uint32_t *buf;
+    static int cap;
+    DispReq d;
+    if (!disp_params(&d)) return 0;
+    gs_flush();
+    if (d.w * d.h > cap) { cap = d.w * d.h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
+    disp_read(&d, buf);
+    *pixels = buf; *width = d.w; *height = d.h;
     return 1;
 }
+
+/* ---- asynchronous display: the picture is captured in queue order where the
+ * vblank happened, so the EE never waits for the GS to show a frame ---- */
+static CRITICAL_SECTION g_disp_lock;
+static uint32_t *g_disp_img[2];
+static int g_disp_cap[2], g_disp_w, g_disp_h, g_disp_front = -1;
+
+static void disp_capture(void *arg) {
+    DispReq *d = (DispReq *)arg;
+    int back = g_disp_front == 0 ? 1 : 0;      /* only this job writes 'back' */
+    if (d->w * d->h > g_disp_cap[back]) {
+        g_disp_cap[back] = d->w * d->h;
+        g_disp_img[back] = (uint32_t *)realloc(g_disp_img[back], (size_t)g_disp_cap[back] * 4);
+    }
+    disp_read(d, g_disp_img[back]);
+    EnterCriticalSection(&g_disp_lock);
+    g_disp_front = back; g_disp_w = d->w; g_disp_h = d->h;
+    LeaveCriticalSection(&g_disp_lock);
+    free(d);
+}
+
+void gs_display_request(void) {
+    static int init;
+    if (!init) { init = 1; InitializeCriticalSection(&g_disp_lock); }
+    DispReq *d = (DispReq *)malloc(sizeof *d);
+    if (!disp_params(d)) { free(d); return; }
+    submit_serial(disp_capture, d);
+}
+
+int gs_display_lock(uint32_t **pixels, int *width, int *height) {
+    EnterCriticalSection(&g_disp_lock);
+    if (g_disp_front < 0) { LeaveCriticalSection(&g_disp_lock); return 0; }
+    *pixels = g_disp_img[g_disp_front]; *width = g_disp_w; *height = g_disp_h;
+    return 1;
+}
+
+void gs_display_unlock(void) { LeaveCriticalSection(&g_disp_lock); }
 
 /* ---- PCSX2 GS dump state (version 9) ----------------------------------------------- */
 int gs_load_pcsx2_state(const uint8_t *d, uint32_t size) {
