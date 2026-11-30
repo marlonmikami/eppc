@@ -505,6 +505,7 @@ extern int g_vif_trace;
 void gfx_init(void) {
     g_vif_trace = getenv("EP_TRACE_VIF") != NULL;
     gs_reset();
+    gs_set_frame_skip(config_bool("Video", "frame_skip"));
     gif_reset();
     vif1_reset();
     vu1_reset();

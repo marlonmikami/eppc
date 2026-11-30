@@ -58,6 +58,7 @@ int gs_display(uint32_t **pixels, int *width, int *height);
 void gs_display_request(void);
 /* the game switched its display buffer (a frame is complete) */
 void gs_frame_flip(void);
+void gs_set_frame_skip(int on);   /* [Video] frame_skip */
 int gs_display_lock(uint32_t **pixels, int *width, int *height);
 void gs_display_unlock(void);
 

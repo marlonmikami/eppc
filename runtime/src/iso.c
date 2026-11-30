@@ -69,8 +69,8 @@ static void find_iso_folder(char *out, size_t n) {
 
 void iso_init(void) {
     char path[1024] = {0};
-    const char *env = getenv("EP_ISO");
-    if (env) snprintf(path, sizeof path, "%s", env);
+    const char *env = config_str("General", "iso");     /* or EP_ISO */
+    if (env[0]) snprintf(path, sizeof path, "%s", env);
     if (!path[0]) {
         char exe[MAX_PATH];
         DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);

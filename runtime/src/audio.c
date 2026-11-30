@@ -327,7 +327,8 @@ void audio_init(void) {
     if (getenv("EP_NO_AUDIO")) return;
     const char *path = iso_image_path();
     if (!path[0] || !(g_disc = fopen(path, "rb"))) { ep_log("audio", "no disc image: no music"); return; }
-    if (getenv("EP_VOLUME")) g_master = (float)atof(getenv("EP_VOLUME"));
+    g_master = 0.8f * (float)config_num("Audio", "volume", 0, 100) / 100.0f;
+    if (getenv("EP_VOLUME")) g_master = (float)atof(getenv("EP_VOLUME"));     /* raw gain, for tests */
     g_ready = 1;
     CreateThread(NULL, 0, audio_thread, NULL, 0, NULL);
 }

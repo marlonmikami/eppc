@@ -1343,6 +1343,9 @@ static void disp_capture(void *arg) {
  * in buffer only if it was drawn completely). Without flips (static or
  * single-buffered screens): decided per vblank, showing a picture only after
  * two complete intervals. The game itself is never held up. */
+/* the [Video] frame_skip setting (EP_NO_FRAMESKIP still forces it off) */
+void gs_set_frame_skip(int on) { g_noskip = !on || getenv("EP_NO_FRAMESKIP") != NULL; }
+
 void gs_frame_flip(void) {
     if (g_noskip < 0) g_noskip = getenv("EP_NO_FRAMESKIP") != NULL;
     g_flip_ok = !g_frame_skipped;

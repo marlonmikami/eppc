@@ -37,8 +37,8 @@ static void init_roots(void) {
     done = 1;
     g_trace = getenv("EP_TRACE_MC") != NULL;
     char base[MAX_PATH];
-    const char *env = getenv("EP_SAVES");
-    if (env) {
+    const char *env = config_str("General", "saves");  /* or EP_SAVES */
+    if (env[0]) {
         snprintf(base, sizeof base, "%s", env);
     } else {
         DWORD n = GetModuleFileNameA(NULL, base, sizeof base);

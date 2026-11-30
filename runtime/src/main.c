@@ -62,10 +62,13 @@ int main(int argc, char **argv) {
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
     host_seconds();
     ep_log("boot", "Eternal Poison PC, %u recompiled functions", g_function_count);
-    {   /* EP_SKIP_LOGOS (default 1): run the boot (logos) at 8x until the title
-         * music starts (skip_logos_done); 0 turns it off, a number sets the speed */
+    config_init();
+    {   /* fast boot: run at N x until the title music starts (skip_logos_done).
+         * Settings [General] skip_logos / skip_logos_speed; EP_SKIP_LOGOS
+         * overrides (0 = off, 1 = on, N = speed) */
         const char *e = getenv("EP_SKIP_LOGOS");
-        double speed = !e || !strcmp(e, "1") ? 8.0 : atof(e);
+        double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 16) : 1.0;
+        if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 16) : atof(e);
         if (speed < 1.0) speed = 1.0;
         if (speed > 1.0) { clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
     }

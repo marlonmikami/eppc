@@ -28,6 +28,12 @@ void ep_log_stack(Cpu *c);   /* the guest call stack, in EP_DEBUG_STACK builds *
 extern int g_log_io;          /* log unhandled hardware register access */
 
 /* host time */
+/* user settings (eternal-poison.ini, config.c) */
+void config_init(void);
+const char *config_str(const char *section, const char *key);
+int config_bool(const char *section, const char *key);
+double config_num(const char *section, const char *key, double lo, double hi);
+
 double host_seconds(void);        /* game clock (see clock_set_speed) */
 double clock_speed(void);
 void clock_set_speed(double speed);

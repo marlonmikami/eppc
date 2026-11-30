@@ -27,7 +27,8 @@ Order is a recommendation; the user's feature list is `goals.txt`.
 9. Upscaling (render at 2x/3x/4x) once the GPU renderer works.
 
 ## C. PC port features (goals.txt)
-10. Configuration file and in-game/launcher options: ISO picker, save location, renderer,
+10. Configuration file (done: eternal-poison.ini, runtime/src/config.c; add new options to its
+    table) and in-game/launcher options: ISO picker, save location, renderer,
     resolution, window/fullscreen.
 11. Input: button remapping, controller prompt styles (needs the user's button art), keyboard
     layout.

@@ -54,6 +54,7 @@ add_executable(eternal-poison
     runtime/src/prof.c
     runtime/src/audio.c
     runtime/src/log.c
+    runtime/src/config.c
     runtime/src/memory.c
     runtime/src/hw.c
     runtime/src/kernel.c

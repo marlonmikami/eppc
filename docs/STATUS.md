@@ -52,6 +52,15 @@ committed with the code). Keep this file current: update "Where things stand" an
    Old note: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
+## Settings file
+
+`eternal-poison.ini` next to the exe (runtime/src/config.c): options table with defaults and
+help text; written with defaults when missing, new options appended to an existing file,
+unknown keys and bad values logged and replaced by the default. Environment variables override
+it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches
+stay environment-only. The old ep.ini (`iso =`, written by build_from_iso.sh) is still read as
+a fallback. To add an option: a row in `k_options`, then `config_bool/num/str` where it is used.
+
 ## Fast boot
 
 The logos (atlus/bnglogo/fplogo.tm2) cannot be skipped with buttons. `host_seconds()` is now a

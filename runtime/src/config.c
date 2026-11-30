@@ -1,0 +1,168 @@
+/* User settings: eternal-poison.ini next to the program.
+ *
+ * Every option has a built-in default (the table below). If the file is
+ * missing it is written with all defaults and a comment per option, so
+ * deleting it resets everything; options a newer version adds are appended
+ * to an existing file without touching the user's values. A missing key or
+ * an unreadable value falls back to the default (with a line in ep.log).
+ *
+ * Format: [Section] headers, "key = value" lines, comments start with ; or #.
+ * Environment variables named in the table override the file (for testing).
+ * Debug switches stay environment-only (see docs/STATUS.md).
+ */
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include "runtime.h"
+
+typedef struct Option {
+    const char *section, *key, *def, *env, *help;
+} Option;
+
+static const Option k_options[] = {
+    {"General", "iso", "", "EP_ISO",
+     "Disc image (.iso) to play. Empty: the first image found in place_game_iso_here."},
+    {"General", "saves", "", "EP_SAVES",
+     "Folder for the memory cards (mc0, mc1). Empty: the saves folder next to the program."},
+    {"General", "skip_logos", "true", NULL,
+     "Fast-forward the company logos at startup (true/false)."},
+    {"General", "skip_logos_speed", "8", NULL,
+     "How many times faster the logos run when skip_logos is on (2-16)."},
+    {"Audio", "volume", "100", NULL,
+     "Master volume, 0-100."},
+    {"Video", "frame_skip", "true", NULL,
+     "Skip drawing a frame when the renderer falls behind, so the game keeps full speed (true/false)."},
+};
+#define NOPT (int)(sizeof k_options / sizeof k_options[0])
+
+static char *g_value[NOPT];          /* from the file, or NULL */
+static char g_path[MAX_PATH];
+
+static void trim(char *s) {
+    char *b = s;
+    while (*b && isspace((unsigned char)*b)) b++;
+    memmove(s, b, strlen(b) + 1);
+    size_t n = strlen(s);
+    while (n && isspace((unsigned char)s[n - 1])) s[--n] = 0;
+    if (n >= 2 && s[0] == '"' && s[n - 1] == '"') { s[n - 1] = 0; memmove(s, s + 1, n - 1); }
+}
+
+static int find(const char *section, const char *key) {
+    for (int k = 0; k < NOPT; k++)
+        if (!_stricmp(k_options[k].section, section) && !_stricmp(k_options[k].key, key)) return k;
+    return -1;
+}
+
+static void write_option(FILE *f, const Option *o) {
+    fprintf(f, "; %s\n; default: %s\n%s = %s\n\n", o->help, o->def[0] ? o->def : "(empty)", o->key, o->def);
+}
+
+static void write_defaults(void) {
+    FILE *f = fopen(g_path, "w");
+    if (!f) { ep_log("config", "cannot write %s", g_path); return; }
+    fprintf(f, "; Eternal Poison PC settings. Edit with the game closed.\n"
+               "; Delete this file to get the defaults back (it is recreated at the next start).\n\n");
+    const char *section = "";
+    for (int k = 0; k < NOPT; k++) {
+        if (strcmp(section, k_options[k].section)) {
+            section = k_options[k].section;
+            fprintf(f, "[%s]\n", section);
+        }
+        write_option(f, &k_options[k]);
+    }
+    fclose(f);
+    ep_log("config", "wrote %s with the default settings", g_path);
+}
+
+/* options the file does not have yet (added by a newer version) */
+static void append_missing(void) {
+    FILE *f = NULL;
+    const char *section = "";
+    for (int k = 0; k < NOPT; k++) {
+        if (g_value[k]) continue;
+        if (!f && !(f = fopen(g_path, "a"))) return;
+        if (strcmp(section, k_options[k].section)) {
+            section = k_options[k].section;
+            fprintf(f, "\n[%s]\n", section);
+        }
+        write_option(f, &k_options[k]);
+        ep_log("config", "added %s.%s = %s to %s", k_options[k].section, k_options[k].key, k_options[k].def, g_path);
+    }
+    if (f) fclose(f);
+}
+
+void config_init(void) {
+    DWORD n = GetModuleFileNameA(NULL, g_path, sizeof g_path);
+    char *slash = n ? strrchr(g_path, '\\') : NULL;
+    if (slash) strcpy(slash + 1, "eternal-poison.ini"); else strcpy(g_path, "eternal-poison.ini");
+    FILE *f = fopen(g_path, "r");
+    if (!f) { write_defaults(); return; }
+    char line[1200], section[64] = "";
+    int lineno = 0;
+    while (fgets(line, sizeof line, f)) {
+        lineno++;
+        trim(line);
+        if (!line[0] || line[0] == ';' || line[0] == '#') continue;
+        if (line[0] == '[') {
+            char *end = strchr(line, ']');
+            if (end) { *end = 0; snprintf(section, sizeof section, "%s", line + 1); trim(section); }
+            continue;
+        }
+        char *eq = strchr(line, '=');
+        if (!eq) { ep_log("config", "%s line %d ignored: %s", g_path, lineno, line); continue; }
+        *eq = 0;
+        char *key = line, *val = eq + 1;
+        trim(key); trim(val);
+        int k = find(section, key);
+        if (k < 0) { ep_log("config", "%s line %d: unknown setting [%s] %s", g_path, lineno, section, key); continue; }
+        free(g_value[k]);
+        g_value[k] = _strdup(val);
+    }
+    fclose(f);
+    append_missing();
+}
+
+/* the value: environment override, else the file, else the default */
+const char *config_str(const char *section, const char *key) {
+    int k = find(section, key);
+    if (k < 0) { ep_log("config", "no setting [%s] %s", section, key); return ""; }
+    if (k_options[k].env && getenv(k_options[k].env)) return getenv(k_options[k].env);
+    return g_value[k] ? g_value[k] : k_options[k].def;
+}
+
+static const char *def_of(const char *section, const char *key) {
+    int k = find(section, key);
+    return k < 0 ? "" : k_options[k].def;
+}
+
+static int parse_bool(const char *s, int *out) {
+    static const char *yes[] = {"true", "1", "yes", "on"}, *no[] = {"false", "0", "no", "off"};
+    for (int k = 0; k < 4; k++) {
+        if (!_stricmp(s, yes[k])) { *out = 1; return 1; }
+        if (!_stricmp(s, no[k])) { *out = 0; return 1; }
+    }
+    return 0;
+}
+
+int config_bool(const char *section, const char *key) {
+    int v = 0;
+    const char *s = config_str(section, key);
+    if (parse_bool(s, &v)) return v;
+    ep_log("config", "[%s] %s = \"%s\" is not true/false, using %s", section, key, s, def_of(section, key));
+    parse_bool(def_of(section, key), &v);
+    return v;
+}
+
+double config_num(const char *section, const char *key, double lo, double hi) {
+    const char *s = config_str(section, key);
+    char *end;
+    double v = strtod(s, &end);
+    if (end == s || *end || v < lo || v > hi) {
+        ep_log("config", "[%s] %s = \"%s\" is not a number from %g to %g, using %s", section, key, s, lo, hi,
+               def_of(section, key));
+        v = atof(def_of(section, key));
+    }
+    return v;
+}
