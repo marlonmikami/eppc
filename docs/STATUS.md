@@ -61,6 +61,10 @@ committed with the code). Keep this file current: update "Where things stand" an
    unit's height read 0 and every neighbour (height 240) failed the +-180 filter. FPU/VU
    operands with exponent 255 now read as +-FLT_MAX (`fpu_in`). Possibly also the cause of
    the auto-turn after moving (check).
+1b. **Battle 3D attack view (Options toggle) -> white screen, hangs.** With the toggle off,
+   attacks work (user confirmed enemies attack now). F12 dumps in logs/battle_3d_view/
+   (on_white_* = stuck, off_ok_* = toggle off). Deferred by the user; likely new data loads,
+   VU1 images or IPU. The user wants this view to load faster than on the PS2.
 2. No sound on START at "Press START" (later menu sounds fine): that sound is not in the SE
    block entry 0 path; look at the EZMIDI commands at that moment.
 3. Voices: 22.05 kHz and 32 kHz sounded too deep; now 44.1 kHz (confirm by ear).
