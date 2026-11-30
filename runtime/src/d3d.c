@@ -1,0 +1,180 @@
+/* Direct3D 11: the device, the window's swap chain and presenting a picture.
+ *
+ * Stage 1 of the GPU renderer (docs/GPU_RENDERER.md): the picture still comes
+ * from the software GS (RGBA8 in memory) and is drawn to the window with a
+ * full-screen triangle. Later stages run the GS itself in compute shaders on
+ * this device. Shaders are compiled at start-up (d3dcompiler_47, part of
+ * Windows 10+). If anything fails the caller falls back to GDI.
+ */
+#define COBJMACROS
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <d3d11.h>
+#include <d3dcompiler.h>
+#include <dxgi1_5.h>
+#include <stdio.h>
+#include <string.h>
+#include "runtime.h"
+#include "d3d.h"
+
+ID3D11Device *g_dev;
+ID3D11DeviceContext *g_ctx;
+static IDXGISwapChain1 *g_swap;
+static ID3D11RenderTargetView *g_rtv;
+static ID3D11Texture2D *g_frame;            /* the picture to show */
+static ID3D11ShaderResourceView *g_frame_srv;
+static int g_frame_w, g_frame_h;
+static ID3D11VertexShader *g_vs;
+static ID3D11PixelShader *g_ps;
+static ID3D11SamplerState *g_samp;
+static HWND g_hwnd;
+static UINT g_bb_w, g_bb_h;
+static int g_tearing;
+
+static const char k_present_hlsl[] =
+    "Texture2D<float4> pic : register(t0);\n"
+    "SamplerState smp : register(s0);\n"
+    "struct V { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
+    "V vs_main(uint id : SV_VertexID) {\n"
+    "    V o; float2 t = float2((id << 1) & 2, id & 2);\n"
+    "    o.uv = t; o.pos = float4(t * float2(2, -2) + float2(-1, 1), 0, 1); return o;\n"
+    "}\n"
+    "float4 ps_main(V i) : SV_Target { return float4(pic.Sample(smp, i.uv).rgb, 1); }\n";
+
+ID3DBlob *d3d_compile(const char *src, size_t len, const char *entry, const char *target) {
+    ID3DBlob *code = NULL, *err = NULL;
+    HRESULT hr = D3DCompile(src, len, NULL, NULL, NULL, entry, target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &err);
+    if (FAILED(hr)) {
+        ep_log("d3d", "shader %s failed (%08lx): %s", entry, (unsigned long)hr,
+               err ? (const char *)ID3D10Blob_GetBufferPointer(err) : "");
+        if (err) ID3D10Blob_Release(err);
+        return NULL;
+    }
+    if (err) ID3D10Blob_Release(err);
+    return code;
+}
+
+static int make_rtv(void) {
+    ID3D11Texture2D *bb = NULL;
+    if (FAILED(IDXGISwapChain1_GetBuffer(g_swap, 0, &IID_ID3D11Texture2D, (void **)&bb))) return 0;
+    HRESULT hr = ID3D11Device_CreateRenderTargetView(g_dev, (ID3D11Resource *)bb, NULL, &g_rtv);
+    D3D11_TEXTURE2D_DESC d;
+    ID3D11Texture2D_GetDesc(bb, &d);
+    g_bb_w = d.Width; g_bb_h = d.Height;
+    ID3D11Texture2D_Release(bb);
+    return SUCCEEDED(hr);
+}
+
+int d3d_init(HWND hwnd) {
+    g_hwnd = hwnd;
+    UINT flags = getenv("EP_D3D_DEBUG") ? D3D11_CREATE_DEVICE_DEBUG : 0;
+    D3D_FEATURE_LEVEL want = D3D_FEATURE_LEVEL_11_0, got;
+    HRESULT hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags, &want, 1, D3D11_SDK_VERSION, &g_dev,
+                                   &got, &g_ctx);
+    if (FAILED(hr)) { ep_log("d3d", "no Direct3D 11 device (%08lx)", (unsigned long)hr); return 0; }
+
+    IDXGIDevice *xdev = NULL;
+    IDXGIAdapter *adapter = NULL;
+    IDXGIFactory2 *factory = NULL;
+    ID3D11Device_QueryInterface(g_dev, &IID_IDXGIDevice, (void **)&xdev);
+    IDXGIDevice_GetAdapter(xdev, &adapter);
+    IDXGIAdapter_GetParent(adapter, &IID_IDXGIFactory2, (void **)&factory);
+    {
+        DXGI_ADAPTER_DESC ad;
+        if (SUCCEEDED(IDXGIAdapter_GetDesc(adapter, &ad))) {
+            char name[128];
+            WideCharToMultiByte(CP_UTF8, 0, ad.Description, -1, name, sizeof name, NULL, NULL);
+            ep_log("d3d", "Direct3D 11 on %s (%u MB video memory)", name, (unsigned)(ad.DedicatedVideoMemory >> 20));
+        }
+    }
+    /* tearing allowed: presenting never waits for the monitor (the game
+     * paces itself on the emulated vblank) */
+    {
+        IDXGIFactory5 *f5 = NULL;
+        BOOL allow = FALSE;
+        if (SUCCEEDED(IDXGIFactory2_QueryInterface(factory, &IID_IDXGIFactory5, (void **)&f5))) {
+            if (SUCCEEDED(IDXGIFactory5_CheckFeatureSupport(f5, DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allow, sizeof allow)))
+                g_tearing = allow != FALSE;
+            IDXGIFactory5_Release(f5);
+        }
+    }
+    DXGI_SWAP_CHAIN_DESC1 sd = {0};
+    sd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    sd.SampleDesc.Count = 1;
+    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    sd.BufferCount = 2;
+    sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    sd.Flags = g_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)g_dev, hwnd, &sd, NULL, NULL, &g_swap);
+    IDXGIFactory2_MakeWindowAssociation(factory, hwnd, DXGI_MWA_NO_ALT_ENTER);
+    IDXGIFactory2_Release(factory);
+    IDXGIAdapter_Release(adapter);
+    IDXGIDevice_Release(xdev);
+    if (FAILED(hr)) { ep_log("d3d", "no swap chain (%08lx)", (unsigned long)hr); return 0; }
+    if (!make_rtv()) return 0;
+
+    ID3DBlob *vs = d3d_compile(k_present_hlsl, sizeof k_present_hlsl - 1, "vs_main", "vs_5_0");
+    ID3DBlob *ps = d3d_compile(k_present_hlsl, sizeof k_present_hlsl - 1, "ps_main", "ps_5_0");
+    if (!vs || !ps) return 0;
+    ID3D11Device_CreateVertexShader(g_dev, ID3D10Blob_GetBufferPointer(vs), ID3D10Blob_GetBufferSize(vs), NULL, &g_vs);
+    ID3D11Device_CreatePixelShader(g_dev, ID3D10Blob_GetBufferPointer(ps), ID3D10Blob_GetBufferSize(ps), NULL, &g_ps);
+    ID3D10Blob_Release(vs);
+    ID3D10Blob_Release(ps);
+    D3D11_SAMPLER_DESC smp = {0};
+    smp.Filter = config_bool("Video", "smooth") ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_MIP_POINT;
+    smp.AddressU = smp.AddressV = smp.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    smp.MaxLOD = D3D11_FLOAT32_MAX;
+    ID3D11Device_CreateSamplerState(g_dev, &smp, &g_samp);
+    ep_log("d3d", "presenting with Direct3D 11 (flip model%s)", g_tearing ? ", tearing allowed" : "");
+    return 1;
+}
+
+static void resize_if_needed(void) {
+    RECT rc;
+    GetClientRect(g_hwnd, &rc);
+    UINT w = (UINT)(rc.right - rc.left), h = (UINT)(rc.bottom - rc.top);
+    if (!w || !h || (w == g_bb_w && h == g_bb_h)) return;
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 0, NULL, NULL);
+    if (g_rtv) { ID3D11RenderTargetView_Release(g_rtv); g_rtv = NULL; }
+    IDXGISwapChain1_ResizeBuffers(g_swap, 0, w, h, DXGI_FORMAT_UNKNOWN, g_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+    make_rtv();
+}
+
+/* the picture as RGBA8 rows (the GS's 0xAABBGGRR words are R8G8B8A8 in memory) */
+void d3d_upload_frame(const uint32_t *px, int w, int h) {
+    if (w != g_frame_w || h != g_frame_h) {
+        if (g_frame_srv) ID3D11ShaderResourceView_Release(g_frame_srv);
+        if (g_frame) ID3D11Texture2D_Release(g_frame);
+        g_frame = NULL; g_frame_srv = NULL;
+        D3D11_TEXTURE2D_DESC td = {0};
+        td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &td, NULL, &g_frame))) return;
+        ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_frame, NULL, &g_frame_srv);
+        g_frame_w = w; g_frame_h = h;
+    }
+    ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)g_frame, 0, NULL, px, (UINT)w * 4, 0);
+}
+
+void d3d_present(void) {
+    resize_if_needed();
+    if (!g_rtv) return;
+    static const float black[4] = {0, 0, 0, 1};
+    ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_rtv, black);
+    if (g_frame_srv) {
+        D3D11_VIEWPORT vp = {0, 0, (float)g_bb_w, (float)g_bb_h, 0, 1};
+        ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
+        ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+        ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
+        ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+        ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
+        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_frame_srv);
+        ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
+        ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+    }
+    IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+}

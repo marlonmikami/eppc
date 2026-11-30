@@ -19,6 +19,7 @@
 #include "vif.h"
 #include "vu1.h"
 #include "png.h"
+#include "d3d.h"
 
 const uint8_t *dma_ram_base(void) { return g_ram; }
 const uint8_t *dma_spr_base(void) { return g_spr; }
@@ -246,6 +247,7 @@ static void window_open(void) {
 }
 
 static unsigned g_black_presents, g_presents;
+static int g_d3d;       /* presenting with Direct3D 11 (else GDI) */
 static void present(void) {
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
@@ -263,6 +265,12 @@ static void present(void) {
         g_presents++;
     }
     if (!g_wnd) { gs_display_unlock(); return; }
+    if (g_d3d) {
+        d3d_upload_frame(px, w, h);
+        gs_display_unlock();
+        d3d_present();
+        return;
+    }
     /* the GS writes RGBA (0xAABBGGRR); GDI wants BGRA */
     static uint32_t *bgra;
     static int cap;
@@ -515,7 +523,11 @@ void gfx_init(void) {
     gs_priv_hook = priv_write;
     gs_event_hook = gs_event;
     vsync_hook = vsync;
-    if (!getenv("EP_HEADLESS")) window_open();
+    if (!getenv("EP_HEADLESS")) {
+        window_open();
+        g_d3d = g_wnd && !getenv("EP_GDI") && d3d_init(g_wnd);
+        if (!g_d3d) ep_log("gfx", "presenting with GDI");
+    }
     /* EP_ASYNC_GS=1: the feed thread. Off by default for now: VU1 is the
      * bottleneck in battles either way, and a full ring lets the game run
      * frames ahead of the picture (input lag). Use again once VU1 is faster,

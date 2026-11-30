@@ -32,6 +32,8 @@ static const Option k_options[] = {
      "How many times faster the logos run when skip_logos is on (2-16)."},
     {"Audio", "volume", "100", NULL,
      "Master volume, 0-100."},
+    {"Video", "smooth", "false", NULL,
+     "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
     {"Video", "frame_skip", "true", NULL,
      "Skip drawing a frame when the renderer falls behind, so the game keeps full speed (true/false)."},
 };

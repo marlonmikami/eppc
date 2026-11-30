@@ -55,6 +55,7 @@ add_executable(eternal-poison
     runtime/src/audio.c
     runtime/src/log.c
     runtime/src/config.c
+    runtime/src/d3d.c
     runtime/src/memory.c
     runtime/src/hw.c
     runtime/src/kernel.c
@@ -77,7 +78,7 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
-target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm)
+target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid)
 
 # line-level profiling of the VU1 interpreter (debug info only)
 set_source_files_properties(runtime/src/gs/vu1.c PROPERTIES COMPILE_OPTIONS "-g")
