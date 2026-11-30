@@ -354,6 +354,11 @@ is now handled.
   a file; keep a copy of the original .c) and script the pad (`EP_PAD_SCRIPT`, `EP_SHOT`) to reach
   the moment. Three runs narrowed it to one constant: 0xFFFFFFFF used as "minus infinity", a NaN
   on x86. Diffing whole RAM against a savestate mostly shows heap-layout noise.
+- 2026-11-30 Eternal Poison: a missing sound turned out to be a missing IOP->EE copy. When an HLE
+  driver "just loads" a file for the IOP, check whether the real driver also sends part of it back
+  to the EE (look for EE addresses in the RPC request, and for an EE completion callback that reads
+  them). A wrong default in a game table (here SE map entries) is the symptom; dump the table at a
+  savestate moment (`EP_DUMP_RAM=<seconds>`) and diff it with the emulator's.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.

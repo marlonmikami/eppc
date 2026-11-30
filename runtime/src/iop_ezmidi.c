@@ -89,6 +89,16 @@ static void file_request(SifRpcCall *c) {
         /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208), paired by request number */
         void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size);
         audio_se_bank_file((int)(rd32(r, 0) - 1) / 2, kind == 0x208, dat.lsn + offset, size);
+        /* +296 EE address, +300 size: the start of a .th (the 1 KB SE table after
+         * the 0x30-byte header) also goes to the EE (0x602028), which builds its
+         * SE number -> (bank, id) map from it in the completion callback */
+        uint32_t ee = rd32(r, 296), ee_size = rd32(r, 300);
+        if (kind == 0x208 && ee && ee_size && ee_size <= size) {
+            uint8_t *buf = (uint8_t *)malloc(ee_size + 0x30);
+            if (iso_read(dat.lsn + offset, 0, ee_size + 0x30, buf))
+                for (uint32_t k = 0; k < ee_size; k++) st8(ee + k, buf[0x30 + k]);
+            free(buf);
+        }
         ep_log("ezmidi", "SE bank %d %s \"%s\"", (int)(rd32(r, 0) - 1) / 2, kind == 0x208 ? "header" : "samples", path);
     } else {
         /* stays on the IOP: sound banks and sequences for the SPU2 */

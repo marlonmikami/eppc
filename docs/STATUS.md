@@ -65,12 +65,13 @@ committed with the code). Keep this file current: update "Where things stand" an
    attacks work (user confirmed enemies attack now). F12 dumps in logs/battle_3d_view/
    (on_white_* = stuck, off_ok_* = toggle off). Deferred by the user; likely new data loads,
    VU1 images or IPU. The user wants this view to load faster than on the PS2.
-2. No sound on START at "Press START". The SE command list (0x401, now parsed as the driver
-   does: 10-word entries from word 0 until command 0, then word 0 cleared; command 1 = SE on
-   {1, slot, bank, id, velocity, ...}, 2 = stop slot, 3 = volume/pan, 4 = all off) shows START
-   only sends "bank 1 id 127" and stops it in the same frame; id 127 exists in neither bank
-   (mainse progs 0-73, 400majin 0-17). So the START sound comes from another path (stream,
-   voice or the unmodelled command 0x402 {4, 1, 44100, 0x100, 1}?). Ask what it sounds like.
+2. Fixed (to confirm by ear): no sound on START at "Press START". The EE maps its SE numbers
+   to (bank, id) through a table it builds from the start of each .th (the 1 KB SEINTBL), which
+   EZMIDI copies to the EE address in the load request (+296, size +300; EE 0x602028) before
+   the completion callback (0x190488). We never copied it, so the map kept its defaults and SE 0
+   (START) became "bank 1 id 127". The map now matches PCSX2 byte for byte.
+   SE command list (0x401): 10-word entries from word 0 until command 0, then word 0 cleared;
+   1 = SE on {1, slot, bank, id, velocity, ...}, 2 = stop slot, 3 = volume/pan, 4 = all off.
    `EP_DUMP_BANKS=1` writes the loaded .th/.bd (game data, keep out of the repo).
 3. Voices: 22.05 kHz and 32 kHz sounded too deep; now 44.1 kHz (confirm by ear).
 4. Fixed: snorting after dialogue (2 KB filler voice entries), SE repeats, voice status (0x205).
