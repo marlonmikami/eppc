@@ -51,6 +51,7 @@ self-contained clang + MinGW-w64 UCRT).
 | 5 | Boot crt0 → `main` | static constructors run, game prints its own TTY output | — |
 | 6 | SIF + IOP (modules, CD, pad, memory card) | game passes its loading screens with no graphics | boot log from PCSX2 (optional), a savestate |
 | 7 | GS + VIF1/VU1 renderer | GS dumps replay to match PCSX2 screenshots | GS dumps of key screens |
+| 7b | Performance: threaded GS, async display, VU1 recompiler (sections 10-11) | 60 game fps in the heaviest scenes | playtesting |
 | 8 | Sound (SPU2 + IOP sound modules) | music and effects play | nothing (savestate helps) |
 | 9 | Movies (IPU/PSS) | FMVs play | — |
 | 10 | Input, saves, options, widescreen | playable start to end | playtesting, memory card files |
@@ -257,6 +258,71 @@ Status:
 - PCSX2: no FPU clamping; GS half-pixel offset fix; widescreen pnach exists.
 - Status: see `docs/STATUS.md`. Layout: one folder (`eternal-poison-pc/`) with the code, this playbook, `goals.txt`, `logs/` (owner captures, ignored), `place_game_iso_here/` (the ISO, ignored), `dist/` (runnable build, ignored).
 
+## 10. Architecture that worked (reuse it)
+
+Component map of the Eternal Poison runtime; most of it is game-independent and
+should be copied as the starting point for the next game.
+
+| Piece | Files | Game-specific? |
+| --- | --- | --- |
+| Recompiler (R5900 -> C), function discovery, never-returning callees | `recomp/` | no (ELF name/entry only) |
+| EE kernel HLE (fibers for threads, semaphores, INTC/DMAC, alarms, timers) | `runtime/src/kernel.c`, `hw.c` | no |
+| SIF/RPC and IOP module HLE (loadfile, fileio, cdvdfsv, padman, mcserv) | `sif.c`, `iop_*.c` | mostly no; the game's own IOP module (here EZMIDI) is |
+| Memory card as host folders (one folder per save) | `iop_mc.c`, `tools/mcd.py` | no |
+| Software GS: separable address tables, per-primitive surfaces | `gs/gs.c`, `gs/gs_mem.c` | no |
+| Threaded GS: row bands, ordered serial/parallel/per-worker jobs, hazards | `gs/gs.c` | no |
+| Async display capture, frame skipping per game frame, FPS counter | `gs/gs.c`, `gfx.c` | no |
+| VIF1, VU1 interpreter + **VU1 recompiler** | `gs/vif.c`, `gs/vu1*.{c,h}`, `tools/vu1gen.py` | no (see `docs/VU1_RECOMPILER.md`) |
+| Audio out (waveOut mixer thread), PS2 ADPCM decoder, BGM streams | `audio.c` | the stream protocol is game-specific |
+| Diagnostics: profilers, GS dump replay, VU disassembler, traces | `prof.c`, `tools/` | no |
+
+## 11. Performance method
+
+- Measure before changing anything; every claim below came from a counter:
+  `EP_FPS=1` (vblank Hz / game fps / drawn fps), the `perf]` log lines (EE time in
+  graphics, GS worker drawing vs barrier time, serial jobs by kind, VU1 pairs and
+  host cycles per pair, feed thread load), `EP_PROF=<start s>` (+`EP_PROF_FEED`)
+  sampling profiles resolved with `tools/profres.py`, line-level with
+  `llvm-symbolizer --no-inlines` on a `-g` build of the file.
+- Slow rendering is a correctness bug on the PS2: games pace frames with the GS
+  FINISH interrupt and timer counts; a late frame is drawn empty (flicker) or the
+  game logic slows. Keep the EE thread from ever waiting on the renderer.
+- Order that worked: GS threading (bands) -> remove EE waits (async display,
+  uploads/CLUTs as queue jobs, barriers instead of flushes) -> frame skipping per
+  game frame -> recompile VU1 -> enlarge the GS job ring so a whole frame queues.
+  Next would be a GPU renderer.
+- Threads: set FTZ/DAZ (`_mm_setcsr | 0x8040`) on every thread doing float work;
+  use 1 ms timer resolution (`timeBeginPeriod(1)`) and short spins for deadlines;
+  idle workers should sleep (WaitOnAddress), not spin, or they steal the EE's core.
+- Offloading work to another thread does not help if that thread is the
+  bottleneck and adds input lag when the producer runs ahead: bound queues to a
+  frame or two.
+
+## 12. Reverse-engineering techniques that paid off
+
+- **Diff against a savestate.** Dump EE RAM at the same scene (`EP_DUMP_RAM`) and
+  compare with PCSX2's `eeMemory.bin` (unzip the `.p2s`): wrong camera matrices
+  pointed straight at three VU0 bugs.
+- **Hardware watchpoints on guest memory** with lldb (llvm-mingw ships it):
+  `watchpoint set expression -w write -s 4 -- (*(char **)&g_ram) + 0xADDR`
+  names the recompiled function that writes (or `-w read` reads) an address.
+- **Find a protocol by tracing its transport.** Sound effects never appeared as
+  RPC commands; tracing EE->IOP SIF DMA (`EP_TRACE_SIFDMA`) showed a per-frame
+  block copied to IOP RAM, then diffing that block per frame showed the fields.
+- **Reading IOP modules (IRX):** relocatable MIPS ELF; strings in `.rodata` (file
+  offset minus `.text` offset = address), find code by `lui/addiu` pairs that
+  build a string's address, disassemble with `recomp/r5900.py`'s `decode`.
+- **Unknown audio layouts:** PS2 ADPCM = 16-byte blocks (shift/filter byte, flag
+  byte, 14 bytes of nibbles). For interleaved stereo, the right block size is the
+  distance at which header bytes repeat most (the other channel at the same
+  moment): a sharp peak (0x4000 here) where decoding-based smoothness tests fail.
+- **Chunked loads:** compare request words of consecutive loads of the same file
+  (`EP_DUMP_EZMIDI`): the byte position field was the only difference.
+- **Verify, don't assume:** for any optimisation of emulation code, keep the slow
+  reference and add a check mode that runs both from the same state (VU1:
+  `EP_VU1_CHECK`); for the renderer, replay PCSX2 GS dumps and diff images
+  (`gsreplay` + `pngtool.py diff`), including threaded vs single-threaded.
+
 ## Lessons log
 
 Add one line per new lesson, newest last: date, game, what happened, where it
@@ -282,3 +348,6 @@ is now handled.
 - 2026-11-30 Eternal Poison: the first VU1 3D output was garbage because of three EE-side VU0
   macro bugs (vf0, OPMSUB, MAC flags). When VU1 output is wrong, check the matrices the EE uploads
   (VIF trace) against a savestate before debugging the VU1 interpreter.
+- 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
+  constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
+  check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.

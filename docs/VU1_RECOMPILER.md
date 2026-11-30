@@ -1,0 +1,121 @@
+# VU1 recompiler
+
+How the VU1 microprograms of a PS2 game are turned into native code, why it
+is built this way, and how to reuse it for another game. Nothing here is
+specific to Eternal Poison except the measurements.
+
+## Why
+
+On the PS2, VU1 is a separate vector processor that runs small microprograms
+(transform, lighting, clipping) and sends geometry to the GS (XGKICK). Games
+call these programs hundreds of times per frame. An interpreter that decodes
+each 64-bit instruction pair costs ~100 host cycles per pair; Eternal Poison
+runs ~450,000 pairs per battle frame, i.e. ~10 ms of every 16.7 ms frame. That
+alone kept battles at ~45 fps.
+
+## Design: partial evaluation of the interpreter
+
+The semantics exist exactly once, in `runtime/src/gs/vu1_core.h`:
+
+- `Vu1State g_v1`: the register file (a `Cpu` struct reusing the VU0 macro-mode
+  helpers), pipeline timing (`cycle`, `vf_ready[32]`, pending Q/P results),
+  MAC/status/clip flags, TPC.
+- `vu1_step(Vu1Run *st, pc, lo, hi)`: one instruction pair (stall bookkeeping,
+  pending Q/P commit, I bit, upper op, lower op with the "lower reads old VF"
+  rule, VI branch quirk, branch delay slot, E bit). Returns the next pair index,
+  or -1 when the program ended.
+- Everything is `static inline __attribute__((always_inline))`.
+
+The interpreter (`vu1.c`) fetches `lo`/`hi` from micro memory and calls
+`vu1_step`. A recompiled program calls the same function with `lo`/`hi` as
+**constants**; after inlining, the compiler folds every decode switch, field
+extraction and dead branch away. The generated code therefore behaves
+*exactly* like the interpreter, including its timing model, which matters
+because microcode depends on Q/P latencies and FMAC stalls.
+
+Generated code (`tools/vu1gen.py`), one C function per micro memory image:
+
+```c
+int vu1x_<hash>(uint32_t addr) {
+    static void *const L[2048] = { &&P000, &&P001, ... };   /* every pair is a jump target */
+    Vu1Run st = VU1RUN_INIT;
+    uint32_t budget = 4000000;
+    int n;
+    goto *L[(addr / 8) & 0x7FF];
+P000: n = vu1_step(&st, 0u, 0x8000033cu, 0x000002ffu); if (n != 1) goto J;
+P001: n = vu1_step(&st, 1u, ...);                          if (n != 2) goto J;
+...
+J:  if (n < 0) return 1;            /* E bit: ended */
+    if (--budget == 0) return 0;    /* runaway loop */
+    goto *L[n];                     /* branch, JR, delay slot resolved by vu1_step */
+}
+```
+
+Sequential execution falls through from label to label; any other next pc
+goes through the label table (computed goto, a clang/GCC extension). JR to a
+computed address (jump tables, BAL/JR subroutines) needs nothing special
+because every pair has a label.
+
+## Images, not programs
+
+Micro memory (16 KB, 2048 pairs) is filled by VIF `MPG` commands. Instead of
+finding program boundaries, the unit of compilation is the **whole image**:
+
+- After any MPG write, the runtime hashes the 16 KB (FNV-1a 64) at the next
+  program start (`code_update` in `vu1.c`).
+- The registry `g_vu1_compiled[]` maps hash -> function. Found: run it. Not
+  found: interpret, and save the image as `<hash>.bin` in `vu1_images` next to
+  the executable (once).
+- `tools/vu1_update.sh` collects saved images, runs `tools/vu1gen.py` and
+  rebuilds. `tools/build_from_iso.sh` regenerates from `build/vu1_images`.
+
+Eternal Poison uploads whole images: only **4** distinct images from boot to
+battle (one does 95% of the work). A game that uploads many small programs at
+different addresses could produce many combinations; then compile per
+program region instead (hash the pairs reachable from the entry point) — the
+step function is the same.
+
+Images are the game's code: generated C and saved images stay in
+`generated/` and `vu1_images/` (git-ignored), produced on the user's machine.
+
+## Verification
+
+`EP_VU1_CHECK=1` runs every program twice from the same snapshot (state +
+VU1 data memory): the interpreter with XGKICK recorded but not sent, then the
+recompiled code. It compares VF/VI/ACC, cycle count, MAC/status, TPC, VU1 data
+memory and a fingerprint of every XGKICK packet, and logs any difference.
+Eternal Poison: 0 differences in 240,000+ runs (title, menus, battle).
+
+Keep the interpreter: it is the fallback for new images, the reference for
+the check, and it has the per-pair trace (`EP_VU1_TRACE`).
+
+## Results (Eternal Poison, Ryzen 5 5600)
+
+| | interpreter | recompiled |
+| --- | --- | --- |
+| host cycles per VU1 pair (excl. XGKICK) | 103-108 | 35-36 |
+| battle, game frames per second | 44-46 | 58-60 (after also enlarging the GS job ring) |
+| build time for 4 images (parallel) | - | ~2 min |
+
+Further speedups if needed: the generated code still models per-pair timing
+(`cycle`, `vf_ready`) and flag updates. Analyses at generation time can drop
+them where provably unobserved (no Q/P use nearby, no flag reads in the image:
+already done at run time via `flags_used`), and per-component loops can be
+specialised further by dest masks. Measure first: after this change the
+bottleneck moved to XGKICK/GS submission.
+
+## Reusing it for another game
+
+1. Copy `runtime/src/gs/vu1_core.h`, `vu1.c`, `vu1_compiled.h`, `tools/vu1gen.py`,
+   `tools/vu1_update.sh` and the CMake block (`EP_VU1_DIR`, registry
+   bootstrap, glob into the executable target with the **same float flags** as
+   the interpreter: `-ffp-contract=off`, no fast-math).
+2. Get the interpreter right first (see `PS2_PORT_PLAYBOOK.md`: VU pitfalls —
+   flag ops vs VI branch delay, OPMSUB products, vf0 = (0,0,0,1)).
+3. Play through content with the interpreter; images are saved automatically.
+4. `tools/vu1_update.sh`, then run with `EP_VU1_CHECK=1` through the same
+   content; expect 0 differences.
+5. Measure (`perf] VU1` log line: pairs and host cycles per pair).
+
+VU0 microprograms (`vcallms`) can use the same scheme with a VU0 state and
+4 KB micro memory.
