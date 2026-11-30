@@ -5,7 +5,7 @@ Reads the ISO 9660 file system directly (no third-party packages) and writes
 every file under the output directory, keeping the disc's folder layout.
 The disc data is the user's own and is never committed (see .gitignore).
 
-usage: python tools/extract_disc.py <image.iso> [out_dir=build/disc] [--list]
+usage: python tools/extract_disc.py <image.iso> [out_dir=build/disc] [--list] [--elf-only]
 """
 import hashlib
 import os
@@ -71,6 +71,8 @@ def main(argv):
         if not any(p == EXPECTED_ELF for p, _, _ in files):
             sys.exit(f"{EXPECTED_ELF} not found: this is not the USA disc of Eternal Poison")
         for p, lba, size in files:
+            if "--elf-only" in argv and p != EXPECTED_ELF:
+                continue
             dest = os.path.join(out_dir, *p.split("/"))
             if os.path.exists(dest) and os.path.getsize(dest) == size:
                 continue

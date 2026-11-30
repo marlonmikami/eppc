@@ -23,7 +23,7 @@ not written yet.
 | Function discovery (13,943 functions, 227/227 switch tables, tail calls, shared epilogues) | done |
 | C generator, builds in ~30 s with clang | done |
 | EE kernel HLE: threads (fibers), semaphores, INTC/DMAC handlers, alarms, SDK kernel patches | first version |
-| Boot | crt0, the C/C++ runtime init and the game's static constructors run; `main` reaches SIF init |
+| Boot | crt0, C/C++ runtime init, static constructors, SIF/RPC init, IOP reboot, all 11 IOP modules "loaded"; EZMIDI sound driver answering (stub) |
 | SIF / IOP (RPC servers, module loading, CD/DVD, pad, memory card, libsd/MIDI sound) | next |
 | GS + VIF1/VU1 (graphics) | not started |
 | IPU / PSS movies | not started |
@@ -36,11 +36,18 @@ Requirements: Windows 10/11 x64, Python 3.12+, CMake 3.25+, Ninja, and
 unpacked into `tools/toolchain/`.
 
 ```sh
-python tools/extract_disc.py "path/to/Eternal Poison (USA).iso"   # -> build/disc/
-python recomp/codegen.py build/disc/SLUS_217.79 generated          # -> generated/*.c
-tools/build.sh                                                       # -> build/Release/eternal-poison.exe
+tools/build_from_iso.sh "path/to/Eternal Poison (USA).iso"   # -> build/Release/eternal-poison.exe
 build/Release/eternal-poison.exe
 ```
+
+That one command takes only the executable out of your ISO, recompiles it,
+builds, and records the ISO's path in `build/Release/ep.ini`. The program
+reads all game data from the ISO at run time; nothing from the disc is stored
+in the repository or copied out. Undub images work the same: their executable
+is the retail one (PCSX2 CRC `2BE55519`), only the audio data differs.
+
+The steps separately: `tools/extract_disc.py <iso> build/disc --elf-only`,
+`recomp/codegen.py build/disc/SLUS_217.79 generated`, `tools/build.sh`.
 
 `EP_TRACE=1` logs every syscall. The log also goes to `ep.log`.
 

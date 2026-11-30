@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "runtime.h"
 #include "hw.h"
+#include "sif.h"
 
 static uint32_t g_ee_regs[0x10000 / 4];    /* 0x10000000 .. 0x1000FFFF */
 static uint32_t g_gs_priv[0x2000 / 4];     /* 0x12000000 .. 0x12001FFF, 64-bit regs */
@@ -256,6 +257,7 @@ void hw_init(void) {
 
 /* called often: raises VBLANK_START/END from host time */
 void hw_update(void) {
+    sif_update();
     double now = host_seconds();
     if (now >= g_next_vsync) {
         g_vsync_count++;
@@ -268,7 +270,10 @@ void hw_update(void) {
     }
 }
 
-double hw_next_event(void) { return g_next_vsync; }
+double hw_next_event(void) {
+    double s = sif_next_event();
+    return s < g_next_vsync ? s : g_next_vsync;
+}
 
 /* hooks the device modules install */
 int (*hw_read_hook)(uint32_t a, uint32_t *v);

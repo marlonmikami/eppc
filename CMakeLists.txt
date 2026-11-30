@@ -31,6 +31,7 @@ add_executable(eternal-poison
     runtime/src/hw.c
     runtime/src/kernel.c
     runtime/src/sif.c
+    runtime/src/iop_servers.c
     runtime/src/vu0.c
     runtime/src/dispatch_rt.c
     $<TARGET_OBJECTS:ep_game>)

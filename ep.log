@@ -1,0 +1,74 @@
+[    0.000 boot] Eternal Poison PC, 14048 recompiled functions
+[    0.002 boot] loaded 00100000..00653990
+[    0.003 kernel] SetSyscall(0x83, 0036fe00)
+[    0.003 kernel] SetSyscall(0x5a, 0036fdc8)
+[    0.003 hw] read 10001810 = 00000180 (not modelled)
+[    0.003 kernel] AddIntcHandler(cause 11, 00370b90, arg 00000000) = 1
+[    0.003 hw] read 10001010 = 00000000 (not modelled)
+[    0.003 kernel] CreateThread 2: entry 00366b60 stack 0064b3a0+400 prio 0
+[    0.003 kernel] StartThread 2 at 00366b60 (arg 0064b7a8)
+[    0.004 kernel] SetSyscall(0x5a, 0036f560)
+[    0.004 kernel] SetSyscall(0x5b, 80075000)
+[    0.004 kernel] SetSyscall(0x54, 0036fac0)
+[    0.004 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.004 kernel] SetSyscall(0x55, 00000000)
+[    0.004 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.004 kernel] SetSyscall(0x56, 00000000)
+[    0.004 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.004 kernel] SetSyscall(0x57, 00000000)
+[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.005 kernel] SetSyscall(0x58, 00000000)
+[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.005 kernel] SetSyscall(0x59, 00000000)
+[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.005 tty] _end       0x653990 
+[    0.005 tty] _heap_size 0x199c670 26855024[25MByte]
+[    0.005 tty] _stack     0x1ff0000   stack_size 0x10000
+[    0.005 tty] FullAllocAndFree alloc 26846816 ...ok
+[    0.007 kernel] SetGsCrt(interlace=1, mode=2, ffmd=0)
+[    0.017 dma] GIF DMA started (chcr=00000101 madr=01fffb20 qwc=f tadr=00000000): not modelled, completing at once
+[    0.017 hw] read 10003c00 = 00000000 (not modelled)
+[    0.017 hw] read 10003020 = 00000000 (not modelled)
+[    0.018 kernel] AddDmacHandler(ch 5, 00368ff0, arg 00000020) = 1
+[    0.018 sif] EE receive buffer at 0064c000
+[    0.018 sif] init command (opt 00000001)
+[    0.018 sif] IOP reset (mode 0): "rom0:UDNL cdrom0:\DATA\MODULES\IRX\IOPRP300.IMG;1"
+[    0.018 kernel] AddDmacHandler(ch 5, 00368ff0, arg 00000020) = 1
+[    0.018 sif] EE receive buffer at 0064c000
+[    0.018 sif] init command (opt 00000001)
+[    0.019 sif] bind to RPC server 80000592 (cdvdfsv init)
+[    0.019 iop] cdvdfsv init: function 0 (in 4 bytes, out 16 bytes at 004ee300)
+[    0.019 sif] bind to RPC server 80000593 (cdvdfsv S-command)
+[    0.020 iop] cdvdfsv S-command: function 34 (in 4 bytes, out 4 bytes at 004ee300)
+[    0.020 sif] bind to RPC server 80000006 (loadfile)
+[    0.020 iop] loadfile: function 255 (in 0 bytes, out 4 bytes at 0064f540)
+[    0.021 iop] loadfile: function 0 (in 512 bytes, out 8 bytes at 0064f540)
+[    0.021 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\SIO2MAN.IRX;1"
+[    0.021 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MCMAN.IRX;1"
+[    0.022 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MCSERV.IRX;1"
+[    0.022 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\PADMAN.IRX;1"
+[    0.022 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\LIBSD.IRX;1"
+[    0.023 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\SDRDRV.IRX;1"
+[    0.023 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MODMIDI.IRX;1"
+[    0.023 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MODSEIN.IRX;1"
+[    0.024 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MODSESQ.IRX;1"
+[    0.024 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MODHSYN.IRX;1"
+[    0.024 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\EZMIDI.IRX;1"
+[    0.025 kernel] AddIntcHandler(cause 2, 00192c98, arg 00000053) = 2
+[    0.025 iop] cdvdfsv S-command: function 3 (in 0 bytes, out 4 bytes at 004ee300)
+[    0.026 sif] bind to RPC server 80000003 (iopheap)
+[    0.026 kernel] CreateThread 3: entry 0018ff98 stack 005ffe80+c00 prio 2
+[    0.026 kernel] StartThread 3 at 0018ff98 (arg 00000000)
+[    0.026 sif] bind to RPC server 00012346 (ezmidi)
+[    0.027 iop] ezmidi: function 0 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.027 sif] bind to RPC server 80000701 (sdrdrv)
+[    0.027 iop] sdrdrv: function 32880 (in 64 bytes, out 16 bytes at 00639e40)
+[    0.028 iop] ezmidi: function 768 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.028 iop] ezmidi: function 1025 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.028 iop] ezmidi: function 1 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.029 iop] ezmidi: function 515 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.030 iop] ezmidi: function 1538 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.030 iop] ezmidi: function 1026 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.031 kernel] CreateThread 4: entry 0018bff8 stack 0055f840+2000 prio 65
+[    0.031 kernel] StartThread 4 at 0018bff8 (arg 00a42720)
+[    0.032 iop] ezmidi: function 257 (in 308 bytes, out 64 bytes at 0044b9c0)

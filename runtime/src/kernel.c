@@ -16,6 +16,7 @@
 #include <windows.h>
 #include "runtime.h"
 #include "hw.h"
+#include "sif.h"
 
 #define MAX_THREADS 256
 #define MAX_SEMAS 512
@@ -203,6 +204,7 @@ static void deliver_interrupts(void) {
             for (int k = 0; k < MAX_HANDLERS; k++)
                 if (g_dmac_handlers[k].used && g_dmac_handlers[k].cause == ch)
                     run_handler(&g_dmac_handlers[k], (uint32_t)ch);
+            if (ch == DMA_SIF0) sif_interrupt_done();
         }
     }
     /* alarms */
@@ -230,7 +232,8 @@ static void wait_for_event(void) {
     for (int k = 0; k < MAX_ALARMS; k++)
         if (g_alarms[k].used && g_alarms[k].when < next) next = g_alarms[k].when;
     double wait = next - host_seconds();
-    if (wait > 0) Sleep((DWORD)(wait * 1000.0));
+    if (wait > 0.002) Sleep((DWORD)(wait * 1000.0));
+    else while (host_seconds() < next) YieldProcessor();
     hw_update();
 }
 
@@ -242,9 +245,19 @@ void kernel_poll(Cpu *c) {
     if (g_resched) schedule();
 }
 
+static double g_last_syscall;
+
 void ee_preempt(Cpu *c, uint32_t pc) {
     c->budget = SLICE;
     c->pc = pc;
+    /* stall detector: a thread that makes no syscall for seconds is likely
+     * waiting on something the runtime does not provide yet */
+    double now = host_seconds();
+    if (now - g_last_syscall > 3.0) {
+        g_last_syscall = now;
+        ep_log("stall", "thread %d spinning at %08x (ra=%08x v0=%08x a0=%08x)", g_current, pc,
+               c->r[31].uw[0], c->r[2].uw[0], c->r[4].uw[0]);
+    }
     kernel_poll(c);
 }
 
@@ -378,6 +391,7 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     int n = (int)c->r[3].sw[0];
     if (n < 0) n = -n;
     c->pc = pc;
+    g_last_syscall = host_seconds();
     if (g_trace_syscalls)
         ep_log("sys", "thread %d: syscall 0x%x at %08x (a0=%08x a1=%08x a2=%08x) ra=%08x", g_current, n, pc,
                A(0), A(1), A(2), c->r[31].uw[0]);
@@ -598,6 +612,7 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     case 0x78: RET(0); break;                      /* SifSetDChain */
     case 0x79: RET(sif_set_reg(A(0), A(1))); break;
     case 0x7A: RET(sif_get_reg(A(0))); break;
+    case 0x6B: RET(0); break;                      /* SifStopDma */
     case 0x7C:  /* Deci2Call(function, param block): the debugger link */
         if (A(0) == 0x10) {        /* kputs: the game's debug output */
             uint32_t str = ld32(A(1));

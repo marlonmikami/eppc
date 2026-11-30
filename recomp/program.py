@@ -239,10 +239,18 @@ class Program:
     def _code_built_addresses(self):
         found = set()
         hi = {}
+        reset_after = False      # a jump's delay slot still sees the values
         for i in self.insns:
             o = i.op
+            if reset_after:
+                reset_after = False
+                pending_reset = True
+            else:
+                pending_reset = False
             if o == "lui":
                 hi[i.rt] = i.imm << 16
+                if pending_reset:
+                    hi = {i.rt: i.imm << 16}
                 continue
             if o in ("addiu", "daddiu") and i.rs in hi:
                 v = (hi[i.rs] + i.imm) & 0xFFFFFFFF
@@ -252,11 +260,12 @@ class Program:
                 v = hi[i.rs] | i.imm
                 if self.in_text(v):
                     found.add(v)
-            if i.is_jump or i.is_branch:
+            for r in self._writes(i):
+                hi.pop(r, None)
+            if pending_reset:
                 hi = {}
-            else:
-                for r in self._writes(i):
-                    hi.pop(r, None)
+            if i.is_jump or i.is_branch:
+                reset_after = True
         return found
 
     def _follows_terminator(self, a):
