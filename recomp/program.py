@@ -41,8 +41,17 @@ class Function:
 
 
 class Program:
-    def __init__(self, path):
+    def __init__(self, path, extra_seeds_file=None):
         self.elf = Elf(path)
+        if extra_seeds_file is None:
+            extra_seeds_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config",
+                                            "extra_functions.txt")
+        self.extra_seeds = set()
+        if os.path.exists(extra_seeds_file):
+            for line in open(extra_seeds_file):
+                line = line.split("#")[0].strip()
+                if line:
+                    self.extra_seeds.add(int(line, 16))
         self.text = self.elf.section(".text")
         self.lo = self.text.addr
         self.hi = self.text.addr + self.text.size
@@ -101,20 +110,29 @@ class Program:
                     seeds[w] = "ptr" + name
         # addresses the code builds with lui + addiu/ori (function pointers
         # stored into structs, callbacks passed as arguments)
-        for w in self._code_built_addresses():
+        for w in self._code_built_addresses() | self._code_built_far(sorted(seeds)):
             if w not in seeds and self._follows_terminator(w):
                 seeds[w] = "ptr.code"
+        # addresses the runtime found called but not recompiled
+        # (config/extra_functions.txt, one hex address per line)
+        for w in self.extra_seeds:
+            if self.in_text(w):
+                seeds[w] = "extra"
         # a pointer seed that a branch of the code before it crosses is data
         # that happens to look like an address: drop it
+        # The region checked runs between the nearest trusted starts (entry,
+        # jal targets, constructors, runtime-found), so a cluster of bogus
+        # pointer seeds inside one function cannot hide each other.
+        def weak(k):
+            return seeds[k].startswith("ptr") and seeds[k] not in ("ptr.ctors", "ptr.dtors")
+        strong = sorted(k for k in seeds if not weak(k))
         changed = True
         while changed:
             changed = False
-            starts = sorted(seeds)
-            for idx, s in enumerate(starts):
-                if not seeds[s].startswith("ptr") or seeds[s] in ("ptr.ctors", "ptr.dtors") or idx == 0:
-                    continue
-                prev = starts[idx - 1]
-                nxt = starts[idx + 1] if idx + 1 < len(starts) else self.hi
+            for s in sorted(k for k in seeds if weak(k)):
+                j = bisect.bisect_left(strong, s)
+                prev = strong[j - 1] if j > 0 else self.lo
+                nxt = strong[j] if j < len(strong) else self.hi
                 if self._crosses(prev, s, nxt):
                     del seeds[s]
                     changed = True
@@ -236,6 +254,29 @@ class Program:
             return (p.rt,)
         return (p.rd,)
 
+    def _code_built_far(self, starts):
+        """lui and addiu/ori of one address in different basic blocks of the
+        same function (the compiler hoists the lui): pair each addiu/ori with
+        every lui of its base register in the function."""
+        found = set()
+        for k, s in enumerate(starts):
+            e = starts[k + 1] if k + 1 < len(starts) else self.hi
+            luis = {}
+            for pc in range(s, e, 4):
+                i = self.insn(pc)
+                if i.op == "lui":
+                    luis.setdefault(i.rt, set()).add(i.imm << 16)
+            if not luis:
+                continue
+            for pc in range(s, e, 4):
+                i = self.insn(pc)
+                if i.op in ("addiu", "ori") and i.rs in luis:
+                    for h in luis[i.rs]:
+                        v = (h + i.imm) & 0xFFFFFFFF if i.op == "addiu" else h | i.imm
+                        if self.in_text(v):
+                            found.add(v)
+        return found
+
     def _code_built_addresses(self):
         found = set()
         hi = {}
@@ -268,10 +309,31 @@ class Program:
                 reset_after = True
         return found
 
+    def _noreturn_functions(self):
+        """Functions that never return to their caller (abort, exit,
+        _Unwind_Resume): most of their call sites are followed, after the
+        delay slot, by another function's prologue."""
+        if hasattr(self, "_noreturn"):
+            return self._noreturn
+        calls, before_prologue = {}, {}
+        for n, i in enumerate(self.insns[:-2]):
+            if i.op != "jal":
+                continue
+            calls[i.target] = calls.get(i.target, 0) + 1
+            nxt = self.insns[n + 2]
+            k = n + 2
+            while nxt.op == "nop" and k < len(self.insns) - 1:
+                k += 1
+                nxt = self.insns[k]
+            if nxt.op == "addiu" and nxt.rs == 29 and nxt.rt == 29 and nxt.imm < 0:
+                before_prologue[i.target] = before_prologue.get(i.target, 0) + 1
+        self._noreturn = {t for t, n in before_prologue.items() if n >= 3 and n * 2 >= calls[t]}
+        return self._noreturn
+
     def _follows_terminator(self, a):
         """True when the code before `a` ends a function: a jr/j or an
-        unconditional branch with its delay slot, or a break, possibly
-        followed by nop padding."""
+        unconditional branch with its delay slot, a break, or a call to a
+        function that never returns, possibly followed by nop padding."""
         x = a - 4
         while x >= self.lo and self.insn(x).op == "nop" and x > a - 64:
             x -= 4
@@ -282,19 +344,22 @@ class Program:
             if i.op in ("jr", "j", "break", "eret") or (
                     i.op == "beq" and i.rs == 0 and i.rt == 0):
                 return True
+            if i.op == "jal" and i.target in self._noreturn_functions():
+                return True
         return False
 
     def _crosses(self, prev, s, nxt):
-        """Does control flow of the code in [prev, s) reach [s, nxt)?"""
-        pc = prev
-        while pc < s:
+        """Does control flow cross s: code in [prev, s) reaching [s, nxt), or
+        code in [s, nxt) reaching back into [prev, s)?"""
+        for pc in range(prev, nxt, 4):
             i = self.insn(pc)
-            if (i.is_branch or i.op == "j") and s <= i.target < nxt:
+            before = pc < s
+            lo, hi = (s, nxt) if before else (prev, s)
+            if (i.is_branch or i.op == "j") and lo <= i.target < hi:
                 return True
             jt = self.jump_tables.get(pc)
-            if jt and any(s <= t < nxt for t in jt.targets):
+            if jt and any(lo <= t < hi for t in jt.targets):
                 return True
-            pc += 4
         return False
 
     def function_at(self, pc):

@@ -20,11 +20,11 @@ not written yet.
 | --- | --- |
 | Disc extraction (`tools/extract_disc.py`) | done |
 | R5900 decoder (all 217 mnemonics the game uses, incl. MMI and VU0 macro) | done |
-| Function discovery (13,943 functions, 227/227 switch tables, tail calls, shared epilogues) | done |
+| Function discovery (14,495 functions, 227/227 switch tables, tail calls, shared epilogues) | done |
 | C generator, builds in ~30 s with clang | done |
 | EE kernel HLE: threads (fibers), semaphores, INTC/DMAC handlers, alarms, SDK kernel patches | first version |
-| Boot | crt0, C/C++ runtime init, static constructors, SIF/RPC init, IOP reboot, all 11 IOP modules "loaded"; EZMIDI sound driver answering (stub) |
-| SIF / IOP (RPC servers, module loading, CD/DVD, pad, memory card, libsd/MIDI sound) | next |
+| Boot | crt0, runtime init, SIF/RPC, IOP reboot and module loads, all `.HED` indexes and ~40 data files read from the ISO (text, parameters, fonts, menu textures); reaches the main frame loop and issues its first VIF1 draw DMA |
+| SIF / IOP | SIF commands and RPC; loadfile, iopheap, fileio (Sony's async protocol), cdvdfsv and EZMIDI file loads from the ISO. Next: padman and mcserv versions and data, then EZMIDI sound commands |
 | GS + VIF1/VU1 (graphics) | not started |
 | IPU / PSS movies | not started |
 | VU0 microprograms (`vcallms`) | not started |

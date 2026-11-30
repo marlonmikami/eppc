@@ -8,6 +8,7 @@
 #include <pmmintrin.h>
 #include "runtime.h"
 #include "hw.h"
+#include "iso.h"
 
 static void load_elf(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -48,6 +49,7 @@ int main(int argc, char **argv) {
     ep_log("boot", "Eternal Poison PC, %u recompiled functions", g_function_count);
     mem_init();
     hw_init();
+    iso_init();
     sif_init();
     load_elf(elf);
     kernel_init();

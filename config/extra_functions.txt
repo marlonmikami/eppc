@@ -1,0 +1,2 @@
+# Function starts the analysis misses, found at run time (one hex address per line).
+# recomp/program.py reads this file; the runtime appends to it when it hits a missing function.

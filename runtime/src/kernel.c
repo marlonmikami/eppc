@@ -196,8 +196,8 @@ static void deliver_interrupts(void) {
             for (int k = 0; k < MAX_HANDLERS; k++)
                 if (g_intc_handlers[k].used && g_intc_handlers[k].cause == cause)
                     run_handler(&g_intc_handlers[k], (uint32_t)cause);
-            /* the kernel acknowledges the cause after its handlers ran */
-            g_intc_stat &= ~(1u << cause);
+            /* INTC_STAT keeps the bit until the game clears it: code such as
+             * the SDK's vsync wait polls it (delivery here is edge-based) */
         }
         for (int ch = 0; ch < 10; ch++) {
             if (!(dmac & (1u << ch))) continue;
@@ -253,10 +253,30 @@ void ee_preempt(Cpu *c, uint32_t pc) {
     /* stall detector: a thread that makes no syscall for seconds is likely
      * waiting on something the runtime does not provide yet */
     double now = host_seconds();
+    static double next_sample;
+    static int sample = -1;
+    if (sample < 0) sample = getenv("EP_SAMPLE") != NULL;
+    if (sample && now >= next_sample) {     /* EP_SAMPLE=1: where is the game? */
+        next_sample = now + 2.0;
+        ep_log("sample", "thread %d at %08x", g_current, pc);
+        ep_log_stack(c);
+        for (int k = 1; k < MAX_THREADS; k++) {
+            Thread *t = &g_threads[k];
+            if (!t->used || k == g_current) continue;
+            static const char *wait[] = {"", "sleep", "sema"};
+            ep_log("sample", "  thread %d: status %d prio %d %s %d, entry %08x", k, t->status, t->prio,
+                   wait[t->wait_type], t->wait_id, t->entry);
+            ep_log_stack(&t->cpu);
+        }
+        for (int k = 1; k < MAX_SEMAS; k++)
+            if (g_semas[k].used && g_semas[k].waiters)
+                ep_log("sample", "  sema %d: count %d, %d waiting", k, g_semas[k].count, g_semas[k].waiters);
+    }
     if (now - g_last_syscall > 3.0) {
         g_last_syscall = now;
         ep_log("stall", "thread %d spinning at %08x (ra=%08x v0=%08x a0=%08x)", g_current, pc,
                c->r[31].uw[0], c->r[2].uw[0], c->r[4].uw[0]);
+        ep_log_stack(c);
     }
     kernel_poll(c);
 }
@@ -634,6 +654,15 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     }
 done:
     kernel_poll(c);
+}
+
+/* wake a guest thread from host code (what an IOP-side completion would do
+ * through the game's own RPC server); an early wakeup is counted */
+void kernel_wakeup_thread(int id) {
+    Thread *t = thread(id);
+    if (!t) { ep_log("kernel", "wakeup of unknown thread %d", id); return; }
+    if (t->status == THS_WAIT && t->wait_type == WAIT_SLEEP) make_ready(t);
+    else t->wakeups++;
 }
 
 /* ---- boot --------------------------------------------------------------------- */

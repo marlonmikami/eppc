@@ -1,45 +1,44 @@
-[    0.000 boot] Eternal Poison PC, 14048 recompiled functions
-[    0.002 boot] loaded 00100000..00653990
+[    0.000 boot] Eternal Poison PC, 14495 recompiled functions
+[    0.001 iso] disc image D:/Projects/Decomp test/Eternal Poison/Eternal Poison (USA).iso
+[    0.003 boot] loaded 00100000..00653990
 [    0.003 kernel] SetSyscall(0x83, 0036fe00)
 [    0.003 kernel] SetSyscall(0x5a, 0036fdc8)
 [    0.003 hw] read 10001810 = 00000180 (not modelled)
-[    0.003 kernel] AddIntcHandler(cause 11, 00370b90, arg 00000000) = 1
-[    0.003 hw] read 10001010 = 00000000 (not modelled)
-[    0.003 kernel] CreateThread 2: entry 00366b60 stack 0064b3a0+400 prio 0
-[    0.003 kernel] StartThread 2 at 00366b60 (arg 0064b7a8)
+[    0.004 kernel] AddIntcHandler(cause 11, 00370b90, arg 00000000) = 1
+[    0.004 hw] read 10001010 = 00000000 (not modelled)
+[    0.004 kernel] CreateThread 2: entry 00366b60 stack 0064b3a0+400 prio 0
+[    0.004 kernel] StartThread 2 at 00366b60 (arg 0064b7a8)
 [    0.004 kernel] SetSyscall(0x5a, 0036f560)
 [    0.004 kernel] SetSyscall(0x5b, 80075000)
 [    0.004 kernel] SetSyscall(0x54, 0036fac0)
-[    0.004 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
-[    0.004 kernel] SetSyscall(0x55, 00000000)
-[    0.004 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
-[    0.004 kernel] SetSyscall(0x56, 00000000)
-[    0.004 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
-[    0.004 kernel] SetSyscall(0x57, 00000000)
+[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.005 kernel] SetSyscall(0x55, 00000000)
+[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.005 kernel] SetSyscall(0x56, 00000000)
+[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.005 kernel] SetSyscall(0x57, 00000000)
 [    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
 [    0.005 kernel] SetSyscall(0x58, 00000000)
 [    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
 [    0.005 kernel] SetSyscall(0x59, 00000000)
-[    0.005 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
-[    0.005 tty] _end       0x653990 
-[    0.005 tty] _heap_size 0x199c670 26855024[25MByte]
-[    0.005 tty] _stack     0x1ff0000   stack_size 0x10000
-[    0.005 tty] FullAllocAndFree alloc 26846816 ...ok
-[    0.007 kernel] SetGsCrt(interlace=1, mode=2, ffmd=0)
+[    0.006 kernel] syscall 0x5b runs kernel patch code at 80075000: skipped
+[    0.006 tty] _end       0x653990 
+[    0.006 tty] _heap_size 0x199c670 26855024[25MByte]
+[    0.006 tty] _stack     0x1ff0000   stack_size 0x10000
+[    0.006 tty] FullAllocAndFree alloc 26846816 ...ok
+[    0.008 kernel] SetGsCrt(interlace=1, mode=2, ffmd=0)
 [    0.017 dma] GIF DMA started (chcr=00000101 madr=01fffb20 qwc=f tadr=00000000): not modelled, completing at once
-[    0.017 hw] read 10003c00 = 00000000 (not modelled)
-[    0.017 hw] read 10003020 = 00000000 (not modelled)
+[    0.018 hw] read 10003c00 = 00000000 (not modelled)
+[    0.018 hw] read 10003020 = 00000000 (not modelled)
 [    0.018 kernel] AddDmacHandler(ch 5, 00368ff0, arg 00000020) = 1
 [    0.018 sif] EE receive buffer at 0064c000
 [    0.018 sif] init command (opt 00000001)
 [    0.018 sif] IOP reset (mode 0): "rom0:UDNL cdrom0:\DATA\MODULES\IRX\IOPRP300.IMG;1"
 [    0.018 kernel] AddDmacHandler(ch 5, 00368ff0, arg 00000020) = 1
-[    0.018 sif] EE receive buffer at 0064c000
-[    0.018 sif] init command (opt 00000001)
+[    0.019 sif] EE receive buffer at 0064c000
+[    0.019 sif] init command (opt 00000001)
 [    0.019 sif] bind to RPC server 80000592 (cdvdfsv init)
-[    0.019 iop] cdvdfsv init: function 0 (in 4 bytes, out 16 bytes at 004ee300)
-[    0.019 sif] bind to RPC server 80000593 (cdvdfsv S-command)
-[    0.020 iop] cdvdfsv S-command: function 34 (in 4 bytes, out 4 bytes at 004ee300)
+[    0.020 sif] bind to RPC server 80000593 (cdvdfsv S-command)
 [    0.020 sif] bind to RPC server 80000006 (loadfile)
 [    0.020 iop] loadfile: function 255 (in 0 bytes, out 4 bytes at 0064f540)
 [    0.021 iop] loadfile: function 0 (in 512 bytes, out 8 bytes at 0064f540)
@@ -55,20 +54,179 @@
 [    0.024 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\IRX\MODHSYN.IRX;1"
 [    0.024 iop] loadfile: function 0 "cdrom0:\\DATA\MODULES\EZMIDI.IRX;1"
 [    0.025 kernel] AddIntcHandler(cause 2, 00192c98, arg 00000053) = 2
-[    0.025 iop] cdvdfsv S-command: function 3 (in 0 bytes, out 4 bytes at 004ee300)
-[    0.026 sif] bind to RPC server 80000003 (iopheap)
-[    0.026 kernel] CreateThread 3: entry 0018ff98 stack 005ffe80+c00 prio 2
-[    0.026 kernel] StartThread 3 at 0018ff98 (arg 00000000)
-[    0.026 sif] bind to RPC server 00012346 (ezmidi)
-[    0.027 iop] ezmidi: function 0 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.027 sif] bind to RPC server 80000701 (sdrdrv)
-[    0.027 iop] sdrdrv: function 32880 (in 64 bytes, out 16 bytes at 00639e40)
-[    0.028 iop] ezmidi: function 768 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.028 iop] ezmidi: function 1025 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.028 iop] ezmidi: function 1 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.029 iop] ezmidi: function 515 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.030 iop] ezmidi: function 1538 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.030 iop] ezmidi: function 1026 (in 308 bytes, out 64 bytes at 0044b9c0)
-[    0.031 kernel] CreateThread 4: entry 0018bff8 stack 0055f840+2000 prio 65
-[    0.031 kernel] StartThread 4 at 0018bff8 (arg 00a42720)
-[    0.032 iop] ezmidi: function 257 (in 308 bytes, out 64 bytes at 0044b9c0)
+[    0.026 sif] bind to RPC server 80000001 (fileio)
+[    0.026 fileio] open "cdrom0:\DATA\SUBDIR.HED;1" = 3 (68 bytes)
+[    0.028 fileio] open "cdrom0:\DATA\SYSTEM.HED;1" = 3 (13332 bytes)
+[    0.029 fileio] open "cdrom0:\DATA\MODULES.HED;1" = 3 (836 bytes)
+[    0.031 fileio] open "cdrom0:\DATA\SOUND.HED;1" = 3 (14124 bytes)
+[    0.032 fileio] open "cdrom0:\DATA\SFACE.HED;1" = 3 (5940 bytes)
+[    0.034 fileio] open "cdrom0:\DATA\CLIP.HED;1" = 3 (10780 bytes)
+[    0.035 fileio] open "cdrom0:\DATA\DMAP.HED;1" = 3 (181236 bytes)
+[    0.038 fileio] open "cdrom0:\DATA\STATUS.HED;1" = 3 (9724 bytes)
+[    0.040 fileio] open "cdrom0:\DATA\LFACE.HED;1" = 3 (5764 bytes)
+[    0.041 fileio] open "cdrom0:\DATA\ROOT.HED;1" = 3 (220 bytes)
+[    0.043 fileio] open "cdrom0:\DATA\MOVIE.HED;1" = 3 (3476 bytes)
+[    0.044 fileio] open "cdrom0:\DATA\BATTLE.HED;1" = 3 (280324 bytes)
+[    0.048 sif] bind to RPC server 80000597 (cdvdfsv disk ready)
+[    0.050 sif] bind to RPC server 80000003 (iopheap)
+[    0.051 kernel] CreateThread 3: entry 0018ff98 stack 005ffe80+c00 prio 2
+[    0.051 kernel] StartThread 3 at 0018ff98 (arg 00000000)
+[    0.051 sif] bind to RPC server 00012346 (ezmidi)
+[    0.051 ezmidi] command 0 not modelled (answering zeros)
+[    0.052 sif] bind to RPC server 80000701 (sdrdrv)
+[    0.052 iop] sdrdrv: function 32880 (in 64 bytes, out 16 bytes at 00639e40)
+[    0.052 ezmidi] command 300 not modelled (answering zeros)
+[    0.053 ezmidi] command 401 not modelled (answering zeros)
+[    0.053 ezmidi] command 1 not modelled (answering zeros)
+[    0.053 ezmidi] command 203 not modelled (answering zeros)
+[    0.054 ezmidi] command 602 not modelled (answering zeros)
+[    0.055 ezmidi] command 402 not modelled (answering zeros)
+[    0.055 kernel] CreateThread 4: entry 0018bff8 stack 0055f840+2000 prio 65
+[    0.055 kernel] StartThread 4 at 0018bff8 (arg 00a42720)
+[    0.055 kernel] CreateThread 5: entry 0018bff8 stack 00561840+2000 prio 65
+[    0.056 kernel] StartThread 5 at 0018bff8 (arg 00a42960)
+[    0.056 ezmidi] load "/sound/ETC/mainse.bd" (638528 bytes at 4e5d8, kind 205) -> IOP (kept for sound)
+[    0.057 ezmidi] load "/sound/ETC/mainse.th" (8992 bytes at 4e198, kind 208) -> IOP (kept for sound)
+[    0.057 kernel] CreateThread 6: entry 0018bff8 stack 00563840+2000 prio 65
+[    0.057 kernel] StartThread 6 at 0018bff8 (arg 00a42720)
+[    0.057 kernel] CreateThread 7: entry 0018bff8 stack 00565840+2000 prio 65
+[    0.057 kernel] StartThread 7 at 0018bff8 (arg 00a42ba0)
+[    0.058 kernel] CreateThread 8: entry 0018bff8 stack 00567840+2000 prio 65
+[    0.058 kernel] StartThread 8 at 0018bff8 (arg 00a42de0)
+[    0.058 ezmidi] load "/sound/ETC/400majin.bd" (229216 bytes at 4e500, kind 205) -> IOP (kept for sound)
+[    0.059 ezmidi] load "/sound/ETC/400majin.th" (3568 bytes at 4e758, kind 208) -> IOP (kept for sound)
+[    0.059 ezmidi] load "/root/config.txt" (881 bytes at 0) -> EE 00adace0
+[    0.079 hw] write 10003810 = 00000001 (not modelled)
+[    0.079 hw] write 10003820 = 00000006 (not modelled)
+[    0.079 hw] write 10003c10 = 00000001 (not modelled)
+[    0.079 hw] write 10003c20 = 00000002 (not modelled)
+[    0.079 hw] fifo write 10005000 = 01000404 (not modelled)
+[    0.079 hw] write 10003000 = 00000001 (not modelled)
+[    0.079 kernel] SetGsCrt(interlace=1, mode=2, ffmd=0)
+[    0.079 ezmidi] command 6 not modelled (answering zeros)
+[    0.080 sif] bind to RPC server 80000400 (mcserv)
+[    0.080 iop] mcserv: function 254 (in 48 bytes, out 12 bytes at 00639680)
+[    0.080 tty] libmc: too old release of mcserv.irx
+[    0.081 kernel] CreateThread 9: entry 0018bff8 stack 00569840+2000 prio 65
+[    0.081 kernel] StartThread 9 at 0018bff8 (arg 00a42de0)
+[    0.081 ezmidi] load "/status/file.ico" (62352 bytes at 178) -> EE 00adace0
+[    0.095 sif] bind to RPC server 80000100 (padman)
+[    0.095 sif] bind to RPC server 80000101 (padman ext)
+[    0.095 iop] padman: function 1 (in 128 bytes, out 128 bytes at 00639a80)
+[    0.096 tty] libpad: Module version mismatch [libpad.a = 4.0, padman.irx = 0.0]
+[    0.096 kernel] CreateThread 10: entry 0018bff8 stack 0056b840+2000 prio 65
+[    0.096 kernel] StartThread 10 at 0018bff8 (arg 00a42de0)
+[    0.096 ezmidi] load "/system/vib.dat" (528 bytes at 208) -> EE 00aea080
+[    0.110 kernel] CreateThread 11: entry 0018bff8 stack 0056d840+2000 prio 65
+[    0.110 kernel] StartThread 11 at 0018bff8 (arg 00a42de0)
+[    0.110 ezmidi] load "/system/kantable.dat" (15120 bytes at 1e0) -> EE 00aeaa20
+[    0.126 kernel] CreateThread 12: entry 0018bff8 stack 0056f840+2000 prio 65
+[    0.126 kernel] StartThread 12 at 0018bff8 (arg 00a42de0)
+[    0.126 ezmidi] load "/system/eng_pro.dat" (224 bytes at 130) -> EE 00aee540
+[    0.141 kernel] CreateThread 13: entry 0018bff8 stack 00571840+2000 prio 65
+[    0.141 kernel] StartThread 13 at 0018bff8 (arg 00a42de0)
+[    0.142 ezmidi] load "/system/kanji.dat" (290304 bytes at 8) -> EE 00aee630
+[    0.157 kernel] CreateThread 14: entry 0018bff8 stack 00573840+2000 prio 65
+[    0.157 kernel] StartThread 14 at 0018bff8 (arg 00a42de0)
+[    0.158 ezmidi] load "/system/dbg_han.dat" (16384 bytes at 128) -> EE 00b35440
+[    0.173 kernel] CreateThread 15: entry 0018bff8 stack 00575840+2000 prio 65
+[    0.173 kernel] StartThread 15 at 0018bff8 (arg 00a42de0)
+[    0.173 ezmidi] load "/system/eng.dat" (36864 bytes at 1e8) -> EE 00b3d880
+[    0.188 kernel] CreateThread 16: entry 0018bff8 stack 00577840+2000 prio 65
+[    0.189 kernel] StartThread 16 at 0018bff8 (arg 00a42de0)
+[    0.189 ezmidi] load "/status/nload_00.vly" (11928 bytes at c78) -> EE 009a26f0
+[    0.204 kernel] CreateThread 17: entry 0018bff8 stack 00579840+2000 prio 65
+[    0.204 kernel] StartThread 17 at 0018bff8 (arg 00a42de0)
+[    0.205 ezmidi] load "/system/us/pmsg.db" (37573 bytes at 11a0) -> EE 00b66ff0
+[    0.223 kernel] CreateThread 18: entry 0018bff8 stack 0057b840+2000 prio 65
+[    0.223 kernel] StartThread 18 at 0018bff8 (arg 00a42de0)
+[    0.223 ezmidi] load "/system/us/name.db" (1342 bytes at 660) -> EE 00b66ff0
+[    0.236 kernel] CreateThread 19: entry 0018bff8 stack 0057d840+2000 prio 65
+[    0.236 kernel] StartThread 19 at 0018bff8 (arg 00a42de0)
+[    0.236 ezmidi] load "/status/PPPARAM.dat" (48129 bytes at 818) -> EE 00b79530
+[    0.253 kernel] CreateThread 20: entry 0018bff8 stack 0057f840+2000 prio 65
+[    0.253 kernel] StartThread 20 at 0018bff8 (arg 00a42de0)
+[    0.253 ezmidi] load "/status/PPITEM.dat" (12918 bytes at da8) -> EE 00b79530
+[    0.268 kernel] CreateThread 21: entry 0018bff8 stack 00581840+2000 prio 65
+[    0.268 kernel] StartThread 21 at 0018bff8 (arg 00a42de0)
+[    0.269 ezmidi] load "/status/PPSKILL.dat" (23969 bytes at 1088) -> EE 00b99210
+[    0.300 kernel] CreateThread 22: entry 0018bff8 stack 00583840+2000 prio 65
+[    0.300 kernel] StartThread 22 at 0018bff8 (arg 00a42de0)
+[    0.300 ezmidi] load "/status/PPLVPRM.dat" (35464 bytes at 1180) -> EE 00ba82d0
+[    0.301 kernel] CreateThread 23: entry 0018bff8 stack 00585840+2000 prio 65
+[    0.301 kernel] StartThread 23 at 0018bff8 (arg 00a42de0)
+[    0.301 ezmidi] load "/status/sysicn.tm2" (17472 bytes at 3b8) -> EE 009a26f0
+[    0.331 kernel] CreateThread 24: entry 0018bff8 stack 00587840+2000 prio 65
+[    0.331 kernel] StartThread 24 at 0018bff8 (arg 00a42de0)
+[    0.331 ezmidi] load "/status/sysicn.uad" (616 bytes at 838) -> EE 009a26f0
+[    0.346 kernel] CreateThread 25: entry 0018bff8 stack 00589840+2000 prio 65
+[    0.346 kernel] StartThread 25 at 0018bff8 (arg 00a42de0)
+[    0.347 ezmidi] load "/status/sysnum.tm2" (32896 bytes at 1198) -> EE 009a26f0
+[    0.362 kernel] CreateThread 26: entry 0018bff8 stack 0058b840+2000 prio 65
+[    0.363 kernel] StartThread 26 at 0018bff8 (arg 00a42de0)
+[    0.363 ezmidi] load "/status/sysnum.uad" (5376 bytes at 4b0) -> EE 009a26f0
+[    0.378 kernel] CreateThread 27: entry 0018bff8 stack 0058d840+2000 prio 65
+[    0.378 kernel] StartThread 27 at 0018bff8 (arg 00a42de0)
+[    0.379 ezmidi] load "/status/ev_win0.tm2" (66624 bytes at 488) -> EE 009a26f0
+[    0.394 kernel] CreateThread 28: entry 0018bff8 stack 0058f840+2000 prio 65
+[    0.394 kernel] StartThread 28 at 0018bff8 (arg 00a42de0)
+[    0.394 ezmidi] load "/status/ev_win0.uad" (456 bytes at 11b0) -> EE 009a26f0
+[    0.410 kernel] CreateThread 29: entry 0018bff8 stack 00591840+2000 prio 65
+[    0.410 kernel] StartThread 29 at 0018bff8 (arg 00a42de0)
+[    0.411 ezmidi] load "/status/ev_win1.tm2" (164928 bytes at 9d0) -> EE 009a26f0
+[    0.425 kernel] CreateThread 30: entry 0018bff8 stack 00593840+2000 prio 65
+[    0.425 kernel] StartThread 30 at 0018bff8 (arg 00a42de0)
+[    0.426 ezmidi] load "/status/ev_win1.uad" (180 bytes at 12e8) -> EE 009a26f0
+[    0.441 kernel] CreateThread 31: entry 0018bff8 stack 00595840+2000 prio 65
+[    0.441 kernel] StartThread 31 at 0018bff8 (arg 00a42de0)
+[    0.442 ezmidi] load "/status/ev_win2.tm2" (66624 bytes at 4f8) -> EE 009a26f0
+[    0.457 kernel] CreateThread 32: entry 0018bff8 stack 00597840+2000 prio 65
+[    0.457 kernel] StartThread 32 at 0018bff8 (arg 00a42de0)
+[    0.458 ezmidi] load "/status/ev_win2.uad" (216 bytes at e48) -> EE 009a26f0
+[    0.473 kernel] CreateThread 33: entry 0018bff8 stack 00599840+2000 prio 65
+[    0.473 kernel] StartThread 33 at 0018bff8 (arg 00a42de0)
+[    0.473 ezmidi] load "/status/ev_win3.tm2" (66624 bytes at 11e8) -> EE 009a26f0
+[    0.488 kernel] CreateThread 34: entry 0018bff8 stack 0059b840+2000 prio 65
+[    0.488 kernel] StartThread 34 at 0018bff8 (arg 00a42de0)
+[    0.489 ezmidi] load "/status/ev_win3.uad" (216 bytes at 1c0) -> EE 009a26f0
+[    0.504 kernel] CreateThread 35: entry 0018bff8 stack 0059d840+2000 prio 65
+[    0.504 kernel] StartThread 35 at 0018bff8 (arg 00a42de0)
+[    0.504 ezmidi] load "/status/sys035.tm2" (33856 bytes at 448) -> EE 009a26f0
+[    0.519 kernel] CreateThread 36: entry 0018bff8 stack 0059f840+2000 prio 65
+[    0.520 kernel] StartThread 36 at 0018bff8 (arg 00a42de0)
+[    0.520 ezmidi] load "/status/sys035.uad" (56 bytes at 110) -> EE 009a26f0
+[    0.535 kernel] CreateThread 37: entry 0018bff8 stack 005a1840+2000 prio 65
+[    0.535 kernel] StartThread 37 at 0018bff8 (arg 00a42de0)
+[    0.535 ezmidi] load "/dmap/chr/cf128x064.uad" (56 bytes at 10) -> EE 00b79270
+[    0.566 kernel] CreateThread 38: entry 0018bff8 stack 005a3840+2000 prio 65
+[    0.566 kernel] StartThread 38 at 0018bff8 (arg 00a42de0)
+[    0.567 ezmidi] load "/dmap/chr/cf128x128.uad" (56 bytes at 18) -> EE 00b7c770
+[    0.568 kernel] CreateThread 39: entry 0018bff8 stack 005a5840+2000 prio 65
+[    0.568 kernel] StartThread 39 at 0018bff8 (arg 00a42de0)
+[    0.568 ezmidi] load "/dmap/chr/cf128x192.uad" (56 bytes at 28) -> EE 00b791e0
+[    0.597 kernel] CreateThread 40: entry 0018bff8 stack 005a7840+2000 prio 65
+[    0.597 kernel] StartThread 40 at 0018bff8 (arg 00a42de0)
+[    0.598 ezmidi] load "/dmap/chr/cf256x192.uad" (56 bytes at 30) -> EE 00b701e0
+[    0.613 kernel] CreateThread 41: entry 0018bff8 stack 005a9840+2000 prio 65
+[    0.613 kernel] StartThread 41 at 0018bff8 (arg 00a42de0)
+[    0.614 ezmidi] load "/dmap/chr/shadow_0.tm2" (9280 bytes at 20) -> EE 009a26f0
+[    0.629 kernel] CreateThread 42: entry 0018bff8 stack 005ab840+2000 prio 65
+[    0.629 kernel] StartThread 42 at 0018bff8 (arg 00a42de0)
+[    0.629 ezmidi] load "/dmap/chr/shadow_0.uad" (176 bytes at 8) -> EE 009a26f0
+[    0.645 kernel] SetGsCrt(interlace=1, mode=2, ffmd=0)
+[    0.645 kernel] CreateThread 43: entry 0018bff8 stack 005ad840+2000 prio 65
+[    0.646 kernel] StartThread 43 at 0018bff8 (arg 00a42de0)
+[    0.646 ezmidi] load "/dmap/startmap.txt" (2099 bytes at 0) -> EE 00d5eb00
+[    0.685 kernel] AddIntcHandler(cause 0, 001b3560, arg 00007f00) = 3
+[    0.685 kernel] CreateThread 44: entry 0018bff8 stack 005af840+2000 prio 65
+[    0.685 kernel] StartThread 44 at 0018bff8 (arg 00a42de0)
+[    0.685 ezmidi] load "/system/cir_sdw/cir_sdw.ups" (97 bytes at 290) -> EE 009a26f0
+[    0.708 kernel] CreateThread 45: entry 0018bff8 stack 005b1840+2000 prio 65
+[    0.709 kernel] StartThread 45 at 0018bff8 (arg 00a42de0)
+[    0.709 ezmidi] load "/system/cir_sdw/sdw_000.upl" (871 bytes at 288) -> EE 009a26f0
+[    0.724 kernel] CreateThread 46: entry 0018bff8 stack 005b3840+2000 prio 65
+[    0.724 kernel] StartThread 46 at 0018bff8 (arg 00a42de0)
+[    0.725 ezmidi] load "/system/cir_sdw/sdw_000.tm2" (9280 bytes at 298) -> EE 009a26f0
+[    0.741 kernel] CreateThread 47: entry 0019bc00 stack 004571e0+8000 prio 10
+[    0.741 kernel] StartThread 47 at 0019bc00 (arg 004571c0)
+[    0.756 dma] VIF1 DMA started (chcr=00000145 madr=00000000 qwc=0 tadr=00c21c00): not modelled, completing at once

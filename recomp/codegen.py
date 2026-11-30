@@ -435,10 +435,12 @@ class FunctionWriter:
         o = self.out
         if self.entry is None:
             o.append(f"void {fn.name}(Cpu *c) {{")
+            o.append(f"    FN_ENTER(c, 0x{fn.start:08x}u);")
         else:
             # the same body entered at another address: jump straight there
             targets.add(self.entry)
             o.append(f"void e_{self.entry:08x}(Cpu *c) {{ /* enters {fn.name} */")
+            o.append(f"    FN_ENTER(c, 0x{self.entry:08x}u);")
             o.append(f"    goto {self.label(self.entry)};")
         pc = fn.start
         ends_flow = False

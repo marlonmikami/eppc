@@ -17,6 +17,11 @@ include(${EP_GENERATED_DIR}/sources.cmake)
 # The generated code: semantics of the EE, not of C. Optimised even in Debug
 # builds so it runs at a playable speed; warnings are about the shape of
 # machine-translated code, not bugs.
+option(EP_DEBUG_STACK "record a guest call stack for diagnostics (slower)" OFF)
+if(EP_DEBUG_STACK)
+    add_compile_definitions(EP_DEBUG_STACK)
+endif()
+
 add_library(ep_game OBJECT ${EP_GENERATED_SOURCES})
 target_include_directories(ep_game PRIVATE runtime/include ${EP_GENERATED_DIR})
 target_compile_options(ep_game PRIVATE
@@ -32,6 +37,9 @@ add_executable(eternal-poison
     runtime/src/kernel.c
     runtime/src/sif.c
     runtime/src/iop_servers.c
+    runtime/src/iop_cdvd.c
+    runtime/src/iop_ezmidi.c
+    runtime/src/iso.c
     runtime/src/vu0.c
     runtime/src/dispatch_rt.c
     $<TARGET_OBJECTS:ep_game>)

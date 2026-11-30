@@ -38,6 +38,7 @@ _Noreturn void ep_fatal(const char *fmt, ...) {
             ep_log("FATAL", "%s=%08x %s=%08x %s=%08x %s=%08x", names[k], c->r[k].uw[0], names[k + 1],
                    c->r[k + 1].uw[0], names[k + 2], c->r[k + 2].uw[0], names[k + 3], c->r[k + 3].uw[0]);
     }
+    if (c) ep_log_stack(c);
     if (g_logfile) fclose(g_logfile);
     exit(1);
 }
@@ -51,4 +52,17 @@ double host_seconds(void) {
     }
     QueryPerformanceCounter(&now);
     return (double)(now.QuadPart - start.QuadPart) / (double)freq.QuadPart;
+}
+
+void ep_log_stack(Cpu *c) {
+#ifdef EP_DEBUG_STACK
+    char buf[1024];
+    int n = 0;
+    int depth = c->depth < 512 ? c->depth : 512;
+    for (int k = depth - 1; k >= 0 && n < (int)sizeof buf - 12; k--)
+        n += snprintf(buf + n, sizeof buf - (size_t)n, " %08x", c->stack[k]);
+    ep_log("stack", "innermost first:%s", depth ? buf : " (empty)");
+#else
+    (void)c;
+#endif
 }

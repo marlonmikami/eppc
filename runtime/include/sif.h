@@ -21,6 +21,7 @@ typedef void (*SifRpcHandler)(SifRpcCall *call);
 
 void sif_register_server(uint32_t sid, const char *name, SifRpcHandler fn);
 void sif_interrupt_done(void);
+void sif_send_cmd(uint32_t cid, uint32_t opt, const uint32_t *words, int nwords);
 void sif_update(void);
 double sif_next_event(void);
 

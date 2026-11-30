@@ -24,6 +24,7 @@ GuestFn lookup_function(uint32_t addr);
 /* logging: EP_LOG goes to stderr and ep.log */
 void ep_log(const char *chan, const char *fmt, ...);
 _Noreturn void ep_fatal(const char *fmt, ...);
+void ep_log_stack(Cpu *c);   /* the guest call stack, in EP_DEBUG_STACK builds */
 extern int g_log_io;          /* log unhandled hardware register access */
 
 /* host time */
@@ -47,6 +48,7 @@ void kernel_raise_intc(int cause);
 void kernel_raise_dmac(int channel);
 void kernel_poll(Cpu *c);     /* deliver pending interrupts, maybe reschedule */
 Cpu *kernel_current_cpu(void);
+void kernel_wakeup_thread(int id);
 
 /* guest address of a host pointer into RAM, and back */
 static inline void *gptr(uint32_t a) { return g_ram + (a & 0x01FFFFFFu); }

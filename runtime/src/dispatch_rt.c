@@ -14,7 +14,14 @@ GuestFn lookup_function(uint32_t addr) {
 
 void call_addr(Cpu *c, uint32_t target) {
     GuestFn fn = lookup_function(target);
-    if (!fn) ep_fatal("call to 0x%08x: no recompiled function there (ra=%08x)", target, c->r[31].uw[0]);
+    if (!fn) {
+        /* remember it for the next code generation (recomp/program.py reads
+         * config/extra_functions.txt as function starts) */
+        FILE *f = fopen("config/extra_functions.txt", "a");
+        if (f) { fprintf(f, "%08x  # called from ra=%08x\n", target, c->r[31].uw[0]); fclose(f); }
+        ep_fatal("call to 0x%08x: no recompiled function there (ra=%08x); added to config/extra_functions.txt, "
+                 "regenerate and rebuild", target, c->r[31].uw[0]);
+    }
     fn(c);
 }
 

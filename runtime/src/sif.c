@@ -67,12 +67,22 @@ void sif_interrupt_done(void) {
     deliver_next();
 }
 
+static void queue_reply_opt(uint32_t cid, uint32_t opt, const uint32_t *words, int nwords);
 static void queue_reply(uint32_t cid, const uint32_t *words, int nwords) {
+    queue_reply_opt(cid, 0, words, nwords);
+}
+
+/* a command from the IOP to the EE (handled by the game's sceSifAddCmdHandler) */
+void sif_send_cmd(uint32_t cid, uint32_t opt, const uint32_t *words, int nwords) {
+    queue_reply_opt(cid, opt, words, nwords);
+}
+
+static void queue_reply_opt(uint32_t cid, uint32_t opt, const uint32_t *words, int nwords) {
     int next = (g_rq_tail + 1) % 64;
     if (next == g_rq_head) ep_fatal("SIF reply queue overflow");
     Reply *r = &g_replies[g_rq_tail];
     uint32_t size = 16 + (uint32_t)nwords * 4;
-    uint32_t hdr[4] = {size & 0xFF, 0, cid, 0};
+    uint32_t hdr[4] = {size & 0xFF, 0, cid, opt};
     memcpy(r->pkt, hdr, 16);
     memcpy(r->pkt + 16, words, (size_t)nwords * 4);
     r->size = size;
@@ -156,6 +166,9 @@ static void rpc_call(const uint32_t *p) {
         .out_size = recv_size,
         .out_addr = receive,
     };
+    static int trace = -1;
+    if (trace < 0) trace = getenv("EP_TRACE_RPC") != NULL;
+    if (trace) ep_log("rpc", "%s fn %u in %u out %u", s->name, fno, send_size, recv_size);
     s->fn(&call);
     uint32_t w[8] = {rec_id, pkt_addr, rpc_id, client, SIF_CMD_RPC_CALL, server, s->iop_buf, 0};
     queue_reply(SIF_CMD_RPC_END, w, 8);

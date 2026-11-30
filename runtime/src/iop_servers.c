@@ -6,6 +6,7 @@
  * implementation as the boot log shows what the game asks of it.
  */
 #include "runtime.h"
+#include <stdlib.h>
 #include "sif.h"
 
 static void log_call(const char *name, SifRpcCall *c) {
@@ -24,17 +25,11 @@ static void zero_out(SifRpcCall *c) {
 
 #define STUB(fn, label)                                       \
     static void fn(SifRpcCall *c) { log_call(label, c); zero_out(c); }
-STUB(srv_fileio, "fileio")
-STUB(srv_cdvd_init, "cdvdfsv init")
-STUB(srv_cdvd_scmd, "cdvdfsv S-command")
-STUB(srv_cdvd_ncmd, "cdvdfsv N-command")
-STUB(srv_cdvd_search, "cdvdfsv search")
-STUB(srv_cdvd_ready, "cdvdfsv disk ready")
 STUB(srv_padman, "padman")
 STUB(srv_padman_ext, "padman ext")
 STUB(srv_mcserv, "mcserv")
 STUB(srv_sdrdrv, "sdrdrv")
-STUB(srv_ezmidi, "ezmidi")
+void srv_ezmidi(SifRpcCall *c);   /* iop_ezmidi.c */
 
 /* loadfile: module loads succeed */
 static void srv_loadfile(SifRpcCall *c) {
@@ -68,15 +63,12 @@ static void srv_iopheap(SifRpcCall *c) {
     }
 }
 
+void iop_cdvd_register(void);
+
 void iop_servers_init(void) {
-    sif_register_server(0x80000001, "fileio", srv_fileio);
+    iop_cdvd_register();
     sif_register_server(0x80000003, "iopheap", srv_iopheap);
     sif_register_server(0x80000006, "loadfile", srv_loadfile);
-    sif_register_server(0x80000592, "cdvdfsv init", srv_cdvd_init);
-    sif_register_server(0x80000593, "cdvdfsv S-command", srv_cdvd_scmd);
-    sif_register_server(0x80000595, "cdvdfsv N-command", srv_cdvd_ncmd);
-    sif_register_server(0x80000596, "cdvdfsv search", srv_cdvd_search);
-    sif_register_server(0x80000597, "cdvdfsv disk ready", srv_cdvd_ready);
     sif_register_server(0x80000100, "padman", srv_padman);
     sif_register_server(0x80000101, "padman ext", srv_padman_ext);
     sif_register_server(0x8000010F, "padman", srv_padman);

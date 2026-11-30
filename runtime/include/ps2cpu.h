@@ -57,6 +57,8 @@ typedef struct Cpu {
     U128 vacc;
     uint32_t cop0[32];
     int32_t budget;       /* instructions until the next preemption check */
+    int32_t depth;        /* shadow call stack (EP_DEBUG_STACK builds) */
+    uint32_t stack[512];
     uint32_t pc;          /* last known guest pc, for diagnostics */
     void *thread;         /* the runtime's thread record */
 } Cpu;
@@ -163,6 +165,15 @@ void ee_di(Cpu *c);
 void vu0_ctc2(Cpu *c, int reg, uint32_t v);
 void vu0_callms(Cpu *c, uint32_t addr);
 extern uint8_t g_vu0_data[0x1000];
+
+/* the shadow call stack: each recompiled function records its address on
+ * entry and drops it on every return path (clang's cleanup attribute) */
+#ifdef EP_DEBUG_STACK
+static inline void shadow_pop(Cpu **cp) { if ((*cp)->depth > 0) (*cp)->depth--; }
+#define FN_ENTER(c, a)     Cpu *shadow_guard __attribute__((cleanup(shadow_pop))) = (c);     if ((c)->depth < 512) (c)->stack[(c)->depth] = (a); (c)->depth++
+#else
+#define FN_ENTER(c, a) ((void)0)
+#endif
 
 /* the preemption check on backward branches: cheap counter, slow path rare */
 #define BUDGET_TICK(c, pc_) do { if (UNLIKELY(--(c)->budget < 0)) ee_preempt((c), (pc_)); } while (0)
