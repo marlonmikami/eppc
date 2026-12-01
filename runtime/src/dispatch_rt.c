@@ -19,8 +19,8 @@ void call_addr(Cpu *c, uint32_t target) {
          * config/extra_functions.txt as function starts) */
         FILE *f = fopen("config/extra_functions.txt", "a");
         if (f) { fprintf(f, "%08x  # called from ra=%08x\n", target, c->r[31].uw[0]); fclose(f); }
-        ep_fatal("call to 0x%08x: no recompiled function there (ra=%08x); added to config/extra_functions.txt, "
-                 "regenerate and rebuild", target, c->r[31].uw[0]);
+        ep_fatal("call to 0x%08x: no recompiled function there (ra=%08x); %s config/extra_functions.txt, "
+                 "regenerate and rebuild", target, c->r[31].uw[0], f ? "added to" : "add it to the project's");
     }
     fn(c);
 }

@@ -125,7 +125,11 @@ Function discovery without symbols (`recomp/program.py`):
    (callbacks, thread entries; **a delay slot still belongs to the
    sequence**).
 2. Drop pointer seeds that a branch of the preceding code crosses (data that
-   only looks like an address).
+   only looks like an address). **Except** a `j` to an instruction that opens
+   a stack frame (`addiu sp, sp, -N`): that is a tail call. GCC emits thunks
+   `addiu sp,-16; sd ra; ld ra; j func; addiu sp,16` right after the function
+   they jump back to; without this exception they are dropped and crash at
+   run time as "no recompiled function" (Eternal Poison: 43 of them).
 3. Tail calls: `j`/branch targets outside the jumping function that sit right
    after a terminator are function starts.
 4. Code after `jr ra`/tail-call `j` that no branch reaches starts a new
@@ -173,6 +177,7 @@ busy-waits let interrupts in.
 | Frames run but the scene never updates / rendering skipped | the frame loop waits for the GS FINISH interrupt (handler sets a flag, measures draw time with timer 0) | latch FINISH in CSR, raise INTC 0 per `GsPutIMR` mask, a few ms after the DMA |
 | Scene logic runs but lags; game counts "frames over budget" | software GS on the EE thread is slower than 60 fps, and the game measures draw time | draw on worker threads (queue + row bands); the EE only waits at transfers/display |
 | Globals after a buffer turn to 0xFF, later crash far away | VIF carry buffer was fixed-size; one DMA block was bigger | size buffers from the data (a DMA block can be ~1 MB); use lldb write watchpoints to find the writer |
+| A jingle (level up, victory) repeats forever over the music | streams were always looped; one-shot files end with ADPCM flag 1 (end, no repeat) then a flag-7 block, looping music has flag 2 (repeat) on every block | look for flag 1 near the end at stream start; stop there and report the stream done |
 | Music loop has a gap; the intro repeats | stream files are an intro + a loop body, each padded with all-zero ADPCM blocks; the loop point is the start of the last section | find the padded chunks (all-zero header and data), skip the padding, loop to the last section |
 | Garbage sound ("snorting") or sounds that never stop | a stop command read as a play request: drivers reuse the request buffer, so a stop carries the previous request's file name and size | decode every command number from the driver's dispatch table instead of guessing from the payload; take slots from the field the driver reads |
 | A movie never starts (black, threads polling the IOP) | the movie player waits on the sound driver's stream status for the movie's audio | read the driver's handlers for the status commands; a flag meaning inverted can hide for a long time (EP: 0x205 is 1 while playing) |

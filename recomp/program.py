@@ -376,6 +376,11 @@ class Program:
             before = pc < s
             lo, hi = (s, nxt) if before else (prev, s)
             if (i.is_branch or i.op == "j") and lo <= i.target < hi:
+                # a j to code that opens a stack frame is a tail call into
+                # another function (thunks: frame, j func), not a crossing
+                t = self.insn(i.target)
+                if i.op == "j" and t.op == "addiu" and t.rs == 29 and t.rt == 29 and t.imm < 0:
+                    continue
                 return True
             jt = self.jump_tables.get(pc)
             if jt and any(lo <= t < hi for t in jt.targets):

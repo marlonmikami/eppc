@@ -2,3 +2,4 @@
 # recomp/program.py reads this file; the runtime appends to it when it hits a missing function.
 002f21d0  # called from ra=0021afec
 00225ed8  # called from ra=0023909c
+00304f48  # called from ra=0021afec (thunk: frame + j 0x304e88)

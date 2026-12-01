@@ -37,6 +37,7 @@ typedef struct Stream {
     int paused;                 /* EZMIDI 0x208 with 0 */
     uint16_t len[1024];         /* samples of real audio per chunk (0: all); padding ends a section */
     uint32_t loop;              /* byte offset the stream loops to: the start of its last section */
+    uint32_t end;               /* one-shot streams (jingles): stop at this byte offset; 0 = loop */
 } Stream;
 
 static Stream g_slot[SLOTS];
@@ -139,6 +140,7 @@ static void adpcm_block(const uint8_t *b, int16_t *out, int32_t *hist) {
 /* decodes the next 0x4000 + 0x4000 bytes (left, right); loops at the end */
 static void stream_refill(Stream *s) {
     static uint8_t raw[2 * INTERLEAVE];
+    if (s->end && s->pos >= s->end) { s->active = 0; return; }   /* a jingle has ended */
     if (s->pos + 2 * INTERLEAVE > s->size) {
         /* loop to the last section (the whole file when it has one) */
         s->pos = s->loop;
@@ -178,9 +180,10 @@ static int chunk_len(uint32_t lsn, uint32_t chunk) {
 }
 
 /* fills len[] and the loop point (disc reads: call outside the lock) */
-static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t *loop) {
+static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t *loop, uint32_t *end) {
     uint32_t pairs = size / (2 * INTERLEAVE);
     *loop = 0;
+    *end = 0;
     for (uint32_t c = 0; c < pairs && c < 1024; c++) {
         uint8_t b[16];
         len[c] = 0;
@@ -189,6 +192,19 @@ static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t
         int n = chunk_len(lsn, c);
         if (n < SAMPLES_PER_CHUNK) len[c] = (uint16_t)(n ? n : 28);
         if (c + 1 < pairs) *loop = (c + 1) * 2 * INTERLEAVE;
+    }
+    /* Music marks every block "repeat" (flag 2). A one-shot stream (the
+     * level-up / victory jingles) ends its data with flag 1, "end" without
+     * repeat (then a flag-7 stop block): it plays once. Look in the last chunks. */
+    static uint8_t raw[INTERLEAVE];
+    for (uint32_t c = pairs; c-- > 0 && c + 2 >= pairs && c < 1024;) {
+        if (!iso_read(lsn, c * 2 * INTERLEAVE, INTERLEAVE, raw)) break;
+        for (int k = 0; k < INTERLEAVE / 16; k++)
+            if ((raw[k * 16 + 1] & 3) == 1) {
+                len[c] = (uint16_t)((k + 1) * 28);
+                *end = (c + 1) * 2 * INTERLEAVE;
+                return;
+            }
     }
 }
 
@@ -355,7 +371,7 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
 }
 
 /* EZMIDI 0x205: has the stream on a slot finished (1) or is it still playing (0)?
- * Music loops, so a slot playing music never finishes. */
+ * Music loops, so a slot playing music never finishes; jingles do. */
 int audio_stream_done(int slot) {
     if (slot < 0 || slot >= SLOTS) return 1;
     EnterCriticalSection(&g_lock);
@@ -384,12 +400,13 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
     float vol = s->vol, target = s->target, step = s->step;
     LeaveCriticalSection(&g_lock);
     static uint16_t len[1024];
-    uint32_t loop;
-    stream_sections(lsn, size, len, &loop);     /* disc reads: outside the lock */
+    uint32_t loop, end;
+    stream_sections(lsn, size, len, &loop, &end);   /* disc reads: outside the lock */
     EnterCriticalSection(&g_lock);
     memset(s, 0, sizeof *s);
     memcpy(s->len, len, sizeof len);
     s->loop = loop;
+    s->end = end;
     s->lsn = lsn; s->size = size;
     s->active = 1;
     g_slot_voice[slot] = 0;

@@ -105,13 +105,31 @@ Stream files are sections (intro, loop body) each padded to the 0x4000 interleav
 ADPCM blocks (header byte 0, no data). audio.c finds them at stream start (last block of each
 chunk), skips the padding and loops to the start of the last section: seamless, intro once.
 Before: whole file looped, with ~280 ms of padding audible at each section end.
+User-confirmed seamless (2026-12-01).
+
+One-shot streams (2026-12-01): jingles (bgm090, level up / victory) are streams too. Music marks
+every ADPCM block "repeat" (flag 2); a jingle ends with flag 1 ("end", no repeat) and a flag-7
+stop block. stream_sections looks for flag 1 in the last two chunks; such a stream stops there
+(and 0x205 then reports it done). Before: the chime looped over the battle music.
+
+## Crash after the first battle's closing dialogue (fixed 2026-12-01)
+
+`call to 0x00304f48: no recompiled function` from a task thread (entry 0x21afd0, calls a function
+pointer). The target is a thunk: `addiu sp,-16; sd ra; ld ra; j 0x304e88; addiu sp,16`. Its
+address is built in code (lui+addiu) and passed the terminator check, but the "crossing" filter
+dropped it: its own `j` back to 0x304e88 (an earlier function's start) looked like control flow
+crossing the seed. program.py now treats a `j` to an instruction opening a stack frame as a tail
+call. 43 more functions found (14,533 -> 14,576), the same pattern; 0x2f21d0 (found earlier at
+run time) was one of them. Note: the runtime appends missed addresses to config/extra_functions.txt
+relative to the working directory, so a run from dist/ cannot record them (the message says so).
 
 ## Open: battle freeze
 
 - User: battle (after loading the save) froze after dealing lethal damage to an enemy (not the
   first). Log: no more GIF DMAs from game ~497 s, after voice v_94 (2 KB filler clips) and loads of
   /status/sys041/044 (popup icons); no unmodelled command logged. Needs the thread dump that F12
-  now writes into ep.log. Possibly fixed by the 0x205/0x202 changes (retest).
+  now writes into ep.log. User retest 2026-12-01: whole first battle, several kills, no freeze
+  (likely fixed by the 0x205/0x202 changes).
 
 Automated test scripts with event anchors: docs/TEST_SCRIPTS.md.
 
