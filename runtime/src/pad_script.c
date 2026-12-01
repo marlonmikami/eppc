@@ -1,5 +1,5 @@
 /* Pad scripts and input recording (see pad_script.h, docs/INPUT_RECORDING.md).
- * Self-contained: needs ep_log / ep_log_hook, host_seconds (runtime.h) and a
+ * Self-contained: needs ep_log / ep_log_hook, a clock (pad_script_clock) and a
  * renderer that takes a screenshot when g_shot_request is set. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,7 +69,7 @@ static int event_name(const char *chan, const char *line, char *out, size_t cap)
 
 static void pad_log_hook(const char *chan, const char *line) {
     if (!strcmp(chan, "pad")) return;
-    double now = host_seconds();
+    double now = pad_script_clock();
     char name[64];
     int ev = event_name(chan, line, name, sizeof name);
     AcquireSRWLockExclusive(&g_anchor_lock);
@@ -291,6 +291,7 @@ void pad_record(uint16_t human, double now, int focused) {
 }
 
 void (*pad_script_on_exit)(void);
+double (*pad_script_clock)(void) = host_seconds;
 
 void pad_script_init(void) {
     script_parse();

@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 
 #define PROF_MAX 65536
@@ -14,8 +15,11 @@ static volatile int g_stop;
 
 static DWORD WINAPI sampler(LPVOID arg) {
     (void)arg;
-    double start = atof(getenv("EP_PROF"));     /* EP_PROF=seconds: start sampling then (1 = at once) */
-    if (start > 1) Sleep((DWORD)(start * 1000));
+    /* EP_PROF=seconds: start sampling at that game time (1 = at once); game
+     * time, like pad scripts and EP_EXIT_AFTER (the fast boot runs it faster) */
+    double start = atof(getenv("EP_PROF"));
+    double host_seconds(void);
+    while (start > 1 && host_seconds() < start) Sleep(5);
     while (!g_stop) {
         Sleep(1);
         if (SuspendThread(g_thread) == (DWORD)-1) break;
@@ -36,9 +40,23 @@ static void dump(void) {
     Sleep(5);
     FILE *f = fopen("eeprof.txt", "w");
     if (!f) return;
-    uint64_t base = (uint64_t)GetModuleHandle(NULL);
-    for (int i = 0; i < PROF_MAX; i++)
-        if (g_pc[i]) fprintf(f, "%llx %u\n", (unsigned long long)(g_pc[i] - base + 0x140000000ull), g_n[i]);
+    HMODULE exe = GetModuleHandle(NULL);
+    uint64_t base = (uint64_t)exe;
+    for (int i = 0; i < PROF_MAX; i++) {
+        if (!g_pc[i]) continue;
+        /* samples in a DLL (driver, Windows): "dll:<name> count", grouped by
+         * profres.py (else they look like the exe's last function) */
+        HMODULE m = NULL;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCSTR)(uintptr_t)g_pc[i], &m) && m != exe) {
+            char path[MAX_PATH] = "?";
+            GetModuleFileNameA(m, path, sizeof path);
+            const char *name = strrchr(path, '\\');
+            fprintf(f, "dll:%s %u\n", name ? name + 1 : path, g_n[i]);
+            continue;
+        }
+        fprintf(f, "%llx %u\n", (unsigned long long)(g_pc[i] - base + 0x140000000ull), g_n[i]);
+    }
     fclose(f);
 }
 

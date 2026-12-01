@@ -477,7 +477,10 @@ static void hitch_check(void) {
     vu1_last = g_vu1_cycles;
 }
 
+volatile long g_vblank_count;      /* emulated vblanks so far (pad scripts count time in frames) */
+
 static void vsync(void) {
+    g_vblank_count++;
     hitch_check();
     ram_dumps();
     f12_dump();

@@ -24,5 +24,10 @@ void pad_script_init(void);                         /* reads EP_PAD_SCRIPT, hook
 uint16_t pad_script_buttons(double now);            /* the script's buttons at game time `now` */
 void pad_record(uint16_t human, double now, int focused);   /* F9 recording */
 extern void (*pad_script_on_exit)(void);            /* runs before an "exit" step ends the program */
+/* the script clock in seconds (default: host_seconds, the game clock). Best:
+ * emulated frames / 60, so stalls, fast forward and loading speed do not shift
+ * presses against the game's own frame-counted menus and animations. Pass the
+ * same clock as `now` to pad_record / pad_script_buttons. */
+extern double (*pad_script_clock)(void);
 extern volatile int g_shot_request;                 /* set: the renderer saves a screenshot */
 extern volatile int g_record_shot;                  /* set by F12: a "shot" step in a recording */

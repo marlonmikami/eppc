@@ -20,8 +20,12 @@ hot = collections.Counter()
 total = 0
 for line in open(prof):
     pc, n = line.split()
-    pc, n = int(pc, 16), int(n)
+    n = int(n)
     total += n
+    if pc.startswith("dll:"):               # a sample in a DLL (driver, Windows)
+        per["[" + pc[4:] + "]"] += n
+        continue
+    pc = int(pc, 16)
     i = bisect.bisect_right(addrs, pc) - 1
     name = syms[i][1] if i >= 0 else "?"
     per[name] += n

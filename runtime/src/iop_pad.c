@@ -44,6 +44,13 @@ static uint8_t axis(SHORT v) { return (uint8_t)((v + 32768) >> 8); }
 static uint8_t axis_inv(SHORT v) { return (uint8_t)(255 - ((v + 32768) >> 8)); }
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
+/* script time = emulated frames / 60: a stall on the host does not move presses
+ * against the game's frame-counted menus (see pad_script.h) */
+static double frame_clock(void) {
+    extern volatile long g_vblank_count;
+    return (double)g_vblank_count / 60.0;
+}
+
 static void pad_exit_dump(void) {
     void kernel_dump_threads(const char *why);
     kernel_dump_threads("script exit");
@@ -95,8 +102,9 @@ static void pad_read_host(PadState *s) {
         parsed = 1;
         pad_script_init();
         pad_script_on_exit = pad_exit_dump;
+        pad_script_clock = frame_clock;
     }
-    double now = host_seconds();
+    double now = pad_script_clock();
     pad_record(s->buttons, now, focused);         /* the player's buttons only */
     s->buttons |= pad_script_buttons(now);
 }
