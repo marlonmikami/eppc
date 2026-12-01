@@ -43,7 +43,6 @@ static int archive_for(const char *path, IsoFile *out) {
     return ok;
 }
 
-static int g_bgm_slot = 3;     /* stream slot the next BGM load goes to */
 
 static void file_request(SifRpcCall *c) {
     const uint8_t *r = c->in;
@@ -69,24 +68,30 @@ static void file_request(SifRpcCall *c) {
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   request %08x %08x %08x %08x %08x %08x %08x", rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12),
                    rd32(r, 16), rd32(r, 20), rd32(r, 24));
-    } else if ((c->fno >> 8) == 2 && kind < 8 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
-        /* a voice clip on stream slot <kind>: +0x0c byte position in the .ags
+    } else if (c->fno == 0x201 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
+        /* a voice clip on stream slot +284: +0x0c byte position in the .ags
          * archive, +0x14 size (mono PS2 ADPCM). 44.1 kHz by ear (22.05 and 32
          * sounded too deep; EP_VOICE_RATE to override). */
         void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
         static int rate = -1;
         if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 44100;
-        /* lines without a recording point at a 2 KB filler clip (it sounds like
-         * snorting): played silently, so the slot still reports playing, then done */
-        audio_voice_play((int)kind, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, size > 0x800 ? 127 : 0);
-        ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes) on slot %u", path, rd32(r, 0x0c), size, kind);
-    } else if (c->fno == 0x201 && kind < 8) {
-        /* BGM stream into slot <kind> (see audio.c) */
+        uint32_t slot = rd32(r, 284);
+        audio_voice_play((int)slot, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
+        ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes) on slot %u", path, rd32(r, 0x0c), size, slot);
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x %08x %08x %08x %08x", c->fno, rd32(r, 0),
+                   rd32(r, 4), rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 284), rd32(r, 288),
+                   rd32(r, 292), rd32(r, 296), rd32(r, 300));
+    } else if (c->fno == 0x201) {
+        /* a stream (music, movie sound) into slot +284 (see audio.c) */
         void audio_stream_start(int slot, uint32_t lsn, uint32_t size);
-        /* the slot: the one the game just stopped (command 2 with volume 1, no fade) */
-        audio_stream_start(g_bgm_slot, dat.lsn + offset, size);
+        int slot = (int)rd32(r, 284);
+        audio_stream_start(slot, dat.lsn + offset, size);
         skip_logos_done();             /* the first music is the title */
-        ep_log("ezmidi", "BGM \"%s\" -> stream slot %d", path, g_bgm_slot);
+        ep_log("ezmidi", "BGM \"%s\" -> stream slot %d", path, slot);
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x | +284 %08x", c->fno, rd32(r, 0), rd32(r, 4), rd32(r, 8),
+                   rd32(r, 12), rd32(r, 284));
     } else if ((kind == 0x205 || kind == 0x208) && rd32(r, 0) >= 1) {
         /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208), paired by request number */
         void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size);
@@ -106,8 +111,8 @@ static void file_request(SifRpcCall *c) {
         /* stays on the IOP: sound banks and sequences for the SPU2 */
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x, kind %x) -> IOP (kept for sound)", path, size, offset, kind);
         if (getenv("EP_DUMP_EZMIDI"))
-            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x", c->fno, rd32(r, 0), rd32(r, 4), rd32(r, 8),
-                   rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24));
+            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x", c->fno, rd32(r, 0), rd32(r, 4),
+                   rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 284));
     }
     if (thread) kernel_wakeup_thread((int)thread);
 }
@@ -153,6 +158,15 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         g_reply[0] = (uint32_t)done;
         return;
     }
+    if (c->fno == 0x202) {
+        /* stop the stream or voice in slot +284 (the rest of the buffer is the
+         * previous request's: not a file load) */
+        void audio_stream_stop(int slot);
+        int slot = (int)rd32(c->in, 284);
+        audio_stream_stop(slot);
+        if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "stop slot %d", slot);
+        return;
+    }
     if (c->fno == 0x208) {
         /* play (1) or pause (0) the stream in slot (word 0) */
         void audio_stream_play(int slot, int play);
@@ -173,7 +187,6 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         void audio_stream_volume(int slot, int volume, int frames);
         int slot = (int)rd32(c->in, 4), vol = (int)rd32(c->in, 8), frames = (int)rd32(c->in, 12);
         if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "volume: slot %d -> %d over %d frames", slot, vol, frames);
-        if (vol <= 1 && frames == 0) g_bgm_slot = slot;
         audio_stream_volume(slot, vol, frames);
         return;
     }

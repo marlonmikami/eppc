@@ -104,6 +104,11 @@ and polls the sound driver (EZMIDI):
 - EZMIDI answers every command with the same status block (word 0: 0x205
   result, word 1: 0x206, word 2: flags), now kept between calls.
 - `0x208 {slot, 1|0}` plays / pauses the stream (event flag bit 4).
+- `0x201` starts a stream (music, movie sound, voice clip) in the slot at
+  **+284**; `0x202` **stops** the stream in the slot at +284 (the rest of its
+  buffer is left over from the previous request). Skipping a movie sends
+  0x202 for slot 4. The port used to guess slots and took 0x202 for a voice
+  clip at the start of the archive (the "snorting"); see section 6.
 - **Volume is per slot and persists**: the player sets slot 4 to full
   (command 2: volume 256, 0 frames) *before* starting the `.ag` stream. The
   port used to start every stream silent and wait for a fade-in (which the

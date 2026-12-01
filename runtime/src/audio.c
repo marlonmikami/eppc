@@ -345,6 +345,15 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
     LeaveCriticalSection(&g_lock);
 }
 
+/* EZMIDI 0x202: stop the stream or voice clip in a slot */
+void audio_stream_stop(int slot) {
+    if (!g_ready || slot < 0 || slot >= SLOTS) return;
+    EnterCriticalSection(&g_lock);
+    g_slot[slot].active = 0;
+    if (g_slot_voice[slot]) { g_voice[g_slot_voice[slot] - 1].active = 0; g_slot_voice[slot] = 0; }
+    LeaveCriticalSection(&g_lock);
+}
+
 /* EZMIDI 0x208: play (1) or pause (0) the stream in a slot */
 void audio_stream_play(int slot, int play) {
     if (!g_ready || slot < 0 || slot >= SLOTS) return;

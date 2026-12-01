@@ -95,15 +95,16 @@ timed with 8x: run them with `EP_SKIP_LOGOS=8`.
 
 New Game plays the opening movie (s04) with sound, then Character Select and the next movie.
 The IPU is emulated (runtime/src/ipu.c, docs/IPU.md); the movie player also needed EZMIDI 0x205
-fixed (1 = stream playing, was inverted) and 0x209 (stream ready). Filler voice clips now play
-silently (their slot must report playing, then done).
+fixed (1 = stream playing, was inverted) and 0x209 (stream ready). EZMIDI stream commands are now
+modelled from the driver: 0x201 starts a stream in slot +284, 0x202 stops it (the "2 KB filler
+clips" / snorting were 0x202 stops read as clips), 0x208 play/pause, slot volume persists.
 
 ## Open: battle freeze
 
 - User: battle (after loading the save) froze after dealing lethal damage to an enemy (not the
   first). Log: no more GIF DMAs from game ~497 s, after voice v_94 (2 KB filler clips) and loads of
   /status/sys041/044 (popup icons); no unmodelled command logged. Needs the thread dump that F12
-  now writes into ep.log. Possibly fixed by the 0x205/filler changes (retest).
+  now writes into ep.log. Possibly fixed by the 0x205/0x202 changes (retest).
 
 Automated test scripts with event anchors: docs/TEST_SCRIPTS.md.
 
