@@ -46,7 +46,12 @@ committed with the code). Keep this file current: update "Where things stand" an
    of the same moment), then software vs GPU renderer ([Video] renderer = software, or
    EP_GS_GPU_CHECK=1 on the recorded route): if both renderers agree, the cause is upstream
    (VU1 / GS emulation, e.g. blending or a destination-alpha/stencil trick), else the GPU shader.
-3. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
+3. **Flickering shadow around units inside an attack's range indicator** (battle map, user,
+   2026-12-01): a slight flicker around enemies and allies standing in the highlighted range.
+   Evidence to come (PCSX2 dump / video). Possibly the same family as item 2 (shadows), or
+   depth/ordering of the range overlay vs the unit shadows.
+4. Performance, next steps: VU1 timing model at generation time, XGKICK cost (see item 1).
+5. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
 3. **To do (fast boot vs vsync):** with [Video] vsync = true the fast boot misbehaves (user
