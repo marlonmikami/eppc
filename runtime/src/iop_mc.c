@@ -241,12 +241,14 @@ static void srv_mcserv(SifRpcCall *c) {
     case MC_WRITE: {
         uint32_t size = w[3], head = w[5], buf = w[6];
         if (w[0] >= 32 || !g_fd[w[0]].f) { result = RES_NOENTRY; break; }
-        uint8_t *tmp = (uint8_t *)malloc(size ? size : 1);
+        /* the unaligned head (up to 16 bytes before buf) travels in the request,
+         * then `size` bytes from buf: head + size in all, and the game checks the
+         * returned count against that (Eternal Poison's system file: 8 + 0xe8c) */
         if (head > 16) head = 16;
-        if (head > size) head = size;
-        memcpy(tmp, in + 32, head);                         /* unaligned head travels in the request */
-        for (uint32_t k = head; k < size; k++) tmp[k] = ld8(buf + (k - head));
-        result = (int32_t)fwrite(tmp, 1, size, g_fd[w[0]].f);
+        uint8_t *tmp = (uint8_t *)malloc(head + size + 1);
+        memcpy(tmp, in + 32, head);
+        for (uint32_t k = 0; k < size; k++) tmp[head + k] = ld8(buf + k);
+        result = (int32_t)fwrite(tmp, 1, head + size, g_fd[w[0]].f);
         free(tmp);
         break;
     }

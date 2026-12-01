@@ -112,6 +112,31 @@ every ADPCM block "repeat" (flag 2); a jingle ends with flag 1 ("end", no repeat
 stop block. stream_sections looks for flag 1 in the last two chunks; such a stream stops there
 (and 0x205 then reports it done). Before: the chime looped over the battle music.
 
+## "Failed to save" message, but the save worked (fixed 2026-12-01)
+
+libmc writes with an unaligned head: up to 16 bytes travel in the request (+32), then `size`
+bytes from the EE buffer. The total is head + size and the game compares the returned count with
+it. iop_mc.c treated `size` as including the head: the system file (8 + 0xe8c = 3732 bytes) got
+3724 bytes written and returned, so the game showed the error; the file looked right only because
+it is opened without truncation and kept its old last 8 bytes. Reproduced and verified with a
+script ("Save successful."): load the newest save (it is preselected in the list), X at the door
+opens the menu, SAVE is the 7th entry; saving over an existing slot asks to overwrite with "No"
+preselected (Right, then X).
+
+## Window aspect (2026-12-01)
+
+[Video] aspect = 4:3 (default: black bars when the window is wider/taller) or stretch. d3d.c
+sets a centred viewport. Later: 16:9 without stretching (widescreen hack, goals.txt), and CRT
+shaders must decide whether they get the 4:3 picture or the whole window.
+
+## Playtest notes (2026-12-01)
+
+- Battle animations ON now work (3D attack view), but performance is poor: profile next.
+- Fast forward does not feel fully smooth in battle (every other frame of 120 shown; revisit,
+  maybe pacing of the shown frames).
+- Fast forward seemed to switch itself off at the end of a 3D animation. Only Tab toggles it
+  (logged as "fast forward on/off"); check the log if it happens again.
+
 ## Fast forward (2026-12-01)
 
 Tab toggles it ([General] fast_forward_speed, default 2). The game clock runs N x (as the fast

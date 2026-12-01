@@ -177,7 +177,16 @@ void d3d_present(void) {
     static const float black[4] = {0, 0, 0, 1};
     ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_rtv, black);
     if (g_frame_srv) {
-        D3D11_VIEWPORT vp = {0, 0, (float)g_bb_w, (float)g_bb_h, 0, 1};
+        /* [Video] aspect: 4:3 keeps the PS2's shape (black bars at the sides
+         * or top/bottom), stretch fills the window */
+        static int keep43 = -1;
+        if (keep43 < 0) keep43 = strcmp(config_str("Video", "aspect"), "stretch") != 0;
+        float vx = 0, vy = 0, vw = (float)g_bb_w, vh = (float)g_bb_h;
+        if (keep43) {
+            if (vw * 3 > vh * 4) { vw = (float)(int)(vh * 4 / 3 + 0.5f); vx = (float)(int)(((float)g_bb_w - vw) / 2); }
+            else { vh = (float)(int)(vw * 3 / 4 + 0.5f); vy = (float)(int)(((float)g_bb_h - vh) / 2); }
+        }
+        D3D11_VIEWPORT vp = {vx, vy, vw, vh, 0, 1};
         ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
         ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
         ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

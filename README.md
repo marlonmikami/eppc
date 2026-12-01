@@ -32,7 +32,7 @@ What the port does beyond running the game:
   into a `data` folder.
 - **Settings file** (`eternal-poison.ini`): edited with the game closed;
   delete it to get the defaults back. Renderer, logo skipping, volume, frame
-  skipping, scaling, paths.
+  skipping, scaling, aspect ratio (4:3 with black bars, or stretched), paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
 - **Fast forward** (Tab): the whole game runs 2x (adjustable) while music and
