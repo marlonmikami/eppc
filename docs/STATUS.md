@@ -41,7 +41,12 @@ committed with the code). Keep this file current: update "Where things stand" an
      labels; and XGKICK (~8 cycles per pair: gif_transfer / GS submission).
    - tools added: EP_PROF=from,to (window), DLL samples named, EP_CLOCK_CALLERS=1 (who reads
      the clock), "GPU GS waits" perf line (driver/GPU waits per kind).
-2. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
+2. **Shadows in the 3D attack view look wrong** (user, 2026-12-01; performance there is "much
+   improved"). Not investigated yet: first compare with PCSX2 (screenshot or, better, a GS dump
+   of the same moment), then software vs GPU renderer ([Video] renderer = software, or
+   EP_GS_GPU_CHECK=1 on the recorded route): if both renderers agree, the cause is upstream
+   (VU1 / GS emulation, e.g. blending or a destination-alpha/stencil trick), else the GPU shader.
+3. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
 3. **To do (fast boot vs vsync):** with [Video] vsync = true the fast boot misbehaves (user
