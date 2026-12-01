@@ -11,6 +11,8 @@ Bonus:
 * Skip logos
 * 16:9 widescreen
 * Fast Forward (Don't mess with the music?)
+* 2x Fast Forward (without messing with music?) (maybe?)
+* More than 60 fps (maybe?)
 * Discord integration?
 * Look into running on linux
 * CRT shaders (like RetroArch's: scanlines, shadow mask, curvature), selectable in the settings
