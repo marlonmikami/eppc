@@ -39,6 +39,18 @@ typedef struct PadState {
 enum { B_SELECT = 0, B_L3, B_R3, B_START, B_UP, B_RIGHT, B_DOWN, B_LEFT,
        B_L2, B_R2, B_L1, B_R1, B_TRIANGLE, B_CIRCLE, B_CROSS, B_SQUARE };
 
+/* pad script steps (see EP_PAD_SCRIPT below) */
+typedef struct ScriptStep { int kind; double t; int ps2; char pat[64]; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
+static ScriptStep g_script[128];
+static volatile int g_script_cur;
+static volatile double g_script_match = -1;
+volatile int g_shot_request;      /* gfx.c takes a screenshot */
+static void script_log_hook(const char *chan, const char *line) {
+    int k = g_script_cur;
+    if (k >= 128 || g_script[k].kind != 2 || g_script_match >= 0 || !strcmp(chan, "pad")) return;
+    if (strstr(line, g_script[k].pat)) g_script_match = host_seconds();
+}
+
 static uint8_t axis(SHORT v) { return (uint8_t)((v + 32768) >> 8); }
 static uint8_t axis_inv(SHORT v) { return (uint8_t)(255 - ((v + 32768) >> 8)); }
 
@@ -68,37 +80,76 @@ static void pad_read_host(PadState *s) {
         s->rx = axis(x.Gamepad.sThumbRX);
         s->ry = axis_inv(x.Gamepad.sThumbRY);
     }
-    /* EP_PAD_SCRIPT="8:start,12.5:cross,...": press a button for 0.2 s at
-     * the given seconds after start (headless testing) */
-    static int script_parsed;
-    static struct { double t; int ps2; } script[64];
-    static int nscript;
+    /* EP_PAD_SCRIPT: buttons pressed for 0.2 s, one step after the other:
+     *   "34:start"           at 34 s of game time
+     *   "+2.5:cross"         2.5 s after the previous step
+     *   "@bgm038+2:cross"    2 s after the first log line containing "bgm038"
+     *                        that appears once the previous step is done
+     * e.g. "@title_1+1:start,+4:up,+1:cross" (scenes are recognised by the file
+     * loads, music and voices the log reports) */
+    static int script_parsed, nscript, cur;
+    static double prev_press, press_until, matched_at = -1;
+    static int pressing = -1;
     if (!script_parsed) {
         script_parsed = 1;
         const char *sc = getenv("EP_PAD_SCRIPT");
         static const struct { const char *n; int b; } names[] = {
             {"start", B_START}, {"select", B_SELECT}, {"cross", B_CROSS}, {"circle", B_CIRCLE},
             {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"up", B_UP}, {"down", B_DOWN},
-            {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2}};
-        while (sc && *sc && nscript < 64) {
-            double t = strtod(sc, (char **)&sc);
+            {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2},
+            {"shot", 100}};       /* "shot": save a screenshot (shot_N.png) instead of pressing */
+        while (sc && *sc && nscript < 128) {
+            ScriptStep *st = &g_script[nscript];
+            memset(st, 0, sizeof *st);
+            if (*sc == '@') {
+                sc++;
+                int n = 0;
+                while (*sc && *sc != '+' && *sc != ':' && n < 63) st->pat[n++] = *sc++;
+                st->pat[n] = 0;
+                st->kind = 2;
+                if (*sc == '+') sc++;
+            } else if (*sc == '+') {
+                sc++;
+                st->kind = 1;
+            }
+            st->t = strtod(sc, (char **)&sc);
             if (*sc != ':') break;
             sc++;
+            st->ps2 = -1;
             for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) {
                 size_t n = strlen(names[k].n);
-                if (!strncmp(sc, names[k].n, n)) { script[nscript].t = t; script[nscript].ps2 = names[k].b; nscript++; sc += n; break; }
+                if (!strncmp(sc, names[k].n, n)) { st->ps2 = names[k].b; sc += n; break; }
             }
+            if (st->ps2 >= 0) nscript++;
             while (*sc && *sc != ',') sc++;
             if (*sc == ',') sc++;
         }
+        if (nscript) ep_log_hook = script_log_hook;
     }
     double now = host_seconds();
-    static int announced[64];
-    for (int k = 0; k < nscript; k++)
-        if (now >= script[k].t && now < script[k].t + 0.2) {
-            if (!announced[k]++) ep_log("pad", "script presses button %d at %.1f s", script[k].ps2, now);
-            s->buttons |= (uint16_t)(1u << script[k].ps2);
+    if (cur < nscript) {
+        ScriptStep *st = &g_script[cur];
+        double due = -1;
+        if (st->kind == 0) due = st->t;
+        else if (st->kind == 1) due = prev_press + st->t;
+        else if (g_script_match >= 0) due = g_script_match + st->t;
+        if (due >= 0 && now >= due) {
+            if (st->ps2 == 100) {
+                ep_log("pad", "script step %d: screenshot at %.1f s", cur + 1, now);
+                g_shot_request = 1;
+            } else {
+                ep_log("pad", "script step %d presses button %d at %.1f s", cur + 1, st->ps2, now);
+                pressing = st->ps2;
+            }
+            press_until = now + 0.2;
+            prev_press = now;
+            g_script_match = -1;
+            cur++;
+            g_script_cur = cur;
         }
+    }
+    (void)matched_at;
+    if (pressing >= 0 && now < press_until) s->buttons |= (uint16_t)(1u << pressing);
     /* keyboard: arrows, Z cross, X circle, A square, S triangle, Enter start,
      * Backspace select, Q/W L1/R1, 1/2 L2/R2 (read only while this program's
      * console or window has the focus) */

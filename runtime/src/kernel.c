@@ -269,6 +269,26 @@ void kernel_poll(Cpu *c) {
 
 static double g_last_syscall;
 
+/* every thread: what it waits on and where it called the kernel last
+ * (F12, EP_SAMPLE); for finding what a frozen game is waiting for */
+void kernel_dump_threads(const char *why) {
+    static const char *st[] = {"?", "run", "ready", "?", "wait", "?", "?", "?", "suspended", "?", "?", "?",
+                               "wait+suspended", "?", "?", "?", "dormant"};
+    static const char *wait[] = {"", "sleep", "sema", "evflag", "?"};
+    ep_log("threads", "%s: current thread %d", why, g_current);
+    for (int k = 1; k < MAX_THREADS; k++) {
+        Thread *t = &g_threads[k];
+        if (!t->used) continue;
+        ep_log("threads", "  %d: %s prio %d %s %d entry %08x, last kernel call at %08x ra %08x a0 %08x", k,
+               t->status >= 0 && t->status <= 16 ? st[t->status] : "?", t->prio,
+               t->wait_type >= 0 && t->wait_type <= 3 ? wait[t->wait_type] : "?", t->wait_id, t->entry, t->cpu.pc,
+               t->cpu.r[31].uw[0], t->cpu.r[4].uw[0]);
+    }
+    for (int k = 1; k < MAX_SEMAS; k++)
+        if (g_semas[k].used && g_semas[k].waiters)
+            ep_log("threads", "  sema %d: count %d, %d waiting", k, g_semas[k].count, g_semas[k].waiters);
+}
+
 void ee_preempt(Cpu *c, uint32_t pc) {
     c->budget = SLICE;
     c->pc = pc;

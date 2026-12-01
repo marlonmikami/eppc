@@ -34,6 +34,8 @@ const char *config_str(const char *section, const char *key);
 int config_bool(const char *section, const char *key);
 double config_num(const char *section, const char *key, double lo, double hi);
 
+/* called with every log line (pad scripts wait for log messages) */
+extern void (*ep_log_hook)(const char *chan, const char *line);
 double host_seconds(void);        /* game clock (see clock_set_speed) */
 double clock_speed(void);
 void clock_set_speed(double speed);

@@ -324,7 +324,9 @@ static void screenshots(void) {
             if (end == e && *e != 0) break;
         }
     }
-    if (next >= n || host_seconds() < times[next]) return;
+    extern volatile int g_shot_request;
+    if (g_shot_request) { g_shot_request = 0; }
+    else if (next >= n || host_seconds() < times[next]) return;
     uint32_t *px; int w, h;
     feed_drain();
     {   /* also the two frame buffers as stored, for diagnosis */
@@ -421,6 +423,7 @@ static void f12_dump(void) {
             gs_display_unlock();
         }
         ep_log("gfx", "F12: saved ram_F12_%d.bin and shot_F12_%d.png", n, n);
+        { void kernel_dump_threads(const char *why); kernel_dump_threads("F12"); }
         n++;
     }
     down = now;
@@ -462,7 +465,12 @@ static void vsync(void) {
     f12_dump();
     static double exit_after = -2;
     if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
-    if (exit_after > 0 && host_seconds() >= exit_after) { ep_log("gfx", "EP_EXIT_AFTER reached"); exit(0); }
+    if (exit_after > 0 && host_seconds() >= exit_after) {
+        ep_log("gfx", "EP_EXIT_AFTER reached");
+        void kernel_dump_threads(const char *why);
+        kernel_dump_threads("exit");
+        exit(0);
+    }
     if (clock_speed() != 1.0 && host_seconds() > 60.0) skip_logos_done();   /* safety net */
     static long debug_frame = -2;
     static long vs;

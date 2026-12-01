@@ -9,12 +9,15 @@ static void open_log(void) {
     if (!g_logfile) g_logfile = fopen("ep.log", "w");
 }
 
+void (*ep_log_hook)(const char *chan, const char *line);
+
 void ep_log(const char *chan, const char *fmt, ...) {
     char buf[1024];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
+    if (ep_log_hook) ep_log_hook(chan, buf);
     open_log();
     fprintf(stderr, "[%s] %s\n", chan, buf);
     if (g_logfile) {

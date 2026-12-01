@@ -1,0 +1,52 @@
+# Test scripts
+
+Automated runs drive the game with `EP_PAD_SCRIPT` (runtime/src/iop_pad.c).
+Steps run one after the other, each pressing a button for 0.2 s:
+
+| step | meaning |
+| --- | --- |
+| `34:start` | at 34 s of game time |
+| `+2.5:cross` | 2.5 s after the previous step |
+| `@bgm038+2:cross` | 2 s after the first log line containing `bgm038` that appears once the previous step is done |
+| `+1:shot` | a screenshot (`shot_N.png`, plus both frame buffers) instead of a button |
+
+Buttons: start select cross circle square triangle up down left right l1 r1
+l2 r2, and `shot`. Event anchors are any text the log prints: file loads
+(`load "/status/title_1.tm2"`), music (`BGM "/sound/BGM/bgm038.ag"`), voices,
+`title reached` (end of the fast boot), etc. Anchoring on events keeps scripts
+working when timings change (fast boot speed, loading times).
+
+Other helpers: `EP_EXIT_AFTER=<game s>` (also logs every thread's state at
+exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, F12 in the
+window (RAM, screenshot and thread states into ep.log).
+
+## Scenes (anchor -> what it means)
+
+| anchor | scene |
+| --- | --- |
+| `title_002.upm` | title screen loaded ("Press START" accepts input ~1 s later) |
+| `bgm031` | title music |
+| `bgm096` | preparation menu after loading the save |
+| `bgm038` | first battle (dialogue, then the MOVE phase ~20 s later) |
+| `/movie/` | a movie starts (IPU; not emulated yet: the game waits forever) |
+
+## Scripts
+
+Load the save (`saves/mc0/BASLUS-21779`) and reach the first battle's MOVE
+phase (title -> Load Game -> slot -> preparation menu -> START -> dialogue):
+
+```
+@title_002.upm+3:start,+7:cross,+6:cross,@bgm096+14:up,+1.5:cross,+1.5:left,+1:cross,@bgm038+11:cross,+2:cross,+2:cross,+2:cross,+2:cross,+2:cross,+2:cross,+2:cross,+2:cross,+2:cross,+2:cross,+3:shot
+```
+
+Then, in the MOVE phase, select Attack with Ranunculus (range shown):
+
+```
+...,+1:down,+1:cross,+2:cross,+2:down,+1:cross,+2:cross,+1.5:shot
+```
+
+New Game (title -> up to New Game -> confirm; starts the opening movie):
+
+```
+@title_002.upm+3:start,+4:up,+1.5:cross,+3:shot
+```
