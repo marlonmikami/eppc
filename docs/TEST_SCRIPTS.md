@@ -31,8 +31,14 @@ l2 r2, and `shot`. Event anchors are any text the log prints: file loads
 `title reached` (end of the fast boot), etc. Anchoring on events keeps scripts
 working when timings change (fast boot speed, loading times).
 
-Other helpers: `EP_FAST_FORWARD=1` (start with fast forward on: scripts run
-in half the time, with identical results since they use game time),
+Other helpers: `EP_FAST_FORWARD=1` (start with fast forward on at the ini's
+speed) or `EP_FAST_FORWARD=N` (N x, tests only); the script step `+0:ff` toggles
+it (e.g. drop to normal speed before the part being measured). **2x is the
+limit for replays**: scripts count vblanks, while menus, dialogue and animations
+count the game's own frames; above ~2x the game logic falls behind the vblanks,
+presses arrive early and are swallowed (3x got stuck in the battle-start
+dialogue, 8x reopened Options). Fix for later: time scripts in game frames
+(display flips) instead of vblanks, then any speed would work.
 `EP_EXIT_AFTER=<game s>` (also logs every thread's state at
 exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, F12 in the
 window (RAM, screenshot and thread states into ep.log).

@@ -18,6 +18,8 @@
  *   "+1:shot"             a screenshot (shot_N.png) instead of a button
  *   "+3:exit"             end the program (pad_script_on_exit runs first)
  *   "+1:ram"              save EE RAM (ram_step_N.bin; the port's gfx.c does it)
+ *   "+0:ff"               fast forward on/off (pad_script_on_ff; e.g. run a replay at 8x
+ *                         with EP_FAST_FORWARD=8 and drop to normal speed where it matters)
  * EP_PAD_SCRIPT is the script itself or the name of a file holding it
  * (line breaks are ignored).
  *
@@ -108,7 +110,7 @@ static const struct { const char *n; int b; } k_names[] = {
     {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"up", B_UP}, {"down", B_DOWN},
     {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2},
     {"l3", B_L3}, {"r3", B_R3},
-    {"shot", 100}, {"exit", 101}, {"ram", 102}};
+    {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}};
 
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
@@ -190,6 +192,9 @@ uint16_t pad_script_buttons(double now) {
         if (st->ps2 == 100) {
             ep_log("pad", "script step %d: screenshot at %.1f s", cur + 1, now);
             g_shot_request = 1;
+        } else if (st->ps2 == 103) {
+            ep_log("pad", "script step %d: fast forward on/off at %.1f s", cur + 1, now);
+            if (pad_script_on_ff) pad_script_on_ff();
         } else if (st->ps2 == 102) {
             ep_log("pad", "script step %d: RAM dump at %.1f s", cur + 1, now);
             g_ram_request = 1;
@@ -296,6 +301,7 @@ void pad_record(uint16_t human, double now, int focused) {
 }
 
 void (*pad_script_on_exit)(void);
+void (*pad_script_on_ff)(void);
 double (*pad_script_clock)(void) = host_seconds;
 
 void pad_script_init(void) {

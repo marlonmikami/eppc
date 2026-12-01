@@ -24,6 +24,7 @@ void pad_script_init(void);                         /* reads EP_PAD_SCRIPT, hook
 uint16_t pad_script_buttons(double now);            /* the script's buttons at game time `now` */
 void pad_record(uint16_t human, double now, int focused);   /* F9 recording */
 extern void (*pad_script_on_exit)(void);            /* runs before an "exit" step ends the program */
+extern void (*pad_script_on_ff)(void);              /* an "ff" step: toggle fast forward */
 /* the script clock in seconds (default: host_seconds, the game clock). Best:
  * emulated frames / 60, so stalls, fast forward and loading speed do not shift
  * presses against the game's own frame-counted menus and animations. Pass the

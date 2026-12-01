@@ -58,17 +58,28 @@ static int g_fast_boot, g_fast_forward;
 int fast_boot_active(void) { return g_fast_boot; }
 int fast_forward_active(void) { return g_fast_forward; }
 
+static double fast_forward_speed(void);
+
 void skip_logos_done(void) {
     if (!g_fast_boot) return;
     g_fast_boot = 0;
-    clock_set_speed(g_fast_forward ? config_num("General", "fast_forward_speed", 1.5, 8) : 1.0);
+    clock_set_speed(g_fast_forward ? fast_forward_speed() : 1.0);
     ep_log("boot", "title reached: %s speed (%.1f s)", g_fast_forward ? "fast forward" : "normal", host_seconds());
+}
+
+/* the fast-forward speed: [General] fast_forward_speed, or for tests
+ * EP_FAST_FORWARD=N (N > 1: that speed, up to 64) */
+static double fast_forward_speed(void) {
+    const char *e = getenv("EP_FAST_FORWARD");
+    double n = e ? atof(e) : 0;
+    if (n > 1) return n > 64 ? 64 : n;
+    return config_num("General", "fast_forward_speed", 1.5, 8);
 }
 
 /* Tab in the window: fast forward on/off (Settings [General] fast_forward_speed) */
 void fast_forward_toggle(void) {
     g_fast_forward = !g_fast_forward;
-    double speed = config_num("General", "fast_forward_speed", 1.5, 8);
+    double speed = fast_forward_speed();
     if (!g_fast_boot) clock_set_speed(g_fast_forward ? speed : 1.0);
     ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
 }
@@ -139,7 +150,8 @@ int main(int argc, char **argv) {
         if (speed < 1.0) speed = 1.0;
         if (speed > 1.0) { g_fast_boot = 1; clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
     }
-    if (getenv("EP_FAST_FORWARD")) fast_forward_toggle();   /* tests: start with fast forward on */
+    /* tests: start with fast forward on (EP_FAST_FORWARD=1: the ini's speed; =N: N x) */
+    if (getenv("EP_FAST_FORWARD")) fast_forward_toggle();
     load_elf(elf);
     kernel_init();
     kernel_run_main(g_entry_point);

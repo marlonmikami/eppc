@@ -105,6 +105,7 @@ static void pad_read_host(PadState *s) {
         parsed = 1;
         pad_script_init();
         pad_script_on_exit = pad_exit_dump;
+        pad_script_on_ff = fast_forward_toggle;
         pad_script_clock = frame_clock;
     }
     double now = pad_script_clock();
