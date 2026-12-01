@@ -13,3 +13,4 @@ Bonus:
 * Fast Forward (Don't mess with the music?)
 * Discord integration?
 * Look into running on linux
+* CRT shaders (like RetroArch's: scanlines, shadow mask, curvature), selectable in the settings

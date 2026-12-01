@@ -25,6 +25,10 @@ Order is a recommendation; the user's feature list is `goals.txt`.
    triangles with textures/CLUTs -> blending and tests -> render targets reused as textures
    (texture cache) -> depth formats -> the game's post effects. Validate against gsreplay dumps.
 9. Upscaling (render at 2x/3x/4x) once the GPU renderer works.
+9b. CRT shaders (bonus goal): a post-processing pass in the Direct3D 11 presenter (d3d.c), in the
+    spirit of RetroArch's crt-royale / crt-geom / crt-lottes (scanlines, shadow mask, curvature,
+    bloom); written for this project (or ported where the licence allows), chosen in
+    eternal-poison.ini ([Video] shader = none | crt-...).
 
 ## C. PC port features (goals.txt)
 10. Configuration file (done: eternal-poison.ini, runtime/src/config.c; add new options to its
