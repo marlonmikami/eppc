@@ -9,6 +9,19 @@ Steps run one after the other, each pressing a button for 0.2 s:
 | `+2.5:cross` | 2.5 s after the previous step |
 | `@bgm038+2:cross` | 2 s after the first log line containing `bgm038` that appears once the previous step is done |
 | `+1:shot` | a screenshot (`shot_N.png`, plus both frame buffers) instead of a button |
+| `+1:down/0.85` | hold the button 0.85 s (default 0.2); presses may overlap |
+
+`EP_PAD_SCRIPT` is the script or the name of a file holding it (line breaks ignored).
+
+## Recording the player (F9)
+
+F9 in the game window starts recording into `recording_N.txt` (next to the exe), F9 again
+stops (closing the window also keeps everything: each step is written when its buttons are
+released). Each press is written relative to the previous one, or to the newest anchor since
+then (music start `bgmNNN.ag`, a movie's sound `sNN.ag`, `title reached`), with its real hold
+time; F12 during a recording adds a `shot` step. Replay with `EP_PAD_SCRIPT=recording_N.txt`
+**on a copy of the same saves** (the load list preselects the newest save). Best: press F9
+before the title appears, so the first step anchors on `title reached`.
 
 Buttons: start select cross circle square triangle up down left right l1 r1
 l2 r2, and `shot`. Event anchors are any text the log prints: file loads

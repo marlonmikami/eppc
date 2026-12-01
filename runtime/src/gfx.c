@@ -441,6 +441,7 @@ static void f12_dump(void) {
         }
         ep_log("gfx", "F12: saved ram_F12_%d.bin and shot_F12_%d.png", n, n);
         { void kernel_dump_threads(const char *why); kernel_dump_threads("F12"); }
+        { extern volatile int g_record_shot; g_record_shot = 1; }     /* a "shot" step in an F9 recording */
         n++;
     }
     down = now;

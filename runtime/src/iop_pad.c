@@ -14,7 +14,9 @@
  * pressure-sensitive buttons. Input comes from XInput controller 0 and the
  * keyboard (see pad_read_host).
  */
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 #include <xinput.h>
 #include "runtime.h"
@@ -39,22 +41,246 @@ typedef struct PadState {
 enum { B_SELECT = 0, B_L3, B_R3, B_START, B_UP, B_RIGHT, B_DOWN, B_LEFT,
        B_L2, B_R2, B_L1, B_R1, B_TRIANGLE, B_CIRCLE, B_CROSS, B_SQUARE };
 
-/* pad script steps (see EP_PAD_SCRIPT below) */
-typedef struct ScriptStep { int kind; double t; int ps2; char pat[64]; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
-static ScriptStep g_script[128];
+/* ---- pad scripts (EP_PAD_SCRIPT) and recordings (F9) ---------------------------
+ * A script is steps separated by commas; each presses a button:
+ *   "34:start"            at 34 s of game time
+ *   "+2.5:cross"          2.5 s after the previous step's press
+ *   "@bgm038+2:cross"     2 s after the first log line containing "bgm038"
+ *                         that appears once the previous step is done
+ *   "+1:down/0.85"        held for 0.85 s (default 0.2); presses may overlap
+ *   "+1:shot"             a screenshot (shot_N.png) instead of a button
+ * EP_PAD_SCRIPT is the script itself or the name of a file holding it
+ * (line breaks are ignored).
+ *
+ * F9 in the window starts / stops recording the player's input into
+ * recording_N.txt in that format: each press relative to the previous one, or
+ * to the newest anchor event since then (music start, movie sound, "title
+ * reached"), so loading-time differences do not break the replay. F12 during a
+ * recording adds a "shot" step. Steps are written as soon as the buttons are
+ * released, so closing the window keeps everything recorded so far. */
+typedef struct ScriptStep { int kind; double t, hold; int ps2; char pat[64]; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
+static ScriptStep *g_script;
+static int g_nscript;
 static volatile int g_script_cur;
 static volatile double g_script_match = -1;
 volatile int g_shot_request;      /* gfx.c takes a screenshot */
-static void script_log_hook(const char *chan, const char *line) {
+volatile int g_record_shot;       /* gfx.c: F12 was pressed (a "shot" step when recording) */
+
+static SRWLOCK g_anchor_lock = SRWLOCK_INIT;
+static char g_anchor[64];         /* newest anchor event (recording) */
+static double g_anchor_t = -1;
+
+static void pad_log_hook(const char *chan, const char *line) {
+    if (!strcmp(chan, "pad")) return;
     int k = g_script_cur;
-    if (k >= 128 || g_script[k].kind != 2 || g_script_match >= 0 || !strcmp(chan, "pad")) return;
-    if (strstr(line, g_script[k].pat)) g_script_match = host_seconds();
+    if (k < g_nscript && g_script[k].kind == 2 && g_script_match < 0 && strstr(line, g_script[k].pat))
+        g_script_match = host_seconds();
+    /* anchors for recordings: 'BGM "/sound/BGM/bgm096.ag" -> ...' and the end of the fast boot */
+    const char *name = NULL;
+    size_t n = 0;
+    if (!strcmp(chan, "ezmidi") && !strncmp(line, "BGM \"", 5)) {
+        const char *q = strchr(line + 5, '"');
+        if (q) {
+            name = q;
+            while (name > line + 5 && name[-1] != '/') name--;
+            n = (size_t)(q - name);
+        }
+    } else if (!strcmp(chan, "boot") && strstr(line, "title reached")) {
+        name = "title reached";
+        n = strlen(name);
+    }
+    if (name && n && n < sizeof g_anchor) {
+        AcquireSRWLockExclusive(&g_anchor_lock);
+        memcpy(g_anchor, name, n);
+        g_anchor[n] = 0;
+        g_anchor_t = host_seconds();
+        ReleaseSRWLockExclusive(&g_anchor_lock);
+    }
 }
+
+static const struct { const char *n; int b; } k_names[] = {
+    {"start", B_START}, {"select", B_SELECT}, {"cross", B_CROSS}, {"circle", B_CIRCLE},
+    {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"up", B_UP}, {"down", B_DOWN},
+    {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2},
+    {"l3", B_L3}, {"r3", B_R3},
+    {"shot", 100}};
 
 static uint8_t axis(SHORT v) { return (uint8_t)((v + 32768) >> 8); }
 static uint8_t axis_inv(SHORT v) { return (uint8_t)(255 - ((v + 32768) >> 8)); }
 
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+static const char *button_name(int b) {
+    for (size_t k = 0; k < sizeof k_names / sizeof k_names[0]; k++)
+        if (k_names[k].b == b) return k_names[k].n;
+    return "?";
+}
+
+static void script_parse(void) {
+    const char *env = getenv("EP_PAD_SCRIPT");
+    if (!env || !*env) return;
+    char *text = NULL;
+    FILE *f = fopen(env, "rb");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long size = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        text = (char *)calloc(1, (size_t)size + 1);
+        if (fread(text, 1, (size_t)size, f) != (size_t)size) text[0] = 0;
+        fclose(f);
+    } else {
+        text = _strdup(env);
+    }
+    /* drop line breaks (recordings are one step per line); spaces only at a
+     * step's start (anchors such as "title reached" contain one) */
+    char *w = text;
+    for (char *r = text; *r; r++)
+        if (*r != '\t' && *r != '\r' && *r != '\n') *w++ = *r;
+    *w = 0;
+    int cap = 1;
+    for (char *p = text; *p; p++) cap += *p == ',';
+    g_script = (ScriptStep *)calloc((size_t)cap, sizeof *g_script);
+    const char *sc = text;
+    while (*sc && g_nscript < cap) {
+        while (*sc == ' ') sc++;
+        ScriptStep *st = &g_script[g_nscript];
+        memset(st, 0, sizeof *st);
+        if (*sc == '@') {
+            sc++;
+            int n = 0;
+            while (*sc && *sc != '+' && *sc != ':' && n < 63) st->pat[n++] = *sc++;
+            st->pat[n] = 0;
+            st->kind = 2;
+            if (*sc == '+') sc++;
+        } else if (*sc == '+') {
+            sc++;
+            st->kind = 1;
+        }
+        st->t = strtod(sc, (char **)&sc);
+        if (*sc != ':') break;
+        sc++;
+        st->ps2 = -1;
+        for (size_t k = 0; k < sizeof k_names / sizeof k_names[0]; k++) {
+            size_t n = strlen(k_names[k].n);
+            if (!strncmp(sc, k_names[k].n, n)) { st->ps2 = k_names[k].b; sc += n; break; }
+        }
+        st->hold = 0.2;
+        if (*sc == '/') { sc++; st->hold = strtod(sc, (char **)&sc); }
+        if (st->ps2 >= 0) g_nscript++;
+        while (*sc && *sc != ',') sc++;
+        if (*sc == ',') sc++;
+    }
+    free(text);
+    ep_log("pad", "script: %d steps", g_nscript);
+}
+
+/* the script's buttons for this frame */
+static uint16_t script_buttons(double now) {
+    static double prev_press, until[16];
+    static int cur;
+    while (cur < g_nscript) {
+        ScriptStep *st = &g_script[cur];
+        double due = -1;
+        if (st->kind == 0) due = st->t;
+        else if (st->kind == 1) due = prev_press + st->t;
+        else if (g_script_match >= 0) due = g_script_match + st->t;
+        if (due < 0 || now < due) break;
+        if (st->ps2 == 100) {
+            ep_log("pad", "script step %d: screenshot at %.1f s", cur + 1, now);
+            g_shot_request = 1;
+        } else {
+            ep_log("pad", "script step %d presses %s at %.1f s", cur + 1, button_name(st->ps2), now);
+            until[st->ps2] = now + st->hold;
+        }
+        prev_press = now;
+        g_script_match = -1;
+        cur++;
+        g_script_cur = cur;
+    }
+    uint16_t b = 0;
+    for (int k = 0; k < 16; k++)
+        if (now < until[k]) b |= (uint16_t)(1u << k);
+    return b;
+}
+
+/* F9: record the player's buttons (see above) */
+static void record_input(uint16_t human, double now, int focused) {
+    static FILE *f;
+    static int down, n_file;
+    static uint16_t last;
+    static double prev_press = -1, anchor_used = -1;
+    static double press_t[16];
+    static char prefix[16][80];       /* how each pending press is anchored */
+    static int order[64], norder;     /* pending presses in press order */
+    int f9 = focused && key(VK_F9);
+    if (f9 && !down) {
+        if (!f) {
+            char name[64];
+            for (;; n_file++) {
+                snprintf(name, sizeof name, "recording_%d.txt", n_file);
+                FILE *t = fopen(name, "rb");
+                if (!t) break;
+                fclose(t);
+            }
+            f = fopen(name, "w");
+            if (f) {
+                ep_log("pad", "recording input into %s (F9 stops)", name);
+                last = human;          /* buttons already down are not recorded */
+                prev_press = -1;
+                anchor_used = -1;
+                norder = 0;
+            }
+        } else {
+            fclose(f);
+            f = NULL;
+            ep_log("pad", "recording stopped");
+        }
+    }
+    down = f9;
+    if (!f) { g_record_shot = 0; return; }
+    /* where a press now would be anchored */
+    char anchor[64];
+    AcquireSRWLockShared(&g_anchor_lock);
+    snprintf(anchor, sizeof anchor, "%s", g_anchor);
+    double at = g_anchor_t;
+    ReleaseSRWLockShared(&g_anchor_lock);
+    char pre[80];
+    int fresh = at >= 0 && at > prev_press && at != anchor_used;
+    /* the first step: anchor on the newest event, else game time */
+    if (fresh) snprintf(pre, sizeof pre, "@%s+%.2f", anchor, now - at);
+    else if (prev_press >= 0) snprintf(pre, sizeof pre, "+%.2f", now - prev_press);
+    else snprintf(pre, sizeof pre, "%.2f", now);
+    int pressed_any = 0;
+    for (int k = 0; k < 16; k++) {
+        uint16_t m = (uint16_t)(1u << k);
+        if ((human & m) && !(last & m) && norder < 64) {
+            press_t[k] = now;
+            if (!pressed_any) snprintf(prefix[k], sizeof prefix[k], "%s", pre);
+            else snprintf(prefix[k], sizeof prefix[k], "+0");      /* same frame as the previous one */
+            order[norder++] = k;
+            pressed_any = 1;
+        }
+    }
+    if (pressed_any) {
+        if (fresh) anchor_used = at;
+        prev_press = now;
+    }
+    if (g_record_shot) {               /* F12 (gfx.c) during a recording: a screenshot step */
+        g_record_shot = 0;
+        fprintf(f, "%s:shot,\n", pre);
+        if (fresh) anchor_used = at;
+        prev_press = now;
+        fflush(f);
+    }
+    /* write the presses whose button is up again, in press order */
+    while (norder > 0 && !(human & (1u << order[0]))) {
+        int k = order[0];
+        fprintf(f, "%s:%s/%.2f,\n", prefix[k], button_name(k), now - press_t[k]);
+        fflush(f);
+        memmove(order, order + 1, (size_t)--norder * sizeof order[0]);
+    }
+    last = human;
+}
 
 static void pad_read_host(PadState *s) {
     memset(s, 0, sizeof *s);
@@ -80,83 +306,14 @@ static void pad_read_host(PadState *s) {
         s->rx = axis(x.Gamepad.sThumbRX);
         s->ry = axis_inv(x.Gamepad.sThumbRY);
     }
-    /* EP_PAD_SCRIPT: buttons pressed for 0.2 s, one step after the other:
-     *   "34:start"           at 34 s of game time
-     *   "+2.5:cross"         2.5 s after the previous step
-     *   "@bgm038+2:cross"    2 s after the first log line containing "bgm038"
-     *                        that appears once the previous step is done
-     * e.g. "@title_1+1:start,+4:up,+1:cross" (scenes are recognised by the file
-     * loads, music and voices the log reports) */
-    static int script_parsed, nscript, cur;
-    static double prev_press, press_until, matched_at = -1;
-    static int pressing = -1;
-    if (!script_parsed) {
-        script_parsed = 1;
-        const char *sc = getenv("EP_PAD_SCRIPT");
-        static const struct { const char *n; int b; } names[] = {
-            {"start", B_START}, {"select", B_SELECT}, {"cross", B_CROSS}, {"circle", B_CIRCLE},
-            {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"up", B_UP}, {"down", B_DOWN},
-            {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2},
-            {"shot", 100}};       /* "shot": save a screenshot (shot_N.png) instead of pressing */
-        while (sc && *sc && nscript < 128) {
-            ScriptStep *st = &g_script[nscript];
-            memset(st, 0, sizeof *st);
-            if (*sc == '@') {
-                sc++;
-                int n = 0;
-                while (*sc && *sc != '+' && *sc != ':' && n < 63) st->pat[n++] = *sc++;
-                st->pat[n] = 0;
-                st->kind = 2;
-                if (*sc == '+') sc++;
-            } else if (*sc == '+') {
-                sc++;
-                st->kind = 1;
-            }
-            st->t = strtod(sc, (char **)&sc);
-            if (*sc != ':') break;
-            sc++;
-            st->ps2 = -1;
-            for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) {
-                size_t n = strlen(names[k].n);
-                if (!strncmp(sc, names[k].n, n)) { st->ps2 = names[k].b; sc += n; break; }
-            }
-            if (st->ps2 >= 0) nscript++;
-            while (*sc && *sc != ',') sc++;
-            if (*sc == ',') sc++;
-        }
-        if (nscript) ep_log_hook = script_log_hook;
-    }
-    double now = host_seconds();
-    if (cur < nscript) {
-        ScriptStep *st = &g_script[cur];
-        double due = -1;
-        if (st->kind == 0) due = st->t;
-        else if (st->kind == 1) due = prev_press + st->t;
-        else if (g_script_match >= 0) due = g_script_match + st->t;
-        if (due >= 0 && now >= due) {
-            if (st->ps2 == 100) {
-                ep_log("pad", "script step %d: screenshot at %.1f s", cur + 1, now);
-                g_shot_request = 1;
-            } else {
-                ep_log("pad", "script step %d presses button %d at %.1f s", cur + 1, st->ps2, now);
-                pressing = st->ps2;
-            }
-            press_until = now + 0.2;
-            prev_press = now;
-            g_script_match = -1;
-            cur++;
-            g_script_cur = cur;
-        }
-    }
-    (void)matched_at;
-    if (pressing >= 0 && now < press_until) s->buttons |= (uint16_t)(1u << pressing);
     /* keyboard: arrows, Z cross, X circle, A square, S triangle, Enter start,
      * Backspace select, Q/W L1/R1, 1/2 L2/R2 (read only while this program's
      * console or window has the focus) */
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
-    if (pid == GetCurrentProcessId() || fg == GetConsoleWindow()) {
+    int focused = pid == GetCurrentProcessId() || fg == GetConsoleWindow();
+    if (focused) {
         static const struct { int vk; int ps2; } kmap[] = {
             {VK_UP, B_UP}, {VK_DOWN, B_DOWN}, {VK_LEFT, B_LEFT}, {VK_RIGHT, B_RIGHT},
             {'Z', B_CROSS}, {'X', B_CIRCLE}, {'A', B_SQUARE}, {'S', B_TRIANGLE},
@@ -166,6 +323,15 @@ static void pad_read_host(PadState *s) {
         for (size_t k = 0; k < sizeof kmap / sizeof kmap[0]; k++)
             if (key(kmap[k].vk)) s->buttons |= (uint16_t)(1u << kmap[k].ps2);
     }
+    static int parsed;
+    if (!parsed) {
+        parsed = 1;
+        script_parse();
+        ep_log_hook = pad_log_hook;
+    }
+    double now = host_seconds();
+    record_input(s->buttons, now, focused);       /* the player's buttons only */
+    s->buttons |= script_buttons(now);
 }
 
 /* ---- the pad area -------------------------------------------------------------- */
