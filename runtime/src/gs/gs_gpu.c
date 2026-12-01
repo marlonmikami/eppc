@@ -42,9 +42,8 @@ static ID3D11DeviceContext *g_ctx;
 static int g_ok;
 
 static ID3D11Buffer *b_vram, *b_shadow, *b_cluts, *b_vram_stage;
-static ID3D11UnorderedAccessView *u_vram, *u_cluts, *u_disp;
-static ID3D11ShaderResourceView *s_shadow, *s_disp;
-static ID3D11Texture2D *t_disp, *t_disp_stage;
+static ID3D11UnorderedAccessView *u_vram, *u_cluts;
+static ID3D11ShaderResourceView *s_shadow;
 static int g_disp_w, g_disp_h;
 
 typedef struct Ring {
@@ -276,8 +275,8 @@ static void params(uint32_t base, uint32_t tile_base, uint32_t list_base, uint32
 }
 
 static void bind(void) {
-    ID3D11UnorderedAccessView *uavs[3] = {u_vram, u_cluts, u_disp};
-    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 0, 3, uavs, NULL);
+    ID3D11UnorderedAccessView *uavs[2] = {u_vram, u_cluts};
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 0, 2, uavs, NULL);
     ID3D11ShaderResourceView *srvs[5] = {s_shadow, r_prims.srv, r_tiles.srv, r_list.srv, r_data.srv};
     ID3D11DeviceContext_CSSetShaderResources(g_ctx, 0, 5, srvs);
     ID3D11DeviceContext_CSSetConstantBuffers(g_ctx, 0, 1, &b_params);
@@ -639,61 +638,91 @@ void gs_gpu_submit(void) {
     if (g_ok) ID3D11DeviceContext_Flush(g_ctx);
 }
 
-/* ---- display and CPU access ------------------------------------------------------------ */
+/* ---- display and CPU access ------------------------------------------------------------
+ * Two display textures: the picture is drawn into the back one and becomes
+ * the front (shown) one when accepted, so a rejected picture never shows. */
+static ID3D11Texture2D *t_dsp[2], *t_dsp_stage;
+static ID3D11UnorderedAccessView *u_dsp[2];
+static ID3D11ShaderResourceView *s_dsp[2];
+static int g_front;
+
 static void disp_size(int w, int h) {
-    if (w == g_disp_w && h == g_disp_h && t_disp) return;
-    if (u_disp) ID3D11UnorderedAccessView_Release(u_disp);
-    if (s_disp) ID3D11ShaderResourceView_Release(s_disp);
-    if (t_disp) ID3D11Texture2D_Release(t_disp);
-    if (t_disp_stage) ID3D11Texture2D_Release(t_disp_stage);
-    u_disp = NULL; s_disp = NULL; t_disp = NULL; t_disp_stage = NULL;
+    if (w == g_disp_w && h == g_disp_h && t_dsp[0]) return;
+    for (int k = 0; k < 2; k++) {
+        if (u_dsp[k]) ID3D11UnorderedAccessView_Release(u_dsp[k]);
+        if (s_dsp[k]) ID3D11ShaderResourceView_Release(s_dsp[k]);
+        if (t_dsp[k]) ID3D11Texture2D_Release(t_dsp[k]);
+        u_dsp[k] = NULL; s_dsp[k] = NULL; t_dsp[k] = NULL;
+    }
+    if (t_dsp_stage) ID3D11Texture2D_Release(t_dsp_stage);
+    t_dsp_stage = NULL;
     D3D11_TEXTURE2D_DESC d = {0};
     d.Width = (UINT)w; d.Height = (UINT)h; d.MipLevels = 1; d.ArraySize = 1;
     d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     d.SampleDesc.Count = 1;
     d.Usage = D3D11_USAGE_DEFAULT;
     d.BindFlags = D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_SHADER_RESOURCE;
-    ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &t_disp);
-    ID3D11Device_CreateUnorderedAccessView(g_dev, (ID3D11Resource *)t_disp, NULL, &u_disp);
-    ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)t_disp, NULL, &s_disp);
+    for (int k = 0; k < 2; k++) {
+        ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &t_dsp[k]);
+        ID3D11Device_CreateUnorderedAccessView(g_dev, (ID3D11Resource *)t_dsp[k], NULL, &u_dsp[k]);
+        ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)t_dsp[k], NULL, &s_dsp[k]);
+    }
     d.Usage = D3D11_USAGE_STAGING;
     d.BindFlags = 0;
     d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &t_disp_stage);
+    ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &t_dsp_stage);
     g_disp_w = w; g_disp_h = h;
+    g_front = 0;
 }
 
-void gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h) {
-    if (!g_ok || w <= 0 || h <= 0) return;
+static int read_tex(int k, uint32_t **px) {
+    static uint32_t *buf;
+    static int cap;
+    if (!t_dsp[k]) return 0;
+    ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)t_dsp_stage, (ID3D11Resource *)t_dsp[k]);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)t_dsp_stage, 0, D3D11_MAP_READ, 0, &m))) return 0;
+    if (g_disp_w * g_disp_h > cap) { cap = g_disp_w * g_disp_h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
+    for (int y = 0; y < g_disp_h; y++)
+        memcpy(buf + (size_t)y * g_disp_w, (uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)g_disp_w * 4);
+    ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)t_dsp_stage, 0);
+    *px = buf;
+    return 1;
+}
+
+int gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
+    if (!g_ok || w <= 0 || h <= 0) return 0;
     execute();
     disp_size(w, h);
+    int back = g_front ^ 1;
     bind();
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 2, 1, &u_dsp[back], NULL);
     uint32_t a[4] = {fbp, fbw, psm, x}, b[4] = {y, (uint32_t)w, (uint32_t)h, 0};
     params(0, 0, 0, 0, a, b);
     ID3D11DeviceContext_CSSetShader(g_ctx, cs_display, NULL, 0);
     ID3D11DeviceContext_Dispatch(g_ctx, ((uint32_t)w + 15) / 16, ((uint32_t)h + 15) / 16, 1);
-    /* the texture is read by the presenter next: unbind its UAV */
+    /* the texture is read by the presenter next: unbind it */
     ID3D11UnorderedAccessView *none[3] = {NULL, NULL, NULL};
     ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 0, 3, none, NULL);
+    if (keep_if_black) {
+        uint32_t *px, lit = 0;
+        if (read_tex(back, &px))
+            for (int k = 0; k < w * h; k += 31) lit |= px[k] & 0xF0F0F0u;
+        if (!lit) return 0;            /* the previous picture stays */
+    }
+    g_front = back;
+    return 1;
 }
 
 void *gs_gpu_display_srv(int *w, int *h) {
-    if (!s_disp) return NULL;
+    if (!s_dsp[g_front]) return NULL;
     *w = g_disp_w; *h = g_disp_h;
-    return s_disp;
+    return s_dsp[g_front];
 }
 
 int gs_gpu_display_read(uint32_t **px, int *w, int *h) {
-    static uint32_t *buf;
-    static int cap;
-    if (!t_disp) return 0;
-    ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)t_disp_stage, (ID3D11Resource *)t_disp);
-    D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)t_disp_stage, 0, D3D11_MAP_READ, 0, &m))) return 0;
-    if (g_disp_w * g_disp_h > cap) { cap = g_disp_w * g_disp_h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
-    for (int y = 0; y < g_disp_h; y++) memcpy(buf + (size_t)y * g_disp_w, (uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)g_disp_w * 4);
-    ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)t_disp_stage, 0);
-    *px = buf; *w = g_disp_w; *h = g_disp_h;
+    if (!read_tex(g_front, px)) return 0;
+    *w = g_disp_w; *h = g_disp_h;
     return 1;
 }
 

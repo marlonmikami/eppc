@@ -16,6 +16,7 @@
 
 /* 0: software rasterizer, 1: GPU (gs_gpu.c), 2: both, comparing every displayed frame */
 int g_gs_backend;
+static void fb_count(uint32_t fbp);
 static int g_nworkers = -1;      /* GS worker threads (0: none; -1: not started yet) */
 void gs_set_backend(int backend) {
     g_gs_backend = backend;
@@ -1160,6 +1161,7 @@ static void workers_start(void) {
 
 static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
     if (g_gs_backend) {
+        fb_count(S0->fbp);
         gs_gpu_prim(S0, type, gouraud, v);
         if (g_gs_backend == 1) return;
     }
@@ -1304,7 +1306,7 @@ int gs_display(uint32_t **pixels, int *width, int *height) {
     DispReq d;
     if (!disp_params(&d)) return 0;
     if (g_gs_backend == 1) {
-        gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h);
+        gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h, 0);
         return gs_gpu_display_read(pixels, width, height);
     }
     gs_flush();
@@ -1356,6 +1358,18 @@ void gs_frame_flip(void) {
     g_skip_now = !g_noskip && g_nworkers > 0 && g_disp_pending > 0;
 }
 
+/* primitives drawn into each frame buffer since it was last shown */
+static struct { uint32_t fbp, n; } g_fbn[8];
+static void fb_count(uint32_t fbp) {
+    for (int k = 0; k < 8; k++) if (g_fbn[k].fbp == fbp && g_fbn[k].n) { g_fbn[k].n++; return; }
+    for (int k = 0; k < 8; k++) if (!g_fbn[k].n) { g_fbn[k].fbp = fbp; g_fbn[k].n = 1; return; }
+}
+static uint32_t fb_take(uint32_t fbp) {
+    for (int k = 0; k < 8; k++)
+        if (g_fbn[k].fbp == fbp && g_fbn[k].n) { uint32_t n = g_fbn[k].n; g_fbn[k].n = 0; return n; }
+    return 0;
+}
+
 /* EP_GS_GPU_CHECK: the software picture against the GPU's, every displayed frame */
 static void gpu_check(const DispReq *d) {
     static uint32_t *sw;
@@ -1363,7 +1377,7 @@ static void gpu_check(const DispReq *d) {
     static uint64_t frames_bad, frames;
     if (d->w * d->h > cap) { cap = d->w * d->h; sw = (uint32_t *)realloc(sw, (size_t)cap * 4); }
     disp_read(d, sw);
-    gs_gpu_display(d->fbp, d->fbw, d->psm, d->dbx, d->dby, d->w, d->h);
+    gs_gpu_display(d->fbp, d->fbw, d->psm, d->dbx, d->dby, d->w, d->h, 0);
     uint32_t *gp; int w, h;
     if (!gs_gpu_display_read(&gp, &w, &h) || w != d->w || h != d->h) return;
     uint32_t bad = 0, maxd = 0;
@@ -1392,17 +1406,40 @@ static void gpu_check(const DispReq *d) {
     frame++;
 }
 
-void gs_display_request(void) {
-    if (g_gs_backend == 1) {
-        DispReq d;
-        if (disp_params(&d)) {
-            static uint32_t last_fbp = 0xFFFFFFFFu;      /* "drawn" frames: a new buffer shown */
-            if (d.fbp != last_fbp) { last_fbp = d.fbp; InterlockedIncrement(&g_gs_new_frames_shown); }
-            gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h);
-        }
-        gs_gpu_submit();
-        return;
+/* GPU display, once per vblank. A frame the game drew while running late
+ * (it then skips its scene and flips a black buffer, see docs/GPU_RENDERER.md)
+ * is recognised by far fewer primitives than the frame before; if it is also
+ * black, the previous picture stays up for up to four vblanks. */
+static void gpu_display_request(void) {
+    DispReq d;
+    if (!disp_params(&d)) { gs_gpu_submit(); return; }
+    static uint32_t last_fbp = 0xFFFFFFFFu, last_drawn;
+    static int hold;
+    static int diag = -1, keep = -1;
+    if (diag < 0) diag = getenv("EP_DISP_DIAG") != NULL;
+    if (keep < 0) keep = getenv("EP_KEEP_BLACK") == NULL;     /* EP_KEEP_BLACK=1: show them */
+    if (d.fbp != last_fbp) {
+        /* a new buffer is shown */
+        last_fbp = d.fbp;
+        InterlockedIncrement(&g_gs_new_frames_shown);
+        uint32_t drawn = fb_take(d.fbp);
+        int suspect = keep && last_drawn >= 16 && drawn * 10 < last_drawn * 6;
+        int shown = gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h, suspect && hold < 4);
+        if (diag) fprintf(stderr, "disp fbp %05x: %u prims (before %u)%s\n", d.fbp, drawn, last_drawn,
+                          suspect ? (shown ? ", few but lit" : ", black: previous picture kept") : "");
+        if (shown) { hold = 0; last_drawn = drawn; }
+        else hold++;
+    } else if (hold > 0 && hold < 4) {
+        hold++;                         /* still holding the previous picture */
+    } else {
+        gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h, 0);
+        hold = 0;
     }
+    gs_gpu_submit();
+}
+
+void gs_display_request(void) {
+    if (g_gs_backend == 1) { gpu_display_request(); return; }
     if (g_gs_backend == 2) {
         DispReq d;
         if (disp_params(&d)) gpu_check(&d);

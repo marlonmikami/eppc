@@ -58,6 +58,8 @@ The GS runs in Direct3D 11 compute shaders on a copy of GS memory (docs/GPU_REND
 60 drawn fps in menus and battle (software: 20-30). Bit-exact with the software GS on 2161
 in-game frames (EP_GS_GPU_CHECK=1). `[Video] renderer = gpu | software`. Presenting is D3D11
 (GDI fallback, EP_GDI=1). Shaders compile once (~6 s) into dist\shader_cache.
+Late-frame black flashes (battle, fast boot) are hidden by keeping the previous picture
+(user report 2026-11-30; EP_DISP_DIAG / EP_KEEP_BLACK).
 
 ## Settings file
 

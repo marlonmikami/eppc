@@ -1,95 +1,249 @@
-# GPU renderer
+# GPU renderer: the PS2 GS on the graphics card
 
-How the GS (the PS2's rasterizer) runs on the graphics card, why it is built
-this way, and how to reuse it. Nothing here is specific to Eternal Poison
+This is the single most important piece for performance in a PS2 static
+recompilation, and the part most likely to be reused in the next project.
+It explains what the GS is, why the renderer is built this way, how every
+part works, how it was verified, what went wrong on the way, and how to port
+it to another game step by step. Nothing here is specific to Eternal Poison
 except the measurements.
 
-## Design: the GS in compute shaders, not a "hardware renderer"
+Files:
 
-Emulators usually translate GS draws into ordinary GPU triangles and keep
-render targets as GPU textures. That needs a texture cache that guesses
-when memory written as a render target is read back as a texture (in
-another format, at another address), which is where most graphical bugs in
-PS2 emulation come from.
+| file | what |
+| --- | --- |
+| `runtime/src/gs/gs.c` | GS front end (registers, vertex queue, transfers, CLUT loads), the **software** GS (reference), backend switch `g_gs_backend`, display requests, check mode |
+| `runtime/src/gs/gs_mem.c` | local-memory layouts (swizzling) for the software GS |
+| `runtime/src/gs/gs_internal.h` | `Vtx`, `Setup` (shared by both GSs), `gs_buf_range` |
+| `runtime/src/gs/gs_gpu.c` | GPU GS, CPU side: primitive records, batching, binning, D3D11 resources, display textures |
+| `runtime/src/gs/gs_gpu.hlsl` | GPU GS, compute kernels (a port of the software GS) |
+| `runtime/src/gs/gs_gpu.h` | its interface |
+| `cmake/embed.cmake` | embeds the HLSL source into the executable |
+| `runtime/src/d3d.c` | D3D11 device, swap chain, presenting |
+| `runtime/src/gfx.c` | chooses the renderer (`[Video] renderer`), presents each vblank |
+| `tools/gsreplay.c` | replays PCSX2 GS dumps through either renderer (`GS_GPU=1|2`) |
 
-This port does what paraLLEl-GS does instead: GS local memory is a 4 MB GPU
-buffer with the real hardware layouts (swizzled 32/16/8/4-bit formats, Z
-block XOR), and compute shaders apply the same pixel pipeline as the
-software GS, pixel by pixel. Render-to-texture, CLUTs in memory, format
-reinterpretation and feedback effects all work because there is only one
-memory, as on the PS2.
+---
 
-- `runtime/src/gs/gs_gpu.hlsl`: the shader. A port of the software GS
-  (`gs.c` pixel pipeline, `gs_mem.c` addressing). Kernels: `cs_draw`,
-  `cs_upload` (host -> local transfers), `cs_copy` (local -> local),
-  `cs_clut` (CLUT loads into numbered slots), `cs_display` (the displayed
-  rectangle into an RGBA8 texture the presenter shows directly).
-- `runtime/src/gs/gs_gpu.c`: primitive records (96 words: registers,
-  vertices, edge functions), batching, binning, D3D11 resources.
-- `runtime/src/gs/gs.c`: `g_gs_backend` 0 software, 1 GPU, 2 both
-  (comparing). The GIF/register front end is shared.
-- `runtime/src/d3d.c`: device, swap chain, presenting.
+## 1. Background: what has to be emulated
 
-## Drawing
+The PS2's Graphics Synthesizer (GS) is a fixed-function rasterizer with 4 MB
+of its own memory ("local memory"). Everything lives in that memory: frame
+buffers, depth buffers, textures, palettes (CLUTs). The EE/VU1 send it
+register writes and vertices through the GIF; it draws points, lines,
+triangles and sprites (axis-aligned rectangles) with texture mapping, fog,
+alpha/destination-alpha/depth tests and blending.
 
-The screen is cut into 16x16 tiles. A batch of primitives is binned on the
-CPU (bounding box -> tiles); `cs_draw` runs one thread group per touched tile,
-one thread per pixel, walking the tile's primitives in submission order. So
-every pixel sees its primitives in order, like the GS.
+Properties that make it hard:
 
-Tiles run in any order, so a batch may only contain primitives that cannot
-see each other's results through memory other than their own pixel. The CPU
-cuts a batch (`execute`) when a primitive
+- **Swizzled memory.** Pixels are stored in 8 KB pages of 32 blocks of
+  columns, with a different arrangement per pixel format (32, 24, 16, 16S,
+  8, 4 bit, and Z formats with a block XOR). Games reinterpret the same
+  memory in other formats on purpose (draw 16S, read as 8-bit; load a CLUT
+  from what was a render target).
+- **Render to texture everywhere.** Post effects, shadows, menus and
+  transitions draw into memory and read it back as a texture, often in the
+  same frame, sometimes from the buffer being drawn (feedback).
+- **Integer pipeline.** Colours are 0..255 integers with specific rounding
+  (`(a - b) * c >> 7 + d` blending, `>> 7` texture modulation, fog `>> 8`).
+- **Ordering.** Primitives affect each other strictly in order.
 
-- textures from memory an earlier primitive of the batch wrote,
-- writes memory an earlier primitive textured from or a CLUT load read,
-- writes memory another primitive of the batch writes with a different
-  base, width or layout (aliasing),
-- reads what it writes (feedback): then the next batch starts with a copy of
-  the texture range into a shadow buffer and the primitive samples that.
+A software GS (ours: `gs.c`, threaded, bit-exact layouts) is simple to get
+right but too slow: 20-30 drawn frames per second here, on 8 threads.
 
-Uploads and CLUT loads are hoisted to the start of the batch (uploads, then
-all CLUT loads in one dispatch, then the primitives) when nothing earlier in
-the batch touched their memory; otherwise they cut it too. CLUT loads go
-into a ring of 4096 slots, each starting as a copy of the previous one (GS
-loads can be partial); primitives carry their slot number.
+## 2. The choice: emulate the GS on the GPU, don't translate it
 
-16-bit (and 8/4-bit) writes share 32-bit words between pixels of different
-threads: they use `InterlockedAnd`/`InterlockedOr`.
+There are two ways to use a GPU:
 
-Lines are expanded into points on the CPU with the software GS's own loop.
+1. **Translation ("hardware renderer", PCSX2's GSdx-HW).** Turn GS
+   primitives into GPU draw calls; keep render targets as GPU textures.
+   Fast and upscales trivially, but GPU textures do not share memory the
+   way GS local memory does, so it needs a *texture cache* that guesses
+   which render target a texture read refers to, converts formats, and
+   handles partial overlaps. That guessing is where most PS2 graphics bugs
+   come from, and every game needs fixes.
+2. **Emulation in compute (paraLLEl-GS style).** Keep GS local memory as a
+   4 MB GPU buffer with the real layouts, and run the GS pixel pipeline in
+   compute shaders, one thread per pixel. There is only one memory, as on
+   the PS2, so render-to-texture, format reinterpretation, CLUTs in memory
+   and feedback simply work.
 
-## Exactness
+This project uses (2). Consequences:
 
-The software GS is the reference, and the two agree bit for bit on almost
-everything:
+- Correct by construction: the shader is a line-by-line port of the
+  software GS, which was already right. The software GS stays the reference,
+  and the two can be compared frame by frame.
+- No per-game hacks; the result is the same for any PS2 game.
+- Upscaling is harder than with translation (section 10).
 
-- The GS library is built with `-ffp-contract=off` (no FMA) and the shader
-  marks interpolation `precise`: the same IEEE single-precision operations in
-  the same order.
-- No per-pixel division: sprites multiply by 1/dx and 1/dy computed once on
-  the CPU (HLSL division is not exact). Triangles use single-precision
-  barycentrics `(float)w * (float)(1/area)` on both sides.
-- Remaining difference: perspective texture coordinates divide by q per
-  pixel (a few pixels off by 1-2 levels in some frames). Triangles whose
-  edge functions do not fit 32 bits use float edges (inexact on their edges).
+## 3. Overview of the data flow
 
-`EP_GS_GPU_CHECK=1` (game) or `GS_GPU=2` (gsreplay) runs both renderers and
-compares every displayed frame, saving `gpucheck_N_sw/_gpu.png` for big
-differences. `EP_GPU_SERIAL=1` puts every primitive in its own batch (if a
-difference disappears with it, the batching rules are wrong).
+```
+EE / VU1 --GIF--> gs.c front end (registers, vertex queue)
+                    |  g_gs_backend: 0 software, 1 GPU, 2 both (check)
+                    v
+            gs_gpu.c (CPU)                         gs_gpu.hlsl (GPU)
+  primitives -> 96-word records  ----------->  cs_draw    (16x16 tiles)
+  host->local transfers           ----------->  cs_upload
+  local->local transfers          ----------->  cs_copy
+  CLUT loads (TEX0 with CLD)      ----------->  cs_clut    (numbered slots)
+  vblank: displayed rectangle     ----------->  cs_display -> RGBA8 texture
+                                                     |
+                                     d3d.c presents it (no CPU copy)
+```
 
-Eternal Poison: boot -> title -> menus -> battle (MOVE, attack range):
-2161 displayed frames, 0 differences.
+GPU resources (`gs_gpu.c`, `gs_gpu_init`):
 
-## Shader compilation
+| resource | type | contents |
+| --- | --- | --- |
+| `vram` (u0) | 4 MB raw buffer, UAV | GS local memory, same bytes as `g_gs_vram` |
+| `cluts` (u1) | structured uint, 4096 x 512 | CLUT slots (16-bit entries) |
+| `display` (u2) | RGBA8 texture x 2 | the shown picture (front/back) |
+| `shadow` (t0) | 4 MB raw buffer | snapshot of `vram` for feedback primitives |
+| `prims` (t1) | dynamic structured uint ring | primitive records |
+| `tiles` (t2) | dynamic uint4 ring | per tile: x, y, first list entry, count |
+| `tile_list` (t3) | dynamic uint ring | primitive indices per tile |
+| `data` (t4) | dynamic uint ring | upload pixels, CLUT load descriptors |
+| `Params` (b0) | constant buffer | ring offsets and kernel parameters |
 
-fxc needs minutes to optimize this shader and ~6 s without optimizing
-(`D3DCOMPILE_SKIP_OPTIMIZATION`; the driver optimizes the bytecode anyway).
-Compiled kernels are cached in `shader_cache\<entry>_<source hash>.cso` next
-to the program, so only the first start after a shader change pays.
+The dynamic rings are written with `MAP_WRITE_NO_OVERWRITE` (append) and
+`MAP_WRITE_DISCARD` when they wrap, so the CPU never waits for the GPU.
 
-## Results (Ryzen 5 5600, RTX 5070 Ti)
+## 4. Primitive records
+
+`gs.c` resolves the registers into a `Setup` (frame/Z buffer, tests,
+blending, texture, fog, scissor) once per primitive, exactly as for the
+software GS. `gs_gpu_prim` turns `Setup` + vertices into a 96-word record:
+
+- words 0-31: the header (`Prim` in the shader): frame/Z buffer, test bits,
+  scissor, blend selectors, flags (ABE, PABE, FBA, COLCLAMP, FGE, TME, FST,
+  gouraud, shadow, constant Z, big), texture base/width/format/size/mode,
+  clamp, TEXA, fog colour, **CLUT slot**, type, pixel bounding box.
+- words 32-95 by type:
+  - sprite: corners (12.4 fixed point, sorted), texture coordinates at the
+    corners (in texels), z, colour, fog, and **1/dx, 1/dy** (see section 7);
+  - point: z, colour, texture coordinates, fog (lines are expanded into
+    points on the CPU with the software GS's own loop, so they match);
+  - triangle: three vertices (x y z r g b a s t q u v f) in drawing order,
+    the flat-shading colour, 1/area, and the **edge functions** at the
+    bounding-box origin with their per-pixel x and y steps and the top-left
+    rule bits. These are computed in 64-bit integers on the CPU; if any value
+    over the bounding box could exceed 32 bits the record is flagged "big"
+    and stores floats instead (only for enormous triangles).
+
+The bounding box is clipped to the scissor and to 0..2047.
+
+## 5. Drawing: tiles in order
+
+`cs_draw` runs one thread group per 16x16-pixel screen tile and one thread
+per pixel. Each thread walks the tile's primitive list in submission order
+and runs the full pixel pipeline for primitives that cover it. So **each
+pixel sees its primitives in order**, like the GS. The CPU bins each batch:
+count primitives per tile, prefix sums, fill lists (`execute`).
+
+Tiles run in any order and in parallel. That is only correct if no
+primitive in a batch can observe another primitive's result through memory
+other than its own pixel. The CPU therefore cuts batches. It tracks block
+ranges (`gs_buf_range`, 256-byte blocks a buffer can touch) read and written
+by the batch so far, and calls `execute` before a primitive that would:
+
+| situation | why it is a problem | rule |
+| --- | --- | --- |
+| textures from memory a previous primitive of the batch writes | the texel may be written by another tile, later | cut |
+| writes memory a previous primitive textures from, or a CLUT load read | write-after-read across tiles | cut |
+| writes memory another primitive writes with a different base, width or layout | the same bytes are different pixels: different tiles | cut |
+| textures from what it writes itself (feedback) | needs the memory *before* the primitive | cut; the next batch starts with a copy of the texture range into `shadow` and the primitive samples `shadow` |
+
+These are the same rules the threaded software GS uses for its workers
+(gs.c `submit`), so they were already proven on this game.
+
+Uploads, CLUT loads and copies:
+
+- A batch runs as: `[shadow copy] -> uploads (one dispatch each) -> all CLUT
+  loads (one dispatch) -> all primitives (one dispatch)`. Hoisting uploads
+  and CLUT loads to the front is only correct when no earlier primitive of
+  the batch touched their memory; otherwise they cut the batch.
+- **CLUT slots.** A CLUT load can be partial (16 entries at an offset, CSA),
+  so the GS's CLUT is a persistent table. Each load creates a new slot: a
+  copy of the previous slot plus the loaded entries (`cs_clut`, in order,
+  in one thread group). Primitives carry the slot that was current when they
+  were submitted. 4096 slots in a ring; a batch holds at most 1000 loads.
+- Local-to-local copies (`cs_copy`) are rare and end the batch.
+
+Sub-word writes: 16-, 8- and 4-bit pixels share 32-bit words with pixels of
+other threads, so they are written with `InterlockedAnd` + `InterlockedOr`
+(clear own bits, set own bits). 32/24-bit pixels own their word.
+
+## 6. Display and presentation
+
+At each vblank `gs.c` asks for the displayed rectangle (PMODE, DISPFB,
+DISPLAY registers). `cs_display` reads it from `vram` into an RGBA8 texture,
+and `d3d.c` draws that texture to the window (flip-model swap chain,
+tearing allowed: the game paces itself on the emulated vblank). Nothing is
+copied back to the CPU. `gs_gpu_submit` flushes the D3D11 queue once per
+vblank so the GPU starts working without waiting for the driver.
+
+**Late frames.** Eternal Poison only draws its scene if the previous frame's
+GS FINISH interrupt has arrived; when the EE runs late (a host hiccup, or
+the 8x fast-forward during the logos), it draws only its base layer (here
+23 or 43 primitives instead of 45 or 14,000), and flips a black buffer. On a
+PS2 that never happens. The GPU display keeps two textures (front/back): a
+newly flipped buffer drawn with fewer than 60 % of the previous frame's
+primitives is drawn into the back texture and checked; if it is black, the
+previous picture stays up (at most four vblanks, so real cuts to black
+still appear). The read-back costs a few hundred microseconds and only
+happens on those rare frames. `EP_KEEP_BLACK=1` turns this off,
+`EP_DISP_DIAG=1` logs every flip (primitives drawn, lit/black, kept).
+
+## 7. Exactness: making two different processors agree to the bit
+
+The goal was bit-identical output to the software GS, so that any difference
+in check mode means a bug. Floating point differs between CPU and GPU
+unless both sides perform the same IEEE operations in the same order:
+
+- **No FMA contraction.** clang fuses `a * b + c` into one FMA (different
+  rounding) when allowed; the GS library is built with `-ffp-contract=off`.
+  On the GPU, interpolation is marked `precise`, which forbids reordering
+  and fusing.
+- **No per-pixel division.** HLSL division is not correctly rounded (up to
+  2.5 ulp). Sprites originally computed `(x*16 - x0) / dx` per pixel; a
+  texture coordinate landing a hair either side of a texel boundary picked
+  a different texel (differences of up to 184 levels). Now 1/dx and 1/dy
+  are computed once on the CPU and both sides multiply.
+- **Same precision.** Triangles used doubles in the software GS. Both now
+  use `b_i = (float)w_i * (float)(1/area)` and single-precision attribute
+  sums in the same order; depth is `z0 + round(d1*b1 + d2*b2)` with integer
+  differences (exact for any realistic depth range).
+- Integer parts (blending, texture functions, fog, tests, layouts) are
+  ported as integer code and are exact by nature.
+
+Remaining known differences: perspective-correct texture coordinates divide
+`s/q` per pixel (a few pixels off by 1-2 levels in some frames), and "big"
+triangles use float edge functions.
+
+Result for Eternal Poison: **2161 consecutive displayed frames from boot
+through title, menus and battle (including the attack range) identical**;
+PCSX2 dumps: 0 to 86 pixels per frame off by at most 2 levels.
+
+## 8. Verification tools
+
+| switch | where | what |
+| --- | --- | --- |
+| `EP_GS_GPU_CHECK=1` | game | both renderers; every displayed frame compared; `gpucheck_N_sw.png` / `_gpu.png` when more than 0.1 % differs; summary in the log |
+| `GS_GPU=1` / `GS_GPU=2` | gsreplay | GPU only (timing includes a 4 MB read-back) / both, compared |
+| `EP_GPU_SERIAL=1` | both | one primitive per batch: if a difference disappears, the batching rules are wrong; if not, the shader is |
+| `EP_DISP_DIAG=1` | game | per flip: primitives drawn into the shown buffer, black frames kept |
+| `EP_KEEP_BLACK=1` | game | show late black frames (as the game produced them) |
+| `[Video] renderer = software` | ini | the reference renderer |
+
+Method that worked: compare on recorded dumps first (fast, repeatable),
+then in the game with a pad script (`EP_PAD_SCRIPT`) through the content;
+when a frame differs, look at the difference image (scattered pixels =
+arithmetic; whole areas = missing state/ordering), then use
+`EP_GPU_SERIAL` to split "batching" from "shader".
+
+## 9. Performance
+
+Ryzen 5 5600, RTX 5070 Ti:
 
 | | software GS (8 threads) | GPU GS |
 | --- | --- | --- |
@@ -97,17 +251,63 @@ to the program, so only the first start after a shader change pays.
 | gsreplay, battle frame | 14 ms | 3.5 ms |
 | game, drawn frames per second (menus / battle) | 20 / 25-30 | 60 / 60 |
 
-## Reusing it
+Where the time goes on the CPU: building records and binning (cheap), one
+`Map` per ring per batch, one dispatch per batch plus one per upload. Batch
+counts are what to watch if a game is slow: every hazard cut and every
+upload is a dispatch.
 
-The GS is the same on every PS2 game: copy `gs_gpu.c`, `gs_gpu.hlsl`,
-`gs_gpu.h`, `cmake/embed.cmake` and the CMake block (embed the shader, link
-d3d11/d3dcompiler/dxguid, `-ffp-contract=off`). It needs the software GS's
-`Setup`/`Vtx` (gs_internal.h) and the hooks in gs.c (`g_gs_backend`). Get the
-software GS right first, then use check mode until every frame matches.
+Shader compilation: fxc with optimization needs **minutes** for this shader
+(the switch-heavy pixel pipeline inlined into a loop); without its
+optimizer (`D3DCOMPILE_SKIP_OPTIMIZATION`) ~6 s, and the driver optimizes
+the bytecode anyway. Compiled kernels are cached in
+`shader_cache\<kernel>_<hash of the source>.cso` next to the program, so
+only the first start after a shader change pays.
 
-## Next
+## 10. Pitfalls met on the way
 
-- Upscaling: render at N x by giving each GS pixel N x N samples (the
-  memory layout stays; the display kernel resolves).
-- CRT shaders (goals.txt) in the presenter.
-- Remove the per-frame `Flush` if it costs latency; measure input lag.
+| symptom | cause | fix |
+| --- | --- | --- |
+| first start hangs ~4 minutes | fxc optimizing | skip optimization + cache |
+| fast boot ended early, wrong timings at boot | shader compile ran at 8x game clock (40 game-s safety limit hit) | start the fast boot after initialisation |
+| screenshots took minutes | a debug path read GS memory per pixel through `gs_debug_read`, each call syncing 4 MB from the GPU | sync once (`gs_flush`), then read `g_gs_vram` |
+| black frames every few frames during fast boot, rarely in battle | game runs late and flips an undrawn buffer (not a renderer bug) | keep the previous picture (section 6) |
+| HLSL "syntax error near pass" | `pass` is a reserved word (effects) | rename |
+| large differences on sprites only | per-pixel division in the shader | reciprocal from the CPU |
+| ±1 level differences on 3D | double vs float, FMA | same float operations, `-ffp-contract=off`, `precise` |
+
+## 11. Porting it to another game
+
+The GS is the same in every PS2 game, so this is reusable as is:
+
+1. Bring over the software GS first (`gs.c`, `gs_mem.c`, `gs_internal.h`,
+   `gif.c`) and make it correct (see PS2_PORT_PLAYBOOK.md). It is the
+   reference; the GPU GS is only as good as it.
+2. Copy `gs_gpu.c`, `gs_gpu.h`, `gs_gpu.hlsl`, `cmake/embed.cmake` and the
+   CMake block (embed the shader, link `d3d11 d3dcompiler dxguid`, compile
+   the GS library with `-ffp-contract=off`).
+3. Keep the hooks in `gs.c`: `g_gs_backend` checks in `submit`, `trx_submit`,
+   `trx_start` (copy), `clut_load`, `gs_flush`, `gs_display`,
+   `gs_display_request`, `gs_display_lock`, `gs_load_pcsx2_state`.
+4. Create the device (`d3d.c`) and call `gs_gpu_init(device, context)`, then
+   `gs_set_backend(1)`; present `gs_gpu_display_srv`.
+5. Record a few GS dumps in PCSX2 (title, menu, gameplay) and run
+   `gsreplay` with `GS_GPU=2` until frames match; then play through the game
+   with `EP_GS_GPU_CHECK=1` and a pad script.
+6. Check for the late-frame pattern with `EP_DISP_DIAG=1`; adjust the 60 %
+   rule if the game's frames vary a lot in primitive count.
+7. Never read GPU memory from hot paths; anything that needs `g_gs_vram`
+   on the CPU must call `gs_flush` once (it waits for the GPU).
+
+## 12. Next steps
+
+- **Upscaling.** Render at N x: give each GS pixel N x N samples. With the
+  memory-based design the cleanest way is a second, high-resolution colour
+  (and depth) store for render targets alongside `vram`, used when a buffer
+  is drawn and displayed, and resolved back into `vram` when a primitive
+  textures from it (paraLLEl-GS does super-sampling this way). Needs care
+  with feedback effects.
+- **CRT shaders** (goals.txt): a post-processing pass in `d3d.c` between the
+  display texture and the swap chain.
+- Fewer dispatches for games with many small uploads (batch uploads like CLUT
+  loads, one dispatch for all).
+- Linux: the same compute design maps to Vulkan (paraLLEl-GS is Vulkan).

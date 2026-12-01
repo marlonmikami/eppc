@@ -20,8 +20,9 @@ void gs_gpu_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32_
 /* a CLUT load (the parameters of gs.c's ClutLoad) */
 void gs_gpu_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_t csa, uint32_t n, uint32_t cbw,
                  uint32_t cou, uint32_t cov);
-/* draws the displayed rectangle into the display texture */
-void gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h);
+/* draws the displayed rectangle into the display texture. keep_if_black: if
+ * the new picture is black, keep showing the previous one (returns 0) */
+int gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black);
 /* the display texture (ID3D11ShaderResourceView *) and its size, or NULL */
 void *gs_gpu_display_srv(int *w, int *h);
 /* reads the display texture back (RGBA8); the buffer stays valid until the next call */
