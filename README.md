@@ -53,7 +53,7 @@ in the game's options; keep them off for now). Details: `docs/STATUS.md`.
 
 | Part | State |
 | --- | --- |
-| Recompiler (decoder, function discovery, C generator) | done for this game (14,533 functions) |
+| Recompiler (decoder, function discovery, C generator) | done for this game (14,576 functions) |
 | EE kernel: threads, semaphores, interrupts, alarms, timers | working |
 | IOP (high level): file loading, memory card, controller, sound driver | working |
 | Graphics: VIF1, VU1 (recompiled), GS on the GPU (software GS as reference) | working, 60 frames drawn per second |
