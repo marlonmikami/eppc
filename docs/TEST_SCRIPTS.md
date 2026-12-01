@@ -15,11 +15,13 @@ Steps run one after the other, each pressing a button for 0.2 s:
 
 ## Recording the player (F9)
 
+Full description, the reliability rules and how to reuse it: docs/INPUT_RECORDING.md.
+
 F9 in the game window starts recording into `recording_N.txt` (next to the exe), F9 again
 stops (closing the window also keeps everything: each step is written when its buttons are
 released). Each press is written relative to the previous one, or to the newest anchor since
-then (music start `bgmNNN.ag`, a movie's sound `sNN.ag`, `title reached`), with its real hold
-time; F12 during a recording adds a `shot` step. Replay with `EP_PAD_SCRIPT=recording_N.txt`
+then (any log line naming a file in quotes: music, file loads, memory card files; and
+`title reached`), with its real hold time; F12 during a recording adds a `shot` step. Replay with `EP_PAD_SCRIPT=recording_N.txt`
 **on a copy of the same saves** (the load list preselects the newest save). Best: press F9
 before the title appears, so the first step anchors on `title reached`.
 

@@ -213,7 +213,10 @@ static void srv_mcserv(SifRpcCall *c) {
         }
         break;
     }
-    case MC_OPEN: result = w[0] ? -10 : mc_open(0, name, (int)w[2]); break;
+    case MC_OPEN:
+        result = w[0] ? -10 : mc_open(0, name, (int)w[2]);
+        ep_log("mc", "open \"%s\" -> %d", name, result);   /* also an anchor for pad recordings */
+        break;
     case MC_CLOSE:
         if (w[0] < 32 && g_fd[w[0]].f) { fclose(g_fd[w[0]].f); g_fd[w[0]].f = NULL; } else result = RES_NOENTRY;
         break;

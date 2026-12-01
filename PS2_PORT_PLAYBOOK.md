@@ -198,6 +198,12 @@ busy-waits let interrupts in.
 
 ## 7. Debugging tools in the runtime
 
+- **Record the owner's route once, replay it forever** (docs/INPUT_RECORDING.md,
+  `pad_script.c/.h`, portable): F9 records button presses into a script, each
+  anchored on the newest file-load / music / save-file event, so replays survive
+  loading-time differences; `EP_PAD_SCRIPT=<file>` replays, `+2:exit` ends the run.
+  Set this up early in a new port: it replaces describing menu routes in words
+  and guessing timings (several attempts here pressed buttons during loading).
 - `EP_TRACE=1`: every syscall with thread, pc, args, ra. `EP_TRACE_RPC=1`:
   every RPC call (server, function, sizes).
 - `tools/build.sh Diag`: an optimised build with a **guest call stack**
