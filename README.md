@@ -35,12 +35,14 @@ What the port does beyond running the game:
   skipping, scaling, paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
+- **Fast forward** (Tab): the whole game runs 2x (adjustable) while music and
+  voices keep their normal speed.
 - **Keyboard and XInput controller** support.
 - **Seamless music loops**, sound effects and voices from the game's own sound
   banks.
 
 Planned (see `goals.txt` and `docs/ROADMAP.md`): higher rendering resolution
-(upscaling), CRT shaders, 16:9 widescreen, fast forward, button remapping and
+(upscaling), CRT shaders, 16:9 widescreen, button remapping and
 button prompt styles, more readable subtitles, and in the long run frame rates
 above 60.
 
@@ -70,8 +72,8 @@ first start. The first start after an update takes a few seconds longer while
 the GPU shaders are prepared.
 
 Keyboard: arrows, Enter = Start, Backspace = Select, Z/X/A/S =
-Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. F12 saves a screenshot
-and a memory snapshot for bug reports.
+Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. Tab = fast forward
+on/off. F12 saves a screenshot and a memory snapshot for bug reports.
 
 ## Building
 

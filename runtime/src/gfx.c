@@ -259,7 +259,14 @@ static void present(void) {
      * newest capture (the EE does not wait for the GS) */
     gfx_ordered(display_cb, NULL);
     uint32_t *px; int w, h;
-    if (g_d3d && clock_speed() != 1.0) {
+    /* fast forward: the game runs N vblanks per 1/60 s; show about 60 of them */
+    static double ff_acc;
+    if (fast_forward_active() && !fast_boot_active()) {
+        ff_acc += 1.0 / clock_speed();
+        if (ff_acc < 1.0) return;
+        ff_acc -= 1.0;
+    }
+    if (g_d3d && fast_boot_active()) {
         /* fast boot (logos): nothing worth seeing, a black screen */
         d3d_present_srv(NULL);
         return;
@@ -398,8 +405,10 @@ static void fps_counter(void) {
     double dt = now - t0;
     LONG shown = g_gs_new_frames_shown;
     char title[128];
-    snprintf(title, sizeof title, "Eternal Poison  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps", vblanks / dt,
-             flips / dt, (shown - shown0) / dt);
+    /* per real second (the game clock runs faster in fast forward) */
+    double sp = clock_speed();
+    snprintf(title, sizeof title, "Eternal Poison  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
+             flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_active() ? "  |  FAST FORWARD" : "");
     if (g_wnd) SetWindowTextA(g_wnd, title);
     if (log_fps) ep_log("fps", "%s", title + 17);
     t0 = now; vblanks = flips = 0; shown0 = shown;
@@ -407,6 +416,14 @@ static void fps_counter(void) {
 
 /* F12 in the window: save EE RAM and the current picture (ram_F12_<n>.bin,
  * shot_F12_<n>.png) for comparing with an emulator savestate */
+static void tab_fast_forward(void) {
+    static int down;
+    if (!g_wnd || GetForegroundWindow() != g_wnd) return;
+    int now = (GetAsyncKeyState(VK_TAB) & 0x8000) != 0;
+    if (now && !down) fast_forward_toggle();
+    down = now;
+}
+
 static void f12_dump(void) {
     static int down, n;
     if (!g_wnd || GetForegroundWindow() != g_wnd) return;
@@ -443,7 +460,7 @@ static void hitch_check(void) {
     uint64_t tsc = __builtin_ia32_rdtsc();
     if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&now);
-    if (last.QuadPart && clock_speed() == 1.0) {
+    if (last.QuadPart && !fast_boot_active()) {
         double ms = (double)(now.QuadPart - last.QuadPart) * 1000.0 / (double)freq.QuadPart;
         if (ms > 1.0) tsc_per_ms = tsc_per_ms * 0.9 + 0.1 * (double)(tsc - tsc_last) / ms;
         if (ms > 25.0)
@@ -463,6 +480,7 @@ static void vsync(void) {
     hitch_check();
     ram_dumps();
     f12_dump();
+    tab_fast_forward();
     static double exit_after = -2;
     if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
     if (exit_after > 0 && host_seconds() >= exit_after) {
@@ -471,7 +489,7 @@ static void vsync(void) {
         kernel_dump_threads("exit");
         exit(0);
     }
-    if (clock_speed() != 1.0 && host_seconds() > 60.0) skip_logos_done();   /* safety net */
+    if (fast_boot_active() && host_seconds() > 60.0) skip_logos_done();   /* safety net */
     static long debug_frame = -2;
     static long vs;
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;

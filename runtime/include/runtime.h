@@ -39,6 +39,9 @@ extern void (*ep_log_hook)(const char *chan, const char *line);
 double host_seconds(void);        /* game clock (see clock_set_speed) */
 double clock_speed(void);
 void clock_set_speed(double speed);
+int fast_boot_active(void);        /* the logos are being fast-forwarded (black screen) */
+int fast_forward_active(void);     /* the fast-forward key is on */
+void fast_forward_toggle(void);
 void skip_logos_done(void);        /* the title music started: back to normal speed */
 
 /* memory and hardware */

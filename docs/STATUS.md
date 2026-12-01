@@ -112,6 +112,14 @@ every ADPCM block "repeat" (flag 2); a jingle ends with flag 1 ("end", no repeat
 stop block. stream_sections looks for flag 1 in the last two chunks; such a stream stops there
 (and 0x205 then reports it done). Before: the chime looped over the battle music.
 
+## Fast forward (2026-12-01)
+
+Tab toggles it ([General] fast_forward_speed, default 2). The game clock runs N x (as the fast
+boot does: vsync, timers, alarms and IOP latency all follow it), the window shows ~60 of the N x 60
+frames, audio streams and voices stay real time (the mixer pulls them). The fast boot now has its
+own flag (main.c g_fast_boot) instead of "clock speed != 1". Measured: 120 vblanks/s, every frame
+drawn, in the first battle. EP_FAST_FORWARD=1 starts with it on (test scripts).
+
 ## Crash after the first battle's closing dialogue (fixed 2026-12-01)
 
 `call to 0x00304f48: no recompiled function` from a task thread (entry 0x21afd0, calls a function

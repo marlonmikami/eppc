@@ -51,8 +51,25 @@ static void load_elf(const char *path) {
     free(d);
 }
 
+/* the fast boot (skip_logos) and the fast-forward key share the game clock's
+ * speed; the fast boot ends at the title music (or the 60 s safety net) */
+static int g_fast_boot, g_fast_forward;
+int fast_boot_active(void) { return g_fast_boot; }
+int fast_forward_active(void) { return g_fast_forward; }
+
 void skip_logos_done(void) {
-    if (clock_speed() != 1.0) { clock_set_speed(1.0); ep_log("boot", "title reached: normal speed (%.1f s)", host_seconds()); }
+    if (!g_fast_boot) return;
+    g_fast_boot = 0;
+    clock_set_speed(g_fast_forward ? config_num("General", "fast_forward_speed", 1.5, 8) : 1.0);
+    ep_log("boot", "title reached: %s speed (%.1f s)", g_fast_forward ? "fast forward" : "normal", host_seconds());
+}
+
+/* Tab in the window: fast forward on/off (Settings [General] fast_forward_speed) */
+void fast_forward_toggle(void) {
+    g_fast_forward = !g_fast_forward;
+    double speed = config_num("General", "fast_forward_speed", 1.5, 8);
+    if (!g_fast_boot) clock_set_speed(g_fast_forward ? speed : 1.0);
+    ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
 }
 
 int main(int argc, char **argv) {
@@ -85,8 +102,9 @@ int main(int argc, char **argv) {
         double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 64) : 1.0;
         if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 64) : atof(e);
         if (speed < 1.0) speed = 1.0;
-        if (speed > 1.0) { clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
+        if (speed > 1.0) { g_fast_boot = 1; clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
     }
+    if (getenv("EP_FAST_FORWARD")) fast_forward_toggle();   /* tests: start with fast forward on */
     load_elf(elf);
     kernel_init();
     kernel_run_main(g_entry_point);

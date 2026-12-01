@@ -16,7 +16,9 @@ l2 r2, and `shot`. Event anchors are any text the log prints: file loads
 `title reached` (end of the fast boot), etc. Anchoring on events keeps scripts
 working when timings change (fast boot speed, loading times).
 
-Other helpers: `EP_EXIT_AFTER=<game s>` (also logs every thread's state at
+Other helpers: `EP_FAST_FORWARD=1` (start with fast forward on: scripts run
+in half the time, with identical results since they use game time),
+`EP_EXIT_AFTER=<game s>` (also logs every thread's state at
 exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, F12 in the
 window (RAM, screenshot and thread states into ep.log).
 
