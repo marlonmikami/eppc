@@ -1,4 +1,4 @@
-# eternal-poison-pc
+# eppc - Eternal Poison PC
 
 A native Windows port of **Eternal Poison** (PlayStation 2, Flight-Plan / Atlus
 USA, 2008), made by **static recompilation**: the game's own MIPS code is

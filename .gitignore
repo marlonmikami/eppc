@@ -2,6 +2,29 @@
 *.iso
 *.bin
 *.elf
+*.img
+# files extracted from the disc, and anything holding game content
+data/
+*.tm2
+*.uad
+*.ag
+*.ags
+*.ipu
+*.bd
+*.th
+*.irx
+*.IRX
+*.DAT
+# PCSX2 captures: savestates, memory cards, GS dumps
+*.p2s
+*.ps2
+*.gs
+*.gs.xz
+*.gs.zst
+# saves and caches made while playing
+saves/
+shader_cache/
+recording_*.txt
 build/
 SLUS_*
 /disc/
