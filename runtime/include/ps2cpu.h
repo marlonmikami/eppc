@@ -92,9 +92,20 @@ DEF_LD(8, uint8_t, mem_read8_slow)
 DEF_LD(16, uint16_t, mem_read16_slow)
 DEF_LD(32, uint32_t, mem_read32_slow)
 DEF_LD(64, uint64_t, mem_read64_slow)
+/* EP_WATCH_WRITES="addr,len" (diagnostic builds, EP_DEBUG_STACK): log every
+ * guest write into that RAM range with the value and the recompiled function
+ * that made it (runtime/src/dispatch_rt.c ep_watch_hit) */
+#ifdef EP_DEBUG_STACK
+extern uint32_t g_watch_lo, g_watch_len;
+void ep_watch_hit(uint32_t a, int bytes, uint64_t v);
+#define WATCH_ST(p, a, bytes, v) do { if (UNLIKELY((p) - g_watch_lo < g_watch_len)) ep_watch_hit(a, bytes, v); } while (0)
+#else
+#define WATCH_ST(p, a, bytes, v) do { } while (0)
+#endif
 #define DEF_ST(bits, T, slow)                                         \
     static inline void st##bits(uint32_t a, T v) {                    \
         uint32_t p = RAMOFF(a);                                       \
+        WATCH_ST(p, a, (bits) / 8, (uint64_t)v);                      \
         if (LIKELY(IS_RAM(p))) { memcpy(g_ram + p, &v, sizeof v); return; } \
         slow(a, v);                                                   \
     }
@@ -112,6 +123,7 @@ static inline U128 ld128(uint32_t a) {
 static inline void st128(uint32_t a, U128 v) {
     a &= ~15u;
     uint32_t p = RAMOFF(a);
+    WATCH_ST(p, a, 16, v.ud[0]);
     if (LIKELY(IS_RAM(p))) { memcpy(g_ram + p, &v, 16); return; }
     mem_write128_slow(a, v);
 }
@@ -171,9 +183,11 @@ extern uint8_t g_vu0_data[0x1000];
 #ifdef EP_DEBUG_STACK
 static inline void shadow_pop(Cpu **cp) { if ((*cp)->depth > 0) (*cp)->depth--; }
 extern uint32_t g_ep_break;
+extern uint32_t *g_break_map;   /* EP_BREAK="a,b,...": one bit per function address */
 void ep_break_hit(Cpu *c, uint32_t addr);
 #define FN_ENTER(c, a)                                                    \
-    if (UNLIKELY((a) == g_ep_break)) ep_break_hit((c), (a));             \
+    if (UNLIKELY(g_break_map != NULL) &&                                  \
+        (g_break_map[((a) >> 7) & 0x3FFFF] >> (((a) >> 2) & 31) & 1)) ep_break_hit((c), (a)); \
     Cpu *shadow_guard __attribute__((cleanup(shadow_pop))) = (c);         \
     if ((c)->depth < 512) (c)->stack[(c)->depth] = (a);                   \
     (c)->depth++

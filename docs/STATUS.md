@@ -54,7 +54,19 @@ committed with the code). Keep this file current: update "Where things stand" an
      in the wolf frame and in an enemy frame alike: the composite then copies model texture data,
      and the texels passing its alpha test are the dark slivers. One cause for both symptoms.
      (The enemy's red blob shadow is a different, direct technique and is fine.)
-   - next: find why the shadow triangles never reach the GS: does the EE issue the shadow pass
+   - 2026-12-01, traced further: the shadow triangles are VU1 output (PCSX2 dump: path 1, tag
+     0x302240000000800c, regs A+D/RGBAQ/XYZ2: an ALPHA write per triangle, 0x68 / 0x62 =
+     alpha 0221 / 2021, a shadow volume counted in destination alpha). In our frame the game
+     uploads that template and ALPHA pair into VU1 memory (0x2d, 0x11c) and a shadow microcode
+     (MPG at pairs 0x000-0x370), but never starts it: the frame's DMA chain has two list heads at
+     EE 0xcbb0a0 / 0xcbb0c0 (reset each frame by f_1c9450 to "next -> following head"), packets
+     are linked in by f_1c9520 (insert: a1 list, a2 start, a3 end; tail pointer at +16); only the
+     second list gets a packet (the clears/composite at 0xced540), the first stays empty.
+     Dead end checked: f_1c99b8 / f_1cbb78 / f_1e87b8 never run, but they draw the 3D
+     tracking arrows (classes tracking_arrow_*_t), not shadows.
+     Next: a PCSX2 savestate at the same moment of the attack, to read the filled chain there
+     (what is linked at 0xcbb0a4) and compare the object behind it with our RAM (F12).
+   - next (older note): find why the shadow triangles never reach the GS: does the EE issue the shadow pass
      (VIF/MSCAL after the 0x3200 clears) and does VU1 output nothing (all clipped: check the
      shadow projection matrix the EE uploads, VU0/FPU math) or does the EE skip the pass?
      Method: EP_GS_DEBUG_FRAME=<vblank> with the replay (frame = script seconds x 60; replay

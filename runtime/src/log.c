@@ -129,12 +129,25 @@ void ep_log_stack(Cpu *c) {
 }
 
 uint32_t g_ep_break = 0xFFFFFFFFu;
+uint32_t *g_break_map;
 
-/* EP_BREAK=addr (Diag builds): log registers and the stack when that
- * function is entered, the first 5 times */
+/* EP_BREAK="addr,addr,..." (Diag builds): log registers and the stack the
+ * first 3 times each function is entered; the call counts at exit */
+static struct { uint32_t addr; uint64_t n; } g_break_n[64];
+static void break_counts(void) {
+    for (int k = 0; k < 64 && g_break_n[k].addr; k++)
+        ep_log("break", "%08x entered %llu times", g_break_n[k].addr, (unsigned long long)g_break_n[k].n);
+}
 void ep_break_hit(Cpu *c, uint32_t addr) {
-    static int hits;
-    if (hits++ >= 5) return;
+    int k = 0;
+    while (k < 64 && g_break_n[k].addr && g_break_n[k].addr != addr) k++;
+    if (k == 64) return;
+    if (!g_break_n[0].addr) atexit(break_counts);
+    g_break_n[k].addr = addr;
+    static int64_t skip = -1;           /* EP_BREAK_SKIP=N: log entries N+1..N+3 (later ones) */
+    if (skip < 0) skip = getenv("EP_BREAK_SKIP") ? atoll(getenv("EP_BREAK_SKIP")) : 0;
+    uint64_t cnt = g_break_n[k].n++;
+    if (cnt < (uint64_t)skip || cnt >= (uint64_t)skip + 3) return;
     static const char *n[32] = {"zr","at","v0","v1","a0","a1","a2","a3","t0","t1","t2","t3","t4","t5","t6","t7",
                                 "s0","s1","s2","s3","s4","s5","s6","s7","t8","t9","k0","k1","gp","sp","fp","ra"};
     ep_log("break", "entered %08x", addr);
@@ -142,5 +155,14 @@ void ep_break_hit(Cpu *c, uint32_t addr) {
         ep_log("break", "%s=%08x %s=%08x %s=%08x %s=%08x %s=%08x %s=%08x %s=%08x %s=%08x", n[k], c->r[k].uw[0],
                n[k + 1], c->r[k + 1].uw[0], n[k + 2], c->r[k + 2].uw[0], n[k + 3], c->r[k + 3].uw[0], n[k + 4],
                c->r[k + 4].uw[0], n[k + 5], c->r[k + 5].uw[0], n[k + 6], c->r[k + 6].uw[0], n[k + 7], c->r[k + 7].uw[0]);
+    /* the memory the argument registers point to (structures passed by pointer) */
+    for (int r = 4; r <= 7; r++) {
+        uint32_t p = c->r[r].uw[0];
+        if ((p & 0x1FFFFFFFu) >= 0x02000000u || p < 0x1000) continue;
+        char line[200];
+        int len = 0;
+        for (int k = 0; k < 12; k++) len += snprintf(line + len, sizeof line - (size_t)len, " %08x", ld32(p + 4u * (uint32_t)k));
+        ep_log("break", "  *%s (%08x):%s", n[r], p, line);
+    }
     ep_log_stack(c);
 }

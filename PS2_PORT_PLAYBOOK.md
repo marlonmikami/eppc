@@ -198,6 +198,16 @@ busy-waits let interrupts in.
 
 ## 7. Debugging tools in the runtime
 
+- **Diag build tools for "the game skips something"** (2026-12-01): `EP_BREAK=a,b,c`
+  logs the first 3 entries of each listed guest function (registers, the 48 bytes
+  each argument register points to, the guest call stack) and every function's
+  entry count at exit; `EP_BREAK_SKIP=N` logs entries N+1..N+3 instead (late,
+  in-scene calls). Functions never entered are the interesting ones.
+  `EP_WATCH_WRITES=addr,len` logs every guest write into a RAM range with the
+  value and the writer (host address: `llvm-addr2line -f -e eternal-poison.exe`
+  gives the `f_<guest address>` function). Find callers of a function, including
+  `j` tail calls, with the recompiler's decoder (`recomp/program.py`); function
+  pointers are in C++ method tables, whose RTTI names the class (`25tracking_arrow_straight_t`).
 - **Record the owner's route once, replay it forever** (docs/INPUT_RECORDING.md,
   `pad_script.c/.h`, portable): F9 records button presses into a script, each
   anchored on the newest file-load / music / save-file event, so replays survive

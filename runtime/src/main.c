@@ -105,8 +105,20 @@ int main(int argc, char **argv) {
     config_init();
 #ifdef EP_DEBUG_STACK
     {
-        extern uint32_t g_ep_break;
-        if (getenv("EP_BREAK")) g_ep_break = (uint32_t)strtoul(getenv("EP_BREAK"), NULL, 16);
+        /* EP_BREAK="1c96c0,1c9850,...": function entries to log (log.c ep_break_hit) */
+        extern uint32_t g_ep_break, *g_break_map;
+        const char *e = getenv("EP_BREAK");
+        if (e) {
+            g_break_map = (uint32_t *)calloc(0x40000, 4);
+            while (*e) {
+                char *end;
+                uint32_t a = (uint32_t)strtoul(e, &end, 16);
+                if (end == e) break;
+                g_ep_break = a;
+                g_break_map[(a >> 7) & 0x3FFFF] |= 1u << ((a >> 2) & 31);
+                e = *end == ',' ? end + 1 : end;
+            }
+        }
     }
 #endif
     { void prof_start(void); prof_start(); }

@@ -35,3 +35,26 @@ void ee_break(Cpu *c, uint32_t pc) {
     ep_fatal("break instruction at %08x (a failed assert or abort)", pc);
 }
 
+
+#ifdef EP_DEBUG_STACK
+/* EP_WATCH_WRITES="addr,len" (hex): see ps2cpu.h. The writer is reported as a
+ * host address inside the recompiled code: resolve it with
+ * llvm-addr2line -f -e eternal-poison.exe (f_<guest address> is the function). */
+#include <windows.h>
+uint32_t g_watch_lo = 0xFFFFFFFFu, g_watch_len;
+__attribute__((constructor)) static void watch_init(void) {
+    const char *e = getenv("EP_WATCH_WRITES");
+    if (!e) return;
+    char *end;
+    g_watch_lo = (uint32_t)strtoul(e, &end, 16) & 0x1FFFFFFFu;
+    g_watch_len = *end == ',' ? (uint32_t)strtoul(end + 1, NULL, 16) : 4;
+}
+__attribute__((noinline)) void ep_watch_hit(uint32_t a, int bytes, uint64_t v) {
+    static int n;
+    if (n++ > 2000) return;
+    uint64_t base = (uint64_t)GetModuleHandle(NULL);
+    uint64_t ret = (uint64_t)__builtin_return_address(0);
+    ep_log("watch", "write%d %08x = %llx by host %llx", bytes * 8, a, (unsigned long long)v,
+           (unsigned long long)(ret - base + 0x140000000ull));
+}
+#endif
