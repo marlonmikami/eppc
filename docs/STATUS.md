@@ -41,11 +41,27 @@ committed with the code). Keep this file current: update "Where things stand" an
      labels; and XGKICK (~8 cycles per pair: gif_transfer / GS submission).
    - tools added: EP_PROF=from,to (window), DLL samples named, EP_CLOCK_CALLERS=1 (who reads
      the clock), "GPU GS waits" perf line (driver/GPU waits per kind).
-2. **Shadows in the 3D attack view look wrong** (user, 2026-12-01; performance there is "much
-   improved"). Not investigated yet: first compare with PCSX2 (screenshot or, better, a GS dump
-   of the same moment), then software vs GPU renderer ([Video] renderer = software, or
-   EP_GS_GPU_CHECK=1 on the recorded route): if both renderers agree, the cause is upstream
-   (VU1 / GS emulation, e.g. blending or a destination-alpha/stencil trick), else the GPU shader.
+2. **Shadows in the 3D attack view** (user, 2026-12-01): no shadow under our units, and dark
+   "3D-looking" slivers around the wolf's legs. PCSX2 dump: logs/snaps/..._20261201120606.gs.zst
+   (wolf howling). Findings so far:
+   - our GS replays PCSX2's dump correctly (shadow present): the GS is not the cause.
+   - the game draws projected shadows in a separate pass: 20 sprites clear an off-screen buffer
+     at fb 0x3200, then ~550 triangles (type 3, tme 0, rgba 8 8 8, alpha 0221 then 2021, test
+     00050000) go into it, then 10 sprites composite it onto the frame (tbp 0x3200, alpha 2011,
+     test 0003000f). Address 0x3200 is also where model textures (PSMT8, tbp 03200/03600/03900)
+     are uploaded later in the frame.
+   - in our game the clears and the composite happen but **no triangle is drawn into 0x3200**,
+     in the wolf frame and in an enemy frame alike: the composite then copies model texture data,
+     and the texels passing its alpha test are the dark slivers. One cause for both symptoms.
+     (The enemy's red blob shadow is a different, direct technique and is fine.)
+   - next: find why the shadow triangles never reach the GS: does the EE issue the shadow pass
+     (VIF/MSCAL after the 0x3200 clears) and does VU1 output nothing (all clipped: check the
+     shadow projection matrix the EE uploads, VU0/FPU math) or does the EE skip the pass?
+     Method: EP_GS_DEBUG_FRAME=<vblank> with the replay (frame = script seconds x 60; replay
+     build/Release/replay_shots.txt: shot k at 67.2 + 0.5 k s), stderr = primitive list
+     (parser: per group tme/alpha/test/rgba/fb), ep.log = VIF/VU1 trace of that frame.
+   - also: software and GPU GS differ slightly on this dump (no pixel by more than 8 levels):
+     a small rounding difference to find later (bit-exactness).
 3. **Flickering shadow around units inside an attack's range indicator** (battle map, user,
    2026-12-01): a slight flicker around enemies and allies standing in the highlighted range.
    Evidence to come (PCSX2 dump / video). Possibly the same family as item 2 (shadows), or
