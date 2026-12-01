@@ -13,6 +13,7 @@
 #include <d3dcompiler.h>
 #include <dxgi1_5.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "runtime.h"
 #include "d3d.h"
@@ -162,11 +163,14 @@ void d3d_upload_frame(const uint32_t *px, int w, int h) {
 void d3d_device(void **dev, void **ctx) { *dev = g_dev; *ctx = g_ctx; }
 
 /* show a picture that is already on the GPU (the GPU GS's display texture) */
-void d3d_present_srv(void *srv) {
+void d3d_present_srv(void *srv, int w, int h) {
     ID3D11ShaderResourceView *keep = g_frame_srv;
+    int kw = g_frame_w, kh = g_frame_h;
     g_frame_srv = (ID3D11ShaderResourceView *)srv;
+    g_frame_w = w; g_frame_h = h;
     d3d_present();
     g_frame_srv = keep;
+    g_frame_w = kw; g_frame_h = kh;
     ID3D11ShaderResourceView *none = NULL;
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);   /* the GS writes it next */
 }
@@ -177,16 +181,27 @@ void d3d_present(void) {
     static const float black[4] = {0, 0, 0, 1};
     ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_rtv, black);
     if (g_frame_srv) {
-        /* [Video] aspect: 4:3 keeps the PS2's shape (black bars at the sides
-         * or top/bottom), stretch fills the window */
-        static int keep43 = -1;
-        if (keep43 < 0) keep43 = strcmp(config_str("Video", "aspect"), "stretch") != 0;
-        float vx = 0, vy = 0, vw = (float)g_bb_w, vh = (float)g_bb_h;
-        if (keep43) {
-            if (vw * 3 > vh * 4) { vw = (float)(int)(vh * 4 / 3 + 0.5f); vx = (float)(int)(((float)g_bb_w - vw) / 2); }
-            else { vh = (float)(int)(vw * 3 / 4 + 0.5f); vy = (float)(int)(((float)g_bb_h - vh) / 2); }
+        /* [Video] scale: 1x/2x/4x/8x show the game's picture at that whole
+         * multiple of its size, centred (every game pixel the same size; the
+         * largest multiple that fits when the window is smaller); stretch fills
+         * the window keeping the 4:3 shape (black bars) */
+        static int mult = -1;
+        if (mult < 0) {
+            const char *s = config_str("Video", "scale");
+            mult = atoi(s);
+            if (mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
         }
-        D3D11_VIEWPORT vp = {vx, vy, vw, vh, 0, 1};
+        int bw = (int)g_bb_w, bh = (int)g_bb_h, vw, vh;
+        if (mult && g_frame_w > 0 && g_frame_h > 0) {
+            int m = mult;
+            while (m > 1 && (g_frame_w * m > bw || g_frame_h * m > bh)) m--;
+            vw = g_frame_w * m; vh = g_frame_h * m;
+        } else if (bw * 3 > bh * 4) {
+            vh = bh; vw = (bh * 4 + 1) / 3;
+        } else {
+            vw = bw; vh = (bw * 3 + 2) / 4;
+        }
+        D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
         ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
         ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
         ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

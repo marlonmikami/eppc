@@ -39,9 +39,10 @@ static const Option k_options[] = {
      "Master volume, 0-100."},
     {"Video", "renderer", "gpu", "EP_RENDERER",
      "gpu: the GS runs on the graphics card (fast); software: on the processor (the reference)."},
-    {"Video", "aspect", "4:3", NULL,
-     "Picture shape: 4:3 keeps the original proportions (black bars when the window is wider or taller); "
-     "stretch fills the window."},
+    {"Video", "scale", "stretch", NULL,
+     "Picture size in the window: 1x, 2x, 4x or 8x show the game's picture at that whole multiple of its size, "
+     "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "
+     "fills the window keeping the 4:3 shape (black bars)."},
     {"Video", "smooth", "false", NULL,
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
     {"Video", "frame_skip", "true", NULL,

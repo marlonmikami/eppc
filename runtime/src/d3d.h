@@ -9,7 +9,7 @@
 int d3d_init(HWND hwnd);                                  /* 0: not available (use GDI) */
 void d3d_upload_frame(const uint32_t *rgba, int w, int h);
 void d3d_present(void);
-void d3d_present_srv(void *srv);                          /* an ID3D11ShaderResourceView */
+void d3d_present_srv(void *srv, int w, int h);            /* an ID3D11ShaderResourceView of w x h */
 void d3d_device(void **device, void **context);
 
 #endif

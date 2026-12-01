@@ -123,11 +123,17 @@ script ("Save successful."): load the newest save (it is preselected in the list
 opens the menu, SAVE is the 7th entry; saving over an existing slot asks to overwrite with "No"
 preselected (Right, then X).
 
-## Window aspect (2026-12-01)
+## Window scaling (2026-12-01)
 
-[Video] aspect = 4:3 (default: black bars when the window is wider/taller) or stretch. d3d.c
-sets a centred viewport. Later: 16:9 without stretching (widescreen hack, goals.txt), and CRT
-shaders must decide whether they get the 4:3 picture or the whole window.
+[Video] scale = 1x | 2x | 4x | 8x | stretch (default). Integer modes show the 640x448 picture at
+that multiple, centred, square pixels (so ~7% wider than a TV's 4:3; the largest multiple that
+fits when the window is smaller). stretch fills the window at 4:3 with black bars. d3d.c sets a
+centred viewport (d3d_present_srv now gets the picture size). Replaces the short-lived
+`aspect` option. User saw tearing with the 4:3 stretch, mostly walking in the checkpoint area:
+either uneven pixel sizes from non-integer scaling (gone in the integer modes) or real tearing
+from Present(0, ALLOW_TEARING) without vsync (a vsync option would fix that) - to be told apart.
+Later: 16:9 without stretching (goals.txt), and CRT shaders must decide whether they get the
+picture or the whole window.
 
 ## Playtest notes (2026-12-01)
 

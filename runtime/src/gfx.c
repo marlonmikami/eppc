@@ -268,14 +268,14 @@ static void present(void) {
     }
     if (g_d3d && fast_boot_active()) {
         /* fast boot (logos): nothing worth seeing, a black screen */
-        d3d_present_srv(NULL);
+        d3d_present_srv(NULL, 0, 0);
         return;
     }
     if (g_d3d && g_gs_backend == 1) {
         /* the picture is already on the GPU: no copy, no statistics */
         void *srv = gs_gpu_display_srv(&w, &h);
         uint64_t c0 = __builtin_ia32_rdtsc();
-        if (srv) { d3d_present_srv(srv); g_presents++; }
+        if (srv) { d3d_present_srv(srv, w, h); g_presents++; }
         g_present_cyc += __builtin_ia32_rdtsc() - c0;
         return;
     }
