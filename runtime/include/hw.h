@@ -46,6 +46,13 @@ uint32_t sif_get_reg(uint32_t reg);
 void sif_init(void);
 
 void hw_set_intc(int cause);
+
+/* the IPU (ipu.c) */
+void ipu_init(void);
+uint64_t ipu_read64(uint32_t off);
+void ipu_write64(uint32_t off, uint64_t v);
+void ipu_fifo_write(const uint32_t *q);
+void ipu_fifo_read(uint32_t *q);
 extern uint32_t gs_imr;
 extern void (*gs_crt_hook)(uint32_t interlace, uint32_t mode, uint32_t ffmd);
 

@@ -76,8 +76,9 @@ static void file_request(SifRpcCall *c) {
         void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
         static int rate = -1;
         if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 44100;
-        /* lines without a recording point at a 2 KB filler entry (not silence) */
-        if (size > 0x800) audio_voice_play((int)kind, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
+        /* lines without a recording point at a 2 KB filler clip (it sounds like
+         * snorting): played silently, so the slot still reports playing, then done */
+        audio_voice_play((int)kind, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, size > 0x800 ? 127 : 0);
         ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes) on slot %u", path, rd32(r, 0x0c), size, kind);
     } else if (c->fno == 0x201 && kind < 8) {
         /* BGM stream into slot <kind> (see audio.c) */
@@ -111,13 +112,54 @@ static void file_request(SifRpcCall *c) {
     if (thread) kernel_wakeup_thread((int)thread);
 }
 
+static void srv_ezmidi_cmd(SifRpcCall *c);
+
+/* EZMIDI answers every command with the same status block (the RPC returns
+ * its address): word 0 the 0x205 result, word 1 the 0x206 result, word 2
+ * flags (bit 0: the 0x209 result) */
+static uint32_t g_reply[16];
+
+static void reply(SifRpcCall *c) {
+    if (c->out && c->out_size) {
+        memset(c->out, 0, c->out_size);
+        memcpy(c->out, g_reply, c->out_size < sizeof g_reply ? c->out_size : sizeof g_reply);
+    }
+}
+
 void srv_ezmidi(SifRpcCall *c) {
-    if (c->out && c->out_size) memset(c->out, 0, c->out_size);
+    srv_ezmidi_cmd(c);
+    reply(c);
+}
+
+static void srv_ezmidi_cmd(SifRpcCall *c) {
     if (c->fno == 0x205) {
-        /* stream finished? (EZMIDI polls an event flag bit per slot; the slot is at +284) */
+        /* is the stream in slot (+284) still playing? EZMIDI polls event flag
+         * bit 0x01000000 << slot, which its stream thread sets when a stream
+         * starts and clears when it ends: 1 while playing, 0 when done */
         int audio_stream_done(int slot);
-        int32_t done = audio_stream_done((int)rd32(c->in, 284));
-        if (c->out && c->out_size >= 4) memcpy(c->out, &done, 4);
+        int32_t done = !audio_stream_done((int)rd32(c->in, 284));
+        if (getenv("EP_DUMP_205")) {
+            static uint8_t last[308];
+            if (memcmp(last, c->in, 308)) {
+                memcpy(last, c->in, 308);
+                char line[1400]; int n = 0;
+                for (uint32_t k = 0; k < 308 && n < 1300; k += 4)
+                    if (rd32(c->in, k)) n += snprintf(line + n, sizeof line - (size_t)n, "+%u=%08x ", k, rd32(c->in, k));
+                ep_log("ezmidi", "205 -> %d: %s", done, line);
+                Cpu *kc = kernel_current_cpu();
+                if (kc) ep_log_stack(kc);
+            }
+        }
+        g_reply[0] = (uint32_t)done;
+        return;
+    }
+    if (c->fno == 0x209) {
+        /* has the stream in slot (word 0) buffered enough to start? (EZMIDI:
+         * bit 0 of the slot's event flag, set once the prefill is done.) Our
+         * streams read the disc on demand: ready as soon as one is there */
+        int audio_stream_done(int slot);
+        int ready = !audio_stream_done((int)rd32(c->in, 0));
+        g_reply[2] = (g_reply[2] & ~1u) | (uint32_t)ready;
         return;
     }
     if (c->fno == 2) {

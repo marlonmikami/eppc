@@ -68,6 +68,7 @@ static uint64_t g_seq;
 static int g_in_interrupt;
 static int g_resched;
 static int g_int_enabled = 1;
+static uint32_t g_status;          /* COP0 Status (defined below) */
 static uint32_t g_pending_intc, g_pending_dmac;
 static void *g_main_fiber;
 static Cpu g_intr_cpu;
@@ -210,9 +211,16 @@ static void deliver_interrupts(void) {
         g_pending_intc = g_pending_dmac = 0;
         for (int cause = 0; cause < 15; cause++) {
             if (!(intc & (1u << cause))) continue;
+            static int trace_tim = -1;
+            if (trace_tim < 0) trace_tim = getenv("EP_TRACE_TIMER") != NULL;
+            uint32_t m0 = 0, c0 = 0, k0 = 0;
+            if (trace_tim && cause == 11) { m0 = hw_read32(0x10001010); c0 = hw_read32(0x10001000); k0 = hw_read32(0x10001020); }
             for (int k = 0; k < MAX_HANDLERS; k++)
                 if (g_intc_handlers[k].used && g_intc_handlers[k].cause == cause)
                     run_handler(&g_intc_handlers[k], (uint32_t)cause);
+            if (trace_tim && cause == 11)
+                ep_log("timer", "T2 irq: count %04x comp %04x mode %03x -> count %04x comp %04x mode %03x", c0, k0, m0,
+                       hw_read32(0x10001000), hw_read32(0x10001020), hw_read32(0x10001010));
             /* INTC_STAT keeps the bit until the game clears it: code such as
              * the SDK's vsync wait polls it (delivery here is edge-based) */
         }
@@ -275,7 +283,9 @@ void kernel_dump_threads(const char *why) {
     static const char *st[] = {"?", "run", "ready", "?", "wait", "?", "?", "?", "suspended", "?", "?", "?",
                                "wait+suspended", "?", "?", "?", "dormant"};
     static const char *wait[] = {"", "sleep", "sema", "evflag", "?"};
-    ep_log("threads", "%s: current thread %d", why, g_current);
+    ep_log("threads", "%s: current thread %d; interrupts %s (Status %08x), INTC mask %x stat %x; T2 count %x mode %x comp %x",
+           why, g_current, g_int_enabled ? "on" : "OFF", g_status, hw_read32(INTC_MASK), hw_read32(INTC_STAT),
+           hw_read32(0x10001000), hw_read32(0x10001010), hw_read32(0x10001020));
     for (int k = 1; k < MAX_THREADS; k++) {
         Thread *t = &g_threads[k];
         if (!t->used) continue;
@@ -283,6 +293,7 @@ void kernel_dump_threads(const char *why) {
                t->status >= 0 && t->status <= 16 ? st[t->status] : "?", t->prio,
                t->wait_type >= 0 && t->wait_type <= 3 ? wait[t->wait_type] : "?", t->wait_id, t->entry, t->cpu.pc,
                t->cpu.r[31].uw[0], t->cpu.r[4].uw[0]);
+        ep_log_stack(&t->cpu);      /* Diag builds: the guest call stack */
     }
     for (int k = 1; k < MAX_SEMAS; k++)
         if (g_semas[k].used && g_semas[k].waiters)
@@ -328,7 +339,7 @@ void ee_preempt(Cpu *c, uint32_t pc) {
 }
 
 /* COP0 Status, global: user mode, IE, EIE, INT0/INT1 unmasked, COP0/1/2 usable */
-static uint32_t g_status = 0x70030C11u;
+static uint32_t g_status = 0x70030C11u;   /* (declared above) */
 
 static void status_changed(void) {
     /* IE and EIE, and not inside an exception (EXL) or error (ERL) level */

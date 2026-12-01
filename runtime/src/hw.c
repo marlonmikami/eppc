@@ -193,6 +193,7 @@ uint32_t hw_read32(uint32_t a) {
         if (off == 0x1000) return gs_csr_read();
         return g_gs_priv[off >> 2];
     }
+    if (p >= 0x10002000 && p < 0x10002040) return (uint32_t)(ipu_read64(p & 0x38) >> ((p & 4) * 8));
     switch (p) {
     case 0x10000000: case 0x10000800: case 0x10001000: case 0x10001800:
         return timer_count((int)((p - 0x10000000) >> 11));
@@ -211,6 +212,10 @@ uint32_t hw_read32(uint32_t a) {
 
 void hw_write32(uint32_t a, uint32_t v) {
     uint32_t p = a & 0x1FFFFFFFu;
+    if (p >= 0x10002000 && p < 0x10002040) {       /* IPU: the low word is the register */
+        if (!(p & 4)) ipu_write64(p & 0x38, v);
+        return;
+    }
     if (p >= 0x12000000) {
         uint32_t off = p & 0x1FFF;
         if (off == 0x1000) {
@@ -234,7 +239,10 @@ void hw_write32(uint32_t a, uint32_t v) {
             timer_anchor(n, count);
             return;
         }
-        EE(p) = v;
+        /* COMP and HOLD are 16-bit registers: the SDK's alarm library writes
+         * far targets as larger values and relies on the upper bits being
+         * dropped (it counts the wrap-arounds itself) */
+        EE(p) = v & 0xFFFF;
         return;
     }
     switch (p) {
@@ -270,6 +278,7 @@ void hw_write32(uint32_t a, uint32_t v) {
 
 uint64_t hw_read64(uint32_t a) {
     uint32_t p = a & 0x1FFFFFFFu;
+    if (p >= 0x10002000 && p < 0x10002040) return ipu_read64(p & 0x38);
     if (p >= 0x12000000) {
         uint32_t off = p & 0x1FF8;
         uint64_t lo = off == 0x1000 ? gs_csr_read() : g_gs_priv[off >> 2];
@@ -280,6 +289,7 @@ uint64_t hw_read64(uint32_t a) {
 
 void hw_write64(uint32_t a, uint64_t v) {
     uint32_t p = a & 0x1FFFFFFFu;
+    if (p >= 0x10002000 && p < 0x10002040) { ipu_write64(p & 0x38, v); return; }
     if (p >= 0x12000000) {
         uint32_t off = p & 0x1FF8;
         if (off == 0x1000) { hw_write32(p, (uint32_t)v); return; }
@@ -295,6 +305,7 @@ void hw_write64(uint32_t a, uint64_t v) {
 void hw_write128(uint32_t a, U128 v) {
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x10004000 && p < 0x10008000) {     /* VIF0/VIF1/GIF/IPU FIFOs */
+        if (p >= 0x10007010 && p < 0x10007020) { ipu_fifo_write(v.uw); return; }
         if (fifo_hook) { fifo_hook(p, v); return; }
         log_once("fifo write", p, v.uw[0]);
         return;
@@ -305,6 +316,8 @@ void hw_write128(uint32_t a, U128 v) {
 
 U128 hw_read128(uint32_t a) {
     U128 r;
+    uint32_t p = a & 0x1FFFFFFFu;
+    if (p >= 0x10007000 && p < 0x10007010) { ipu_fifo_read(r.uw); return r; }
     r.ud[0] = hw_read64(a);
     r.ud[1] = hw_read64(a + 8);
     return r;

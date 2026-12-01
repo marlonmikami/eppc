@@ -28,7 +28,8 @@ window (RAM, screenshot and thread states into ep.log).
 | `bgm031` | title music |
 | `bgm096` | preparation menu after loading the save |
 | `bgm038` | first battle (dialogue, then the MOVE phase ~20 s later) |
-| `/movie/` | a movie starts (IPU; not emulated yet: the game waits forever) |
+| `/movie/` | a movie's video starts loading |
+| `s04.ag` | the opening movie's sound starts (New Game) |
 
 ## Scripts
 
@@ -45,8 +46,8 @@ Then, in the MOVE phase, select Attack with Ranunculus (range shown):
 ...,+1:down,+1:cross,+2:cross,+2:down,+1:cross,+2:cross,+1.5:shot
 ```
 
-New Game (title -> up to New Game -> confirm; starts the opening movie):
+New Game (title -> up to New Game -> confirm; the opening movie, ~2 min, then Character Select):
 
 ```
-@title_002.upm+3:start,+4:up,+1.5:cross,+3:shot
+@title_002.upm+3:start,+4:up,+1.5:cross,@s04.ag+10:shot,+112:shot
 ```

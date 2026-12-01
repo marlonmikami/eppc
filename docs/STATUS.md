@@ -91,15 +91,19 @@ original 18 s); faster than ~32x the EE cannot keep up. Pad scripts, EP_SHOT and
 are in game time: the title now comes at game ~33 s (8x: ~17 s). The scripts in this file were
 timed with 8x: run them with `EP_SKIP_LOGOS=8`.
 
-## Open: movies (IPU) and a battle freeze
+## Movies (IPU): working (2026-11-30)
 
-- New Game starts the opening movie `/movie/s04/s04.ipu` (also the title's idle demo s01.ipu):
-  the IPU (MPEG decoder) is not emulated, so the game waits forever on semaphores 22/24 (black
-  screen). Next big task.
+New Game plays the opening movie (s04) with sound, then Character Select and the next movie.
+The IPU is emulated (runtime/src/ipu.c, docs/IPU.md); the movie player also needed EZMIDI 0x205
+fixed (1 = stream playing, was inverted) and 0x209 (stream ready). Filler voice clips now play
+silently (their slot must report playing, then done).
+
+## Open: battle freeze
+
 - User: battle (after loading the save) froze after dealing lethal damage to an enemy (not the
   first). Log: no more GIF DMAs from game ~497 s, after voice v_94 (2 KB filler clips) and loads of
   /status/sys041/044 (popup icons); no unmodelled command logged. Needs the thread dump that F12
-  now writes into ep.log.
+  now writes into ep.log. Possibly fixed by the 0x205/filler changes (retest).
 
 Automated test scripts with event anchors: docs/TEST_SCRIPTS.md.
 
