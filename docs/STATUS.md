@@ -99,6 +99,13 @@ fixed (1 = stream playing, was inverted) and 0x209 (stream ready). EZMIDI stream
 modelled from the driver: 0x201 starts a stream in slot +284, 0x202 stops it (the "2 KB filler
 clips" / snorting were 0x202 stops read as clips), 0x208 play/pause, slot volume persists.
 
+## Music loops (2026-12-01)
+
+Stream files are sections (intro, loop body) each padded to the 0x4000 interleave with all-zero
+ADPCM blocks (header byte 0, no data). audio.c finds them at stream start (last block of each
+chunk), skips the padding and loops to the start of the last section: seamless, intro once.
+Before: whole file looped, with ~280 ms of padding audible at each section end.
+
 ## Open: battle freeze
 
 - User: battle (after loading the save) froze after dealing lethal damage to an enemy (not the

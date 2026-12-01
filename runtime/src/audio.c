@@ -35,6 +35,8 @@ typedef struct Stream {
     int32_t hist[2][2];         /* ADPCM predictor history per channel */
     float vol, target, step;    /* 0..1, per-sample fade step */
     int paused;                 /* EZMIDI 0x208 with 0 */
+    uint16_t len[1024];         /* samples of real audio per chunk (0: all); padding ends a section */
+    uint32_t loop;              /* byte offset the stream loops to: the start of its last section */
 } Stream;
 
 static Stream g_slot[SLOTS];
@@ -137,14 +139,57 @@ static void adpcm_block(const uint8_t *b, int16_t *out, int32_t *hist) {
 /* decodes the next 0x4000 + 0x4000 bytes (left, right); loops at the end */
 static void stream_refill(Stream *s) {
     static uint8_t raw[2 * INTERLEAVE];
-    if (s->pos + 2 * INTERLEAVE > s->size) s->pos = 0;
+    if (s->pos + 2 * INTERLEAVE > s->size) {
+        /* loop to the last section (the whole file when it has one) */
+        s->pos = s->loop;
+        memset(s->hist, 0, sizeof s->hist);
+    }
+    uint32_t chunk = s->pos / (2 * INTERLEAVE);
     if (!iso_read(s->lsn, s->pos, sizeof raw, raw)) { s->active = 0; return; }
     s->pos += 2 * INTERLEAVE;
     for (int ch = 0; ch < 2; ch++)
         for (int k = 0; k < INTERLEAVE / 16; k++)
             adpcm_block(raw + ch * INTERLEAVE + k * 16, &s->pcm[ch][k * 28], s->hist[ch]);
     s->avail = SAMPLES_PER_CHUNK;
+    /* a section ends where the padding begins: no gap to the next one or the loop */
+    if (chunk < 1024 && s->len[chunk]) s->avail = s->len[chunk];
     s->cursor = 0;
+}
+
+/* Stream files are sections (e.g. an intro and a loop body), each padded to
+ * the 0x4000 interleave with all-zero blocks (header byte 0, no data; real
+ * audio blocks never are). Playback skips the padding, and the stream loops
+ * to the start of its last section. Returns the real samples of a chunk. */
+static int is_empty_block(const uint8_t *b) {
+    if (b[0]) return 0;
+    for (int i = 2; i < 16; i++) if (b[i]) return 0;
+    return 1;
+}
+
+static int chunk_len(uint32_t lsn, uint32_t chunk) {
+    static uint8_t raw[2 * INTERLEAVE];
+    if (!iso_read(lsn, chunk * 2 * INTERLEAVE, sizeof raw, raw)) return SAMPLES_PER_CHUNK;
+    int last = -1;
+    for (int ch = 0; ch < 2; ch++)
+        for (int k = INTERLEAVE / 16 - 1; k > last; k--) {
+            if (!is_empty_block(raw + ch * INTERLEAVE + k * 16)) { last = k; break; }
+        }
+    return last < 0 ? SAMPLES_PER_CHUNK : (last + 1) * 28;
+}
+
+/* fills len[] and the loop point (disc reads: call outside the lock) */
+static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t *loop) {
+    uint32_t pairs = size / (2 * INTERLEAVE);
+    *loop = 0;
+    for (uint32_t c = 0; c < pairs && c < 1024; c++) {
+        uint8_t b[16];
+        len[c] = 0;
+        /* padding always reaches the end of the chunk: check its last block */
+        if (!iso_read(lsn, c * 2 * INTERLEAVE + INTERLEAVE - 16, 16, b) || !is_empty_block(b)) continue;
+        int n = chunk_len(lsn, c);
+        if (n < SAMPLES_PER_CHUNK) len[c] = (uint16_t)(n ? n : 28);
+        if (c + 1 < pairs) *loop = (c + 1) * 2 * INTERLEAVE;
+    }
 }
 
 static void mix(int16_t *out, int frames) {
@@ -337,7 +382,14 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];
     float vol = s->vol, target = s->target, step = s->step;
+    LeaveCriticalSection(&g_lock);
+    static uint16_t len[1024];
+    uint32_t loop;
+    stream_sections(lsn, size, len, &loop);     /* disc reads: outside the lock */
+    EnterCriticalSection(&g_lock);
     memset(s, 0, sizeof *s);
+    memcpy(s->len, len, sizeof len);
+    s->loop = loop;
     s->lsn = lsn; s->size = size;
     s->active = 1;
     g_slot_voice[slot] = 0;

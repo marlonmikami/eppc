@@ -88,10 +88,11 @@ static void file_request(SifRpcCall *c) {
         int slot = (int)rd32(r, 284);
         audio_stream_start(slot, dat.lsn + offset, size);
         skip_logos_done();             /* the first music is the title */
-        ep_log("ezmidi", "BGM \"%s\" -> stream slot %d", path, slot);
+        ep_log("ezmidi", "BGM \"%s\" -> stream slot %d (sector %u, %u bytes)", path, slot, dat.lsn + offset, size);
         if (getenv("EP_DUMP_EZMIDI"))
-            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x | +284 %08x", c->fno, rd32(r, 0), rd32(r, 4), rd32(r, 8),
-                   rd32(r, 12), rd32(r, 284));
+            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x %08x %08x %08x %08x %08x", c->fno,
+                   rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 284),
+                   rd32(r, 288), rd32(r, 292), rd32(r, 296), rd32(r, 300), rd32(r, 304));
     } else if ((kind == 0x205 || kind == 0x208) && rd32(r, 0) >= 1) {
         /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208), paired by request number */
         void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size);
