@@ -49,6 +49,11 @@ static uint8_t *g_feed;
 static volatile uint64_t g_feed_w, g_feed_r;      /* bytes written / consumed (ever) */
 static volatile LONG g_feed_sleeping;
 static int g_async = 0;
+/* Direct3D 11's immediate context is not thread-safe: with the feed thread
+ * (EP_ASYNC_GS) it draws (GPU GS) while the EE thread presents. The feed thread
+ * holds this while it works on an item, the EE thread while it presents. Never
+ * hold it while waiting for the feed thread (feed_put, feed_drain). */
+static SRWLOCK g_d3d_lock = SRWLOCK_INIT;
 
 static void path3_sink(const uint32_t *q, uint32_t qwc);
 
@@ -116,6 +121,7 @@ static DWORD WINAPI feed_thread(LPVOID arg) {
         }
         const uint8_t *data = g_feed + off + 16;
         uint64_t c0 = __builtin_ia32_rdtsc();
+        AcquireSRWLockExclusive(&g_d3d_lock);
         switch (hdr[0]) {
         case FEED_VIF1: vif1_write((const uint32_t *)data, hdr[1] / 16); break;
         case FEED_PATH3: path3_sink((const uint32_t *)data, hdr[1] / 16); break;
@@ -127,6 +133,7 @@ static DWORD WINAPI feed_thread(LPVOID arg) {
         }
         default: break;
         }
+        ReleaseSRWLockExclusive(&g_d3d_lock);
         g_feed_busy_cyc += __builtin_ia32_rdtsc() - c0;
         __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_RELEASE);
     }
@@ -268,14 +275,18 @@ static void present(void) {
     }
     if (g_d3d && fast_boot_active()) {
         /* fast boot (logos): nothing worth seeing, a black screen */
+        AcquireSRWLockExclusive(&g_d3d_lock);
         d3d_present_srv(NULL, 0, 0);
+        ReleaseSRWLockExclusive(&g_d3d_lock);
         return;
     }
     if (g_d3d && g_gs_backend == 1) {
         /* the picture is already on the GPU: no copy, no statistics */
-        void *srv = gs_gpu_display_srv(&w, &h);
         uint64_t c0 = __builtin_ia32_rdtsc();
+        AcquireSRWLockExclusive(&g_d3d_lock);
+        void *srv = gs_gpu_display_srv(&w, &h);
         if (srv) { d3d_present_srv(srv, w, h); g_presents++; }
+        ReleaseSRWLockExclusive(&g_d3d_lock);
         g_present_cyc += __builtin_ia32_rdtsc() - c0;
         return;
     }
@@ -289,9 +300,11 @@ static void present(void) {
     }
     if (!g_wnd) { gs_display_unlock(); return; }
     if (g_d3d) {
+        AcquireSRWLockExclusive(&g_d3d_lock);
         d3d_upload_frame(px, w, h);
         gs_display_unlock();
         d3d_present();
+        ReleaseSRWLockExclusive(&g_d3d_lock);
         return;
     }
     /* the GS writes RGBA (0xAABBGGRR); GDI wants BGRA */
@@ -429,6 +442,7 @@ static void f12_dump(void) {
     if (!g_wnd || GetForegroundWindow() != g_wnd) return;
     int now = (GetAsyncKeyState(VK_F12) & 0x8000) != 0;
     if (now && !down) {
+        feed_drain();                   /* the picture read below uses Direct3D (see g_d3d_lock) */
         char name[64];
         snprintf(name, sizeof name, "ram_F12_%d.bin", n);
         FILE *f = fopen(name, "wb");

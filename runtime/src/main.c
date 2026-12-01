@@ -4,6 +4,7 @@
  * usage: eternal-poison.exe [path to SLUS_217.79]   (default: read it from the disc image)
  */
 #include <stdlib.h>
+#include <windows.h>
 #include <xmmintrin.h>
 #include <pmmintrin.h>
 #include "runtime.h"
@@ -72,7 +73,29 @@ void fast_forward_toggle(void) {
     ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
 }
 
+/* a crash (access violation etc.): log where, so ep.log tells what happened.
+ * The address is given as in the exe's symbol table (llvm-nm / profres.py). */
+static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
+    uint64_t pc = (uint64_t)e->ExceptionRecord->ExceptionAddress;
+    uint64_t base = (uint64_t)GetModuleHandle(NULL);
+    HMODULE m = NULL;
+    char mod[MAX_PATH] = "?";
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)(uintptr_t)pc, &m))
+        GetModuleFileNameA(m, mod, sizeof mod);
+    ep_log("crash", "exception %08lx at %016llx (exe address %llx, in %s), thread %lu, accessing %llx",
+           e->ExceptionRecord->ExceptionCode, (unsigned long long)pc,
+           (unsigned long long)(pc - base + 0x140000000ull), mod, GetCurrentThreadId(),
+           e->ExceptionRecord->NumberParameters > 1 ? (unsigned long long)e->ExceptionRecord->ExceptionInformation[1] : 0ull);
+    if (pc < 0x10000) {             /* a call through a NULL pointer: the caller is on the stack */
+        uint64_t ret = *(uint64_t *)e->ContextRecord->Rsp;
+        ep_log("crash", "called from exe address %llx", (unsigned long long)(ret - base + 0x140000000ull));
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 int main(int argc, char **argv) {
+    SetUnhandledExceptionFilter(crash_filter);
     const char *elf = argc > 1 ? argv[1] : NULL;     /* default: from the disc image */
     /* the EE flushes denormals to zero */
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
