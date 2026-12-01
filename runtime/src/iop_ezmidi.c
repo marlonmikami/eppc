@@ -153,6 +153,12 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         g_reply[0] = (uint32_t)done;
         return;
     }
+    if (c->fno == 0x208) {
+        /* play (1) or pause (0) the stream in slot (word 0) */
+        void audio_stream_play(int slot, int play);
+        audio_stream_play((int)rd32(c->in, 0), rd32(c->in, 4) != 0);
+        return;
+    }
     if (c->fno == 0x209) {
         /* has the stream in slot (word 0) buffered enough to start? (EZMIDI:
          * bit 0 of the slot's event flag, set once the prefill is done.) Our
@@ -166,6 +172,7 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         /* stream volume: {0, slot, volume 0..255, fade frames} */
         void audio_stream_volume(int slot, int volume, int frames);
         int slot = (int)rd32(c->in, 4), vol = (int)rd32(c->in, 8), frames = (int)rd32(c->in, 12);
+        if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "volume: slot %d -> %d over %d frames", slot, vol, frames);
         if (vol <= 1 && frames == 0) g_bgm_slot = slot;
         audio_stream_volume(slot, vol, frames);
         return;

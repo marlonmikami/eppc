@@ -34,6 +34,7 @@ typedef struct Stream {
     int avail, cursor;          /* decoded samples in pcm, next one to play */
     int32_t hist[2][2];         /* ADPCM predictor history per channel */
     float vol, target, step;    /* 0..1, per-sample fade step */
+    int paused;                 /* EZMIDI 0x208 with 0 */
 } Stream;
 
 static Stream g_slot[SLOTS];
@@ -152,7 +153,7 @@ static void mix(int16_t *out, int frames) {
     EnterCriticalSection(&g_lock);
     for (int k = 0; k < SLOTS; k++) {
         Stream *s = &g_slot[k];
-        if (!s->active) continue;
+        if (!s->active || s->paused) continue;
         for (int i = 0; i < frames; i++) {
             if (s->cursor >= s->avail) { stream_refill(s); if (!s->active) break; }
             if (s->step != 0) {
@@ -328,16 +329,27 @@ void audio_init(void) {
     CreateThread(NULL, 0, audio_thread, NULL, 0, NULL);
 }
 
-/* a BGM file into a slot, silent until the game fades it in */
+/* a stream file into a slot, at the slot's current volume: EZMIDI keeps a
+ * volume per slot (music sets it low, starts, then fades in; movies set it
+ * to full before starting) */
 void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];
+    float vol = s->vol, target = s->target, step = s->step;
     memset(s, 0, sizeof *s);
     s->lsn = lsn; s->size = size;
     s->active = 1;
     g_slot_voice[slot] = 0;
-    s->vol = s->target = 0;
+    s->vol = vol; s->target = target; s->step = step;
+    LeaveCriticalSection(&g_lock);
+}
+
+/* EZMIDI 0x208: play (1) or pause (0) the stream in a slot */
+void audio_stream_play(int slot, int play) {
+    if (!g_ready || slot < 0 || slot >= SLOTS) return;
+    EnterCriticalSection(&g_lock);
+    g_slot[slot].paused = !play;
     LeaveCriticalSection(&g_lock);
 }
 
@@ -345,9 +357,10 @@ void audio_stream_volume(int slot, int volume, int frames) {
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];
-    float target = (float)volume / 255.0f;
+    float target = volume >= 255 ? 1.0f : (float)volume / 255.0f;
     if (volume <= 1 && frames == 0) {
-        s->active = 0;
+        s->active = 0;                  /* stop; the slot keeps this volume */
+        s->vol = s->target = target; s->step = 0;
     } else if (frames <= 0) {
         s->vol = s->target = target; s->step = 0;
     } else {

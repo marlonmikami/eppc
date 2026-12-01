@@ -103,6 +103,11 @@ and polls the sound driver (EZMIDI):
   status block. Our streams read the disc on demand: ready at once.
 - EZMIDI answers every command with the same status block (word 0: 0x205
   result, word 1: 0x206, word 2: flags), now kept between calls.
+- `0x208 {slot, 1|0}` plays / pauses the stream (event flag bit 4).
+- **Volume is per slot and persists**: the player sets slot 4 to full
+  (command 2: volume 256, 0 frames) *before* starting the `.ag` stream. The
+  port used to start every stream silent and wait for a fade-in (which the
+  music always sends after starting), so movies had no sound.
 
 ## 5. How it was found (method)
 
