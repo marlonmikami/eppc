@@ -153,7 +153,32 @@ static void feed_drain(void) {
     while (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) < w) SwitchToThread();
 }
 
+/* EP_VIF1_DMA_DELAY_US=n (experiment): start the VIF1 DMA n microseconds after
+ * the game kicks it, as on hardware where the chain takes time and the EE keeps
+ * working meanwhile (games fill later parts of a chain after kicking it) */
+static void dma_vif1_run(int ch);
+static double g_vif1_delay = -1, g_vif1_due;
+static int g_vif1_pending = -1;
+static void vif1_poll(double now) {
+    if (g_vif1_pending >= 0 && now >= g_vif1_due) { int ch = g_vif1_pending; g_vif1_pending = -1; dma_vif1_run(ch); }
+}
+static double vif1_next(void) { return g_vif1_pending >= 0 ? g_vif1_due : 1e30; }
+
 static void dma_vif1(int ch) {
+    if (g_vif1_delay < 0) {
+        g_vif1_delay = getenv("EP_VIF1_DMA_DELAY_US") ? atof(getenv("EP_VIF1_DMA_DELAY_US")) / 1e6 : 0;
+        if (g_vif1_delay > 0) { hw_poll_hook = vif1_poll; hw_next_hook = vif1_next; }
+    }
+    if (g_vif1_delay > 0) {
+        if (g_vif1_pending >= 0) dma_vif1_run(g_vif1_pending);     /* never two at once */
+        g_vif1_pending = ch;
+        g_vif1_due = host_seconds() + g_vif1_delay;
+        return;
+    }
+    dma_vif1_run(ch);
+}
+
+static void dma_vif1_run(int ch) {
     double t0 = host_seconds();
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
@@ -391,6 +416,21 @@ static void ram_dumps(void) {
             e = *end == ',' ? end + 1 : end;
         }
     }
+    extern volatile int g_ram_request;           /* a "ram" step of a pad script */
+    static int script_n;
+    if (g_ram_request) {
+        g_ram_request = 0;
+        char name[64];
+        snprintf(name, sizeof name, "ram_step_%d.bin", script_n);
+        FILE *f = fopen(name, "wb");
+        if (f) { fwrite(g_ram, 1, 0x02000000, f); fclose(f); }
+        /* and VU1 data memory (compare with a PCSX2 savestate's vu1Memory.bin) */
+        feed_drain();
+        snprintf(name, sizeof name, "vu1_step_%d.bin", script_n++);
+        f = fopen(name, "wb");
+        if (f) { fwrite(g_vu1_data, 1, 0x4000, f); fclose(f); }
+        ep_log("gfx", "EE RAM and VU1 data -> ram/vu1_step_%d.bin", script_n - 1);
+    }
     if (next >= n || host_seconds() < times[next]) return;
     char name[64];
     snprintf(name, sizeof name, "ram_%d.bin", next);
@@ -496,6 +536,8 @@ static void hitch_check(void) {
 
 volatile long g_vblank_count;      /* emulated vblanks so far (pad scripts count time in frames) */
 
+int g_force_gs_debug;               /* frames to trace (set by EP_TRACE_TAG_NEXT in vif.c) */
+
 static void vsync(void) {
     g_vblank_count++;
     hitch_check();
@@ -516,6 +558,7 @@ static void vsync(void) {
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;
     vs++;
     g_gs_debug = vs == debug_frame || vs == debug_frame + 1 ? 2 : 0;
+    if (g_force_gs_debug > 0) { g_force_gs_debug--; g_gs_debug = 2; }   /* EP_TRACE_TAG_NEXT */
     extern int g_vif_trace;
     static int vif_env = -1;
     if (vif_env < 0) vif_env = getenv("EP_TRACE_VIF") != NULL;

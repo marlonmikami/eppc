@@ -64,6 +64,8 @@ uint64_t hw_gs_priv64(uint32_t off);
 void hw_gs_csr_set(uint32_t bits);
 void hw_raise_intc_later(int cause, double delay);
 extern void (*vsync_hook)(void);
+extern void (*hw_poll_hook)(double now);   /* called by hw_update */
+extern double (*hw_next_hook)(void);       /* the device's next event time (or a large value) */
 
 extern uint8_t g_vu0_code[0x1000];
 extern uint8_t g_vu1_data[0x4000];

@@ -248,6 +248,21 @@ void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, in
         int spr = (t1 >> 31) & 1;
         if (g_vif_trace && vif)
             ep_log("vif", "tag at %08x: id %u qwc %u addr %08x | %08x %08x", tadr, id, tq, t1, tag[2], tag[3]);
+        {   /* EP_TRACE_TAG=addr (hex): log when a chain passes that tag (races
+             * between the EE filling a chain and the DMA reading it) */
+            static uint32_t trace_tag = 1;
+            if (trace_tag == 1) trace_tag = getenv("EP_TRACE_TAG") ? (uint32_t)strtoul(getenv("EP_TRACE_TAG"), NULL, 16) : 0;
+            if (trace_tag && (tadr & 0x1FFFFFFFu) == trace_tag) {
+                ep_log("dma", "chain (%s) passes %08x: id %u qwc %u addr %08x", vif ? "VIF1" : "GIF", tadr, id, tq, t1);
+                /* EP_TRACE_TAG_NEXT=addr: the first time the tag links somewhere
+                 * else, log everything (VIF, VU1, primitives) for two frames */
+                static uint32_t usual = 1;
+                static int fired;
+                if (usual == 1) usual = getenv("EP_TRACE_TAG_NEXT") ? (uint32_t)strtoul(getenv("EP_TRACE_TAG_NEXT"), NULL, 16) : 0;
+                extern int g_force_gs_debug, g_gs_debug;
+                if (usual && !fired && (t1 & 0x1FFFFFFFu) != usual) { fired = 1; g_force_gs_debug = 2; g_gs_debug = 2; }
+            }
+        }
         if (vif && tte) {
             uint32_t q[4] = {0, 0, tag[2], tag[3]};
             /* the tag's upper half carries two VIF codes; send them as

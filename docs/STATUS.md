@@ -64,8 +64,25 @@ committed with the code). Keep this file current: update "Where things stand" an
      second list gets a packet (the clears/composite at 0xced540), the first stays empty.
      Dead end checked: f_1c99b8 / f_1cbb78 / f_1e87b8 never run, but they draw the 3D
      tracking arrows (classes tracking_arrow_*_t), not shadows.
-     Next: a PCSX2 savestate at the same moment of the attack, to read the filled chain there
-     (what is linked at 0xcbb0a4) and compare the object behind it with our RAM (F12).
+     Correction (savestates SS6/SS7 = wolf howling in PCSX2, logs/): the list IS filled in our
+     game too, in some frames: our RAM at the same moment (script step "ram") has the same
+     packet at 0xcf4690 as PCSX2 (cnt 22: UNPACK 9 qw to VU1 0x112, then per object: UNPACK 4 qw
+     to 0x10e, call a 152-qw geometry block (identical bytes), FLUSH). EP_TRACE_TAG=cbb0a0 shows
+     the VIF1 DMA passing the list with the packet linked (so not a DMA-timing race;
+     EP_VIF1_DMA_DELAY_US was tried and did not help).
+     VU1: the shadow program (pairs 0x000-0x370) is byte-identical in PCSX2's vu1MicroMem and our
+     image dd55dc8b1f8b9c19; the control cells in VU1 data memory (0x1c, 0x4f, 0x50, 0x53-0x5f,
+     0x11b-0x11e) are identical too (SS6 vu1Memory.bin vs our vu1_step_3.bin). Yet our runs of
+     the shadow pass log programs 0x0000 / 0x0020 / 0x0090 only, no XGKICK, while in PCSX2 the
+     pass kicks ~550 triangles (path 1, tag 0x302240000000800c).
+     Next: trace the shadow image's own 0x0090 run (EP_VU1_TRACE picks the first run at that
+     address in the frame, which was another image: make it select by image hash too), follow
+     the jr vi6 dispatch (routine address from VU1 mem 92/93) to the kick at 0x0730 / 0x0ae0 /
+     0x0eb8 and find the instruction whose result differs from the hardware (suspects: CLIPW +
+     FCAND clip-flag tests at 0x0a38/0x0a60, 0x0e08/0x0e30, FMAND at 0x0e18 - flag semantics).
+     Tools added: script steps "ram" (EE RAM + VU1 data memory: ram_step_N / vu1_step_N.bin),
+     EP_TRACE_TAG=addr (log DMA passes of a tag), EP_TRACE_TAG_NEXT=addr (trace two frames the
+     first time that tag links elsewhere), EP_VIF1_DMA_DELAY_US (experiment, off by default).
    - next (older note): find why the shadow triangles never reach the GS: does the EE issue the shadow pass
      (VIF/MSCAL after the 0x3200 clears) and does VU1 output nothing (all clipped: check the
      shadow projection matrix the EE uploads, VU0/FPU math) or does the EE skip the pass?

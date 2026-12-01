@@ -374,11 +374,16 @@ int hw_timeline(void) {
     return from >= 0 && now >= from && now <= to;
 }
 
+/* device work that runs later than it was started (a deferred DMA) */
+void (*hw_poll_hook)(double now);
+double (*hw_next_hook)(void);
+
 void hw_update(void) {
     sif_update();
     double now = host_seconds();
     timers_update(now);
     delayed_update(now);
+    if (hw_poll_hook) hw_poll_hook(now);
     if (now >= g_next_vsync) {
         g_vsync_count++;
         g_next_vsync += 1.0 / 59.94;
@@ -419,6 +424,7 @@ double hw_next_event(void) {
     for (int k = 0; k < g_ndelayed; k++) if (g_delayed[k].when < s) s = g_delayed[k].when;
     ReleaseSRWLockShared(&g_delayed_lock);
     if (g_present_at && g_present_at < s) s = g_present_at;
+    if (hw_next_hook) { double h = hw_next_hook(); if (h < s) s = h; }
     return s < g_next_vsync ? s : g_next_vsync;
 }
 

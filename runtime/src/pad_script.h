@@ -30,4 +30,5 @@ extern void (*pad_script_on_exit)(void);            /* runs before an "exit" ste
  * same clock as `now` to pad_record / pad_script_buttons. */
 extern double (*pad_script_clock)(void);
 extern volatile int g_shot_request;                 /* set: the renderer saves a screenshot */
+extern volatile int g_ram_request;                  /* set by a "ram" step: the port saves EE RAM */
 extern volatile int g_record_shot;                  /* set by F12: a "shot" step in a recording */
