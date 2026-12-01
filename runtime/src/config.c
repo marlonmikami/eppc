@@ -43,6 +43,9 @@ static const Option k_options[] = {
      "Picture size in the window: 1x, 2x, 4x or 8x show the game's picture at that whole multiple of its size, "
      "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "
      "fills the window keeping the 4:3 shape (black bars)."},
+    {"Video", "vsync", "true", NULL,
+     "Change the picture only between screen refreshes: no tearing (a line through the picture during movement). "
+     "false: slightly less delay, with tearing (true/false)."},
     {"Video", "smooth", "false", NULL,
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
     {"Video", "frame_skip", "true", NULL,

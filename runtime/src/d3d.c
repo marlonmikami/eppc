@@ -88,9 +88,13 @@ int d3d_init(HWND hwnd) {
             ep_log("d3d", "Direct3D 11 on %s (%u MB video memory)", name, (unsigned)(ad.DedicatedVideoMemory >> 20));
         }
     }
-    /* tearing allowed: presenting never waits for the monitor (the game
-     * paces itself on the emulated vblank) */
-    {
+    /* Presenting never waits for the monitor (sync interval 0: the game paces
+     * itself on the emulated vblank). [Video] vsync = true (default): without
+     * ALLOW_TEARING the picture still changes only between screen refreshes
+     * (the newest frame wins), so no tearing and no waiting; false allows
+     * tearing (a frame shown mid-refresh: a line through the picture in
+     * motion) for the least delay. */
+    if (!config_bool("Video", "vsync")) {
         IDXGIFactory5 *f5 = NULL;
         BOOL allow = FALSE;
         if (SUCCEEDED(IDXGIFactory2_QueryInterface(factory, &IID_IDXGIFactory5, (void **)&f5))) {
@@ -212,5 +216,8 @@ void d3d_present(void) {
         ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
         ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     }
-    IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+    /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
+     * would block us when the queue is full (always, when the window is hidden
+     * behind others): DO_NOT_WAIT drops the frame instead, the game never waits */
+    IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
 }

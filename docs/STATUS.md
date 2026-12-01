@@ -130,8 +130,12 @@ that multiple, centred, square pixels (so ~7% wider than a TV's 4:3; the largest
 fits when the window is smaller). stretch fills the window at 4:3 with black bars. d3d.c sets a
 centred viewport (d3d_present_srv now gets the picture size). Replaces the short-lived
 `aspect` option. User saw tearing with the 4:3 stretch, mostly walking in the checkpoint area:
-either uneven pixel sizes from non-integer scaling (gone in the integer modes) or real tearing
-from Present(0, ALLOW_TEARING) without vsync (a vsync option would fix that) - to be told apart.
+it was real tearing (a line in motion, not always): Present(0, ALLOW_TEARING). The user's G-Sync
+(was off) hides it. Fix: [Video] vsync = true (default): Present(0, DO_NOT_WAIT) without
+ALLOW_TEARING. Windows then changes the picture only at a refresh; DO_NOT_WAIT matters: without
+it Present blocks when the queue is full, and with the window hidden behind others the game
+crawled (300 vblanks in 20 s). With it a frame is dropped instead; the emulation never waits for
+the monitor (user's monitor: 120 Hz, each frame shown twice).
 Later: 16:9 without stretching (goals.txt), and CRT shaders must decide whether they get the
 picture or the whole window.
 
