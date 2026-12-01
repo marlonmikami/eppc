@@ -433,6 +433,7 @@ static void fps_counter(void) {
 static void tab_fast_forward(void) {
     static int down;
     if (!g_wnd || GetForegroundWindow() != g_wnd) return;
+    if (getenv("EP_PAD_SCRIPT")) return;        /* scripted runs ignore the keyboard */
     int now = (GetAsyncKeyState(VK_TAB) & 0x8000) != 0;
     if (now && !down) fast_forward_toggle();
     down = now;
@@ -441,6 +442,7 @@ static void tab_fast_forward(void) {
 static void f12_dump(void) {
     static int down, n;
     if (!g_wnd || GetForegroundWindow() != g_wnd) return;
+    if (getenv("EP_PAD_SCRIPT")) return;        /* scripted runs ignore the keyboard */
     int now = (GetAsyncKeyState(VK_F12) & 0x8000) != 0;
     if (now && !down) {
         feed_drain();                   /* the picture read below uses Direct3D (see g_gpu_lock) */
@@ -552,6 +554,17 @@ static void vsync(void) {
                100.0 * (g_gs_time - last_gs) / (now - last_t), (unsigned long long)g_gs_flushes, g_gs_flush_cycles / 1e6);
         g_gs_flushes = g_gs_flush_cycles = 0;
         extern uint32_t g_gs_skipped_prims;
+        {   /* driver / GPU waits in the GPU GS (Map calls) */
+            extern uint64_t g_gpu_map_cyc[4], g_gpu_map_n[4];
+            static uint64_t c_last[4], n_last[4];
+            ep_log("perf", "GPU GS waits (Mcycles / calls): rings %.0f/%llu, params %.0f/%llu, display read %.0f/%llu, memory read %.0f/%llu",
+                   (g_gpu_map_cyc[0] - c_last[0]) / 1e6, (unsigned long long)(g_gpu_map_n[0] - n_last[0]),
+                   (g_gpu_map_cyc[1] - c_last[1]) / 1e6, (unsigned long long)(g_gpu_map_n[1] - n_last[1]),
+                   (g_gpu_map_cyc[2] - c_last[2]) / 1e6, (unsigned long long)(g_gpu_map_n[2] - n_last[2]),
+                   (g_gpu_map_cyc[3] - c_last[3]) / 1e6, (unsigned long long)(g_gpu_map_n[3] - n_last[3]));
+            memcpy(c_last, g_gpu_map_cyc, sizeof c_last);
+            memcpy(n_last, g_gpu_map_n, sizeof n_last);
+        }
         if (g_presents) ep_log("perf", "presented %u frames, %u black; %u primitives skipped (GS behind)", g_presents,
                                g_black_presents, g_gs_skipped_prims);
         g_gs_skipped_prims = 0;

@@ -163,13 +163,18 @@ static int ring_init(Ring *r, uint32_t elem, uint32_t cap) {
     return 1;
 }
 
+/* time spent in Map (waiting for the driver or the GPU), per kind:
+ * 0 data rings, 1 parameters, 2 display read-back, 3 GS memory read-back */
+uint64_t g_gpu_map_cyc[4], g_gpu_map_n[4];
+#define TIMED_MAP(kind, call) ({ uint64_t c0_ = __builtin_ia32_rdtsc(); HRESULT hr_ = (call);     g_gpu_map_cyc[kind] += __builtin_ia32_rdtsc() - c0_; g_gpu_map_n[kind]++; hr_; })
+
 /* copies n elements into the ring; returns their first element index */
 static uint32_t ring_put(Ring *r, const void *src, uint32_t n) {
     if (!n) return 0;
     D3D11_MAP mode = D3D11_MAP_WRITE_NO_OVERWRITE;
     if (!g_no_overwrite || r->pos + n > r->cap) { mode = D3D11_MAP_WRITE_DISCARD; r->pos = 0; }
     D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)r->buf, 0, mode, 0, &m))) return 0;
+    if (FAILED(TIMED_MAP(0, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)r->buf, 0, mode, 0, &m)))) return 0;
     memcpy((uint8_t *)m.pData + (size_t)r->pos * r->elem, src, (size_t)n * r->elem);
     ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)r->buf, 0);
     uint32_t at = r->pos;
@@ -267,7 +272,7 @@ int gs_gpu_init(void *device, void *context) {
 static void params(uint32_t base, uint32_t tile_base, uint32_t list_base, uint32_t count, const uint32_t a[4],
                    const uint32_t b[4]) {
     D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)b_params, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return;
+    if (FAILED(TIMED_MAP(1, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)b_params, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))) return;
     uint32_t *p = (uint32_t *)m.pData;
     p[0] = base; p[1] = tile_base; p[2] = list_base; p[3] = count;
     for (int k = 0; k < 4; k++) { p[4 + k] = a ? a[k] : 0; p[8 + k] = b ? b[k] : 0; }
@@ -686,7 +691,7 @@ static int read_tex(int k, uint32_t **px) {
     if (!t_dsp[k]) return 0;
     ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)t_dsp_stage, (ID3D11Resource *)t_dsp[k]);
     D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)t_dsp_stage, 0, D3D11_MAP_READ, 0, &m))) return 0;
+    if (FAILED(TIMED_MAP(2, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)t_dsp_stage, 0, D3D11_MAP_READ, 0, &m)))) return 0;
     if (g_disp_w * g_disp_h > cap) { cap = g_disp_w * g_disp_h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
     for (int y = 0; y < g_disp_h; y++)
         memcpy(buf + (size_t)y * g_disp_w, (uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)g_disp_w * 4);
@@ -736,7 +741,7 @@ void gs_gpu_to_cpu(void) {
     execute();
     ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)b_vram_stage, (ID3D11Resource *)b_vram);
     D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)b_vram_stage, 0, D3D11_MAP_READ, 0, &m))) return;
+    if (FAILED(TIMED_MAP(3, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)b_vram_stage, 0, D3D11_MAP_READ, 0, &m)))) return;
     memcpy(g_gs_vram, m.pData, GS_VRAM_WORDS * 4);
     ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)b_vram_stage, 0);
 }

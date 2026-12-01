@@ -31,9 +31,16 @@ committed with the code). Keep this file current: update "Where things stand" an
      animation. The limit is **VU1 throughput**: ~71 M instruction pairs/s at ~35 host cycles per
      pair (2.5 G cycles/s; more than a core at the peak). EP_ASYNC_GS=1 (VU1 on the feed thread,
      now safe with the GPU GS thanks to g_d3d_lock) does not help for that reason.
-   - next: make the generated VU1 code faster (tools/vu1gen.py; profile a vu1x_ function with
-     profres.py <exe> eeprof.txt vu1x_<hash> + llvm-objdump; likely flag (MAC/status) updates
-     and per-pair bookkeeping nobody reads).
+   - done (2026-12-01): VU1 recompiler labels only jump targets (docs/VU1_RECOMPILER.md):
+     VU1 21-22 host cycles per pair in normal scenes (was 27), 24-27 in the 3D view (was 28-30),
+     plus ~8 per pair for XGKICK. EP_VU1_CHECK: 0 differences in 1,000,000 runs.
+   - still: in the heaviest seconds a frame is ~15-16 ms of work (two GS passes, FINISH ~7.5 ms
+     apart; VU1 ~12 ms of it); frames that tip over are "late" (the game skips its scene), drawn
+     46-56 fps for ~3 s. Next: the per-pair timing model (stall maximum, Q/P checks) is most
+     of the remaining cost: compute it at generation time within straight-line runs between
+     labels; and XGKICK (~8 cycles per pair: gif_transfer / GS submission).
+   - tools added: EP_PROF=from,to (window), DLL samples named, EP_CLOCK_CALLERS=1 (who reads
+     the clock), "GPU GS waits" perf line (driver/GPU waits per kind).
 2. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").

@@ -64,7 +64,39 @@ static double real_seconds(void) {
     return (double)(now.QuadPart - start.QuadPart) / (double)freq.QuadPart;
 }
 
+/* EP_CLOCK_CALLERS=1: count host_seconds calls by caller (return address) and
+ * write "address count" lines to clockcallers.txt at exit (resolve with
+ * tools/profres.py <exe> clockcallers.txt): who reads the clock so often */
+#define CC_MAX 4096
+static uint64_t g_cc_pc[CC_MAX];
+static volatile LONG g_cc_n[CC_MAX];
+static int g_cc_on = -1;
+static void cc_dump(void) {
+    FILE *f = fopen("clockcallers.txt", "w");
+    if (!f) return;
+    uint64_t base = (uint64_t)GetModuleHandle(NULL);
+    for (int i = 0; i < CC_MAX; i++)
+        if (g_cc_pc[i]) fprintf(f, "%llx %ld\n", (unsigned long long)(g_cc_pc[i] - base + 0x140000000ull), g_cc_n[i]);
+    fclose(f);
+}
+static void cc_count(uint64_t pc) {
+    uint32_t h = (uint32_t)((pc * 0x9E3779B97F4A7C15ull) >> 52);
+    for (int k = 0; k < CC_MAX; k++, h = (h + 1) & (CC_MAX - 1)) {
+        uint64_t cur = __atomic_load_n(&g_cc_pc[h], __ATOMIC_RELAXED);
+        if (!cur) {
+            uint64_t zero = 0;
+            if (!__atomic_compare_exchange_n(&g_cc_pc[h], &zero, pc, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) cur = zero;
+            else cur = pc;
+        }
+        if (cur == pc) { InterlockedIncrement(&g_cc_n[h]); return; }
+    }
+}
+
 double host_seconds(void) {
+    if (g_cc_on) {
+        if (g_cc_on < 0) { g_cc_on = getenv("EP_CLOCK_CALLERS") != NULL; if (g_cc_on) atexit(cc_dump); }
+        if (g_cc_on) cc_count((uint64_t)__builtin_return_address(0));
+    }
     double r = real_seconds();
     AcquireSRWLockShared(&g_clock_lock);
     double t = g_clock_game0 + (r - g_clock_real0) * g_clock_speed;

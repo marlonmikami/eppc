@@ -51,10 +51,26 @@ J:  if (n < 0) return 1;            /* E bit: ended */
 }
 ```
 
-Sequential execution falls through from label to label; any other next pc
-goes through the label table (computed goto, a clang/GCC extension). JR to a
-computed address (jump tables, BAL/JR subroutines) needs nothing special
-because every pair has a label.
+Sequential execution falls through; any other next pc goes through the
+label table (computed goto, a clang/GCC extension).
+
+**Only jump targets get labels** (2026-12-01). The first version labelled all
+2048 pairs, so any pair could be entered from the table. That made the
+compiler keep all VU1 state in fixed stack slots at every pair: the 3D
+image compiled to ~160 instructions per pair, 129,000 of them stack accesses.
+Now `vu1gen.py` labels only pair 0, pc-relative branch targets
+(B/BAL/IBxx: `pc + 1 + imm11`), return addresses (`pc + 2` after BAL/JALR),
+and the pairs listed in `vu1_images/<hash>.targets`: a jump the generated
+code has no label for (a computed JR/JALR target, or an entry point the EE
+called) goes to `X:`, which calls `vu1_continue(&st, pc, budget)`: the
+interpreter runs the rest of the program from there with the same run state
+(exact), and the pair is appended to `<hash>.targets`. `tools/vu1_update.sh`
+merges those files; the next generation labels them. Eternal Poison's images
+have 42-64 labels instead of 2048.
+
+**The timing model is per run** (`Vu1Run.t`, `vu1_run_begin` / `vu1_run_end`):
+cycle, FMAC ready times, pending Q/P live in the run's local state instead of
+the global `g_v1`, so nothing outside the run can alias them.
 
 ## Images, not programs
 
@@ -93,7 +109,7 @@ the check, and it has the per-pair trace (`EP_VU1_TRACE`).
 
 | | interpreter | recompiled |
 | --- | --- | --- |
-| host cycles per VU1 pair (excl. XGKICK) | 103-108 | 35-36 |
+| host cycles per VU1 pair (excl. XGKICK) | 103-108 | 35-36 (first version); 21-27 with jump-target labels (2026-12-01) |
 | battle, game frames per second | 44-46 | 58-60 (after also enlarging the GS job ring) |
 | build time for 4 images (parallel) | - | ~2 min |
 

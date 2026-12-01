@@ -24,7 +24,7 @@ uint64_t g_vu1_cycles;      /* host cycles spent in VU1 (statistics) */
 uint64_t g_vu1_kick_cycles; /* of which in XGKICK (GIF + GS front end) */
 
 uint32_t vu1_tpc(void) { return g_v1.tpc * 8; }
-uint64_t vu1_steps(void) { return g_v1.steps; }
+uint64_t vu1_steps(void) { return g_v1.t.steps; }
 
 /* ---- the code image ---------------------------------------------------------- */
 static int g_code_dirty = 1;
@@ -36,6 +36,20 @@ void vu1_code_changed(uint32_t byte_addr, uint32_t bytes) {
     g_code_dirty = 1;
 }
 
+/* where images (and recorded jump targets) go: EP_VU1_CAPTURE or vu1_images
+ * next to the program */
+static void image_dir(char *dir, size_t size) {
+    const char *env = getenv("EP_VU1_CAPTURE");
+    if (env) {
+        snprintf(dir, size, "%s", env);
+    } else {
+        DWORD n = GetModuleFileNameA(NULL, dir, (DWORD)size);
+        char *slash = n ? strrchr(dir, '\\') : NULL;
+        if (slash) strcpy(slash, "\\vu1_images"); else strcpy(dir, "vu1_images");
+    }
+    CreateDirectoryA(dir, NULL);
+}
+
 static void capture_image(uint64_t h) {
     static int disabled = -1;
     static uint64_t saved[64];
@@ -45,15 +59,7 @@ static void capture_image(uint64_t h) {
     for (int k = 0; k < nsaved; k++) if (saved[k] == h) return;
     if (nsaved < 64) saved[nsaved++] = h;
     char dir[MAX_PATH];
-    const char *env = getenv("EP_VU1_CAPTURE");
-    if (env) {
-        snprintf(dir, sizeof dir, "%s", env);
-    } else {
-        DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
-        char *slash = n ? strrchr(dir, '\\') : NULL;
-        if (slash) strcpy(slash, "\\vu1_images"); else strcpy(dir, "vu1_images");
-    }
-    CreateDirectoryA(dir, NULL);
+    image_dir(dir, sizeof dir);
     char path[MAX_PATH + 32];
     snprintf(path, sizeof path, "%s\\%016llx.bin", dir, (unsigned long long)h);
     if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) return;
@@ -61,6 +67,41 @@ static void capture_image(uint64_t h) {
     if (f) { fwrite(g_vu1_code, 1, 0x4000, f); fclose(f); }
     ep_log("vu1", "new micro image %016llx saved to %s (run tools/vu1gen.py to recompile it)",
            (unsigned long long)h, path);
+}
+
+/* pairs the recompiled code had to hand to the interpreter, per image (the
+ * game re-uploads the same images all the time: remember them by hash) */
+static struct { uint64_t hash; uint8_t seen[2048]; } g_targets[16];
+
+static void record_target(uint32_t pc) {
+    int k = 0;
+    while (k < 16 && g_targets[k].hash && g_targets[k].hash != g_code_hash) k++;
+    if (k == 16) return;
+    g_targets[k].hash = g_code_hash;
+    if (g_targets[k].seen[pc & 0x7FF]) return;
+    g_targets[k].seen[pc & 0x7FF] = 1;
+    if (getenv("EP_VU1_NO_CAPTURE")) return;
+    char dir[MAX_PATH], path[MAX_PATH + 40];
+    image_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s\\%016llx.targets", dir, (unsigned long long)g_code_hash);
+    FILE *f = fopen(path, "a");
+    if (f) { fprintf(f, "%03x\n", pc & 0x7FF); fclose(f); }
+    ep_log("vu1", "image %016llx: jump to pair %03x without a label, interpreted (recorded for tools/vu1gen.py)",
+           (unsigned long long)g_code_hash, pc & 0x7FF);
+}
+
+int vu1_continue(Vu1Run *st, uint32_t pc, uint32_t budget) {
+    record_target(pc);
+    for (; budget; budget--) {
+        uint32_t lo, hi;
+        memcpy(&lo, g_vu1_code + pc * 8, 4);
+        memcpy(&hi, g_vu1_code + pc * 8 + 4, 4);
+        int next = vu1_step(st, pc, lo, hi);
+        if (next < 0) { vu1_run_end(st); return 1; }
+        pc = (uint32_t)next;
+    }
+    vu1_run_end(st);
+    return 0;
 }
 
 static void code_update(void) {
@@ -125,7 +166,8 @@ void vu1_xgkick(uint32_t addr) {
 /* ---- the interpreter ----------------------------------------------------------- */
 static int interpret(uint32_t addr) {
     uint32_t pc = (addr / 8) & 0x7FF;
-    Vu1Run st = VU1RUN_INIT;
+    Vu1Run st;
+    vu1_run_begin(&st);
     /* EP_VU1_TRACE=1 with EP_GS_DEBUG_FRAME: every register change of the
      * frame's first program (or the one at a hex address), one line per pair */
     static int trace_done;
@@ -154,9 +196,10 @@ static int interpret(uint32_t addr) {
                 if (tvi[r] != V1R.vi[r] && n < 980) n += snprintf(line + n, sizeof line - (size_t)n, " vi%d=%x", r, V1R.vi[r]);
             ep_log("vu1", "%s", line);
         }
-        if (next < 0) return 1;
+        if (next < 0) { vu1_run_end(&st); return 1; }
         pc = (uint32_t)next;
     }
+    vu1_run_end(&st);
     return 0;
 }
 
@@ -180,12 +223,12 @@ static void check_run(uint32_t addr) {
     g_code_fn(addr);
     g_kick_mode = 0;
     runs++;
-    s1.steps = g_v1.steps;
+    s1.t.steps = g_v1.t.steps;
     const char *what = NULL;
     if (memcmp(&s1.R.vf, &g_v1.R.vf, sizeof s1.R.vf)) what = "VF registers";
     else if (memcmp(&s1.R.vi, &g_v1.R.vi, sizeof s1.R.vi)) what = "VI/control registers";
     else if (memcmp(&s1.R.vacc, &g_v1.R.vacc, sizeof s1.R.vacc)) what = "ACC";
-    else if (s1.cycle != g_v1.cycle || s1.mac != g_v1.mac || s1.status != g_v1.status || s1.tpc != g_v1.tpc) what = "timing/flags";
+    else if (s1.t.cycle != g_v1.t.cycle || s1.mac != g_v1.mac || s1.status != g_v1.status || s1.tpc != g_v1.tpc) what = "timing/flags";
     else if (memcmp(d1, g_vu1_data, sizeof d1)) what = "VU1 data memory";
     else if (n1 != g_nkicks || memcmp(k1, g_kick_log, (size_t)n1 * 8)) what = "XGKICK packets";
     if (what && reported++ < 20)
@@ -207,7 +250,7 @@ void vu1_run(uint32_t addr) {
     if (g_code_fn && mode == 2) { check_run(addr); ended = 1; }
     else if (g_code_fn && mode == 0 && !tracing) ended = g_code_fn(addr);
     else ended = interpret(addr);
-    v1_commit_pending();
+    v1_commit_pending(&g_v1.t);
     g_vu1_cycles += __builtin_ia32_rdtsc() - host_c0;
     static int warned;
     if (g_gs_debug || (!ended && warned++ < 5))

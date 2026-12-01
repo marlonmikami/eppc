@@ -13,6 +13,11 @@ CONFIG=${1:-Release}
 mkdir -p build/vu1_images
 for d in build/*/vu1_images dist/vu1_images; do
     [ -d "$d" ] && [ "$d" != build/vu1_images ] && cp -n "$d"/*.bin build/vu1_images/ 2>/dev/null || true
+    # jump targets the runtime recorded (merged, one hex pair index per line)
+    for t in "$d"/*.targets; do
+        [ -f "$t" ] && [ "$d" != build/vu1_images ] && cat "$t" >> "build/vu1_images/$(basename "$t")"
+    done
 done
+for t in build/vu1_images/*.targets; do [ -f "$t" ] && sort -u -o "$t" "$t"; done
 python -I tools/vu1gen.py build/vu1_images generated/vu1
 tools/build.sh "$CONFIG"

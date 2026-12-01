@@ -87,6 +87,9 @@ static void pad_read_host(PadState *s) {
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
     int focused = pid == GetCurrentProcessId() || fg == GetConsoleWindow();
+    /* a scripted run ignores the keyboard: a test window takes the focus when
+     * it opens, and keys typed meanwhile must not change the run */
+    if (getenv("EP_PAD_SCRIPT")) focused = 0;
     if (focused) {
         static const struct { int vk; int ps2; } kmap[] = {
             {VK_UP, B_UP}, {VK_DOWN, B_DOWN}, {VK_LEFT, B_LEFT}, {VK_RIGHT, B_RIGHT},

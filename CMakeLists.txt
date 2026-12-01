@@ -91,4 +91,7 @@ target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
 target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid)
 
 # line-level profiling of the VU1 interpreter (debug info only)
-set_source_files_properties(runtime/src/gs/vu1.c PROPERTIES COMPILE_OPTIONS "-g")
+set_source_files_properties(runtime/src/gs/vu1.c PROPERTIES COMPILE_OPTIONS "-g;-march=x86-64-v3")
+# the recompiled VU1 programs: the same CPU level as the GS library (AVX2; no
+# FMA contraction, -ffp-contract=off above, so results stay bit-exact)
+set_source_files_properties(${EP_VU1_SOURCES} PROPERTIES COMPILE_OPTIONS "-march=x86-64-v3")

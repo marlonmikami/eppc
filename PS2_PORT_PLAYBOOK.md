@@ -355,6 +355,14 @@ versions of those files, not changes everywhere.
 
 ## Lessons log
 
+- **A recompiled function with a label on every instruction is slow** (VU1,
+  2026-12-01): with all 2048 pairs reachable through a computed goto, the
+  compiler keeps every value in a fixed stack slot at every label (~160
+  instructions per VU1 pair). Label only real jump targets, send unexpected
+  jumps to the interpreter (exact, same state) and record them for the next
+  generation. Check the generated assembly (llvm-objdump) before guessing:
+  a 12-pair test file looked fine and was not representative.
+
 Add one line per new lesson, newest last: date, game, what happened, where it
 is now handled.
 
