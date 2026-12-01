@@ -11,6 +11,16 @@
 #include <xmmintrin.h>
 #include "gs.h"
 #include "gs_internal.h"
+#include "gs_gpu.h"
+#include "png.h"
+
+/* 0: software rasterizer, 1: GPU (gs_gpu.c), 2: both, comparing every displayed frame */
+int g_gs_backend;
+static int g_nworkers = -1;      /* GS worker threads (0: none; -1: not started yet) */
+void gs_set_backend(int backend) {
+    g_gs_backend = backend;
+    if (backend) g_nworkers = 0;        /* no worker threads: GPU only, or a synchronous reference */
+}
 
 GsPriv g_gs_priv_regs;
 void (*gs_event_hook)(int event);
@@ -52,17 +62,8 @@ static void submit_each(void (*fn)(void *), void *arg);
 static void submit_parallel(void (*fn)(void *, int, int), void *arg);
 static int vram_hazard(uint32_t lo, uint32_t hi);
 static void queue_barrier(void);
-static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi);
 
 /* ---- vertex queue ------------------------------------------------------------ */
-typedef struct Vtx {
-    int32_t x, y;       /* 12.4, window coordinates (offset applied) */
-    uint32_t z;
-    float r, g, b, a;
-    float s, t, q;      /* STQ */
-    float u, v;         /* UV in texels (FST) */
-    float f;
-} Vtx;
 static Vtx g_vq[3];
 static int g_nvq, g_strip_n;
 
@@ -150,6 +151,8 @@ static void clut_load(uint64_t tex0) {
     L->cbp = cbp; L->csm = csm; L->csa = csa;
     L->cpsm_full = cpsm == 0 ? PSMCT32 : cpsm == 2 ? PSMCT16 : PSMCT16S;
     L->cbw = BITS(R.texclut, 0, 6); L->cou = BITS(R.texclut, 6, 6) * 16; L->cov = BITS(R.texclut, 12, 10);
+    if (g_gs_backend) gs_gpu_clut(L->t8, L->cbp, L->cpsm_full, L->csm, L->csa, L->n, L->cbw, L->cou, L->cov);
+    if (g_gs_backend == 1) { free(L); return; }
     if (g_gs_debug)
         fprintf(stderr, "clut load: psm %02x cbp %05x cpsm %u csm %u csa %u cld %u (%u entries)\n", psm, cbp, cpsm,
                 csm, csa, cld, L->n);
@@ -158,8 +161,8 @@ static void clut_load(uint64_t tex0) {
      * needs them finished first */
     {
         uint32_t lo, hi;
-        if (csm == 0) buf_range(cbp, 1, L->cpsm_full, 16, 16, &lo, &hi);
-        else buf_range(cbp, L->cbw, L->cpsm_full, 1024, L->cov + 1, &lo, &hi);
+        if (csm == 0) gs_buf_range(cbp, 1, L->cpsm_full, 16, 16, &lo, &hi);
+        else gs_buf_range(cbp, L->cbw, L->cpsm_full, 1024, L->cov + 1, &lo, &hi);
         if (vram_hazard(lo, hi)) queue_barrier();
     }
     submit_each(clut_do, L);
@@ -212,7 +215,8 @@ static void upload_do(void *arg, int part, int parts) {
 /* hands the staged pixels to the queue (the whole transfer, or what arrived) */
 static void trx_submit(void) {
     uint32_t n = T.y * T.w + T.x;
-    if (T.stage && n) {
+    if (T.stage && n && g_gs_backend) gs_gpu_upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
+    if (T.stage && n && g_gs_backend != 1) {
         Upload *u = (Upload *)malloc(sizeof(Upload) + (size_t)n * 4);
         u->dst = T.dst; u->sx = T.sx; u->sy = T.sy; u->w = T.w; u->n = n;
         memcpy(u->px, T.stage, (size_t)n * 4);
@@ -281,7 +285,7 @@ void gs_hwreg(uint64_t data) {
 static void trx_start(void) {
     if (T.active) { T.active = 0; trx_submit(); }     /* an unfinished upload */
     uint32_t dir = BITS(R.trxdir, 0, 2);
-    if (dir != 0) gs_flush();
+    if (dir != 0 && g_gs_backend != 1) gs_flush();
     uint64_t b = R.bitbltbuf, p = R.trxpos, r = R.trxreg;
     uint32_t w = BITS(r, 0, 12), h = BITS(r, 32, 12);
     static int trx_log = -1;
@@ -302,6 +306,8 @@ static void trx_start(void) {
         uint32_t sbp = BITS(b, 0, 14), sbw = BITS(b, 16, 6), spsm = BITS(b, 24, 6);
         uint32_t dbp = BITS(b, 32, 14), dbw = BITS(b, 48, 6), dpsm = BITS(b, 56, 6);
         uint32_t ssx = BITS(p, 0, 11), ssy = BITS(p, 16, 11), dsx = BITS(p, 32, 11), dsy = BITS(p, 48, 11);
+        if (g_gs_backend) gs_gpu_copy(spsm, sbp, sbw, ssx, ssy, dpsm, dbp, dbw, dsx, dsy, w, h);
+        if (g_gs_backend == 1) return;
         GsSurf src, dst;
         gs_surf_init(&src, spsm, sbp, sbw);
         gs_surf_init(&dst, dpsm, dbp, dbw);
@@ -438,27 +444,6 @@ void gs_write(int reg, uint64_t v) {
 }
 
 /* ---- the pixel pipeline ---------------------------------------------------------------- */
-typedef struct Setup {
-    /* frame and depth */
-    uint32_t fbp, fbw, fpsm, fbmsk, zbp, zpsm, zmsk;
-    int32_t scax0, scax1, scay0, scay1;
-    /* tests */
-    int ate, atst, aref, afail, date, datm, zte, ztst;
-    /* blending */
-    int abe, ba, bb, bc, bd, fix, pabe, fba, colclamp;
-    /* texture */
-    int tme, fst, tfx, tcc, bilinear;
-    uint32_t tbp, tbw, tpsm, tw, th, cpsm, csa;
-    int wms, wmt;
-    int32_t minu, maxu, minv, maxv;
-    uint64_t texa;
-    /* fog */
-    int fge;
-    uint32_t fogr, fogg, fogb;
-    GsSurf fb, zb, tx;
-    const uint16_t *clut;
-    int bands;          /* row bands interleaved between workers (1: all rows) */
-} Setup;
 
 static __thread uint32_t t_pixels;
 static inline int row_mine(const Setup *S, int y) {
@@ -725,7 +710,9 @@ static void draw_sprite(const Setup *S, const Vtx *a, const Vtx *b) {
     if (py0 < S->scay0) py0 = S->scay0;
     if (px1 > S->scax1 + 1) px1 = S->scax1 + 1;
     if (py1 > S->scay1 + 1) py1 = S->scay1 + 1;
-    float dx = (float)(x1 - x0), dy = (float)(y1 - y0);
+    /* 1/dx and 1/dy once: per pixel only exact IEEE multiplies and adds,
+     * so the GPU GS (gs_gpu.hlsl, same formula) gets the same texels */
+    float idx = x1 > x0 ? 1.0f / (float)(x1 - x0) : 0, idy = y1 > y0 ? 1.0f / (float)(y1 - y0) : 0;
     if (px1 <= px0 || py1 <= py0) return;
     /* texture u per column, computed once (same formula as per pixel) */
     static __thread float tus[2048];
@@ -733,12 +720,12 @@ static void draw_sprite(const Setup *S, const Vtx *a, const Vtx *b) {
     if (w > 2048) w = 2048;
     if (S->tme)
         for (int i = 0; i < w; i++) {
-            float fx = dx > 0 ? ((float)((px0 + i) * 16 - x0)) / dx : 0;
+            float fx = (float)((px0 + i) * 16 - x0) * idx;
             tus[i] = u0 + (u1 - u0) * fx;
         }
     for (int y = py0; y < py1; y++) {
         if (!row_mine(S, y)) continue;
-        float fy = dy > 0 ? ((float)(y * 16 - y0)) / dy : 0;
+        float fy = (float)(y * 16 - y0) * idy;
         float tv = v0t + (v1t - v0t) * fy;
         for (int i = 0; i < w; i++)
             pixel(S, px0 + i, y, v1->z, v1->r, v1->g, v1->b, v1->a, S->tme ? tus[i] : 0, tv, v1->f);
@@ -780,7 +767,7 @@ static void draw_triangle(const Setup *S, const Vtx *v0, const Vtx *v1, const Vt
     float tu0 = 0, tv0 = 0, tu1 = 0, tv1 = 0, tu2 = 0, tv2 = 0;
     int persp = S->tme && !S->fst;
     if (S->tme && S->fst) { tu0 = v0->u; tv0 = v0->v; tu1 = v1->u; tv1 = v1->v; tu2 = v2->u; tv2 = v2->v; }
-    double inv = 1.0 / (double)area;
+    float inv = (float)(1.0 / (double)area);
     int zconst = v0->z == v1->z && v1->z == v2->z;
     /* edge functions, stepped incrementally; top-left rule: include edges on the top/left */
     int tl0 = (y2 - y1) < 0 || ((y2 - y1) == 0 && (x2 - x1) > 0);
@@ -802,35 +789,40 @@ static void draw_triangle(const Setup *S, const Vtx *v0, const Vtx *v1, const Vt
             if (w0 == 0 && !tl0) continue;
             if (w1 == 0 && !tl1) continue;
             if (w2 == 0 && !tl2) continue;
-            double b0 = w0 * inv, b1 = w1 * inv, b2 = w2 * inv;
+            /* single precision, in the same order as gs_gpu.hlsl (draw_triangle):
+             * the GPU GS must be able to produce the same values */
+            float b0 = (float)w0 * inv, b1 = (float)w1 * inv, b2 = (float)w2 * inv;
             float r, g, b, a;
             if (gouraud) {
-                r = (float)(v0->r * b0 + v1->r * b1 + v2->r * b2);
-                g = (float)(v0->g * b0 + v1->g * b1 + v2->g * b2);
-                b = (float)(v0->b * b0 + v1->b * b1 + v2->b * b2);
-                a = (float)(v0->a * b0 + v1->a * b1 + v2->a * b2);
+                r = v0->r * b0 + v1->r * b1 + v2->r * b2;
+                g = v0->g * b0 + v1->g * b1 + v2->g * b2;
+                b = v0->b * b0 + v1->b * b1 + v2->b * b2;
+                a = v0->a * b0 + v1->a * b1 + v2->a * b2;
             } else {
                 r = flat->r; g = flat->g; b = flat->b; a = flat->a;
             }
-            /* depth: exact when constant (2D layers rely on equality), else rounded */
+            /* depth: exact when constant (2D layers rely on equality), else z0 plus
+             * the rounded interpolated difference, clamped */
             uint32_t z;
             if (zconst) {
                 z = v0->z;
             } else {
-                double zf = (double)v0->z * b0 + (double)v1->z * b1 + (double)v2->z * b2 + 0.5;
-                z = zf >= 4294967295.0 ? 0xFFFFFFFFu : zf <= 0 ? 0 : (uint32_t)zf;
+                float d1 = (float)(int32_t)(v1->z - v0->z), d2 = (float)(int32_t)(v2->z - v0->z);
+                int32_t off = (int32_t)floorf(d1 * b1 + d2 * b2 + 0.5f);
+                if (off < 0) z = (uint32_t)(-(int64_t)off) > v0->z ? 0 : v0->z - (uint32_t)(-(int64_t)off);
+                else z = v0->z + (uint32_t)off < v0->z ? 0xFFFFFFFFu : v0->z + (uint32_t)off;
             }
-            float f = S->fge ? (float)(v0->f * b0 + v1->f * b1 + v2->f * b2) : 0;
+            float f = S->fge ? v0->f * b0 + v1->f * b1 + v2->f * b2 : 0;
             float tu = 0, tv = 0;
             if (persp) {
-                double s = v0->s * b0 + v1->s * b1 + v2->s * b2;
-                double t = v0->t * b0 + v1->t * b1 + v2->t * b2;
-                double q = v0->q * b0 + v1->q * b1 + v2->q * b2;
-                if (q == 0) q = 1e-10;
-                tu = (float)(s / q * S->tw); tv = (float)(t / q * S->th);
+                float s = v0->s * b0 + v1->s * b1 + v2->s * b2;
+                float t = v0->t * b0 + v1->t * b1 + v2->t * b2;
+                float q = v0->q * b0 + v1->q * b1 + v2->q * b2;
+                if (q == 0) q = 1e-10f;
+                tu = s / q * (float)S->tw; tv = t / q * (float)S->th;
             } else if (S->tme) {
-                tu = (float)(tu0 * b0 + tu1 * b1 + tu2 * b2);
-                tv = (float)(tv0 * b0 + tv1 * b1 + tv2 * b2);
+                tu = tu0 * b0 + tu1 * b1 + tu2 * b2;
+                tv = tv0 * b0 + tv1 * b1 + tv2 * b2;
             }
             pixel(S, x, y, z, r, g, b, a, tu, tv, f);
         }
@@ -940,7 +932,7 @@ static void run_job(const Job *j) {
 #define JOB_RING 32768
 #define MAX_WORKERS 16
 static Job *g_jobs;
-static int g_nworkers = -1;
+
 static volatile int64_t g_head;                     /* jobs published */
 static volatile int64_t g_done[MAX_WORKERS][8];     /* jobs finished per worker (padded) */
 static volatile LONG g_sleepers;
@@ -951,7 +943,7 @@ static Range g_dirty[64];
 static int g_ndirty;
 
 /* blocks [lo, hi) that a w x h buffer can touch */
-static void buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi) {
+void gs_buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi) {
     int k = gs_layout_of(psm);
     uint32_t pw = 64, ph = 32;
     if (k == GL_16 || k == GL_16S || k == GL_16Z || k == GL_16SZ) ph = 64;
@@ -1018,6 +1010,7 @@ static int64_t min_done(void) {
 
 uint64_t g_gs_flush_cycles, g_gs_flushes;
 void gs_flush(void) {
+    if (g_gs_backend == 1) { gs_gpu_to_cpu(); return; }     /* g_gs_vram up to date */
     if (g_nworkers > 0) {
         int64_t head = g_head;
         uint64_t c0 = __builtin_ia32_rdtsc();
@@ -1166,6 +1159,10 @@ static void workers_start(void) {
 }
 
 static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
+    if (g_gs_backend) {
+        gs_gpu_prim(S0, type, gouraud, v);
+        if (g_gs_backend == 1) return;
+    }
     if (g_nworkers < 0) workers_start();
     Job j;
     j.S = *S0;
@@ -1182,10 +1179,10 @@ static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
     /* what this primitive reads and writes */
     uint32_t flo, fhi, zlo = 0, zhi = 0, tlo = 0, thi = 0;
     uint32_t h = (uint32_t)S->scay1 + 1, w = (uint32_t)S->scax1 + 1;
-    buf_range(S->fbp, S->fbw, S->fpsm, w, h, &flo, &fhi);
+    gs_buf_range(S->fbp, S->fbw, S->fpsm, w, h, &flo, &fhi);
     int zw = S->zte && !S->zmsk;
-    if (zw) buf_range(S->zbp, S->fbw, S->zpsm, w, h, &zlo, &zhi);
-    if (S->tme) buf_range(S->tbp, S->tbw, S->tpsm, S->tw, S->th, &tlo, &thi);
+    if (zw) gs_buf_range(S->zbp, S->fbw, S->zpsm, w, h, &zlo, &zhi);
+    if (S->tme) gs_buf_range(S->tbp, S->tbw, S->tpsm, S->tw, S->th, &tlo, &thi);
     int self = (S->tme && ((tlo < fhi && flo < thi) || (zw && tlo < zhi && zlo < thi))) ||
                (zw && zlo < fhi && flo < zhi) || T.active;
     if (g_gs_debug == -2)
@@ -1306,6 +1303,10 @@ int gs_display(uint32_t **pixels, int *width, int *height) {
     static int cap;
     DispReq d;
     if (!disp_params(&d)) return 0;
+    if (g_gs_backend == 1) {
+        gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h);
+        return gs_gpu_display_read(pixels, width, height);
+    }
     gs_flush();
     if (d.w * d.h > cap) { cap = d.w * d.h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
     disp_read(&d, buf);
@@ -1355,7 +1356,57 @@ void gs_frame_flip(void) {
     g_skip_now = !g_noskip && g_nworkers > 0 && g_disp_pending > 0;
 }
 
+/* EP_GS_GPU_CHECK: the software picture against the GPU's, every displayed frame */
+static void gpu_check(const DispReq *d) {
+    static uint32_t *sw;
+    static int cap, frame, saved;
+    static uint64_t frames_bad, frames;
+    if (d->w * d->h > cap) { cap = d->w * d->h; sw = (uint32_t *)realloc(sw, (size_t)cap * 4); }
+    disp_read(d, sw);
+    gs_gpu_display(d->fbp, d->fbw, d->psm, d->dbx, d->dby, d->w, d->h);
+    uint32_t *gp; int w, h;
+    if (!gs_gpu_display_read(&gp, &w, &h) || w != d->w || h != d->h) return;
+    uint32_t bad = 0, maxd = 0;
+    for (int k = 0; k < w * h; k++) {
+        uint32_t a = sw[k] & 0xFFFFFF, b = gp[k] & 0xFFFFFF;
+        if (a == b) continue;
+        bad++;
+        for (int c = 0; c < 24; c += 8) {
+            int dd = (int)((a >> c) & 255) - (int)((b >> c) & 255);
+            if (dd < 0) dd = -dd;
+            if ((uint32_t)dd > maxd) maxd = (uint32_t)dd;
+        }
+    }
+    frames++;
+    if (bad) frames_bad++;
+    if (bad && saved < 8 && bad * 1000u > (uint32_t)(w * h)) {     /* more than 0.1 %: keep both pictures */
+        char name[64];
+        snprintf(name, sizeof name, "gpucheck_%d_sw.png", saved); write_png(name, sw, w, h);
+        for (int k = 0; k < w * h; k++) gp[k] |= 0xFF000000u;
+        snprintf(name, sizeof name, "gpucheck_%d_gpu.png", saved); write_png(name, gp, w, h);
+        saved++;
+    }
+    if (bad || frame % 60 == 0)
+        fprintf(stderr, "gpu check frame %d: %u of %d pixels differ (max %u per channel); %llu of %llu frames differ\n",
+                frame, bad, w * h, maxd, (unsigned long long)frames_bad, (unsigned long long)frames);
+    frame++;
+}
+
 void gs_display_request(void) {
+    if (g_gs_backend == 1) {
+        DispReq d;
+        if (disp_params(&d)) {
+            static uint32_t last_fbp = 0xFFFFFFFFu;      /* "drawn" frames: a new buffer shown */
+            if (d.fbp != last_fbp) { last_fbp = d.fbp; InterlockedIncrement(&g_gs_new_frames_shown); }
+            gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h);
+        }
+        gs_gpu_submit();
+        return;
+    }
+    if (g_gs_backend == 2) {
+        DispReq d;
+        if (disp_params(&d)) gpu_check(&d);
+    }
     if (g_noskip < 0) g_noskip = getenv("EP_NO_FRAMESKIP") != NULL;
     g_skipped_prev2 = g_skipped_prev;
     g_skipped_prev = g_skipped_cur;
@@ -1382,13 +1433,14 @@ static void disp_lock_init(void) {
 }
 
 int gs_display_lock(uint32_t **pixels, int *width, int *height) {
+    if (g_gs_backend == 1) return gs_gpu_display_read(pixels, width, height);
     EnterCriticalSection(&g_disp_lock);
     if (g_disp_front < 0) { LeaveCriticalSection(&g_disp_lock); return 0; }
     *pixels = g_disp_img[g_disp_front]; *width = g_disp_w; *height = g_disp_h;
     return 1;
 }
 
-void gs_display_unlock(void) { LeaveCriticalSection(&g_disp_lock); }
+void gs_display_unlock(void) { if (g_gs_backend != 1) LeaveCriticalSection(&g_disp_lock); }
 
 /* ---- PCSX2 GS dump state (version 9) ----------------------------------------------- */
 int gs_load_pcsx2_state(const uint8_t *d, uint32_t size) {
@@ -1413,5 +1465,6 @@ int gs_load_pcsx2_state(const uint8_t *d, uint32_t size) {
     /* VRAM follows the registers and the transfer state */
     uint32_t vram_off = getenv("GS_VRAM_OFF") ? (uint32_t)atoi(getenv("GS_VRAM_OFF")) : 425;
     memcpy(g_gs_vram, d + vram_off, GS_VRAM_WORDS * 4);
+    if (g_gs_backend) gs_gpu_from_cpu();
     return 1;
 }

@@ -90,4 +90,40 @@ static inline void gs_surf_write(const GsSurf *s, uint32_t x, uint32_t y, uint32
     }
 }
 
+/* a vertex as queued by the GS (gs.c) */
+typedef struct Vtx {
+    int32_t x, y;       /* 12.4, window coordinates (offset applied) */
+    uint32_t z;
+    float r, g, b, a;
+    float s, t, q;      /* STQ */
+    float u, v;         /* UV in texels (FST) */
+    float f;
+} Vtx;
+
+/* everything a primitive needs from the registers, resolved once (gs.c: setup) */
+typedef struct Setup {
+    /* frame and depth */
+    uint32_t fbp, fbw, fpsm, fbmsk, zbp, zpsm, zmsk;
+    int32_t scax0, scax1, scay0, scay1;
+    /* tests */
+    int ate, atst, aref, afail, date, datm, zte, ztst;
+    /* blending */
+    int abe, ba, bb, bc, bd, fix, pabe, fba, colclamp;
+    /* texture */
+    int tme, fst, tfx, tcc, bilinear;
+    uint32_t tbp, tbw, tpsm, tw, th, cpsm, csa;
+    int wms, wmt;
+    int32_t minu, maxu, minv, maxv;
+    uint64_t texa;
+    /* fog */
+    int fge;
+    uint32_t fogr, fogg, fogb;
+    GsSurf fb, zb, tx;
+    const uint16_t *clut;
+    int bands;          /* row bands interleaved between workers (1: all rows) */
+} Setup;
+
+/* the buffer blocks [lo, hi) a w x h buffer can touch (gs.c) */
+void gs_buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi);
+
 #endif

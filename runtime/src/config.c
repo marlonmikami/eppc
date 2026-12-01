@@ -32,6 +32,8 @@ static const Option k_options[] = {
      "How many times faster the logos run when skip_logos is on (2-16)."},
     {"Audio", "volume", "100", NULL,
      "Master volume, 0-100."},
+    {"Video", "renderer", "gpu", "EP_RENDERER",
+     "gpu: the GS runs on the graphics card (fast); software: on the processor (the reference)."},
     {"Video", "smooth", "false", NULL,
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
     {"Video", "frame_skip", "true", NULL,

@@ -367,6 +367,13 @@ is now handled.
   renderer) so new options land there from the start. runtime/src/config.c is game-independent:
   an options table (section, key, default, env override, help), file written with defaults when
   missing, new keys appended, bad values fall back to defaults. Keep debug switches in env vars.
+- 2026-11-30 Eternal Poison: GPU renderer = the software GS ported to compute shaders over a GPU
+  copy of the 4 MB GS memory (paraLLEl-GS style), not a draw-call translator: no texture cache,
+  exact by construction. Keep the software GS as reference and compare every frame (check mode);
+  make both sides use identical float operations (no FMA contraction, no per-pixel division,
+  `precise`). fxc optimizing a big shader takes minutes: skip its optimizer and cache the
+  bytecode. Never read GPU memory back per pixel from debug paths (sync once). Details and
+  reuse steps: docs/GPU_RENDERER.md.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.

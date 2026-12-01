@@ -20,6 +20,8 @@
 #include "vu1.h"
 #include "png.h"
 #include "d3d.h"
+#include "gs_gpu.h"
+#include "gs_internal.h"
 
 const uint8_t *dma_ram_base(void) { return g_ram; }
 const uint8_t *dma_spr_base(void) { return g_spr; }
@@ -256,6 +258,12 @@ static void present(void) {
      * newest capture (the EE does not wait for the GS) */
     gfx_ordered(display_cb, NULL);
     uint32_t *px; int w, h;
+    if (g_d3d && g_gs_backend == 1) {
+        /* the picture is already on the GPU: no copy, no statistics */
+        void *srv = gs_gpu_display_srv(&w, &h);
+        if (srv) { d3d_present_srv(srv); g_presents++; }
+        return;
+    }
     if (!gs_display_lock(&px, &w, &h)) return;
     {
         /* count presented frames that are (almost) entirely black */
@@ -313,10 +321,11 @@ static void screenshots(void) {
     feed_drain();
     {   /* also the two frame buffers as stored, for diagnosis */
         static uint32_t img[640 * 448];
+        gs_flush();                     /* once: with the GPU GS this copies its memory back */
         for (int fbk = 0; fbk < 2; fbk++) {
             for (int y = 0; y < 448; y++)
                 for (int x = 0; x < 640; x++)
-                    img[y * 640 + x] = gs_debug_read(0, fbk ? 0x1400 : 0, 10, (uint32_t)x, (uint32_t)y) | 0xFF000000u;
+                    img[y * 640 + x] = gs_read_pixel(0, fbk ? 0x1400 : 0, 10, (uint32_t)x, (uint32_t)y) | 0xFF000000u;
             char fn[64];
             snprintf(fn, sizeof fn, "shot_%d_fb%d.png", next, fbk);
             write_png(fn, img, 640, 448);
@@ -527,6 +536,22 @@ void gfx_init(void) {
         window_open();
         g_d3d = g_wnd && !getenv("EP_GDI") && d3d_init(g_wnd);
         if (!g_d3d) ep_log("gfx", "presenting with GDI");
+        /* the renderer: [Video] renderer = gpu | software; EP_GS_GPU_CHECK=1 runs
+         * both and compares every displayed frame (slow; for testing) */
+        const char *ren = config_str("Video", "renderer");
+        int check = getenv("EP_GS_GPU_CHECK") != NULL;
+        if (g_d3d && (check || !_stricmp(ren, "gpu"))) {
+            void *dev, *ctx;
+            d3d_device(&dev, &ctx);
+            if (gs_gpu_init(dev, ctx)) {
+                gs_set_backend(check ? 2 : 1);
+                ep_log("gfx", "GS on the GPU%s", check ? ", compared with the software GS" : "");
+            } else {
+                ep_log("gfx", "GPU GS not available: software GS");
+            }
+        } else {
+            ep_log("gfx", "software GS");
+        }
     }
     /* EP_ASYNC_GS=1: the feed thread. Off by default for now: VU1 is the
      * bottleneck in battles either way, and a full ring lets the game run

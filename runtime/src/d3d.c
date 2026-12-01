@@ -159,6 +159,18 @@ void d3d_upload_frame(const uint32_t *px, int w, int h) {
     ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)g_frame, 0, NULL, px, (UINT)w * 4, 0);
 }
 
+void d3d_device(void **dev, void **ctx) { *dev = g_dev; *ctx = g_ctx; }
+
+/* show a picture that is already on the GPU (the GPU GS's display texture) */
+void d3d_present_srv(void *srv) {
+    ID3D11ShaderResourceView *keep = g_frame_srv;
+    g_frame_srv = (ID3D11ShaderResourceView *)srv;
+    d3d_present();
+    g_frame_srv = keep;
+    ID3D11ShaderResourceView *none = NULL;
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);   /* the GS writes it next */
+}
+
 void d3d_present(void) {
     resize_if_needed();
     if (!g_rtv) return;

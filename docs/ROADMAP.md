@@ -20,7 +20,7 @@ Order is a recommendation; the user's feature list is `goals.txt`.
 7. Find why the software GS is ~3x slower in the game than in gsreplay on the same scene
    (barriers, uploads, snapshot copies, CPU contention with the EE thread's spin waits).
 7b. ~~VU1 speed~~ done: VU1 recompiler (docs/VU1_RECOMPILER.md), battles at 60 game fps.
-8. GPU renderer: a second GS backend (Direct3D 11/12 or Vulkan, possibly through SDL3's GPU API
+8. GPU renderer (done for the GS itself: compute shaders, docs/GPU_RENDERER.md): a second GS backend (Direct3D 11/12 or Vulkan, possibly through SDL3's GPU API
    for Linux later) with the software GS kept as the reference and fallback. Stages: sprites and
    triangles with textures/CLUTs -> blending and tests -> render targets reused as textures
    (texture cache) -> depth formats -> the game's post effects. Validate against gsreplay dumps.

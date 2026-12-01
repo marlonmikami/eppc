@@ -63,15 +63,6 @@ int main(int argc, char **argv) {
     host_seconds();
     ep_log("boot", "Eternal Poison PC, %u recompiled functions", g_function_count);
     config_init();
-    {   /* fast boot: run at N x until the title music starts (skip_logos_done).
-         * Settings [General] skip_logos / skip_logos_speed; EP_SKIP_LOGOS
-         * overrides (0 = off, 1 = on, N = speed) */
-        const char *e = getenv("EP_SKIP_LOGOS");
-        double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 16) : 1.0;
-        if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 16) : atof(e);
-        if (speed < 1.0) speed = 1.0;
-        if (speed > 1.0) { clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
-    }
 #ifdef EP_DEBUG_STACK
     {
         extern uint32_t g_ep_break;
@@ -85,6 +76,16 @@ int main(int argc, char **argv) {
     { void audio_init(void); audio_init(); }
     sif_init();
     gfx_init();
+    /* after the set-up (the first start compiles the GPU shaders, seconds) */
+    {   /* fast boot: run at N x until the title music starts (skip_logos_done).
+         * Settings [General] skip_logos / skip_logos_speed; EP_SKIP_LOGOS
+         * overrides (0 = off, 1 = on, N = speed) */
+        const char *e = getenv("EP_SKIP_LOGOS");
+        double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 16) : 1.0;
+        if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 16) : atof(e);
+        if (speed < 1.0) speed = 1.0;
+        if (speed > 1.0) { clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
+    }
     load_elf(elf);
     kernel_init();
     kernel_run_main(g_entry_point);

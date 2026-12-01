@@ -11,6 +11,7 @@
 #include <string.h>
 #include "gs.h"
 #include "gif.h"
+#include "gs_gpu.h"
 
 #include "png.h"
 #include <windows.h>
@@ -73,6 +74,11 @@ int main(int argc, char **argv) {
     memcpy(&magic, d, 4); memcpy(&hlen, d + 4, 4); memcpy(&ssize, d + 12, 4);
     if (magic != 0xFFFFFFFFu) { fprintf(stderr, "not a new-format GS dump\n"); return 1; }
     const uint8_t *p = d + 8 + hlen;
+    /* GS_GPU=1: draw with the GPU GS; GS_GPU=2: both, comparing every frame */
+    if (getenv("GS_GPU")) {
+        if (!gs_gpu_init(NULL, NULL)) { fprintf(stderr, "no GPU GS\n"); return 1; }
+        gs_set_backend(atoi(getenv("GS_GPU")));
+    }
     if (!gs_load_pcsx2_state(p, ssize)) { fprintf(stderr, "unsupported GS state version\n"); return 1; }
     p += ssize;
     load_priv(p);
@@ -104,7 +110,9 @@ int main(int argc, char **argv) {
             p++;
             uint32_t *px; int w, h;
             double td = now_s();
-            gs_flush();
+            if (g_gs_backend == 2) gs_display_request();
+            else if (g_gs_backend == 1) gs_gpu_to_cpu();   /* waits for the GPU (timing) */
+            else gs_flush();
             g_render_time += now_s() - td;
             if (gs_display(&px, &w, &h)) {
                 char name[512];

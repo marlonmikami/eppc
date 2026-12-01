@@ -52,6 +52,13 @@ committed with the code). Keep this file current: update "Where things stand" an
    Old note: EZMIDI commands are accepted but produce nothing (no SPU2).
 4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
 
+## GPU renderer (default since 2026-11-30)
+
+The GS runs in Direct3D 11 compute shaders on a copy of GS memory (docs/GPU_RENDERER.md):
+60 drawn fps in menus and battle (software: 20-30). Bit-exact with the software GS on 2161
+in-game frames (EP_GS_GPU_CHECK=1). `[Video] renderer = gpu | software`. Presenting is D3D11
+(GDI fallback, EP_GDI=1). Shaders compile once (~6 s) into dist\shader_cache.
+
 ## Settings file
 
 `eternal-poison.ini` next to the exe (runtime/src/config.c): options table with defaults and

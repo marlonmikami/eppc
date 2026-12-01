@@ -30,10 +30,18 @@ target_compile_options(ep_game PRIVATE
     -Wno-unused-value -Wno-parentheses-equality -Wno-tautological-compare)
 
 # the GS and GIF, shared by the program and the dump replayer
-add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c)
-target_include_directories(ep_gs PUBLIC runtime/include)
-target_link_libraries(ep_gs PUBLIC synchronization)
-target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -Wall -Wextra -Wno-unused-parameter)
+# the GPU GS's shader source, embedded
+set(EP_GS_HLSL ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/gs/gs_gpu.hlsl)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gs_gpu_hlsl.c
+    COMMAND ${CMAKE_COMMAND} -DIN=${EP_GS_HLSL} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/gs_gpu_hlsl.c -DNAME=g_gs_gpu_hlsl
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    DEPENDS ${EP_GS_HLSL} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake)
+add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c
+    runtime/src/gs/gs_gpu.c ${CMAKE_CURRENT_BINARY_DIR}/gs_gpu_hlsl.c)
+target_include_directories(ep_gs PUBLIC runtime/include runtime/src/gs)
+target_link_libraries(ep_gs PUBLIC synchronization d3d11 d3dcompiler dxguid)
+# no FMA contraction: the GPU GS must be able to repeat the arithmetic exactly
+target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 
 add_executable(gsreplay tools/gsreplay.c)
 target_link_libraries(gsreplay PRIVATE ep_gs)

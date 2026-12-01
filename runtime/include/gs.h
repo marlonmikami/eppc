@@ -59,6 +59,9 @@ void gs_display_request(void);
 /* the game switched its display buffer (a frame is complete) */
 void gs_frame_flip(void);
 void gs_set_frame_skip(int on);   /* [Video] frame_skip */
+/* renderer: 0 software, 1 GPU (gs_gpu_init first), 2 both, comparing frames */
+extern int g_gs_backend;
+void gs_set_backend(int backend);
 int gs_display_lock(uint32_t **pixels, int *width, int *height);
 void gs_display_unlock(void);
 
