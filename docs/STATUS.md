@@ -72,10 +72,12 @@ a fallback. To add an option: a row in `k_options`, then `config_bool/num/str` w
 
 ## Fast boot
 
-The logos (atlus/bnglogo/fplogo.tm2) cannot be skipped with buttons. `host_seconds()` is now a
-game clock with a speed factor (log.c `clock_set_speed`); boot runs at 8x until the first BGM
-stream (title music) or 40 game seconds. Title after ~2.8 s real instead of 18 s. Pad scripts,
-EP_SHOT and EP_EXIT_AFTER are in game time, so existing scripts still line up.
+The logos (atlus/bnglogo/fplogo.tm2) cannot be skipped with buttons. `host_seconds()` is a game
+clock with a speed factor (log.c `clock_set_speed`); the boot runs at 32x behind a black screen
+until the first BGM stream (title music), or 60 game seconds. Title after ~1.0 s real (8x: 2.3 s,
+original 18 s); faster than ~32x the EE cannot keep up. Pad scripts, EP_SHOT and EP_EXIT_AFTER
+are in game time: the title now comes at game ~33 s (8x: ~17 s). The scripts in this file were
+timed with 8x: run them with `EP_SKIP_LOGOS=8`.
 
 ## Open gameplay bugs (user playtest 2026-11-30)
 

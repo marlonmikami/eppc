@@ -81,8 +81,8 @@ int main(int argc, char **argv) {
          * Settings [General] skip_logos / skip_logos_speed; EP_SKIP_LOGOS
          * overrides (0 = off, 1 = on, N = speed) */
         const char *e = getenv("EP_SKIP_LOGOS");
-        double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 16) : 1.0;
-        if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 16) : atof(e);
+        double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 64) : 1.0;
+        if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 64) : atof(e);
         if (speed < 1.0) speed = 1.0;
         if (speed > 1.0) { clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
     }
