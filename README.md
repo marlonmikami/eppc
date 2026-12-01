@@ -33,7 +33,7 @@ What the port does beyond running the game:
 - **Settings file** (`eternal-poison.ini`): edited with the game closed;
   delete it to get the defaults back. Renderer, logo skipping, volume, frame
   skipping, picture size (1x/2x/4x/8x pixel-exact, or stretched to the window
-  in 4:3), smoothing, paths.
+  in 4:3), vsync (no tearing, without ever slowing the game), smoothing, paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
 - **Fast forward** (Tab): the whole game runs 2x (adjustable) while music and
@@ -51,8 +51,8 @@ above 60.
 
 The game boots, plays its movies and is playable from the title screen through
 the story scenes and battles (moving, attacking, enemy turns, saving and
-loading). Known gaps: the optional 3D attack animations ("battle animations"
-in the game's options; keep them off for now). Details: `docs/STATUS.md`.
+loading), including the optional 3D attack animations (working, still slow).
+Details: `docs/STATUS.md`.
 
 | Part | State |
 | --- | --- |

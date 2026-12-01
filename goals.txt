@@ -8,7 +8,7 @@ Necessary:
 * Save location (Same folder? Somewhere in AppData folder? allow user to chose)
 * Renderer? (Vulkan? DirectX )
 Bonus:
-* Skip logos
+* Skip logos - done as a fast-forward hack; to do: a real skip in the game's code (the hack misbehaves with vsync on)
 * 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
 * Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image - decide per shader
 * Fast Forward (Don't mess with the music?) - done: Tab, music keeps its speed

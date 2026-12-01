@@ -5,52 +5,38 @@ method and every solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root,
 committed with the code). Keep this file current: update "Where things stand" and
 "Resume here" whenever a piece lands.
 
-## Where things stand (2026-11-30, evening)
+## Where things stand (2026-12-01)
 
 | Area | State |
 | --- | --- |
-| Recompiler | complete for this game (see playbook section 5) |
-| EE kernel HLE | threads, semaphores (PollSema/errors return **-1**), INTC/DMAC handlers, alarms, SDK patches skipped |
-| Hardware | timers with compare/overflow interrupts, delayed interrupts, DMAC, vsync |
-| SIF / IOP HLE | loadfile, iopheap, fileio, cdvdfsv, EZMIDI file loads, padman (**input works**), mcserv (version + GetInfo only: no saves) |
-| VU0 macro | vf0 = (0,0,0,1), OPMSUB fixed, MAC/STATUS flags set; camera matrices match PCSX2 bit for bit |
-| GS | software rasterizer, **threaded**; uploads, CLUT loads and hazards are ordered jobs/barriers in the worker queue, so the EE thread only waits at display (EP_GS_THREADS, default cores-2 up to 8), identical output to single-threaded; ~14 ms for the title dump |
-| VIF1 / VU1 | working: the title logo and menu are drawn by VU1 |
-| Boot | Atlus logo (4 s), Bandai Namco logo (8 s), copyright screen, title with "Press START" (~30 s), START opens the menu (Prologue / Options) at 60 fps |
+| Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
+| EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; F12 / EP_EXIT_AFTER dump every thread's state |
+| SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save), EZMIDI (files, streams, voices, SE banks) |
+| Graphics | VIF1, VU1 recompiled, GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps |
+| Movies | IPU IDEC, movies with sound |
+| Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
+| Front end | eternal-poison.ini, fast boot, fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
+| Gameplay | user played the first battle to the end, the next scenes, saving, and battle animations ON (3D attack view works, slow) |
 
 ## Resume here
 
-1. ~~Title background art missing~~ fixed: the VU1 interpreter applied the VI branch delay to
-   FCOR/FCAND/FSxx/FMxx results, so the clipping code rejected every partly off-screen triangle.
-   Then black blocks from a GS write-after-read race (texture area reused as a render target in
-   the same frame) were fixed with read-range tracking.
-2. ~~Saves~~ done: mcserv on host folders (`saves\mc0\<save>\` next to the exe; `EP_SAVES`).
-   The user's saves were imported with `tools/mcd.py logs/Mcd001.ps2 --extract <saves>\mc0`
-   (only `BASLUS-21779` copied). Load Game -> preparation menu -> START -> battle map renders
-   with dialogue (75 s after boot with the pad script below). Saving in game works (preparation
-   menu -> SAVE -> slot -> Yes rewrote BASLUS-21779-01 and the header file).
-   Pad script to reach a battle: `EP_PAD_SCRIPT="34:start,41:cross,47:cross,64:up,65.5:cross,67:left,68:cross"`.
-3. Battle: first player turn (MOVE grid) renders; 58-60 game fps, ~28 drawn fps.
-   VU1 is recompiled (docs/VU1_RECOMPILER.md): 4 micro memory images, generated into
-   generated/vu1 from images the game saves (build/vu1_images; `tools/vu1_update.sh` after
-   playing new content). `EP_VU1_CHECK=1` compares with the interpreter (0 differences so far).
-   Drawn fps is now limited by the software GS (workers) -> GPU renderer.
-   Graphics feed thread (`EP_ASYNC_GS=1`) still opt-in; reconsider with a small ring.
-   Open: in some runs the MOVE phase showed the UI over a black 3D area for a while.
-4. Sound effects (in progress): every frame the EE SIF-DMAs a 0x1400-byte block from EE 0x600b00
-   to IOP 0 / 0x1400 (double buffer, the "Msin buf"; we answered address 0 at init) and then
-   sends command 0x401 {half}. Block: word 0 = half toggle, then 10-word entries (per port?):
-   {request counter, a, b, 0x7f, 0x40 (pan), 0x7f, 1, 0, x, y}; on a menu cursor move the
-   counter increments and (a, b) go (1, 0x7f) -> (0, 2). Next: read EZMIDI.IRX's msin handler
-   (tools: scratchpad irxdis.py approach = recomp/r5900 decode of .text at file offset 0xa0) and
-   the .th/.bd bank formats (Sony modhsyn/modsesq), then mix SE voices in audio.c.
-   `EP_DUMP_SEBLK=1` logs block changes, `EP_TRACE_SIFDMA=1` all EE->IOP DMAs.
-5. Sound: **BGM plays** (audio.c, see its header for the EZMIDI stream protocol). Still
-   missing: sound effects (mainse.bd/.th banks, SE sequences via modhsyn/modsesq commands
-   0x3xx/0x4xx/0x6xx), voices (.ags loaded into EE memory, played by another command),
-   BGM loop points (loops the whole file), status replies (cmd 0x401 polled every frame).
-   Old note: EZMIDI commands are accepted but produce nothing (no SPU2).
-4. Then: the Prologue (IPU/PSS movies? more VU1 programs), battle (user's savestate).
+1. **3D battle attack view performance** (battle animations ON): works but slow. Profile first
+   (EP_FPS=1, the 5 s perf lines: GS / VU1 / feed times; hitch lines).
+2. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
+   all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
+   a 3D animation (only Tab toggles it; the log says "fast forward on/off").
+3. **To do (fast boot vs vsync):** with [Video] vsync = true the fast boot misbehaves (user
+   report, not yet looked at). The fast boot is a hack (32x clock behind a black screen); the
+   proper fix is to skip the logo sequence in the game itself: find the boot state machine
+   (loads of atlus/bnglogo/fplogo.tm2, then the copyright screen) and jump to the title state,
+   or shorten the logo timers. Then drop the 32x clock trick.
+4. Bonus goals (goals.txt): brighter subtitle text (after 3D battles), upscaling + PCSX2-like
+   graphics options (GPU_RENDERER.md section 12), CRT shaders, 16:9.
+5. Test scripts and anchors: docs/TEST_SCRIPTS.md. The load list preselects the NEWEST save; after
+   loading the checkpoint save, X at the door opens the menu (SAVE = 7th entry); overwriting asks
+   with "No" preselected (Right, X).
+
+Older history (title, saves, battle start, sound effects) is in the sections below and in git.
 
 ## GPU renderer (default since 2026-11-30)
 
@@ -90,6 +76,7 @@ until the first BGM stream (title music), or 60 game seconds. Title after ~1.0 s
 original 18 s); faster than ~32x the EE cannot keep up. Pad scripts, EP_SHOT and EP_EXIT_AFTER
 are in game time: the title now comes at game ~33 s (8x: ~17 s). The scripts in this file were
 timed with 8x: run them with `EP_SKIP_LOGOS=8`.
+To do: misbehaves with vsync on (see "Resume here"); replace by a real skip in the game's code.
 
 ## Movies (IPU): working (2026-11-30)
 
