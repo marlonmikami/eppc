@@ -20,8 +20,20 @@ committed with the code). Keep this file current: update "Where things stand" an
 
 ## Resume here
 
-1. **3D battle attack view performance** (battle animations ON): works but slow. Profile first
-   (EP_FPS=1, the 5 s perf lines: GS / VU1 / feed times; hitch lines).
+1. **3D battle attack view performance** (battle animations ON), measured 2026-12-01 with the
+   user's recording (dist/recording_1.txt; replay: EP_PAD_SCRIPT=<copy> + "+16:exit", saves copied
+   from dist; screenshot steps distort timing, leave them out when measuring):
+   - fixed: its VU1 microcode was interpreted (27% of the EE thread): tools/vu1_update.sh
+     (3 new images, one from dist/vu1_images: run it after the user plays new content);
+   - the profiler's DLL samples were labelled as the exe's last function (32% "sscanf"); most
+     of them are the EE idle-waiting (wait_for_event spins on host_seconds / QPC in ntdll);
+   - now: game logic 60 fps, no EE stalls, but drawn 41-57 fps for ~3-4 s at the end of the
+     animation. The limit is **VU1 throughput**: ~71 M instruction pairs/s at ~35 host cycles per
+     pair (2.5 G cycles/s; more than a core at the peak). EP_ASYNC_GS=1 (VU1 on the feed thread,
+     now safe with the GPU GS thanks to g_d3d_lock) does not help for that reason.
+   - next: make the generated VU1 code faster (tools/vu1gen.py; profile a vu1x_ function with
+     profres.py <exe> eeprof.txt vu1x_<hash> + llvm-objdump; likely flag (MAC/status) updates
+     and per-pair bookkeeping nobody reads).
 2. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
