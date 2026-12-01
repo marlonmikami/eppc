@@ -377,6 +377,11 @@ is now handled.
   reuse steps: docs/GPU_RENDERER.md.
   This is the most important performance piece of a PS2 port; docs/GPU_RENDERER.md is the full
   write-up (design, record format, batching rules, exactness, tools, pitfalls, porting steps).
+- 2026-11-30 Eternal Poison: to run without the disc image, extract its files once with an index of
+  each file's first sector (tools/extract_iso.py) and map sector reads onto the files in the disc
+  layer; every caller keeps using sector addresses. Extraction alone does not make reads faster:
+  what hurts is synchronous reads on the EE thread and disc reads under locks the mixer needs.
+  Use positional reads (ReadFile + OVERLAPPED offset) so threads never share a file position.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.

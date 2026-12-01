@@ -61,6 +61,18 @@ in-game frames (EP_GS_GPU_CHECK=1). `[Video] renderer = gpu | software`. Present
 Late-frame black flashes (battle, fast boot) are hidden by keeping the previous picture
 (user report 2026-11-30; EP_DISP_DIAG / EP_KEEP_BLACK).
 
+## Game data without the image
+
+`tools/extract_iso.py <iso> <dir>` writes the disc's files plus `disc_index.txt` (sector, size,
+path); iso.c maps sector reads onto them, so nothing else changed and the image can be deleted.
+build_from_iso.sh extracts into build/<config>/data (EP_NO_EXTRACT=1 skips). 2.6 GB (movies
+1.2 GB). Reads are positional `ReadFile`s (thread-safe, no shared file position); audio no
+longer reads the disc while holding its lock. Reads over 4 ms log `slow disc read`.
+
+Hitches: `[hitch]` lines log any vblank interval over 25 ms with the thread's real CPU time,
+time presenting, in the GPU GS and in VU1. Seen 25-58 ms bursts in one battle run, none in the
+next two (same script); not disc reads (none logged). Ask the user for ep.log after a stutter.
+
 ## Settings file
 
 `eternal-poison.ini` next to the exe (runtime/src/config.c): options table with defaults and

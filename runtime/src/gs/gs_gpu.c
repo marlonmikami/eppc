@@ -567,8 +567,10 @@ void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
 }
 
 /* ---- running a batch --------------------------------------------------------------- */
+uint64_t g_gpu_cycles;                       /* host cycles in execute and submit (statistics) */
 static void execute(void) {
     if (!g_ok || batch_empty()) return;
+    uint64_t c0 = __builtin_ia32_rdtsc();
     bind();
     if (B.snapshot) {
         D3D11_BOX box = {B.snap_lo * 256, 0, 0, B.snap_hi * 256, 1, 1};
@@ -630,12 +632,15 @@ static void execute(void) {
         ID3D11DeviceContext_Dispatch(g_ctx, ntouched, 1, 1);
     }
     B.nprims = 0; B.nup = 0; B.nclut = 0; B.ndata = 0; B.snapshot = 0; B.nlist = 0;
+    g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
     B.nreads = 0; B.nwrites = 0;
 }
 
 void gs_gpu_submit(void) {
     execute();
+    uint64_t c0 = __builtin_ia32_rdtsc();
     if (g_ok) ID3D11DeviceContext_Flush(g_ctx);
+    g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
 }
 
 /* ---- display and CPU access ------------------------------------------------------------

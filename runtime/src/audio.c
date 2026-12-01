@@ -113,7 +113,6 @@ static const int16_t *se_sample(SeBank *b, uint32_t vag, uint32_t *len, uint32_t
     return b->pcm[vag];
 }
 static CRITICAL_SECTION g_lock;
-static FILE *g_disc;
 static int g_ready;
 static float g_master = 0.8f;
 
@@ -138,8 +137,7 @@ static void adpcm_block(const uint8_t *b, int16_t *out, int32_t *hist) {
 static void stream_refill(Stream *s) {
     static uint8_t raw[2 * INTERLEAVE];
     if (s->pos + 2 * INTERLEAVE > s->size) s->pos = 0;
-    _fseeki64(g_disc, (long long)s->lsn * 2048 + s->pos, SEEK_SET);
-    if (fread(raw, 1, sizeof raw, g_disc) != sizeof raw) { s->active = 0; return; }
+    if (!iso_read(s->lsn, s->pos, sizeof raw, raw)) { s->active = 0; return; }
     s->pos += 2 * INTERLEAVE;
     for (int ch = 0; ch < 2; ch++)
         for (int k = 0; k < INTERLEAVE / 16; k++)
@@ -234,9 +232,8 @@ static DWORD WINAPI audio_thread(LPVOID arg) {
 void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     if (index < 0 || index >= SE_BANKS || !g_ready) return;
     uint8_t *buf = (uint8_t *)malloc(size ? size : 1);
+    size_t got = iso_read(lsn, 0, size, buf) ? size : 0;     /* before the lock: the mixer keeps running */
     EnterCriticalSection(&g_lock);
-    _fseeki64(g_disc, (long long)lsn * 2048, SEEK_SET);
-    size_t got = fread(buf, 1, size, g_disc);
     SeBank *b = &g_bank[index];
     if (getenv("EP_DUMP_BANKS")) {              /* game data: keep out of the repo */
         char name[32];
@@ -286,9 +283,8 @@ static int g_slot_voice[SLOTS];     /* voice index + 1 playing a clip on a strea
 void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol) {
     if (!g_ready || size < 16 || size > (8u << 20)) return;
     uint8_t *raw = (uint8_t *)malloc(size);
+    size_t got = iso_read(lsn, pos, size, raw) ? size : 0;   /* before the lock: the mixer keeps running */
     EnterCriticalSection(&g_lock);
-    _fseeki64(g_disc, (long long)lsn * 2048 + pos, SEEK_SET);
-    size_t got = fread(raw, 1, size, g_disc);
     uint32_t blocks = (uint32_t)got / 16;
     int16_t *pcm = (int16_t *)malloc((size_t)blocks * 28 * 2 + 2);
     int32_t hist[2] = {0, 0};
@@ -325,8 +321,7 @@ int audio_stream_done(int slot) {
 void audio_init(void) {
     InitializeCriticalSection(&g_lock);
     if (getenv("EP_NO_AUDIO")) return;
-    const char *path = iso_image_path();
-    if (!path[0] || !(g_disc = fopen(path, "rb"))) { ep_log("audio", "no disc image: no music"); return; }
+    if (!iso_ready()) { ep_log("audio", "no game data: no sound"); return; }
     g_master = 0.8f * (float)config_num("Audio", "volume", 0, 100) / 100.0f;
     if (getenv("EP_VOLUME")) g_master = (float)atof(getenv("EP_VOLUME"));     /* raw gain, for tests */
     g_ready = 1;

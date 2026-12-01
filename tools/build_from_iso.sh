@@ -6,8 +6,9 @@
 # 1. takes only the executable out of the ISO (build/disc/SLUS_217.79),
 # 2. recompiles it to C (generated/),
 # 3. builds build/<config>/eternal-poison.exe,
-# 4. records the ISO path in build/<config>/ep.ini, where the program reads
-#    the game's data from the ISO itself at run time.
+# 4. extracts the disc's files into build/<config>/data (2.6 GB): from then on
+#    the program runs without the image (EP_NO_EXTRACT=1 skips this; the
+#    program then reads the image, whose path goes into build/<config>/ep.ini).
 # Nothing taken from the disc is ever committed (see .gitignore).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,4 +23,9 @@ MSYS_NO_PATHCONV=1 "$PY" -I tools/extract_disc.py "$ISO" build/disc --elf-only
 tools/build.sh "$CONFIG"
 ISO_ABS=$(cd "$(dirname "$ISO")" && pwd -W 2>/dev/null || pwd)/$(basename "$ISO")
 printf '[game]\niso = %s\n' "$ISO_ABS" > "build/$CONFIG/ep.ini"
-echo "Built build/$CONFIG/eternal-poison.exe (game data read from $ISO_ABS)"
+if [ -z "${EP_NO_EXTRACT:-}" ]; then
+    MSYS_NO_PATHCONV=1 "$PY" -I tools/extract_iso.py "$ISO" "build/$CONFIG/data"
+    echo "Built build/$CONFIG/eternal-poison.exe with the game files in build/$CONFIG/data (the image is no longer needed)"
+else
+    echo "Built build/$CONFIG/eternal-poison.exe (game data read from $ISO_ABS)"
+fi

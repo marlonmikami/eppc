@@ -1,8 +1,15 @@
-/* The user's disc image: ISO 9660 lookups and sector reads.
+/* The game disc: ISO 9660 lookups and sector reads, from the user's image or
+ * from the files extracted out of it (tools/extract_iso.py, the data folder
+ * next to the program), so the image is only needed to build.
  *
- * The image's path comes from ep.ini (written by tools/build_from_iso.sh,
- * next to the program or in the working directory) or the EP_ISO variable.
- * Nothing is extracted: files are read from the image when the game asks.
+ * The image's path: [General] iso in eternal-poison.ini (or EP_ISO), the old
+ * ep.ini, or the first .iso in a place_game_iso_here folder. The data folder:
+ * [General] data (empty: "data" next to the program); used when it holds a
+ * disc_index.txt.
+ *
+ * Reads are positional (ReadFile with an offset), so any thread may read at
+ * any time without a shared file position. A read slower than 4 ms is
+ * logged (they can make the game late for a frame).
  */
 #include <ctype.h>
 #include <stdlib.h>
@@ -10,9 +17,19 @@
 #include "runtime.h"
 #include "iso.h"
 
-static FILE *g_iso;
+static HANDLE g_img = INVALID_HANDLE_VALUE;     /* image mode */
 static uint32_t g_root_lsn, g_root_size;
-static char g_iso_path[1024];
+
+/* data mode: the disc's files and directories, sorted by first sector */
+typedef struct DiscEntry {
+    uint32_t lsn, size;
+    int is_dir;
+    char *path;                 /* disc path, "/DATA/SOUND.DAT" */
+    char *host;                 /* the extracted file */
+    HANDLE volatile h;          /* opened on first read */
+} DiscEntry;
+static DiscEntry *g_ent;
+static int g_nent, g_data;
 
 static int read_ini_path(const char *ini, char *out, size_t n) {
     FILE *f = fopen(ini, "r");
@@ -33,18 +50,76 @@ static int read_ini_path(const char *ini, char *out, size_t n) {
     return ok;
 }
 
+/* ---- reading ----------------------------------------------------------------- */
+static double real_ms(void) {
+    static LARGE_INTEGER f;
+    LARGE_INTEGER c;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
+}
+
+static int read_at(HANDLE h, uint64_t off, uint32_t size, void *dst) {
+    OVERLAPPED ov = {0};
+    ov.Offset = (DWORD)off;
+    ov.OffsetHigh = (DWORD)(off >> 32);
+    DWORD got = 0;
+    if (!ReadFile(h, dst, size, &got, &ov)) return 0;
+    if (got < size) memset((uint8_t *)dst + got, 0, size - got);
+    return 1;
+}
+
+static HANDLE entry_handle(DiscEntry *e) {
+    if (e->h) return e->h;
+    HANDLE h = CreateFileA(e->host, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) { ep_log("iso", "cannot open %s", e->host); return h; }
+    HANDLE prev = InterlockedCompareExchangePointer((PVOID volatile *)&e->h, h, NULL);
+    if (prev) { CloseHandle(h); return prev; }
+    return h;
+}
+
+/* bytes [off, off + size) of the disc */
+static int disc_read(uint64_t off, uint32_t size, void *dst) {
+    double t0 = real_ms();
+    int ok = 0;
+    if (!g_data) {
+        ok = g_img != INVALID_HANDLE_VALUE && read_at(g_img, off, size, dst);
+    } else {
+        /* the files overlapping the range; gaps between files read as zeros */
+        uint8_t *out = (uint8_t *)dst;
+        memset(out, 0, size);
+        int lo = 0, hi = g_nent;
+        while (lo < hi) {               /* the first entry starting after off */
+            int mid = (lo + hi) / 2;
+            if ((uint64_t)g_ent[mid].lsn * ISO_SECTOR <= off) lo = mid + 1; else hi = mid;
+        }
+        ok = 1;
+        for (int k = lo > 0 ? lo - 1 : 0; k < g_nent; k++) {
+            DiscEntry *e = &g_ent[k];
+            uint64_t fs = (uint64_t)e->lsn * ISO_SECTOR, fe = fs + e->size;
+            if (fs >= off + size) break;
+            if (e->is_dir || fe <= off) continue;
+            uint64_t a = off > fs ? off : fs, b = off + size < fe ? off + size : fe;
+            HANDLE h = entry_handle(e);
+            if (h == INVALID_HANDLE_VALUE || !read_at(h, a - fs, (uint32_t)(b - a), out + (a - off))) ok = 0;
+        }
+    }
+    double dt = real_ms() - t0;
+    if (dt > 4.0)
+        ep_log("iso", "slow disc read: %u bytes at sector %llu took %.1f ms", size,
+               (unsigned long long)(off / ISO_SECTOR), dt);
+    return ok;
+}
+
 int iso_read_sectors(uint32_t lsn, uint32_t count, void *dst) {
-    if (!g_iso) return 0;
-    if (_fseeki64(g_iso, (long long)lsn * ISO_SECTOR, SEEK_SET) != 0) return 0;
-    return fread(dst, ISO_SECTOR, count, g_iso) == count;
+    return disc_read((uint64_t)lsn * ISO_SECTOR, count * ISO_SECTOR, dst);
 }
 
 int iso_read(uint32_t lsn, uint32_t offset, uint32_t size, void *dst) {
-    if (!g_iso) return 0;
-    if (_fseeki64(g_iso, (long long)lsn * ISO_SECTOR + offset, SEEK_SET) != 0) return 0;
-    return fread(dst, 1, size, g_iso) == size;
+    return disc_read((uint64_t)lsn * ISO_SECTOR + offset, size, dst);
 }
 
+/* ---- finding the disc ------------------------------------------------------------- */
 /* the first .iso in a "place_game_iso_here" folder next to the program or
  * up to three levels above it (build/Release/, dist/) */
 static void find_iso_folder(char *out, size_t n) {
@@ -67,7 +142,54 @@ static void find_iso_folder(char *out, size_t n) {
     }
 }
 
+static int entry_cmp(const void *a, const void *b) {
+    const DiscEntry *x = (const DiscEntry *)a, *y = (const DiscEntry *)b;
+    return x->lsn < y->lsn ? -1 : x->lsn > y->lsn ? 1 : 0;
+}
+
+/* the data folder's index; 1 when the disc is read from there */
+static int data_open(void) {
+    char dir[MAX_PATH];
+    const char *cfg = config_str("General", "data");
+    if (cfg[0]) {
+        snprintf(dir, sizeof dir, "%s", cfg);
+    } else {
+        DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+        char *slash = n ? strrchr(dir, '\\') : NULL;
+        if (slash) strcpy(slash, "\\data"); else strcpy(dir, "data");
+    }
+    char idx[MAX_PATH + 32];
+    snprintf(idx, sizeof idx, "%s\\disc_index.txt", dir);
+    FILE *f = fopen(idx, "r");
+    if (!f) return 0;
+    char line[1200];
+    int cap = 0;
+    while (fgets(line, sizeof line, f)) {
+        char kind, path[1024];
+        unsigned lsn, size;
+        if (sscanf(line, "%c %u %u %1023[^\r\n]", &kind, &lsn, &size, path) != 4) continue;
+        if (g_nent == cap) {
+            cap = cap ? cap * 2 : 256;
+            g_ent = (DiscEntry *)realloc(g_ent, (size_t)cap * sizeof *g_ent);
+        }
+        DiscEntry *e = &g_ent[g_nent++];
+        e->lsn = lsn; e->size = size; e->is_dir = kind == 'D';
+        e->path = _strdup(path);
+        char host[MAX_PATH + 1024];
+        snprintf(host, sizeof host, "%s%s", dir, path);
+        for (char *c = host + strlen(dir); *c; c++) if (*c == '/') *c = '\\';
+        e->host = _strdup(host);
+        e->h = NULL;
+    }
+    fclose(f);
+    if (!g_nent) return 0;
+    qsort(g_ent, (size_t)g_nent, sizeof *g_ent, entry_cmp);
+    ep_log("iso", "disc files from %s (%d entries; no image needed)", dir, g_nent);
+    return 1;
+}
+
 void iso_init(void) {
+    if (data_open()) { g_data = 1; return; }
     char path[1024] = {0};
     const char *env = config_str("General", "iso");     /* or EP_ISO */
     if (env[0]) snprintf(path, sizeof path, "%s", env);
@@ -87,26 +209,26 @@ void iso_init(void) {
     }
     if (!path[0]) find_iso_folder(path, sizeof path);
     if (!path[0]) {
-        ep_log("iso", "no disc image configured (ep.ini or EP_ISO): disc reads will fail");
+        ep_log("iso", "no game data: no data folder and no disc image (place_game_iso_here, or [General] iso)");
         return;
     }
-    g_iso = fopen(path, "rb");
-    if (!g_iso) { ep_log("iso", "cannot open %s", path); return; }
+    g_img = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (g_img == INVALID_HANDLE_VALUE) { ep_log("iso", "cannot open %s", path); return; }
     uint8_t pvd[ISO_SECTOR];
     if (!iso_read_sectors(16, 1, pvd) || memcmp(pvd + 1, "CD001", 5) != 0) {
         ep_log("iso", "%s is not an ISO 9660 image", path);
-        fclose(g_iso);
-        g_iso = NULL;
+        CloseHandle(g_img);
+        g_img = INVALID_HANDLE_VALUE;
         return;
     }
     memcpy(&g_root_lsn, pvd + 156 + 2, 4);
     memcpy(&g_root_size, pvd + 156 + 10, 4);
     ep_log("iso", "disc image %s", path);
-    snprintf(g_iso_path, sizeof g_iso_path, "%s", path);
 }
 
-const char *iso_image_path(void) { return g_iso_path; }
+int iso_ready(void) { return g_data || g_img != INVALID_HANDLE_VALUE; }
 
+/* ---- lookups ---------------------------------------------------------------------- */
 /* compare a path component with a directory record name, ignoring case and
  * the ";1" version suffix */
 static int name_eq(const char *comp, size_t clen, const uint8_t *rec, uint8_t rlen) {
@@ -144,11 +266,36 @@ static int find_in_dir(uint32_t lsn, uint32_t size, const char *comp, size_t cle
     return found;
 }
 
+/* data mode: the normalised path ("/DATA/SOUND.DAT": upper case, no ";1",
+ * no trailing dot) against the index */
+static int data_find(const char *path, IsoFile *out) {
+    char norm[1024];
+    size_t n = 0;
+    const char *p = path;
+    for (;;) {
+        while (*p == '\\' || *p == '/') p++;
+        if (!*p || n >= sizeof norm - 2) break;
+        norm[n++] = '/';
+        while (*p && *p != '\\' && *p != '/' && *p != ';' && n < sizeof norm - 1) norm[n++] = (char)toupper((unsigned char)*p++);
+        while (*p && *p != '\\' && *p != '/') p++;      /* ";1" */
+        if (norm[n - 1] == '.') n--;
+    }
+    norm[n] = 0;
+    if (!n) { out->lsn = 0; out->size = 0; out->is_dir = 1; return 1; }
+    for (int k = 0; k < g_nent; k++)
+        if (!_stricmp(g_ent[k].path, norm)) {
+            out->lsn = g_ent[k].lsn; out->size = g_ent[k].size; out->is_dir = g_ent[k].is_dir;
+            return 1;
+        }
+    return 0;
+}
+
 int iso_find(const char *path, IsoFile *out) {
-    if (!g_iso) return 0;
     /* drop a device prefix ("cdrom0:") */
     const char *colon = strchr(path, ':');
     if (colon) path = colon + 1;
+    if (g_data) return data_find(path, out);
+    if (g_img == INVALID_HANDLE_VALUE) return 0;
     IsoFile cur = {g_root_lsn, g_root_size, 1};
     const char *p = path;
     for (;;) {

@@ -250,6 +250,7 @@ static void window_open(void) {
 
 static unsigned g_black_presents, g_presents;
 static int g_d3d;       /* presenting with Direct3D 11 (else GDI) */
+static uint64_t g_present_cyc;   /* host cycles presenting since the last vblank */
 static void present(void) {
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
@@ -266,7 +267,9 @@ static void present(void) {
     if (g_d3d && g_gs_backend == 1) {
         /* the picture is already on the GPU: no copy, no statistics */
         void *srv = gs_gpu_display_srv(&w, &h);
+        uint64_t c0 = __builtin_ia32_rdtsc();
         if (srv) { d3d_present_srv(srv); g_presents++; }
+        g_present_cyc += __builtin_ia32_rdtsc() - c0;
         return;
     }
     if (!gs_display_lock(&px, &w, &h)) return;
@@ -423,7 +426,38 @@ static void f12_dump(void) {
     down = now;
 }
 
+/* hitches: a vblank handled more than 25 ms (real time) after the previous
+ * one means the emulation thread stalled; the game then runs late and the
+ * sound may stutter. Logged with the slow disc reads (iso.c) around it. */
+extern uint64_t g_gpu_cycles, g_vu1_cycles;
+static void hitch_check(void) {
+    static uint64_t vu1_last, tsc_last, thr_last;
+    ULONG64 thr = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &thr);       /* cycles this thread really ran */
+    static double tsc_per_ms = 3.0e6;
+    static LARGE_INTEGER freq, last;
+    LARGE_INTEGER now;
+    uint64_t tsc = __builtin_ia32_rdtsc();
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&now);
+    if (last.QuadPart && clock_speed() == 1.0) {
+        double ms = (double)(now.QuadPart - last.QuadPart) * 1000.0 / (double)freq.QuadPart;
+        if (ms > 1.0) tsc_per_ms = tsc_per_ms * 0.9 + 0.1 * (double)(tsc - tsc_last) / ms;
+        if (ms > 25.0)
+            ep_log("hitch", "%.1f ms between vblanks (game time %.1f s): thread ran %.1f ms; present %.1f ms, GPU GS %.1f ms, VU1 %.1f ms",
+                   ms, host_seconds(), (double)(thr - thr_last) / tsc_per_ms, g_present_cyc / tsc_per_ms, g_gpu_cycles / tsc_per_ms,
+                   (double)(g_vu1_cycles >= vu1_last ? g_vu1_cycles - vu1_last : g_vu1_cycles) / tsc_per_ms);
+    }
+    last = now;
+    tsc_last = tsc;
+    thr_last = thr;
+    g_present_cyc = 0;
+    g_gpu_cycles = 0;
+    vu1_last = g_vu1_cycles;
+}
+
 static void vsync(void) {
+    hitch_check();
     ram_dumps();
     f12_dump();
     static double exit_after = -2;

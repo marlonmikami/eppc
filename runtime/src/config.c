@@ -24,6 +24,9 @@ typedef struct Option {
 static const Option k_options[] = {
     {"General", "iso", "", "EP_ISO",
      "Disc image (.iso) to play. Empty: the first image found in place_game_iso_here."},
+    {"General", "data", "", "EP_DATA",
+     "Folder with the game files extracted from the disc (tools/extract_iso.py). Empty: the data folder next to the "
+     "program. When it is there, the disc image is not needed."},
     {"General", "saves", "", "EP_SAVES",
      "Folder for the memory cards (mc0, mc1). Empty: the saves folder next to the program."},
     {"General", "skip_logos", "true", NULL,
