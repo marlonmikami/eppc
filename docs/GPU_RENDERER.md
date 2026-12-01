@@ -298,7 +298,52 @@ The GS is the same in every PS2 game, so this is reusable as is:
 7. Never read GPU memory from hot paths; anything that needs `g_gs_vram`
    on the CPU must call `gs_flush` once (it waits for the GPU).
 
-## 12. Next steps
+## 12. Porting it to another graphics API (Vulkan, Metal)
+
+Most of the GPU renderer is not Direct3D code. What a new backend replaces,
+and what it keeps:
+
+| Part | Lines | API-specific? | For a Vulkan backend |
+| --- | --- | --- | --- |
+| `gs_gpu.hlsl`: tiles, rasterization, every GS rule (swizzles, CLUTs, blending, tests) | ~590 | no (HLSL compute) | **keep**: compile with DXC to SPIR-V (`dxc -spirv -T cs_6_0 -fvk-use-dx-layout`); bindings via `[[vk::binding(n)]]` |
+| `gs_gpu.c` (~750 lines, both kinds mixed): primitive records, tile binning, batching/hazard rules | part | no (plain C) | **keep**: split into a shared file when a second backend is written |
+| `gs_gpu.c`: buffers, dispatches, staging read-backs, shader compile + cache | part | yes (116 D3D11 references) | rewrite: storage buffers, compute pipelines, one command buffer per vblank, a staging buffer for `gs_gpu_to_cpu` / `gs_gpu_display_read` |
+| Window swap chain, presenting, scaling viewport, vsync (`d3d.c`) | ~220 | yes | rewrite: VkSwapchain; vsync = MAILBOX (no tearing, never blocks), off = IMMEDIATE |
+| `gs.c` hooks, `gfx.c` (display requests, frame skip, fast forward, locking) | - | no | keep |
+
+**The contract a backend implements** (`gs/gs_gpu.h`, `d3d.h`): `gs_gpu_init`,
+`gs_gpu_prim`, `gs_gpu_upload`, `gs_gpu_copy`, `gs_gpu_clut`, `gs_gpu_display`,
+`gs_gpu_display_srv` (an opaque handle of the display image), `gs_gpu_display_read`,
+`gs_gpu_submit`, `gs_gpu_to_cpu`, `gs_gpu_from_cpu`; and for the window
+`d3d_init`, `d3d_present_srv`, `d3d_upload_frame`, `d3d_present`, `d3d_device`.
+Direct3D objects only cross these as `void *`. A Vulkan backend can keep the
+names (they are just "the presenter" and "the GPU GS") or rename them to
+`gpu_*` / `present_*`.
+
+**Resources the shader uses** (`gs_gpu.hlsl` lines 28-37): `vram` (4 MB,
+read-write byte-address buffer, also atomics: `InterlockedAnd/Or` for partial
+words), `cluts` (read-write), `display` (read-write RGBA8 image), `shadow`
+(read-only copy of vram for primitives that read what they draw), `prims`,
+`tiles`, `tile_list`, `data` (read-only), and one constant buffer. Entry
+points use groups of 16x16, 256 and 512 threads. All of this exists in Vulkan
+compute (storage buffers, storage image, push constants or a UBO); nothing
+needs graphics pipelines.
+
+**Rules that must survive the port** (they make the GPU bit-identical to the
+software GS, section 7): the shader math is `precise` and never divides per
+pixel; the C side is compiled with `-ffp-contract=off`; keep DXC from fusing
+multiply-adds (`-Gis` / IEEE strictness). One thread owns the API context
+(here `g_gpu_lock` in `gfx.c` serialises the feed thread's drawing and the EE
+thread's presenting; Vulkan queues need the same: a queue is not thread-safe).
+
+**How to know the port is right:** the software GS is the reference and stays
+in the program (`[Video] renderer = software`). Run the new backend with
+`EP_GS_GPU_CHECK=1` (both renderers, every displayed frame compared) and a
+recorded route (`docs/INPUT_RECORDING.md`: `EP_PAD_SCRIPT=<recording>`) through
+title, menus, a battle and the 3D attack view; also `gsreplay` with `GS_GPU=2` on
+PCSX2 GS dumps. Zero differing frames is the bar the Direct3D backend met.
+
+## 13. Next steps
 
 - **Upscaling.** Render at N x: give each GS pixel N x N samples. With the
   memory-based design the cleanest way is a second, high-resolution colour
@@ -310,4 +355,4 @@ The GS is the same in every PS2 game, so this is reusable as is:
   display texture and the swap chain.
 - Fewer dispatches for games with many small uploads (batch uploads like CLUT
   loads, one dispatch for all).
-- Linux: the same compute design maps to Vulkan (paraLLEl-GS is Vulkan).
+- Linux / Vulkan: see section 12 (paraLLEl-GS is a Vulkan GS of the same kind).

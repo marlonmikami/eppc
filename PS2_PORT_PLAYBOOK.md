@@ -280,20 +280,31 @@ Status:
 ## 10. Architecture that worked (reuse it)
 
 Component map of the Eternal Poison runtime; most of it is game-independent and
-should be copied as the starting point for the next game.
+should be copied as the starting point for the next game. "Host API" is what a
+port to another OS or graphics API has to replace.
 
-| Piece | Files | Game-specific? |
-| --- | --- | --- |
-| Recompiler (R5900 -> C), function discovery, never-returning callees | `recomp/` | no (ELF name/entry only) |
-| EE kernel HLE (fibers for threads, semaphores, INTC/DMAC, alarms, timers) | `runtime/src/kernel.c`, `hw.c` | no |
-| SIF/RPC and IOP module HLE (loadfile, fileio, cdvdfsv, padman, mcserv) | `sif.c`, `iop_*.c` | mostly no; the game's own IOP module (here EZMIDI) is |
-| Memory card as host folders (one folder per save) | `iop_mc.c`, `tools/mcd.py` | no |
-| Software GS: separable address tables, per-primitive surfaces | `gs/gs.c`, `gs/gs_mem.c` | no |
-| Threaded GS: row bands, ordered serial/parallel/per-worker jobs, hazards | `gs/gs.c` | no |
-| Async display capture, frame skipping per game frame, FPS counter | `gs/gs.c`, `gfx.c` | no |
-| VIF1, VU1 interpreter + **VU1 recompiler** | `gs/vif.c`, `gs/vu1*.{c,h}`, `tools/vu1gen.py` | no (see `docs/VU1_RECOMPILER.md`) |
-| Audio out (waveOut mixer thread), PS2 ADPCM decoder, BGM streams | `audio.c` | the stream protocol is game-specific |
-| Diagnostics: profilers, GS dump replay, VU disassembler, traces | `prof.c`, `tools/` | no |
+| Piece | Files | Game-specific? | Host API |
+| --- | --- | --- | --- |
+| Recompiler (R5900 -> C), function discovery, thunks, never-returning callees | `recomp/` | no (ELF name/entry only) | none (Python) |
+| EE kernel HLE (fibers for threads, semaphores, INTC/DMAC, alarms, timers) | `runtime/src/kernel.c`, `hw.c` | no | Win32 fibers, timers |
+| SIF/RPC and IOP module HLE (loadfile, fileio, cdvdfsv, padman, mcserv) | `sif.c`, `iop_*.c` | mostly no; the game's own IOP module (here EZMIDI) is | Win32 files, XInput |
+| Memory card as host folders (one folder per save) | `iop_mc.c`, `tools/mcd.py` | no | Win32 files |
+| Disc access: ISO or extracted data folder | `iso.c`, `tools/extract_iso.py` | no | Win32 files |
+| Software GS (the reference): address tables, threaded row bands, hazards | `gs/gs.c`, `gs/gs_mem.c` | no | Win32 threads |
+| **GPU GS**: compute shaders over a copy of GS memory, bit-exact | `gs/gs_gpu.c`, `gs/gs_gpu.hlsl` | no | **Direct3D 11** (shader is portable HLSL; see GPU_RENDERER.md section 12) |
+| Presenter: swap chain, scaling modes, vsync | `d3d.c` | no | **Direct3D 11 / DXGI** |
+| Display capture, frame skipping, fast forward, FPS counter, screenshots | `gs/gs.c`, `gfx.c` | no | Win32 window |
+| VIF1, VU1 interpreter + **VU1 recompiler** | `gs/vif.c`, `gs/vu1*.{c,h}`, `tools/vu1gen.py` | no (see `docs/VU1_RECOMPILER.md`) | none |
+| IPU (MPEG movies) | `ipu.c`, `ipu_tables.h` | no; the movie player around it is (docs/IPU.md) | Win32 fibers |
+| Audio out (waveOut mixer thread), PS2 ADPCM, SE banks, streams | `audio.c` | the stream protocol is game-specific | waveOut |
+| Settings file with defaults and comments | `config.c` | the option table is | none |
+| Pad scripts + input recording (automated tests) | `pad_script.{c,h}` | no (docs/INPUT_RECORDING.md) | Win32 keys |
+| Diagnostics: crash handler, profilers, GS dump replay, VU disassembler, traces | `main.c`, `prof.c`, `tools/` | no | Win32 |
+
+Keep the host APIs behind these files: nothing else in the runtime calls
+Direct3D, and the GPU GS and presenter are reached only through `gs_gpu.h` and
+`d3d.h` (objects cross as `void *`). A Vulkan or Linux port then means new
+versions of those files, not changes everywhere.
 
 ## 11. Performance method
 
