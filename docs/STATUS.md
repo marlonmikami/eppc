@@ -101,7 +101,7 @@ committed with the code). Keep this file current: update "Where things stand" an
      shadow projection matrix the EE uploads, VU0/FPU math) or does the EE skip the pass?
      Method: EP_GS_DEBUG_FRAME=<vblank> with the replay (frame = script seconds x 60; replay
      build/Release/replay_shots.txt: shot k at 67.2 + 0.5 k s), stderr = primitive list
-     (parser: per group tme/alpha/test/rgba/fb), ep.log = VIF/VU1 trace of that frame.
+     (parser: per group tme/alpha/test/rgba/fb), game.log = VIF/VU1 trace of that frame.
    - also: software and GPU GS differ slightly on this dump (no pixel by more than 8 levels):
      a small rounding difference to find later (bit-exactness).
 3. **Flickering shadow around units inside an attack's range indicator** (battle map, user,
@@ -148,10 +148,21 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [ ] Game-independence (from the game.ini rename discussion):
   - [ ] one per-game definitions file: serial (SLUS-21779), ELF name (SLUS_217.79), CRC
         (2BE55519), window title; used by build scripts, the GS dump writer, the window code;
-  - [ ] log file `ep.log` -> `game.log` (code and every doc mention);
+  - [x] log file `ep.log` -> `game.log` (code, docs, .gitignore; the comment in runtime.h with the
+        next change to that header);
   - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);
   - keep game-named: `eternal-poison.exe`, repository, README (what players see).
 - [ ] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; becomes CLAUDE.md when agreed.
+- [ ] (future, needs the owner's decisions) **Player package and launcher.** The game's code
+      cannot be shipped (it is derived from the game), so players build it from their own disc.
+      Recommendation (2026-12-02): one launcher at the top of the player folder,
+      `EternalPoisonPC.exe`: first run = setup (find + verify the ISO, recompile, build, extract
+      the data into `game\`), later = settings (controls, video, sound: the settings-interface goal)
+      and Play. Layout: `EternalPoisonPC.exe`, `place_game_iso_here\`, `game\` (exe, data, game.ini,
+      saves), `tools\` (recompiler + compiler, setup only). The repository stays the development
+      setup (`dist` = test build); a release script makes the player package. Decisions needed:
+      package size (bundled compiler, a few hundred MB), Python (embedded vs recompiler in C),
+      saves (portable vs AppData), launcher look (plain dialog vs styled).
 - [ ] (future) **A `ps2-recomp-template` repository**, made from this one: clone it, put an ISO
       in `place_game_iso_here/`, open the folder in VS Code and tell the agent "CLAUDE.md guides
       you; the ISO, docs and scripts get you started". Needs, roughly in order:
@@ -188,7 +199,7 @@ longer reads the disc while holding its lock. Reads over 4 ms log `slow disc rea
 
 Hitches: `[hitch]` lines log any vblank interval over 25 ms with the thread's real CPU time,
 time presenting, in the GPU GS and in VU1. Seen 25-58 ms bursts in one battle run, none in the
-next two (same script); not disc reads (none logged). Ask the user for ep.log after a stutter.
+next two (same script); not disc reads (none logged). Ask the user for game.log after a stutter.
 
 ## Settings file
 
@@ -289,7 +300,7 @@ relative to the working directory, so a run from dist/ cannot record them (the m
 - User: battle (after loading the save) froze after dealing lethal damage to an enemy (not the
   first). Log: no more GIF DMAs from game ~497 s, after voice v_94 (2 KB filler clips) and loads of
   /status/sys041/044 (popup icons); no unmodelled command logged. Needs the thread dump that F12
-  now writes into ep.log. User retest 2026-12-01: whole first battle, several kills, no freeze
+  now writes into game.log. User retest 2026-12-01: whole first battle, several kills, no freeze
   (likely fixed by the 0x205/0x202 changes).
 
 Automated test scripts with event anchors: docs/TEST_SCRIPTS.md.
