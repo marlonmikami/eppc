@@ -137,8 +137,8 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
 - [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it
-      flickers). Not the flag bug. Screenshot: a dark rectangular block cutting into the green
-      range tiles to the right of the targeted enemy (Caprus D), besides the halo along outlines.
+      flickers). Not the flag bug. (The dark block cutting into the green tiles in the owner's
+      screenshot is level geometry in front of them: correct, not this bug.)
       Method: GS dump of that moment (gsdump step in a route), compare with a PCSX2 dump of the
       same scene; the range overlay vs the units' shadow/silhouette passes.
 - [ ] **Battle map below 60 fps** (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
