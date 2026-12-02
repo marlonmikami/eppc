@@ -102,8 +102,10 @@ static void pad_read_host(PadState *s) {
             {VK_RETURN, B_START}, {VK_BACK, B_SELECT}, {'Q', B_L1}, {'W', B_R1},
             {'1', B_L2}, {'2', B_R2},
         };
-        for (size_t k = 0; k < sizeof kmap / sizeof kmap[0]; k++)
+        for (size_t k = 0; k < sizeof kmap / sizeof kmap[0]; k++) {
+            if (kmap[k].vk == VK_RETURN && key(VK_MENU)) continue;   /* Alt+Enter is fullscreen, not Start */
             if (key(kmap[k].vk)) s->buttons |= (uint16_t)(1u << kmap[k].ps2);
+        }
     }
     static int parsed;
     if (!parsed) {

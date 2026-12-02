@@ -138,6 +138,14 @@ committed with the code). Keep this file current: update "Where things stand" an
       the slowest file sets the pace). Next: measure one image at -O3/-O2/-O1 (compile time and
       cycles per pair); a build option for test builds with only the images a scene uses; later,
       split images into chunks at jump targets (smaller functions, many parallel files).
+- [ ] **VU1 speed after the flag fix** (2026-12-02), 3D attack, host cycles per pair without
+      XGKICK: before the flag fix 22-27; flag pipeline (eager) 36-47; bookkeeping only for
+      flag-setting pairs 29-45; flags committed only where read (lazy, ring buffer) **31-37 = now**
+      (EP_VU1_CHECK 0 differences / 380,000 runs; screenshots correct). A generation-time
+      "skip updates nobody sees" analysis (vu1gen `flag_skips`, off; EP_VU1GEN_FLAG_SKIPS=1 turns
+      it on) broke the 3D scenes even after fixing the clip-only case: needs a per-run test of
+      the generated code against the interpreter before it can come back (vu1replay can only
+      run the interpreter path today). Attack still dips to ~45 fps for ~3 s.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
 - [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it

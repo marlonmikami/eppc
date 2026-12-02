@@ -40,6 +40,8 @@ static const Option k_options[] = {
      "Master volume, 0-100."},
     {"Video", "renderer", "gpu", "EP_RENDERER",
      "gpu: the GS runs on the graphics card (fast); software: on the processor (the reference)."},
+    {"Video", "fullscreen", "false", NULL,
+     "Start in borderless fullscreen (true/false). F11 or Alt+Enter switch between window and fullscreen."},
     {"Video", "scale", "stretch", NULL,
      "Picture size in the window: 1x, 2x, 4x or 8x show the game's picture at that whole multiple of its size, "
      "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "

@@ -42,9 +42,10 @@ typedef struct Vu1Time {
     uint64_t cycle, steps;
     uint64_t vf_ready[32];
     float q_next, p, p_next;
+    int fq_head;                /* in the alignment padding: the state layout (saved runs) is unchanged */
     uint64_t q_ready, p_ready;
     int q_pending, p_pending;
-    Vu1Flags fq[8];             /* pending flag updates, oldest first */
+    Vu1Flags fq[8];             /* pending flag updates: a ring, oldest at fq_head */
     int fq_n;
     uint32_t mac_tail, status_tail, clip_tail;   /* the flags after all pending updates */
 } Vu1Time;
@@ -82,22 +83,22 @@ void vu1_xgkick(uint32_t addr);
 #define DMEM(addr) (g_vu1_data + ((addr) & 0x3FF0))
 
 /* flag updates whose time has come become the visible flags */
+/* Flag updates whose time has come become the visible flags. Committed
+ * lazily: only where flags are read or written (the FCxx/FSxx/FMxx lower ops,
+ * between programs, a full queue), since the visible value at any cycle is
+ * the newest update due by then. Pairs without flag ops pay nothing. */
 V1INLINE void v1_commit_flags(Vu1Time *T, int all) {
-    int k = 0;
-    while (k < T->fq_n && (all || T->fq[k].ready <= T->cycle)) {
-        g_v1.mac = T->fq[k].mac;
-        g_v1.status = T->fq[k].status;
-        V1R.vi[VI_CLIP] = T->fq[k].clip;
-        k++;
-    }
-    if (k) {
-        for (int j = k; j < T->fq_n; j++) T->fq[j - k] = T->fq[j];
-        T->fq_n -= k;
+    while (T->fq_n && (all || T->fq[T->fq_head].ready <= T->cycle)) {
+        const Vu1Flags *f = &T->fq[T->fq_head];
+        g_v1.mac = f->mac;
+        g_v1.status = f->status;
+        V1R.vi[VI_CLIP] = f->clip;
+        T->fq_head = (T->fq_head + 1) & 7;
+        T->fq_n--;
     }
 }
 
 V1INLINE void v1_commit_pending(Vu1Time *T) {
-    if (T->fq_n) v1_commit_flags(T, 0);
     if (T->q_pending && T->cycle >= T->q_ready) { vu_setq(&V1R, T->q_next); T->q_pending = 0; }
     if (T->p_pending && T->cycle >= T->p_ready) { T->p = T->p_next; T->p_pending = 0; }
 }
@@ -257,6 +258,8 @@ typedef struct Vu1Lower {
 } Vu1Lower;
 
 V1INLINE void v1_lower(Vu1Time *T, uint32_t w, uint32_t pc, Vu1Lower *L, int vi_hazard, uint16_t vi_hazard_old) {
+    /* FCEQ..FCGET (0x10-0x1C) read or write flags: bring them up to this cycle */
+    if ((w >> 25) >= 0x10 && (w >> 25) <= 0x1C && T->fq_n) v1_commit_flags(T, 0);
     uint32_t op = w >> 25;
     int dest = (int)((w >> 21) & 15), it = (int)((w >> 16) & 31), is = (int)((w >> 11) & 31);
     int id = (int)((w >> 6) & 31);
@@ -395,6 +398,25 @@ V1INLINE void v1_lower_reads(uint32_t w, int *a, int *b) {
     else { *a = 0; *b = 0; }
 }
 /* the VF register an upper op writes with FMAC latency */
+/* which flags the upper op sets: 0 none, 1 MAC/status, 2 clip (follows
+ * v1_upper's decode). With the pair's words as constants (recompiled code)
+ * this folds at build time, so pairs that set no flags skip the flag
+ * pipeline entirely. */
+V1INLINE int v1_upper_flag_kind(uint32_t w) {
+    int fn = (int)(w & 63);
+    if (fn < 0x3C) {
+        if (fn < 0x1C) return (fn >> 2) == 4 || (fn >> 2) == 5 ? 0 : 1;      /* MAXbc / MINIbc: none */
+        if (fn == 0x1D || fn == 0x1F || fn == 0x2B || fn == 0x2F) return 0;  /* MAXi MINIi MAX MINI */
+        return fn <= 0x2E ? 1 : 0;
+    }
+    int idx = (int)(((w >> 6) & 31) << 2) | (int)(w & 3);
+    if (idx < 0x10) return 1;                                             /* ADDA..MSUBA bc */
+    if (idx <= 0x17 || idx == 0x1D || idx == 0x2F) return 0;              /* ITOF FTOI ABS NOP */
+    if (idx == 0x1F) return 2;                                            /* CLIP */
+    if (idx <= 0x2E && idx != 0x2B) return 1;
+    return 0;
+}
+
 V1INLINE int v1_upper_writes(uint32_t w) {
     int fn = (int)(w & 63);
     if (fn < 0x3C) return (int)((w >> 6) & 31);
@@ -428,7 +450,12 @@ V1INLINE void vu1_run_begin(Vu1Run *st) {
 }
 V1INLINE void vu1_run_end(const Vu1Run *st) { g_v1.t = st->t; }
 
-V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) {
+/* fskip (recompiled code only, from tools/vu1gen.py): this pair's flag update
+ * is superseded before any flag test can see it (a later flag-setting pair
+ * follows in straight-line code, with no flag test, branch or end within the
+ * latency window): keep it only in the newest-value tracking, do not queue it.
+ * The interpreter always passes 0. */
+V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip) {
     /* stalls: wait until the registers this pair reads are ready */
     int a, b, c2, d;
     v1_upper_reads(hi, &a, &b);
@@ -451,23 +478,36 @@ V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) {
     /* the upper op works on the newest flags (sticky status bits accumulate
      * through the pipeline); what it sets is queued, the lower op and the
      * next pairs see the committed flags until the update is due */
-    uint32_t c_mac = g_v1.mac, c_status = g_v1.status, c_clip = V1R.vi[VI_CLIP];
-    g_v1.mac = st->t.mac_tail; g_v1.status = st->t.status_tail; V1R.vi[VI_CLIP] = st->t.clip_tail;
+    int fk = v1_upper_flag_kind(hi);
+    int track = fk == 2 || (fk == 1 && g_v1.flags_used);
+    uint32_t c_mac = 0, c_status = 0, c_clip = 0;
+    if (track) {
+        c_mac = g_v1.mac; c_status = g_v1.status; c_clip = V1R.vi[VI_CLIP];
+        g_v1.mac = st->t.mac_tail; g_v1.status = st->t.status_tail; V1R.vi[VI_CLIP] = st->t.clip_tail;
+    }
     int written = v1_upper(hi);
-    if (g_v1.mac != st->t.mac_tail || g_v1.status != st->t.status_tail || V1R.vi[VI_CLIP] != st->t.clip_tail) {
-        if (st->t.fq_n == 8) {          /* full (cannot happen with 4-cycle latency): commit the oldest */
-            uint64_t cyc = st->t.cycle;
-            st->t.cycle = st->t.fq[0].ready;
+    if (track && fskip) {
+        st->t.mac_tail = g_v1.mac; st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP];
+    } else if (track) {             /* always queued (a skipped update before it relies on that) */
+        /* the new flags this op produced (the registers hold them right now) */
+        uint32_t n_mac = g_v1.mac, n_status = g_v1.status, n_clip = V1R.vi[VI_CLIP];
+        if (st->t.fq_n == 8) {          /* full: commit what is due (at most 4 are not) */
+            g_v1.mac = c_mac; g_v1.status = c_status; V1R.vi[VI_CLIP] = c_clip;
             v1_commit_flags(&st->t, 0);
-            st->t.cycle = cyc;
+            if (st->t.fq_n == 8) {      /* cannot happen with a 4-cycle latency */
+                uint64_t cyc = st->t.cycle;
+                st->t.cycle = st->t.fq[st->t.fq_head].ready;
+                v1_commit_flags(&st->t, 0);
+                st->t.cycle = cyc;
+            }
             c_mac = g_v1.mac; c_status = g_v1.status; c_clip = V1R.vi[VI_CLIP];
         }
-        Vu1Flags *f = &st->t.fq[st->t.fq_n++];
+        Vu1Flags *f = &st->t.fq[(st->t.fq_head + st->t.fq_n++) & 7];
         f->ready = st->t.cycle + V1_FLAG_LATENCY;
-        f->mac = g_v1.mac; f->status = g_v1.status; f->clip = V1R.vi[VI_CLIP];
-        st->t.mac_tail = g_v1.mac; st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP];
+        f->mac = n_mac; f->status = n_status; f->clip = n_clip;
+        st->t.mac_tail = n_mac; st->t.status_tail = n_status; st->t.clip_tail = n_clip;
     }
-    g_v1.mac = c_mac; g_v1.status = c_status; V1R.vi[VI_CLIP] = c_clip;
+    if (track) { g_v1.mac = c_mac; g_v1.status = c_status; V1R.vi[VI_CLIP] = c_clip; }
     U128 neu = {0};
     if (written > 0 && lower_vf) { neu = V1R.vf[written]; V1R.vf[written] = old; }
     Vu1Lower L = {0, 0, -1, 0};
@@ -491,5 +531,7 @@ V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) {
     if (hi & 0x40000000u) st->end_after = 1;     /* E bit */
     return (int)next;
 }
+
+V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) { return vu1_step_f(st, pc, lo, hi, 0); }
 
 #endif

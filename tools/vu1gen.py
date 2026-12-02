@@ -51,14 +51,87 @@ def jump_targets(code: bytes, extra=()) -> set:
     return t
 
 
+def upper_flag_kind(hi: int) -> int:
+    """0 none, 1 MAC/status, 2 clip: the same decode as v1_upper_flag_kind (vu1_core.h)."""
+    fn = hi & 63
+    if fn < 0x3C:
+        if fn < 0x1C:
+            return 0 if (fn >> 2) in (4, 5) else 1
+        if fn in (0x1D, 0x1F, 0x2B, 0x2F):
+            return 0
+        return 1 if fn <= 0x2E else 0
+    idx = (((hi >> 6) & 31) << 2) | (hi & 3)
+    if idx < 0x10:
+        return 1
+    if idx <= 0x17 or idx in (0x1D, 0x2F):
+        return 0
+    if idx == 0x1F:
+        return 2
+    return 1 if idx <= 0x2E and idx != 0x2B else 0
+
+
+FLAG_LATENCY = 4    # V1_FLAG_LATENCY in vu1_core.h
+
+
+def flag_skips(code: bytes) -> set:
+    """Pairs whose flag update no flag test can see: the next flag-setting pair
+    follows in straight-line code, and no pair from this one up to 3 pairs
+    after that next one reads or writes flags, branches or ends (E bit). A
+    read in pair Y+k (k >= 4) is at least 4 cycles after Y issued, so it sees
+    Y's update or a newer one; stalls only add cycles."""
+    pairs = [struct.unpack_from("<II", code, pc * 8) for pc in range(2048)]
+
+    def lower_op(pc):
+        lo, hi = pairs[pc]
+        return None if hi & 0x80000000 else lo >> 25
+
+    def blocks(pc):           # a flag read/write, branch, jump or end in this pair
+        lo, hi = pairs[pc]
+        if hi & 0x40000000:   # E bit
+            return True
+        op = lower_op(pc)
+        return op is not None and (0x10 <= op <= 0x1C or 0x20 <= op <= 0x2F)
+
+    # MAC/status ops queue their flags only if the image reads MAC/status
+    # (FSxx/FMxx: g_v1.flags_used, set the same way in vu1.c code_update); clip
+    # ops always do. The update that supersedes a skipped one must be queued.
+    flags_used = any(lower_op(pc) is not None and (0x14 <= lower_op(pc) <= 0x18 or lower_op(pc) in (0x1A, 0x1B))
+                     for pc in range(2048))
+
+    def queues(pc):
+        k = upper_flag_kind(pairs[pc][1])
+        return k == 2 or (k == 1 and flags_used)
+
+    skips = set()
+    for x in range(2048):
+        if not queues(x) or blocks(x):
+            continue
+        y = x + 1
+        while y < 2048 and not queues(y) and not blocks(y):
+            y += 1
+        if y >= 2048 or blocks(y) or not queues(y):
+            continue
+        if any(blocks(k) for k in range(y + 1, min(y + FLAG_LATENCY, 2048))):
+            continue
+        if y + FLAG_LATENCY - 1 >= 2048:
+            continue
+        skips.add(x)
+    return skips
+
+
 def gen_image(code: bytes, name: str, extra=()) -> str:
     targets = jump_targets(code, extra)
+    # flag_skips(code) is OFF (2026-12-02): with it the 3D scenes broke (stretched
+    # triangles) and EP_VU1_CHECK found differences; the analysis misses a case.
+    # Re-enable only with a test that compares interpreter and generated code per run.
+    skips = flag_skips(code) if os.environ.get("EP_VU1GEN_FLAG_SKIPS") else set()
     out = [
         "/* Recompiled VU1 micro memory image (tools/vu1gen.py). Derived from the",
         " * game's code: never commit. */",
         '#include "vu1_core.h"',
         "",
-        f"/* {len(targets)} jump targets; other pairs are reached by falling through */",
+        f"/* {len(targets)} jump targets; other pairs are reached by falling through;",
+        f"   {len(skips)} pairs whose flag update is never seen (vu1_step_f fskip) */",
         f"int {name}(uint32_t addr) {{",
         "    static void *const L[2048] = {",
     ]
@@ -77,7 +150,8 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
         lo, hi = struct.unpack_from("<II", code, pc * 8)
         nxt = (pc + 1) & 0x7FF
         lab = f"P{pc:03x}: " if pc in targets else "      "
-        out.append(f"{lab}n = vu1_step(&st, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u); if (n != {nxt}) goto J;")
+        fs = 1 if pc in skips else 0
+        out.append(f"{lab}n = vu1_step_f(&st, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}); if (n != {nxt}) goto J;")
     out += [
         "    goto P000;",
         "J:  if (n < 0) { vu1_run_end(&st); return 1; }",

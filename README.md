@@ -74,7 +74,7 @@ the GPU shaders are prepared.
 
 Keyboard: arrows, Enter = Start, Backspace = Select, Z/X/A/S =
 Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. Tab = fast forward
-on/off. F12 saves a screenshot and a memory snapshot for bug reports.
+on/off. F11 or Alt+Enter = borderless fullscreen on/off. F12 saves a screenshot and a memory snapshot for bug reports.
 
 ## Building
 

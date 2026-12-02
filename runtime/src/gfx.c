@@ -271,12 +271,51 @@ static void gs_event(int ev) {
 static HWND g_wnd;
 static int g_quit;
 
+/* Borderless fullscreen: F11 or Alt+Enter toggle it, [Video] fullscreen = true
+ * starts in it. The window becomes a frameless popup covering the monitor it
+ * is on (no exclusive fullscreen: DXGI's own Alt+Enter is off, d3d.c); the
+ * presenter follows the new client size. */
+static int g_fullscreen;
+static WINDOWPLACEMENT g_wp;
+static void fullscreen_set(int on) {
+    if (!g_wnd || on == g_fullscreen) return;
+    LONG style = GetWindowLongA(g_wnd, GWL_STYLE);
+    if (on) {
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof mi);
+        mi.cbSize = sizeof mi;
+        g_wp.length = sizeof g_wp;
+        if (!GetWindowPlacement(g_wnd, &g_wp) ||
+            !GetMonitorInfoA(MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST), &mi))
+            return;
+        SetWindowLongA(g_wnd, GWL_STYLE, (style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+        SetWindowPos(g_wnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
+                     mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    } else {
+        SetWindowLongA(g_wnd, GWL_STYLE, (style & ~WS_POPUP) | WS_OVERLAPPEDWINDOW);
+        SetWindowPlacement(g_wnd, &g_wp);
+        SetWindowPos(g_wnd, NULL, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+    g_fullscreen = on;
+    ep_log("gfx", "fullscreen %s", on ? "on" : "off");
+}
+
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_CLOSE: g_quit = 1; DestroyWindow(h); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
-    default: return DefWindowProcA(h, m, w, l);
+    case WM_KEYDOWN:
+        if (w == VK_F11 && !(l & (1 << 30))) { fullscreen_set(!g_fullscreen); return 0; }
+        break;
+    case WM_SYSKEYDOWN:                         /* Alt+Enter (bit 29: Alt held) */
+        if (w == VK_RETURN && (l & (1 << 29))) { if (!(l & (1 << 30))) fullscreen_set(!g_fullscreen); return 0; }
+        break;
+    case WM_SYSCHAR:
+        if (w == VK_RETURN) return 0;           /* no beep for Alt+Enter */
+        break;
     }
+    return DefWindowProcA(h, m, w, l);
 }
 
 static int test_window_hidden(void) {
@@ -300,7 +339,8 @@ static void window_open(void) {
 }
 
 static void window_show(void) {
-    if (g_wnd && test_window_hidden()) ShowWindow(g_wnd, SW_SHOWMINNOACTIVE);
+    if (g_wnd && test_window_hidden()) { ShowWindow(g_wnd, SW_SHOWMINNOACTIVE); return; }
+    if (config_bool("Video", "fullscreen")) fullscreen_set(1);
 }
 
 static unsigned g_black_presents, g_presents;
