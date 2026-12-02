@@ -44,8 +44,20 @@ A recording looks like:
 
 ## 3. How it stays reliable
 
+**The clock is game frames.** Script times are the game's display flips / 60
+(counted where the game writes the displayed frame buffer register, so two frames
+finished within one vblank count twice). Menus, dialogue and animations advance
+per game frame, so a press lands at the same point at any emulation speed, during
+host stalls, and with fast forward: replays can run at 8x. (Vblanks were used
+before 2026-12-02; above ~2x the game falls behind them and presses arrive early.
+`EP_SCRIPT_CLOCK=vblank` replays such old recordings.) For another game: count
+the register writes that switch the displayed buffer (DISPFB1/2, whichever
+circuit PMODE shows).
+
+
 A replay never runs exactly like the recording: disc and memory card access, thread
-scheduling and fast-forward change how long loading takes. A press timed from the
+scheduling and fast-forward change how long loading takes (in game frames too, when the game
+keeps flipping during loads). A press timed from the
 previous press can then land while the game is still loading and be ignored.
 (Seen: Up + X in the save list came 0.7 s before the list was read; the game
 ignored them and the replay stalled.)

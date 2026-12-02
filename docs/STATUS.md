@@ -128,8 +128,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       PCSX2's). The declaration stays in `gs.h` (moving it would cost another 10-minute rebuild).
 - [x] Settings renamed to `game.ini` (the old file is taken over at start, checked).
       Leftover: the comment in `runtime.h`, with the next change that touches that header.
-- [ ] Pad scripts timed in game frames (display flips) instead of vblanks, so replays run at any
-      speed; the owner will re-record the routes afterwards.
+- [x] Pad scripts timed in game frames (display flips): the old recording replays at 4x (26 s)
+      and 8x (18 s). Owner to re-record the routes with the new clock (old ones: EP_SCRIPT_CLOCK=vblank).
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [ ] Owner to confirm in play: 3D shadows, and whether the halo around units in the attack
       range is gone (it flickered).

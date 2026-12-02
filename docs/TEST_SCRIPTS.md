@@ -37,12 +37,13 @@ Scripted runs open their window minimised and without taking the focus
 
 Other helpers: `EP_FAST_FORWARD=1` (start with fast forward on at the ini's
 speed) or `EP_FAST_FORWARD=N` (N x, tests only); the script step `+0:ff` toggles
-it (e.g. drop to normal speed before the part being measured). **2x is the
-limit for replays**: scripts count vblanks, while menus, dialogue and animations
-count the game's own frames; above ~2x the game logic falls behind the vblanks,
-presses arrive early and are swallowed (3x got stuck in the battle-start
-dialogue, 8x reopened Options). Fix for later: time scripts in game frames
-(display flips) instead of vblanks, then any speed would work.
+it (e.g. drop to normal speed before the part being measured). Script time is
+**game frames** (display flips / 60) since 2026-12-02, so replays work at any
+speed: the owner's route took 70 s at 1x, 26 s at 4x, 18 s at 8x. (With the old
+vblank clock, 3x got stuck in the battle-start dialogue and 8x reopened Options:
+menus and dialogue advance per game frame, and above ~2x the game falls behind
+the vblanks.) Recordings made before then were timed in vblanks: replay them
+with `EP_SCRIPT_CLOCK=vblank` (or at 1x).
 `EP_EXIT_AFTER=<game s>` (also logs every thread's state at
 exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, F12 in the
 window (RAM, screenshot and thread states into ep.log).

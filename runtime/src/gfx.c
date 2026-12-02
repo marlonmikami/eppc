@@ -212,6 +212,10 @@ static void fifo(uint32_t a, U128 v) {
 
 /* ---- privileged registers and events ----------------------------------------- */
 static void flip_cb(void *arg) { (void)arg; gs_frame_flip(); }
+/* game frames: the game switched the displayed buffer (the circuit PMODE
+ * shows: 2 if enabled, else 1). Counted at the register write, so two frames
+ * finished within one vblank count twice. The pad-script clock (iop_pad.c). */
+volatile long g_game_flips;
 static void display_cb(void *arg) { (void)arg; gs_display_request(); }
 
 static void priv_write(uint32_t off, uint64_t v) {
@@ -220,9 +224,15 @@ static void priv_write(uint32_t off, uint64_t v) {
     case 0x00: p->pmode = v; break;
     case 0x10: p->smode1 = v; break;
     case 0x20: p->smode2 = v; break;
-    case 0x70: if (p->dispfb1 != v) gfx_ordered(flip_cb, NULL); p->dispfb1 = v; break;
+    case 0x70:
+        if (p->dispfb1 != v) { gfx_ordered(flip_cb, NULL); if (!(p->pmode & 2)) g_game_flips++; }
+        p->dispfb1 = v;
+        break;
     case 0x80: p->display1 = v; break;
-    case 0x90: if (p->dispfb2 != v) gfx_ordered(flip_cb, NULL); p->dispfb2 = v; break;
+    case 0x90:
+        if (p->dispfb2 != v) { gfx_ordered(flip_cb, NULL); if (p->pmode & 2) g_game_flips++; }
+        p->dispfb2 = v;
+        break;
     case 0xA0: p->display2 = v; break;
     case 0xE0: p->bgcolor = v; break;
     case 0x1010: p->imr = v; break;

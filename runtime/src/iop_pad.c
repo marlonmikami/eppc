@@ -44,11 +44,16 @@ static uint8_t axis(SHORT v) { return (uint8_t)((v + 32768) >> 8); }
 static uint8_t axis_inv(SHORT v) { return (uint8_t)(255 - ((v + 32768) >> 8)); }
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
-/* script time = emulated frames / 60: a stall on the host does not move presses
- * against the game's frame-counted menus (see pad_script.h) */
+/* script time = game frames / 60 (see frame_clock and pad_script.h) */
 static double frame_clock(void) {
-    extern volatile long g_vblank_count;
-    return (double)g_vblank_count / 60.0;
+    /* game frames (display flips) / 60: menus, dialogue and animations advance
+     * per game frame, so presses land at the same point at any emulation speed
+     * (fast forward, stalls). EP_SCRIPT_CLOCK=vblank: the old clock (vblanks / 60),
+     * for recordings made before 2026-12-02. */
+    extern volatile long g_vblank_count, g_game_flips;
+    static int vblank = -1;
+    if (vblank < 0) vblank = getenv("EP_SCRIPT_CLOCK") && !strcmp(getenv("EP_SCRIPT_CLOCK"), "vblank");
+    return (double)(vblank ? g_vblank_count : g_game_flips) / 60.0;
 }
 
 static void pad_exit_dump(void) {

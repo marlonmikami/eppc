@@ -370,6 +370,11 @@ versions of those files, not changes everywhere.
 
 ## Lessons log
 
+- **Time test scripts in game frames, not vblanks** (2026-12-02): count the
+  game's writes to the displayed frame buffer register (DISPFB). Menus and
+  dialogue advance per game frame; with a vblank clock, any speed-up or stall
+  makes presses arrive early and get swallowed. With flips, a replay ran at 8x.
+
 - **VU quirks checklist (check these first when VU output is wrong or missing)**:
   1. **Flag latency**: MAC/status/clip flags set by an upper (FMAC) op become
      visible to FMxx/FSxx/FCxx 4 cycles later, never in the same pair. Eternal
