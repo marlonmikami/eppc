@@ -514,8 +514,12 @@ V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int f
     if (!(hi & 0x80000000u)) {
         v1_lower(&st->t, lo, pc, &L, st->vi_hazard, st->vi_hazard_old);
         /* FSSET / FCSET write the flags directly: the pipeline's newest
-         * values follow when nothing is pending */
-        if (!st->t.fq_n) { st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP]; st->t.mac_tail = g_v1.mac; }
+         * values follow when nothing is pending. Not after a skipped update
+         * (fskip): its values live only in the newest-value tracking, and
+         * this would drop them (the clip history lost an entry: wrong
+         * clipping, stretched triangles; found 2026-12-02). A skipped pair
+         * never has a flag op in its lower half (tools/vu1gen.py). */
+        if (!st->t.fq_n && !(track && fskip)) { st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP]; st->t.mac_tail = g_v1.mac; }
     }
     if (written > 0) { if (lower_vf) V1R.vf[written] = neu; st->t.vf_ready[written] = st->t.cycle + 4; }
     V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;

@@ -154,6 +154,40 @@ committed with the code). Keep this file current: update "Where things stand" an
       feed thread has done everything queued (vblank_sync_hook = feed_drain). 18/18 runs ok
       (tools/parallel_runs.py); was 0/10. Found with the watchdog reports, the feed sequence
       check and EP_TRACE_DMA_SRC. Also fixed on the way: CSR races, VIF1 trailing bytes, IMR latch.
+- [ ] **Performance plan** (owner, 2026-12-02: "why is this slow with so much more power than a
+      PS2?"). The cost is VU1 (~70 M pairs/s in the 3D attack, ~40 host cycles each) and running
+      the PS2's parallel units in sequence; the game's own code is ~1 ms per frame. In order, each
+      measured with the frame profiler + EP_FPS and verified with EP_VU1_CHECK / vu1replay /
+      gfxreplay / parallel runs (correctness before speed):
+  - [x] **1a. Flag skips** (2026-12-02): updates nobody can see skip the flag pipeline (~1000
+        pairs per 3D image). The core bug that broke them the first time is fixed
+        (docs/VU1_RECOMPILER.md). EP_VU1_CHECK (now compares what the next run sees, and lists
+        every differing part): 0 differences in 2 x 560,000 runs through the 3D attack.
+        VU1 in the attack's heavy part: 30-34 host cycles per pair without XGKICK (was 38-40);
+        slow frames VU1 10.6 ms (was 11.7), VIF1 2.3 (2.8). Drawn fps in the heavy part
+        unchanged (44-48): a peak game frame still needs more than a frame of work.
+  - [ ] **1b. Timing model at generation time**: stalls (vf_ready, Q/P waits) computed by
+        tools/vu1gen.py within straight-line blocks instead of on every pair.
+  - [ ] **1c. SIMD**: each VU op is 4 floats = one SSE/AVX instruction; vectorise the generated
+        arithmetic and flag computation with the exact PS2 float rules (clamping, no FMA).
+  - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
+  - [ ] **2a. Split the graphics thread**: VIF1+VU1 on one, GS submission (XGKICK packets,
+        PATH3, GPU) on another, as VU1 and the GS run side by side on the console (~2-4 ms at
+        the peak).
+  - [ ] **2b. VU1 runs in parallel** (research; largest lever on 6+ cores): from the generated
+        code, know which VU1 memory and registers a program reads before writing; when a run does
+        not depend on the previous run's outputs, run it on another core and merge results in
+        order. Prove with EP_VU1_CHECK-style comparison against sequential runs.
+  - [ ] **3a. Reuse VU1 results**: same program + same inputs (static map geometry, still camera,
+        UI) = same XGKICK output; cache by input hash and skip the run. Helps the battle map more
+        than the moving-camera attack. Memory: plenty.
+  - [ ] **3b. Use modern memory for quality**: upscaled rendering and larger GPU texture caches
+        (with the upscaling goal); optional disc image in RAM (instant loads).
+  - [ ] **4. VU1 on the GPU** (owner: "could change everything for these ports"; LATER, when the
+        rest is settled): recompile VU1 microcode to GPU compute shaders, vertices processed in
+        parallel the way GPUs are built for. Hard parts: exact float rules, flags, branches, keeping
+        XGKICK packet order. Not known to be done by any emulator; a flagship for the
+        ps2-recomp-template. Start with a feasibility study on captured runs (vu1replay data).
 - [ ] **Graphics work per frame is the limit, not overlap** (2026-12-02, frame profiler +
       EP_FPS): with the feed thread correct, the 3D attack's heavy part is still 37-49 fps
       (normal mode 43-49). At the peak the graphics work alone is ~23 ms per frame (VU1 17.5,

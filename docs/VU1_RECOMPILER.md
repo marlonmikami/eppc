@@ -113,6 +113,39 @@ the check, and it has the per-pair trace (`EP_VU1_TRACE`).
 | battle, game frames per second | 44-46 | 58-60 (after also enlarging the GS job ring) |
 | build time for 4 images (parallel) | - | ~2 min |
 
+### Flag pipeline and skipped updates (2026-12-02)
+
+The flag latency fix (MAC/status/clip visible 4 cycles after the op that sets
+them: the 3D shadows) raised the cost in the 3D attack to 38-44 host cycles per
+pair: every flag-setting pair goes through the pipeline (swap the flag
+registers, compute MAC per component, queue the update with its due cycle).
+`tools/vu1gen.py` marks pairs whose update nobody can see (`flag_skips`: a later
+flag-setting pair follows in straight-line code, no flag test, branch or end
+until that one is due); those only update the newest-value tracking
+(`vu1_step_f`'s `fskip`).
+
+The first attempt broke the 3D scenes (stretched triangles). The analysis was
+right; the core was not: after the lower op, `vu1_step_f` resets the newest
+values to the visible ones when nothing is pending (for FSSET/FCSET), and on a
+skipped pair with an empty queue that dropped the skipped update. For CLIP that
+loses an entry of the clip history (each CLIP shifts in its result; the game's
+clipping tests the last three vertices together), so triangles were clipped
+against the wrong vertices. Fixed by not resetting on a skipped pair (a skipped
+pair never has a flag op in its lower half). Verified with `EP_VU1_CHECK` over
+the reference route, including the 3D attack: 0 differences in 2 x 560,000 runs.
+The check compares the state the next run sees (pending flag updates
+committed, as `vu1_run_begin` does) and lists every differing part. Gain: 30-34
+host cycles per pair in the attack's heavy part (was 38-40).
+
+### Where the 3D attack's time goes (2026-12-02, frame profiler)
+
+The heavy part of the 3D attack runs at 43-49 fps. The game's own code is ~1 ms
+per frame; the graphics work ~16-23 ms (VU1 the largest part, then VIF1, then
+GS submission). Moving that work to its own thread (`EP_ASYNC_GS`, correct since
+the vblank sync, docs/STATUS.md) cannot help while the work itself exceeds a
+frame: VU1 speed comes first, then splitting VIF1/VU1 and GS submission across
+two threads.
+
 Further speedups if needed: the generated code still models per-pair timing
 (`cycle`, `vf_ready`) and flag updates. Analyses at generation time can drop
 them where provably unobserved (no Q/P use nearby, no flag reads in the image:

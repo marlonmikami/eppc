@@ -27,6 +27,14 @@ per component), decide from the numbers, and build the tool that answers the
 question when it does not exist yet. Time spent sharpening the axe is welcome;
 micro-optimising a design that cannot scale is not.
 
+The plan that follows from the measurements (actionable list in docs/STATUS.md,
+"Performance plan"): (1) more work per CPU cycle in VU1 (flag skips, timing at
+generation time, SIMD, registers), (2) more threads (split the graphics thread; VU1
+runs in parallel when independent), (3) memory for caching (reuse VU1 results) and
+quality (upscaling), and later (4) **VU1 on the GPU**: recompiling VU1 microcode to
+compute shaders, so the GPU does the vertex work it is built for. That last one could
+change what these ports can do; it waits until the rest is settled.
+
 ## B. Performance (goal: 60 fps drawn, not just game logic)
 7. Find why the software GS is ~3x slower in the game than in gsreplay on the same scene
    (barriers, uploads, snapshot copies, CPU contention with the EE thread's spin waits).

@@ -121,10 +121,12 @@ def flag_skips(code: bytes) -> set:
 
 def gen_image(code: bytes, name: str, extra=()) -> str:
     targets = jump_targets(code, extra)
-    # flag_skips(code) is OFF (2026-12-02): with it the 3D scenes broke (stretched
-    # triangles) and EP_VU1_CHECK found differences; the analysis misses a case.
-    # Re-enable only with a test that compares interpreter and generated code per run.
-    skips = flag_skips(code) if os.environ.get("EP_VU1GEN_FLAG_SKIPS") else set()
+    # flag_skips(code): on again (2026-12-02) after fixing the core, not the
+    # analysis: vu1_step_f dropped a skipped update's values when no update was
+    # pending (the clip history lost an entry: the stretched triangles of the
+    # first attempt). Verified with EP_VU1_CHECK (interpreter vs generated code,
+    # per run). EP_VU1GEN_NO_FLAG_SKIPS=1 generates without.
+    skips = set() if os.environ.get("EP_VU1GEN_NO_FLAG_SKIPS") else flag_skips(code)
     out = [
         "/* Recompiled VU1 micro memory image (tools/vu1gen.py). Derived from the",
         " * game's code: never commit. */",

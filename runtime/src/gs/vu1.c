@@ -243,14 +243,27 @@ static void check_run(uint32_t addr) {
     g_kick_mode = 0;
     runs++;
     s1.t.steps = g_v1.t.steps;
-    const char *what = NULL;
-    if (memcmp(&s1.R.vf, &g_v1.R.vf, sizeof s1.R.vf)) what = "VF registers";
-    else if (memcmp(&s1.R.vi, &g_v1.R.vi, sizeof s1.R.vi)) what = "VI/control registers";
-    else if (memcmp(&s1.R.vacc, &g_v1.R.vacc, sizeof s1.R.vacc)) what = "ACC";
-    else if (s1.t.cycle != g_v1.t.cycle || s1.mac != g_v1.mac || s1.status != g_v1.status || s1.tpc != g_v1.tpc) what = "timing/flags";
-    else if (memcmp(d1, g_vu1_data, sizeof d1)) what = "VU1 data memory";
-    else if (n1 != g_nkicks || memcmp(k1, g_kick_log, (size_t)n1 * 8)) what = "XGKICK packets";
-    if (what && reported++ < 20)
+    /* compare what the next run sees: it starts by committing every pending
+     * flag update (vu1_run_begin), so flags still in flight at the end may
+     * differ in timing without being observable (skipped updates, fskip) */
+    {
+        Vu1State save = g_v1;
+        g_v1 = s1; v1_commit_flags(&g_v1.t, 1); s1 = g_v1;
+        g_v1 = save; v1_commit_flags(&g_v1.t, 1);
+    }
+    char what[160] = "";
+    int nw = 0;
+#define DIFF(cond, name) if (cond) nw += snprintf(what + nw, sizeof what - (size_t)nw, "%s%s", nw ? ", " : "", name)
+    DIFF(memcmp(&s1.R.vf, &g_v1.R.vf, sizeof s1.R.vf), "VF registers");
+    DIFF(memcmp(&s1.R.vi, &g_v1.R.vi, sizeof s1.R.vi), "VI/control registers");
+    DIFF(memcmp(&s1.R.vacc, &g_v1.R.vacc, sizeof s1.R.vacc), "ACC");
+    DIFF(s1.t.cycle != g_v1.t.cycle, "cycle count");
+    DIFF(s1.mac != g_v1.mac || s1.status != g_v1.status, "MAC/status");
+    DIFF(s1.tpc != g_v1.tpc, "TPC");
+    DIFF(memcmp(d1, g_vu1_data, sizeof d1), "VU1 data memory");
+    DIFF(n1 != g_nkicks || memcmp(k1, g_kick_log, (size_t)n1 * 8), "XGKICK packets");
+#undef DIFF
+    if (nw && reported++ < 20)
         ep_log("vu1", "CHECK: program %04x of image %016llx differs in %s (run %d)", addr,
                (unsigned long long)g_code_hash, what, runs);
     if (runs % 20000 == 0) ep_log("vu1", "CHECK: %d runs compared, %d differences", runs, reported);
