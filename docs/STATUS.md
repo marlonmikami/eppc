@@ -134,6 +134,10 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [ ] (low) Black frames in very fast replays (4x-8x): the game cannot keep up and draws its
       "late" black frames; the hold-the-previous-picture rule covers at most 4 in a row. Harmless
       to play (Tab 2x keeps up); for tests, drop to 1x with an `ff` step before screenshots.
+- [ ] Build time (2026-12-02): the 7 recompiled VU1 images take ~10 min (one giant function each;
+      the slowest file sets the pace). Next: measure one image at -O3/-O2/-O1 (compile time and
+      cycles per pair); a build option for test builds with only the images a scene uses; later,
+      split images into chunks at jump targets (smaller functions, many parallel files).
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
 - [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it
@@ -146,8 +150,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
 - [ ] Clean old test output in `build/Diag` and `build/` if the owner wants.
 - [ ] Game-independence (from the game.ini rename discussion):
-  - [ ] one per-game definitions file: serial (SLUS-21779), ELF name (SLUS_217.79), CRC
-        (2BE55519), window title; used by build scripts, the GS dump writer, the window code;
+  - [x] one per-game definitions file: `runtime/src/game_info.h` (title, port name, serial, ELF
+        name and SHA-1, CRC, window class); the scripts read it via `tools/game_info.py`;
   - [x] log file `ep.log` -> `game.log` (code, docs, .gitignore; the comment in runtime.h with the
         next change to that header);
   - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);

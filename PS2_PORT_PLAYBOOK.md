@@ -370,6 +370,18 @@ versions of those files, not changes everywhere.
 
 ## Lessons log
 
+- **Test VU core changes offline first** (2026-12-02): capture a few hundred real
+  program runs (`EP_VU1_SAVE_RUNS`), keep the old `vu1replay` build, rebuild only the
+  tool with the change (a second), and diff the full kick output (`-v`) of both.
+  A byte-identical result proves a performance change; a difference points at the
+  exact run and packet. It caught a lost-flag bug in a lazy-commit optimisation
+  before the 10-minute rebuild of the recompiled images.
+- **Recompiled VU images compile slowly** because each image is one huge function
+  (compile time grows faster than linearly with function size) and only one file per
+  image can compile in parallel. Keep core changes rare and verified offline; see
+  STATUS for the options (lower -O for test builds, building only the needed images,
+  splitting images into chunks).
+
 - **Time test scripts in game frames, not vblanks** (2026-12-02): count the
   game's writes to the displayed frame buffer register (DISPFB). Menus and
   dialogue advance per game frame; with a vblank clock, any speed-up or stall
