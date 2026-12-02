@@ -12,11 +12,12 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; F12 / EP_EXIT_AFTER dump every thread's state |
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save), EZMIDI (files, streams, voices, SE banks) |
-| Graphics | VIF1, VU1 recompiled, GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps |
+| Graphics | VIF1, VU1 recompiled (jump-target labels, flag pipeline: 3D shadows correct), GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps; heavy 3D moments still bunch frames |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
 | Front end | game.ini, fast boot, fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
-| Gameplay | user played the first battle to the end, the next scenes, saving, and battle animations ON (3D attack view works, slow) |
+| Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view: much faster, shadows fixed; a 3-4 s dip at the end of an attack) |
+| Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
 

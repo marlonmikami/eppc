@@ -51,7 +51,7 @@ above 60.
 
 The game boots, plays its movies and is playable from the title screen through
 the story scenes and battles (moving, attacking, enemy turns, saving and
-loading), including the optional 3D attack animations (working, still slow).
+loading), including the optional 3D attack animations (with their shadows; a short slowdown at the end of some attacks remains).
 Details: `docs/STATUS.md`.
 
 | Part | State |
