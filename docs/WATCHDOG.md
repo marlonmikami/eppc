@@ -46,7 +46,7 @@ also write a report with the flight recorder.
 
 ## Flight recorder
 
-The last 8192 events, kept in memory while the watchdog is on: every log line,
+The last 65536 events (~45 game s of a 3D scene, ~9 MB), kept in memory while the watchdog is on: every log line,
 plus events too frequent for the log: kernel calls (number, a0, guest thread),
 interrupt and DMA handlers run, DMA kicks (VIF1, GIF), GS SIGNAL/FINISH/LABEL,
 display flips, vblanks. Each with its game time and whether the EE thread or
