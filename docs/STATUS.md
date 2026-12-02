@@ -157,6 +157,13 @@ committed with the code). Keep this file current: update "Where things stand" an
   - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);
   - keep game-named: `eternal-poison.exe`, repository, README (what players see).
 - [ ] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; becomes CLAUDE.md when agreed.
+- [ ] Fonts (2026-12-02, for sharper text): the English font is `/system/eng.dat` in DATA/SYSTEM.DAT
+      (sector 0x1e8, 36864 bytes): a 256x288 4-bit image holding two 2-bit fonts (low 2 bits =
+      even codes, high 2 bits = odd codes), 24x24 cells, 10 per row; widths in `eng_pro.dat`
+      (224 bytes, codes 0x20-0xFF). Extracted and reordered for the owner in `logs/fonts/`
+      (eng_font_ordered.png + README). `kanji.dat`/`kantable.dat` not decoded yet. Putting
+      upscaled glyphs back needs higher-resolution text rendering (upscaling, or the runtime
+      drawing text glyphs from a replacement texture).
 - [ ] (future, needs the owner's decisions) **Player package and launcher.** The game's code
       cannot be shipped (it is derived from the game), so players build it from their own disc.
       Recommendation (2026-12-02): one launcher at the top of the player folder,
