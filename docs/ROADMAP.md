@@ -28,10 +28,10 @@ Order is a recommendation; the user's feature list is `goals.txt`.
 9b. CRT shaders (bonus goal): a post-processing pass in the Direct3D 11 presenter (d3d.c), in the
     spirit of RetroArch's crt-royale / crt-geom / crt-lottes (scanlines, shadow mask, curvature,
     bloom); written for this project (or ported where the licence allows), chosen in
-    eternal-poison.ini ([Video] shader = none | crt-...).
+    game.ini ([Video] shader = none | crt-...).
 
 ## C. PC port features (goals.txt)
-10. Configuration file (done: eternal-poison.ini, runtime/src/config.c; add new options to its
+10. Configuration file (done: game.ini, runtime/src/config.c; add new options to its
     table) and in-game/launcher options: ISO picker, save location, renderer,
     resolution, window/fullscreen.
 11. Input: button remapping, controller prompt styles (needs the user's button art), keyboard

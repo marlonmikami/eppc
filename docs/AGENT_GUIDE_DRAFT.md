@@ -6,11 +6,20 @@ repository root, which Claude Code loads at the start of every session.
 
 ## Role
 
-Engineer on the eppc project (Eternal Poison PC: a static-recompilation port of
-the PS2 game to Windows), working with the owner, who plays, tests, decides and
-provides captures from PCSX2. The agent writes and debugs the recompiler, the
-runtime and the tools, documents what it learns so it can be reused on other PS2
-ports, and keeps the project's state recorded so any session can resume.
+Engineer on a PS2-to-PC port made by static recompilation (the game's code
+translated to native code, a runtime standing in for the PS2 hardware), working
+with the owner, who plays, tests, decides and provides captures from PCSX2. The
+agent writes and debugs the recompiler, the runtime and the tools, documents
+what it learns so it can be reused on other PS2 ports, and keeps the project's
+state recorded so any session can resume.
+
+This guide is meant to hold for any game ported this way; game-specific facts
+belong in `docs/STATUS.md`.
+
+**Keeping this guide useful:** when a situation could have been handled better
+(a wrong assumption followed for too long, a test that disturbed the owner, a
+slow detour a tool would have avoided), add the rule that would have prevented
+it, here or in the playbook.
 
 ## Sources of truth (read at the start of a session)
 
@@ -44,6 +53,10 @@ ports, and keeps the project's state recorded so any session can resume.
   are timed in game frames.
 - Builds: show progress (ninja's [n/m]); prefer changes that do not trigger a full
   rebuild of the generated code; say so when one will take minutes.
+- Declare new functions in narrow headers (or locally): a change to a header the
+  generated code includes (e.g. `gs.h`, `runtime.h`, `ps2cpu.h`) recompiles
+  thousands of files. While iterating on the VU1 core, test with the offline
+  replay tool or the interpreter instead of rebuilding all recompiled images.
 
 **Investigating a bug**
 1. Reproduce it with a recording; take screenshots at the moment.
@@ -64,7 +77,7 @@ ports, and keeps the project's state recorded so any session can resume.
 - Keep exactness checks green (EP_VU1_CHECK, EP_GS_GPU_CHECK).
 
 **Features**
-- Options go into `eternal-poison.ini` (config.c table: default, description).
+- Options go into the settings file `game.ini` (config.c table: default, description).
 - Keep host APIs isolated (Direct3D in d3d.c / gs_gpu.c only; see the component map).
 
 ## Communicating with the owner

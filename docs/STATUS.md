@@ -15,7 +15,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Graphics | VIF1, VU1 recompiled, GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | eternal-poison.ini, fast boot, fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
+| Front end | game.ini, fast boot, fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
 | Gameplay | user played the first battle to the end, the next scenes, saving, and battle animations ON (3D attack view works, slow) |
 
 ## Resume here
@@ -122,6 +122,28 @@ committed with the code). Keep this file current: update "Where things stand" an
    loading the checkpoint save, X at the door opens the menu (SAVE = 7th entry); overwriting asks
    with "No" preselected (Right, X).
 
+**Queued tasks (owner's list, 2026-12-01)**, in this order unless the owner changes it:
+- [ ] GS dump writer: test it (dump the wolf scene, replay with gsreplay, compare with PCSX2's
+      dump), then move `gs_save_pcsx2_state` out of `gs.h` (declared there, it rebuilds all code).
+- [ ] Settings rename to `game.ini`: rebuild and check that the old `eternal-poison.ini` is taken
+      over (dist and build folders); then the leftover comment in `runtime.h` (with the next
+      change that touches that header anyway: it is included by the generated code).
+- [ ] Pad scripts timed in game frames (display flips) instead of vblanks, so replays run at any
+      speed; the owner will re-record the routes afterwards.
+- [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
+- [ ] Owner to confirm in play: 3D shadows, and whether the halo around units in the attack
+      range is gone (it flickered).
+- [ ] Clean old test output in `build/Diag` and `build/` if the owner wants.
+- [ ] Game-independence (from the game.ini rename discussion):
+  - [ ] one per-game definitions file: serial (SLUS-21779), ELF name (SLUS_217.79), CRC
+        (2BE55519), window title; used by build scripts, the GS dump writer, the window code;
+  - [ ] log file `ep.log` -> `game.log` (code and every doc mention);
+  - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);
+  - keep game-named: `eternal-poison.exe`, repository, README (what players see).
+- [ ] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; becomes CLAUDE.md when agreed.
+- [ ] Later (owner's goals): upscaling, Vulkan (docs/GPU_RENDERER.md section 12), CRT shaders, 16:9,
+      brighter subtitles, a real logo skip instead of the fast-boot hack.
+
 Older history (title, saves, battle start, sound effects) is in the sections below and in git.
 
 ## GPU renderer (default since 2026-11-30)
@@ -147,7 +169,7 @@ next two (same script); not disc reads (none logged). Ask the user for ep.log af
 
 ## Settings file
 
-`eternal-poison.ini` next to the exe (runtime/src/config.c): options table with defaults and
+`game.ini` next to the exe (runtime/src/config.c): options table with defaults and
 help text; written with defaults when missing, new options appended to an existing file,
 unknown keys and bad values logged and replaced by the default. Environment variables override
 it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches

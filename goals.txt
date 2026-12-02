@@ -12,7 +12,7 @@ Bonus:
 * 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
 * Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image - decide per shader
 * Fast Forward (Don't mess with the music?) - done: Tab, music keeps its speed
-* 2x Fast Forward (without messing with music?) (maybe?) - done: speed set in eternal-poison.ini
+* 2x Fast Forward (without messing with music?) (maybe?) - done: speed set in game.ini
 * More than 60 fps (maybe?)
 * Discord integration?
 * Look into running on linux
