@@ -1,6 +1,7 @@
 Eventual features:
 
 Necessary:
+* Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
 * Settings interface: remap buttons, choose video options, etc. (a launcher, or an in-game overlay?)
 * Run at 60 fps at least
 * Iso location picker
@@ -20,3 +21,9 @@ Bonus:
 * CRT shaders (like RetroArch's: scanlines, shadow mask, curvature), selectable in the settings
 * Brighter subtitle text in story scenes (grey is hard to read) - after the 3D battle animations
 * Higher rendering resolution and PCSX2-like graphics options
+* Sharper text: investigate how the game draws text (font textures vs text baked into images); with
+  upscaling, glyphs from a high-resolution font or replaced font textures
+* Xbox (and Nintendo) button prompts: find the prompt textures (they come from the game's files, which
+  the runtime loads itself, so replacements can be swapped in at load time); owner provides the images
+* HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
+  expansion in the presenter, with brightness settings, like Auto HDR does)

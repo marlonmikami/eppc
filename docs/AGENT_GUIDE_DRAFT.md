@@ -75,6 +75,11 @@ it, here or in the playbook.
 - Measure first (EP_FPS, perf lines, hitch lines, EP_PROF windows), with the same
   replay before and after; report numbers, not impressions.
 - Keep exactness checks green (EP_VU1_CHECK, EP_GS_GPU_CHECK).
+- **Correctness before speed:** after an optimisation, run the exactness check and
+  look at screenshots of the affected scene *before* reporting any speed-up. Any
+  difference in a check is a stop signal (revert or fix), not something to
+  explain away. Analyses that assume "the next X always happens" must be checked
+  against every configuration (e.g. images that read only some of the flags).
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).
