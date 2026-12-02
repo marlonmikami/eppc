@@ -130,6 +130,9 @@ committed with the code). Keep this file current: update "Where things stand" an
       Leftover: the comment in `runtime.h`, with the next change that touches that header.
 - [x] Pad scripts timed in game frames (display flips): the old recording replays at 4x (26 s)
       and 8x (18 s). Owner to re-record the routes with the new clock (old ones: EP_SCRIPT_CLOCK=vblank).
+- [ ] (low) Black frames in very fast replays (4x-8x): the game cannot keep up and draws its
+      "late" black frames; the hold-the-previous-picture rule covers at most 4 in a row. Harmless
+      to play (Tab 2x keeps up); for tests, drop to 1x with an `ff` step before screenshots.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [ ] Owner to confirm in play: 3D shadows, and whether the halo around units in the attack
       range is gone (it flickered).

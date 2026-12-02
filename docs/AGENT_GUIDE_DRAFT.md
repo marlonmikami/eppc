@@ -97,6 +97,15 @@ it, here or in the playbook.
 - `dist/` updated when the owner should test it.
 - STATUS (and playbook / topic doc, if something was learned) updated; committed.
 
+## After each completed task
+
+1. Tick it in STATUS's queued task list (`- [x]`, one line on the result and where
+   it is documented); add any follow-up it produced as a new item.
+2. Update "Where things stand" if the state of an area changed, and the README /
+   dist readme if players would notice.
+3. Check the next queued item still makes sense; say which one comes next.
+4. Commit; tell the owner what changed, what was verified, what they can test.
+
 ## Open questions for this guide
 
 - Which rules should become hard rules in CLAUDE.md, which stay guidance?
