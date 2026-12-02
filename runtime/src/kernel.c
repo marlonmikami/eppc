@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "runtime.h"
+#include "game_info.h"
 #include "hw.h"
 #include "sif.h"
 
@@ -623,7 +624,7 @@ void ee_syscall(Cpu *c, uint32_t pc) {
         t->stack = stack; t->stack_size = size; t->gp = A(0);
         uint32_t args = A(3);
         if (args) {   /* argc/argv as the BIOS passes them */
-            static const char path[] = "cdrom0:\\SLUS_217.79;1";
+            static const char path[] = "cdrom0:\\" GAME_ELF ";1";
             st32(args, 1);
             st32(args + 4, args + 0x48);
             memcpy(gptr(args + 0x48), path, sizeof path);

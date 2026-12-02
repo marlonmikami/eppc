@@ -16,8 +16,8 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | script steps `shot`, `ram`, `gsdump`, `ff`, `exit` | screenshot; EE RAM + VU1 memory dump; GS dump; fast forward on/off; quit | src/pad_script.c header |
 | `EP_FAST_FORWARD=N` | run at N x (replays: 2x at most for now) | docs/TEST_SCRIPTS.md |
 | `EP_EXIT_AFTER=s`, `EP_SHOT=t1,t2`, `EP_DUMP_RAM=t1,...` | quit / screenshots / RAM dumps at game times | docs/TEST_SCRIPTS.md |
-| F12 | screenshot, RAM dump, all thread states into ep.log | docs/TEST_SCRIPTS.md |
-| crash handler | a crash logs its address (and the caller of a NULL call) in ep.log | src/main.c |
+| F12 | screenshot, RAM dump, all thread states into game.log | docs/TEST_SCRIPTS.md |
+| crash handler | a crash logs its address (and the caller of a NULL call) in game.log | src/main.c |
 
 ## Graphics (GS)
 
@@ -25,7 +25,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | --- | --- | --- |
 | `gsreplay dump.gs out` | replays a PCSX2 GS dump with our GS (software or `GS_GPU=1/2`), PNG per frame; `GS_DEBUG=2` lists every primitive | PS2_PORT_PLAYBOOK.md section 4 |
 | GS dump writer | `gsdump` script step / `EP_GS_DUMP_AT=<vblank>` (+ `EP_GS_DUMP_FRAMES`, default 4): our frames as PCSX2 `.gs`; replay with gsreplay, compare with PCSX2's dump of the same scene | docs/GPU_RENDERER.md section 8 |
-| `EP_GS_DEBUG_FRAME=<vblank>` | logs every primitive (stderr) and the VIF/VU1 trace (ep.log) for two frames | docs/GPU_RENDERER.md |
+| `EP_GS_DEBUG_FRAME=<vblank>` | logs every primitive (stderr) and the VIF/VU1 trace (game.log) for two frames | docs/GPU_RENDERER.md |
 | `EP_GS_GPU_CHECK=1` | runs both renderers and compares every displayed frame | docs/GPU_RENDERER.md section 8 |
 | `EP_DISP_DIAG=1`, `EP_KEEP_BLACK=1` | late/black frame handling | docs/GPU_RENDERER.md |
 
@@ -57,6 +57,6 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | Tool | What it does | Details |
 | --- | --- | --- |
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
-| perf and hitch lines in ep.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
+| perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_CLOCK_CALLERS=1` | who reads the clock how often | src/log.c |

@@ -73,7 +73,7 @@ python recomp/analyze.py build/disc/SLUS_217.79              # opcode stats, rou
 python recomp/program.py build/disc/SLUS_217.79              # function/jump-table report
 python recomp/codegen.py build/disc/SLUS_217.79 generated    # C into generated/
 tools/build.sh                                                # -> build/Release/eternal-poison.exe
-./build/Release/eternal-poison.exe                            # log also in ep.log
+./build/Release/eternal-poison.exe                            # log also in game.log
 EP_TRACE=1 ./build/Release/eternal-poison.exe                 # log every syscall
 python tools/mcd.py Mcd001.ps2 [--extract dir]                # list/extract memory card saves
 ```

@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <xmmintrin.h>
 #include "runtime.h"
+#include "game_info.h"
 #include "hw.h"
 #include "gs.h"
 #include "gif.h"
@@ -287,14 +288,14 @@ static void window_open(void) {
     wc.lpfnWndProc = wndproc;
     wc.hInstance = GetModuleHandleA(NULL);
     wc.hCursor = LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
-    wc.lpszClassName = "EternalPoisonPC";
+    wc.lpszClassName = GAME_WINDOW_CLASS;
     RegisterClassA(&wc);
     RECT r = {0, 0, 1280, 896};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     /* scripted test runs open minimised and without taking the focus (shown
      * after Direct3D is set up: window_show); EP_SHOW_WINDOW=1 shows them */
     DWORD style = WS_OVERLAPPEDWINDOW | (test_window_hidden() ? 0 : WS_VISIBLE);
-    g_wnd = CreateWindowA(wc.lpszClassName, "Eternal Poison", style, CW_USEDEFAULT,
+    g_wnd = CreateWindowA(wc.lpszClassName, GAME_TITLE, style, CW_USEDEFAULT,
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
 }
 
@@ -482,10 +483,10 @@ static void fps_counter(void) {
     char title[128];
     /* per real second (the game clock runs faster in fast forward) */
     double sp = clock_speed();
-    snprintf(title, sizeof title, "Eternal Poison  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
+    snprintf(title, sizeof title, GAME_TITLE "  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
              flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_active() ? "  |  FAST FORWARD" : "");
     if (g_wnd) SetWindowTextA(g_wnd, title);
-    if (log_fps) ep_log("fps", "%s", title + 17);
+    if (log_fps) ep_log("fps", "%s", title + sizeof(GAME_TITLE "  |  ") - 1);
     t0 = now; vblanks = flips = 0; shown0 = shown;
 }
 
@@ -595,13 +596,14 @@ static void gsdump_vsync(void) {
         snprintf(name, sizeof name, "gsdump_%d.gs", g_gsdump_n++);
         FILE *f = fopen(name, "wb");
         if (!f) return;
-        static const char serial[] = "SLUS-21779";
-        uint32_t hdr[9] = {9, 441 + GS_VRAM_WORDS * 4, 36, 10, 0x2BE55519u, 0, 0, 0, 0};
-        uint32_t magic = 0xFFFFFFFFu, hlen = sizeof hdr + 10;
+        static const char serial[] = GAME_SERIAL;
+        uint32_t slen = (uint32_t)sizeof serial - 1;
+        uint32_t hdr[9] = {9, 441 + GS_VRAM_WORDS * 4, 36, slen, GAME_CRC, 0, 0, 0, 0};
+        uint32_t magic = 0xFFFFFFFFu, hlen = (uint32_t)sizeof hdr + slen;
         fwrite(&magic, 4, 1, f);
         fwrite(&hlen, 4, 1, f);
         fwrite(hdr, sizeof hdr, 1, f);
-        fwrite(serial, 1, 10, f);
+        fwrite(serial, 1, slen, f);
         gs_save_pcsx2_state(f);
         fwrite(hw_gs_priv_block(), 1, 8192, f);
         const char *e = getenv("EP_GS_DUMP_FRAMES");

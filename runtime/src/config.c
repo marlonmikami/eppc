@@ -4,7 +4,7 @@
  * missing it is written with all defaults and a comment per option, so
  * deleting it resets everything; options a newer version adds are appended
  * to an existing file without touching the user's values. A missing key or
- * an unreadable value falls back to the default (with a line in ep.log).
+ * an unreadable value falls back to the default (with a line in game.log).
  *
  * Format: [Section] headers, "key = value" lines, comments start with ; or #.
  * Environment variables named in the table override the file (for testing).
@@ -16,6 +16,7 @@
 #include <string.h>
 #include <windows.h>
 #include "runtime.h"
+#include "game_info.h"
 
 typedef struct Option {
     const char *section, *key, *def, *env, *help;
@@ -78,7 +79,7 @@ static void write_option(FILE *f, const Option *o) {
 static void write_defaults(void) {
     FILE *f = fopen(g_path, "w");
     if (!f) { ep_log("config", "cannot write %s", g_path); return; }
-    fprintf(f, "; Eternal Poison PC settings. Edit with the game closed.\n"
+    fprintf(f, "; " GAME_PORT_NAME " settings. Edit with the game closed.\n"
                "; Delete this file to get the defaults back (it is recreated at the next start).\n\n");
     const char *section = "";
     for (int k = 0; k < NOPT; k++) {

@@ -39,6 +39,7 @@ __pycache__/
 out/
 tools/toolchain/
 ep.log
+game.log
 shot_*.png
 ram_*.bin
 ep*.log

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the files of an Eternal Poison (USA) disc image (SLUS-21779).
+"""Extract the files of the game's disc image (the game: runtime/src/game_info.h).
 
 Reads the ISO 9660 file system directly (no third-party packages) and writes
 every file under the output directory, keeping the disc's folder layout.
@@ -12,10 +12,13 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from game_info import info  # noqa: E402  (runtime/src/game_info.h: the game's names and numbers)
+
 SECTOR = 2048
-EXPECTED_ELF = "SLUS_217.79"
-# SHA-1 of the retail SLUS_217.79 the project is built against.
-EXPECTED_ELF_SHA1 = "62c2fb3a8480f35f52ea2e6276bb063ed53cb9e0"
+EXPECTED_ELF = info()["GAME_ELF"]
+# SHA-1 of the retail executable the project is built against.
+EXPECTED_ELF_SHA1 = info()["GAME_ELF_SHA1"]
 
 
 def read_sectors(f, lba, count=1):

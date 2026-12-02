@@ -46,7 +46,7 @@ the vblanks.) Recordings made before then were timed in vblanks: replay them
 with `EP_SCRIPT_CLOCK=vblank` (or at 1x).
 `EP_EXIT_AFTER=<game s>` (also logs every thread's state at
 exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, F12 in the
-window (RAM, screenshot and thread states into ep.log).
+window (RAM, screenshot and thread states into game.log).
 
 ## Scenes (anchor -> what it means)
 

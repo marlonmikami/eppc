@@ -8,6 +8,7 @@
 #include <xmmintrin.h>
 #include <pmmintrin.h>
 #include "runtime.h"
+#include "game_info.h"
 #include "hw.h"
 #include "iso.h"
 void gfx_init(void);
@@ -17,10 +18,10 @@ static void load_elf(const char *path) {
     if (!path) {
         /* straight from the disc image */
         IsoFile e;
-        path = "SLUS_217.79 on the disc";
-        if (!iso_find("/SLUS_217.79", &e)) ep_fatal("SLUS_217.79 not found: check the disc image in ep.ini");
+        path = GAME_ELF " on the disc";
+        if (!iso_find("/" GAME_ELF, &e)) ep_fatal(GAME_ELF " not found: check the disc image or data folder in game.ini");
         d = (uint8_t *)malloc(e.size);
-        if (!iso_read(e.lsn, 0, e.size, d)) ep_fatal("cannot read SLUS_217.79 from the disc image");
+        if (!iso_read(e.lsn, 0, e.size, d)) ep_fatal("cannot read " GAME_ELF " from the disc image");
     } else {
         FILE *f = fopen(path, "rb");
         if (!f) ep_fatal("cannot open %s", path);
@@ -84,7 +85,7 @@ void fast_forward_toggle(void) {
     ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
 }
 
-/* a crash (access violation etc.): log where, so ep.log tells what happened.
+/* a crash (access violation etc.): log where, so game.log tells what happened.
  * The address is given as in the exe's symbol table (llvm-nm / profres.py). */
 static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
     uint64_t pc = (uint64_t)e->ExceptionRecord->ExceptionAddress;
@@ -112,7 +113,7 @@ int main(int argc, char **argv) {
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
     host_seconds();
-    ep_log("boot", "Eternal Poison PC, %u recompiled functions", g_function_count);
+    ep_log("boot", GAME_PORT_NAME ", %u recompiled functions", g_function_count);
     config_init();
 #ifdef EP_DEBUG_STACK
     {
