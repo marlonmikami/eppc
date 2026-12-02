@@ -28,6 +28,10 @@ typedef struct {
 static WdEntry g_ring[WD_N];
 static volatile LONG64 g_next;
 static DWORD g_ee_thread;
+/* EP_WATCHDOG_DUMP="text+s": armed by a log line containing text */
+static char g_dump_pat[96];
+static double g_dump_delay = -1, g_dump_due = -1;
+static volatile uint64_t g_dump_from;
 
 static WdEntry *slot(uint64_t *seq) {
     *seq = (uint64_t)InterlockedIncrement64(&g_next);
@@ -55,6 +59,23 @@ void wd_text(const char *chan, const char *line) {
     e->thread = GetCurrentThreadId();
     snprintf(e->text, sizeof e->text, "[%s] %s", chan, line);
     __atomic_store_n(&e->seq, seq, __ATOMIC_RELEASE);
+    if (g_dump_delay >= 0 && g_dump_due < 0 && strstr(line, g_dump_pat)) {
+        g_dump_from = seq;
+        g_dump_due = e->t + g_dump_delay;
+    }
+}
+
+static uint32_t g_rd_addr, g_rd_value, g_rd_count;
+
+static void flush_reads(void) {
+    if (g_rd_count) wd_event(WD_HW_READ, g_rd_addr, g_rd_value, g_rd_count);
+    g_rd_count = 0;
+}
+
+void wd_hw_read(uint32_t addr, uint32_t value) {
+    if (addr == g_rd_addr && g_rd_count) { g_rd_value = value; g_rd_count++; return; }
+    flush_reads();
+    g_rd_addr = addr; g_rd_value = value; g_rd_count = 1;
 }
 
 static void print_entry(FILE *f, const WdEntry *e) {
@@ -68,6 +89,7 @@ static void print_entry(FILE *f, const WdEntry *e) {
     case WD_GS_EVENT: fprintf(f, "%10.4f %-5s GS %s\n", e->t, th, e->a == 0 ? "SIGNAL" : e->a == 1 ? "FINISH" : "LABEL"); break;
     case WD_FLIP: fprintf(f, "%10.4f %-5s display flip %u\n", e->t, th, e->a); break;
     case WD_VBLANK: fprintf(f, "%10.4f %-5s vblank %u\n", e->t, th, e->a); break;
+    case WD_HW_READ: fprintf(f, "%10.4f %-5s read %08x = %08x (%u in a row)\n", e->t, th, e->a, e->b, e->c); break;
     default: fprintf(f, "%10.4f %-5s event %u %08x %08x %08x\n", e->t, th, e->kind, e->a, e->b, e->c); break;
     }
 }
@@ -122,6 +144,7 @@ static void summary_since(FILE *f, uint64_t from, uint64_t to) {
         case WD_DMAC: fprintf(f, "  %8llu  DMA handler, channel %u\n", n, k[i].a); break;
         case WD_DMA_KICK: fprintf(f, "  %8llu  DMA kicks, channel %u\n", n, k[i].a); break;
         case WD_GS_EVENT: fprintf(f, "  %8llu  GS %s\n", n, k[i].a == 0 ? "SIGNAL" : k[i].a == 1 ? "FINISH" : "LABEL"); break;
+        case WD_HW_READ: fprintf(f, "  %8llu  reads of %08x\n", n, k[i].a); break;
         default: fprintf(f, "  %8llu  event kind %u value %u\n", n, k[i].kind, k[i].a); break;
         }
     }
@@ -210,7 +233,8 @@ static void dump_stack(FILE *f, int k) {
 }
 
 /* ---- the watchdog ------------------------------------------------------------------ */
-static const char *k_verdicts[] = {"", "HOST_HUNG", "NO_FRAMES", "SCRIPT_STALLED", "GFX_ERRORS"};
+static const char *k_verdicts[] = {"", "HOST_HUNG", "NO_FRAMES", "SCRIPT_STALLED", "GFX_ERRORS", "DUMP"};
+enum { WD_REQ_DUMP = 5 };
 static volatile int g_request;                /* a verdict for the EE thread to report */
 static char g_reason[512];
 static double g_noframes_s = 10, g_host_s = 10, g_script_s = 60;
@@ -231,6 +255,20 @@ void wd_poll(void) {
     int v = g_request;
     if (!v) return;
     g_request = 0;
+    flush_reads();
+    if (v == WD_REQ_DUMP) {      /* EP_WATCHDOG_DUMP: the events since the log line; the run goes on */
+        FILE *f = fopen("watchdog_dump.txt", "w");
+        uint64_t last = (uint64_t)g_next;
+        if (f) {
+            fprintf(f, "DUMP: events since the log line containing \"%s\"\n\n", g_dump_pat);
+            summary_since(f, g_dump_from, last);
+            fprintf(f, "\n");
+            print_range(f, g_dump_from, last);
+            fclose(f);
+        }
+        ep_log("watchdog", "dump of %llu events -> watchdog_dump.txt", (unsigned long long)(last - g_dump_from + 1));
+        return;
+    }
     FILE *f = open_report(v);
     ep_log("watchdog", "%s: %s -> watchdog_report.txt", k_verdicts[v], g_reason);
     if (f) {
@@ -278,6 +316,11 @@ static DWORD WINAPI wd_thread(LPVOID arg) {
         else if (now_real - hb_since >= g_host_s) {
             trip(1, "the EE thread has not run hw_update for %.0f real seconds (host deadlock or endless loop)", now_real - hb_since);
         }
+        if (g_dump_due >= 0 && host_seconds() >= g_dump_due && !g_request) {
+            g_dump_due = 1e300;      /* once */
+            g_request = WD_REQ_DUMP;
+        }
+        if (g_request == WD_REQ_DUMP) continue;
         if (g_request) {             /* asked the EE thread; it must answer within a few seconds */
             if (requested_at < 0) requested_at = now_real;
             else if (now_real - requested_at > 5) trip(1, "%s, and the EE thread did not write the report", g_reason);
@@ -322,6 +365,13 @@ void wd_init(void) {
     g_host_s = env_num("EP_WATCHDOG_HOST", g_host_s);
     g_script_s = env_num("EP_WATCHDOG_SCRIPT", g_script_s);
     g_gfx_stop = (int)env_num("EP_WATCHDOG_GFX", 1);
+    const char *dump = getenv("EP_WATCHDOG_DUMP");
+    if (dump && *dump) {
+        snprintf(g_dump_pat, sizeof g_dump_pat, "%s", dump);
+        char *plus = strrchr(g_dump_pat, '+');
+        g_dump_delay = 2.0;
+        if (plus) { g_dump_delay = atof(plus + 1); *plus = 0; }
+    }
     /* no Windows error dialogs: a crash must end the run, not wait on screen */
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     g_wd_on = 1;

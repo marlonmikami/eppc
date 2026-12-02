@@ -146,6 +146,23 @@ committed with the code). Keep this file current: update "Where things stand" an
       it on) broke the 3D scenes even after fixing the clip-only case: needs a per-run test of
       the generated code against the interpreter before it can come back (vu1replay can only
       run the interpreter path today). Attack still dips to ~45 fps for ~3 s.
+- [x] **EP_ASYNC_GS hang fixed** (2026-12-02): the game relies on the console's guarantee that a
+      frame's graphics work is done by the next vblank (it checks FINISH right after the vblank);
+      with the feed thread the work could still be queued, the game took a path it never takes on
+      hardware (kicked a half-built chain: a REFE tag at 012556f0 reading 004f1fd0, inside the
+      program image) and the stream turned to garbage. Fix: at each vblank the EE waits until the
+      feed thread has done everything queued (vblank_sync_hook = feed_drain). 18/18 runs ok
+      (tools/parallel_runs.py); was 0/10. Found with the watchdog reports, the feed sequence
+      check and EP_TRACE_DMA_SRC. Also fixed on the way: CSR races, VIF1 trailing bytes, IMR latch.
+- [ ] **Graphics work per frame is the limit, not overlap** (2026-12-02, frame profiler +
+      EP_FPS): with the feed thread correct, the 3D attack's heavy part is still 37-49 fps
+      (normal mode 43-49). At the peak the graphics work alone is ~23 ms per frame (VU1 17.5,
+      VIF1 3.8, GS kick 2) and the EE ~1 ms, so overlap cannot help. Next, in order:
+      1. VU1 speed: per-pair cost is 38-44 host cycles in the attack (22-27 before the flag fix):
+         flag/timing bookkeeping at generation time, verified with vu1replay, gfxreplay and
+         parallel runs (correctness before speed);
+      2. split the feed: VIF1/VU1 on one thread, GS submission (XGKICK, PATH3, GPU) on another.
+      EP_ASYNC_GS stays opt-in until it brings a gain.
 - [ ] **Run the PS2's parallel units in parallel** (2026-12-02, from the frame profiler,
       docs/FRAME_PROFILER.md): in the 3D attack's slow frames the game's own code is 0.5 ms,
       while VIF1 + VU1 + GS kick take ~16.5 ms in sequence on the main thread, and a missed

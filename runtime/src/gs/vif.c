@@ -138,6 +138,19 @@ static uint32_t *g_vif_carry;      /* grows to fit (one DMA block can be ~1 MB) 
 static uint32_t g_vif_ncarry, g_vif_cap;
 
 
+/* diagnosis: a command no well-formed stream has (the stream is out of step:
+ * data read as commands); logged with what follows it, the first few times */
+void (*vif_context_hook)(char *out, size_t n);   /* the port: where the data came from */
+static void vif_bad(const char *what, const uint32_t *w, uint32_t n) {
+    static int told;
+    if (told++ >= 6) return;
+    char ctx[96] = "";
+    if (vif_context_hook) vif_context_hook(ctx, sizeof ctx);
+    ep_log("vif", "BAD STREAM: %s %08x; next words %08x %08x %08x %08x %08x %08x %08x (%u words in this block; %u carried) %s",
+           what, w[0], n > 1 ? w[1] : 0, n > 2 ? w[2] : 0, n > 3 ? w[3] : 0, n > 4 ? w[4] : 0,
+           n > 5 ? w[5] : 0, n > 6 ? w[6] : 0, n > 7 ? w[7] : 0, n, g_vif_ncarry, ctx);
+}
+
 static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
     uint32_t code = w[0];
     uint32_t cmd = (code >> 24) & 0x7F, num = (code >> 16) & 0xFF, imm = code & 0xFFFF;
@@ -152,7 +165,10 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
     case 0x06: return 1;                                      /* MSKPATH3 */
     case 0x07: V.mark = imm; return 1;                        /* MARK */
     case 0x10: case 0x11: case 0x13: return 1;                /* FLUSHE/FLUSH/FLUSHA */
-    case 0x14: case 0x15: start_program((uint32_t)imm * 8); return 1;   /* MSCAL/MSCALF */
+    case 0x14: case 0x15:                                     /* MSCAL/MSCALF */
+        if (imm >= 0x800) vif_bad("MSCAL beyond VU1 micro memory", w, n);
+        start_program((uint32_t)imm * 8);
+        return 1;
     case 0x17: start_program(vu1_tpc()); return 1;            /* MSCNT */
     case 0x20: if (n < 2) return 0; V.mask = w[1]; return 2;  /* STMASK */
     case 0x30: if (n < 5) return 0; memcpy(V.row, w + 1, 16); return 5;    /* STROW */
@@ -178,6 +194,7 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
             unpack(code, w + 1, words);
             return 1 + words;
         }
+        vif_bad("unknown VIF command", w, n);
         return 1;   /* unknown: skip */
     }
 }
@@ -247,6 +264,8 @@ static const uint8_t *dma_ptr(uint32_t addr, int spr) {
     return dma_ram_base() + (addr & 0x01FFFFF0u);
 }
 
+static uint32_t g_chain_start;   /* diagnosis: where the current chain began */
+
 /* runs a whole source-chain (or normal) transfer; sink gets quadwords */
 void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, int vif,
                    void (*sink)(const uint32_t *q, uint32_t qwc)) {
@@ -258,6 +277,7 @@ void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, in
     if (qwc) sink((const uint32_t *)dma_ptr(madr, 0), qwc);   /* leftover from a previous tag */
     uint32_t stack[2];
     int sp = 0;
+    g_chain_start = tadr;
     for (int guard = 0; guard < 100000; guard++) {
         const uint32_t *tag = (const uint32_t *)dma_ptr(tadr, 0);
         uint32_t t0 = tag[0], t1 = tag[1];
@@ -304,6 +324,33 @@ void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, in
             if (sp > 0) next = stack[--sp]; else end = 1;
             break;
         default: data = (const uint32_t *)dma_ptr(tadr + 16, 0); end = 1; break;                   /* end */
+        }
+        /* EP_TRACE_BIG_DMA=<game s> (diagnosis): from then on, log VIF1 blocks of
+         * 1024+ quadwords (textures, models) with their source address */
+        static double big_from = -2;
+        if (big_from == -2) big_from = getenv("EP_TRACE_BIG_DMA") ? atof(getenv("EP_TRACE_BIG_DMA")) : -1;
+        double host_seconds(void);
+        if (big_from >= 0 && tq >= 1024 && vif && host_seconds() >= big_from) {
+            static int told;
+            if (told++ < 3000) {
+                void ep_log(const char *chan, const char *fmt, ...);
+                ep_log("dma", "big VIF1 block: tag at %08x id %u qwc %u from %08x: %08x %08x %08x %08x", tadr, id, tq,
+                       id == 1 || id == 2 || id == 5 || id == 6 ? tadr + 16 : addr, data[0], data[1], data[2], data[3]);
+            }
+        }
+        {   /* EP_TRACE_DMA_SRC=lo,hi (hex, diagnosis): log blocks whose data comes from
+             * that EE range, with the chain they belong to */
+            static int on = -1;
+            static uint32_t lo, hi;
+            if (on < 0) on = getenv("EP_TRACE_DMA_SRC") && sscanf(getenv("EP_TRACE_DMA_SRC"), "%x,%x", &lo, &hi) == 2;
+            uint32_t src = (id == 0 || id == 3 || id == 4) ? addr : tadr + 16;
+            if (on && tq && !((id == 0 || id == 3 || id == 4) && spr) && src >= lo && src < hi) {
+                static int told;
+                void ep_log(const char *chan, const char *fmt, ...);
+                if (told++ < 50)
+                    ep_log("dma", "%s chain (start madr %08x tadr %08x): tag at %08x id %u qwc %u reads %08x",
+                           vif ? "VIF1" : "GIF", madr, g_chain_start, tadr, id, tq, src);
+            }
         }
         if (tq) sink(data, tq);
         if (end) return;

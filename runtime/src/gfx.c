@@ -98,6 +98,24 @@ static uint32_t feed_sum(const uint8_t *p, uint32_t n) {
     for (uint32_t k = 0; k < n; k++) { h ^= p[k]; h *= 16777619u; }
     return h;
 }
+/* Every item: header {kind | sequence << 8, bytes stored, bytes used, source}.
+ * The sequence lets the feed thread check it reads exactly the next item
+ * written (a ring bookkeeping error shows as a gap, not as garbage data);
+ * source is where VIF1/GIF data came from in EE memory (diagnosis), or the
+ * checksum with EP_FEED_CHECK. */
+static uint32_t g_feed_seq_w, g_feed_seq_r;
+static volatile LONG g_feed_drainers;        /* threads sleeping in feed_drain */
+static volatile uint32_t g_feed_item_seq, g_feed_item_src;   /* the item being processed */
+/* vif.c: where the data being parsed came from (a bad command names it) */
+static void feed_item_context(char *out, size_t n) {
+    snprintf(out, n, "feed item %u from EE %08x", g_feed_item_seq, g_feed_item_src);
+}
+static uint32_t feed_source(const void *p) {
+    uintptr_t q = (uintptr_t)p, ram = (uintptr_t)g_ram, spr = (uintptr_t)g_spr;
+    if (q >= ram && q < ram + 0x02000000) return (uint32_t)(q - ram);
+    if (q >= spr && q < spr + 0x4000) return 0x70000000u | (uint32_t)(q - spr);
+    return 0xFFFFFFFFu;             /* a local copy (FIFO write, DMA tag's VIF codes) */
+}
 static void feed_put(uint32_t type, const void *a, uint32_t na, const void *b, uint32_t nb) {
     uint32_t need = 16 + ((na + nb + 15) & ~15u);
     uint64_t t0 = __builtin_ia32_rdtsc();
@@ -112,7 +130,7 @@ static void feed_put(uint32_t type, const void *a, uint32_t na, const void *b, u
                 w += to_end;
                 off = 0;
             }
-            uint32_t hdr[4] = {type, na + nb, na, 0};    /* kind, bytes stored, bytes used, checksum */
+            uint32_t hdr[4] = {type | (g_feed_seq_w++ << 8), na + nb, na, type == FEED_CALL ? 0 : feed_source(a)};
             if (na) memcpy(g_feed + off + 16, a, na);
             if (nb) memcpy(g_feed + off + 16 + na, b, nb);
             if (g_feed_check > 0) hdr[3] = feed_sum(g_feed + off + 16, na);
@@ -162,7 +180,18 @@ static int feed_process_one(void) {
         return 1;
     }
     const uint8_t *data = g_feed + off + 16;
-    if (g_feed_check > 0 && hdr[0] != FEED_CALL) {
+    uint32_t kind = hdr[0] & 0xFF, seq = hdr[0] >> 8;
+    if (seq != (g_feed_seq_r & 0xFFFFFFu) || (kind != FEED_VIF1 && kind != FEED_PATH3 && kind != FEED_CALL) ||
+        hdr[2] > hdr[1] || hdr[1] > FEED_SIZE) {
+        static int told;
+        if (told++ < 5)
+            ep_log("feed", "RING ERROR at item %u: header %08x %08x %08x %08x (kind %u seq %u) at offset %u, r %llu w %llu",
+                   g_feed_seq_r, hdr[0], hdr[1], hdr[2], hdr[3], kind, seq, off, (unsigned long long)r, (unsigned long long)w);
+    }
+    g_feed_seq_r++;
+    g_feed_item_seq = g_feed_seq_r - 1;
+    g_feed_item_src = hdr[3];
+    if (g_feed_check > 0 && kind != FEED_CALL) {
         static uint64_t items, bad;
         items++;
         if (feed_sum(data, hdr[2]) != hdr[3] && bad++ < 10)
@@ -173,7 +202,7 @@ static int feed_process_one(void) {
     if (g_fp_work < 0) g_fp_work = frame_prof_category("vif1_dma");   /* exclusive of the VU1 runs and kicks inside */
     FP_PUSH(g_fp_work);
     AcquireSRWLockExclusive(&g_gpu_lock);
-    switch (hdr[0]) {
+    switch (kind) {
     case FEED_VIF1: proc_vif1((const uint32_t *)data, hdr[2] / 16); break;
     case FEED_PATH3: proc_path3((const uint32_t *)data, hdr[2] / 16); break;
     case FEED_CALL: {
@@ -187,7 +216,8 @@ static int feed_process_one(void) {
     ReleaseSRWLockExclusive(&g_gpu_lock);
     FP_POP();
     g_feed_busy_cyc += __builtin_ia32_rdtsc() - c0;
-    __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_RELEASE);
+    __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_SEQ_CST);
+    if (g_feed_drainers) WakeByAddressAll((void *)&g_feed_r);     /* an EE thread waits in feed_drain */
     return 1;
 }
 
@@ -226,7 +256,16 @@ static void feed_drain(void) {
     static int fp_cat = -1;
     if (fp_cat < 0) fp_cat = frame_prof_category("feed_drain");
     FP_PUSH(fp_cat);
-    while (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) < w) SwitchToThread();
+    /* sleep, do not spin: a spinning EE thread on the feed thread's core
+     * twin (SMT) slows the feed thread down by a third. The feed thread
+     * wakes us when it advances (feed_process_one). */
+    InterlockedIncrement(&g_feed_drainers);
+    for (;;) {
+        uint64_t r = __atomic_load_n(&g_feed_r, __ATOMIC_SEQ_CST);
+        if (r >= w) break;
+        WaitOnAddress((volatile void *)&g_feed_r, &r, sizeof r, 2);
+    }
+    InterlockedDecrement(&g_feed_drainers);
     FP_POP();
 }
 
@@ -247,7 +286,7 @@ static void feed_frame_bound(void) {
     static uint64_t marks[8];
     static unsigned n;
     if (frames < 0) {
-        frames = getenv("EP_FEED_FRAMES") ? atoi(getenv("EP_FEED_FRAMES")) : 1;
+        frames = getenv("EP_FEED_FRAMES") ? atoi(getenv("EP_FEED_FRAMES")) : 0;   /* the vblank sync bounds it */
         if (frames < 0) frames = 0;
         if (frames > 7) frames = 7;
     }
@@ -990,7 +1029,11 @@ void gfx_init(void) {
         g_feed = (uint8_t *)malloc(FEED_SIZE);
         g_feed_check = getenv("EP_FEED_CHECK") != NULL;
         g_feed_serial = getenv("EP_FEED_SERIAL") != NULL;
+        extern void (*vif_context_hook)(char *out, size_t n);
+        vif_context_hook = feed_item_context;
         g_feed_inline = getenv("EP_FEED_INLINE") != NULL;
+        /* the hardware's guarantee: a frame's graphics work is done by the next vblank */
+        if (!getenv("EP_FEED_NO_VBLANK_SYNC")) vblank_sync_hook = feed_drain;
         g_async = 1;
         extern void (*mem_vu1_access_hook)(void);
         mem_vu1_access_hook = vu1_access_sync;

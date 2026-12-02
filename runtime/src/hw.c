@@ -189,7 +189,14 @@ static void log_once(const char *what, uint32_t a, uint32_t v) {
     ep_log("hw", "%s %08x = %08x (not modelled)", what, a, v);
 }
 
+static uint32_t hw_read32_body(uint32_t a);
 uint32_t hw_read32(uint32_t a) {
+    uint32_t v = hw_read32_body(a);
+    if (g_wd_on) wd_hw_read(a & 0x1FFFFFFFu, v);
+    return v;
+}
+
+static uint32_t hw_read32_body(uint32_t a) {
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x12000000) {
         uint32_t off = p & 0x1FFF;
@@ -415,6 +422,10 @@ static void hw_update_body(void) {
     delayed_update(now);
     if (hw_poll_hook) hw_poll_hook(now);
     if (now >= g_next_vsync) {
+        /* the graphics work queued so far is done by the vblank, as on the
+         * console (EP_ASYNC_GS: the feed thread finishes it first); games
+         * check FINISH right after the vblank */
+        if (vblank_sync_hook) { vblank_sync_hook(); now = host_seconds(); }
         g_vsync_count++;
         g_next_vsync += 1.0 / 59.94;
         if (now > g_next_vsync + 0.1) g_next_vsync = now + 1.0 / 59.94;   /* fell behind */
@@ -473,3 +484,4 @@ uint64_t hw_gs_priv64(uint32_t off) {
 /* GS events (SIGNAL 1, FINISH 2, HSINT 4, VSINT 8, EDWINT 16) latch in CSR */
 void hw_gs_csr_set(uint32_t bits) { __atomic_or_fetch(&g_gs_priv[0x1000 >> 2], bits, __ATOMIC_SEQ_CST); }
 void (*vsync_hook)(void);
+void (*vblank_sync_hook)(void);
