@@ -16,6 +16,17 @@ Order is a recommendation; the user's feature list is `goals.txt`.
    GS readback, VU0 microprograms, the CD streaming paths, timers in gate modes.
 6. A long play-through (story events, all menus, Gallery, Lexicon) to find the rest.
 
+## Approach to performance (owner's direction, 2026-12-02)
+
+Use the hardware, do not brute-force. A PC has many cores and a strong GPU; the PS2
+ran its EE, VU1, GS and IOP in parallel. The port should be *designed* to use that:
+components on their own threads where the hardware ran them in parallel (VU1 next to
+the EE, as PCSX2's MTVU does), work done once at generation time instead of on every
+instruction, data kept where the hardware can use it (GPU). Measure first (per frame,
+per component), decide from the numbers, and build the tool that answers the
+question when it does not exist yet. Time spent sharpening the axe is welcome;
+micro-optimising a design that cannot scale is not.
+
 ## B. Performance (goal: 60 fps drawn, not just game logic)
 7. Find why the software GS is ~3x slower in the game than in gsreplay on the same scene
    (barriers, uploads, snapshot copies, CPU contention with the EE thread's spin waits).

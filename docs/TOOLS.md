@@ -56,6 +56,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
+| `EP_FRAME_PROFILE=from,to` | per-frame time per component (game code, VU1, VIF1, GS kick, waiting, ...) into `frameprof.csv` + a slow-frame summary | docs/FRAME_PROFILER.md |
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
 | perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |

@@ -14,6 +14,7 @@
 #include <xmmintrin.h>
 #include "runtime.h"
 #include "game_info.h"
+#include "frame_prof.h"
 #include "hw.h"
 #include "gs.h"
 #include "gif.h"
@@ -179,7 +180,16 @@ static void dma_vif1(int ch) {
     dma_vif1_run(ch);
 }
 
+static void dma_vif1_run_body(int ch);
 static void dma_vif1_run(int ch) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("vif1_dma");
+    FP_PUSH(fp_cat);
+    dma_vif1_run_body(ch);
+    FP_POP();
+}
+
+static void dma_vif1_run_body(int ch) {
     double t0 = host_seconds();
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
@@ -193,7 +203,16 @@ static void dma_vif1_run(int ch) {
     dma_complete(ch);
 }
 
+static void dma_gif_body(int ch);
 static void dma_gif(int ch) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("gif_dma");
+    FP_PUSH(fp_cat);
+    dma_gif_body(ch);
+    FP_POP();
+}
+
+static void dma_gif_body(int ch) {
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
     g_gif_dmas++;
@@ -346,7 +365,16 @@ static void window_show(void) {
 static unsigned g_black_presents, g_presents;
 static int g_d3d;       /* presenting with Direct3D 11 (else GDI) */
 static uint64_t g_present_cyc;   /* host cycles presenting since the last vblank */
+static void present_body(void);
 static void present(void) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("present");
+    FP_PUSH(fp_cat);
+    present_body();
+    FP_POP();
+}
+
+static void present_body(void) {
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
     if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
@@ -674,6 +702,7 @@ static void gsdump_vsync(void) {
 int g_force_gs_debug;               /* frames to trace (set by EP_TRACE_TAG_NEXT in vif.c) */
 
 static void vsync(void) {
+    frame_prof_frame();        /* the frame profiler: one line per frame */
     g_vblank_count++;
     gsdump_vsync();
     hitch_check();

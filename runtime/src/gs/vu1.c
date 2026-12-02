@@ -17,6 +17,7 @@
 #include "gif.h"
 #include "gs.h"
 #include "vu1_core.h"
+#include "../frame_prof.h"
 #include "vu1_compiled.h"
 
 Vu1State g_v1;
@@ -130,7 +131,16 @@ static int g_kick_mode;
 static uint64_t g_kick_log[256];
 static int g_nkicks;
 
+static void vu1_xgkick_body(uint32_t addr);
 void vu1_xgkick(uint32_t addr) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("gs_kick");
+    FP_PUSH(fp_cat);
+    vu1_xgkick_body(addr);
+    FP_POP();
+}
+
+static void vu1_xgkick_body(uint32_t addr) {
     /* PATH1 reads VU1 memory from addr until the end of the packet (EOP),
      * wrapping at the end of the 16 KB */
     static uint32_t buf[0x4000 / 4];
@@ -299,7 +309,16 @@ static void vu1_save_run(uint32_t addr) {
     left--;
 }
 
+static void vu1_run_body(uint32_t addr);
 void vu1_run(uint32_t addr) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("vu1");
+    FP_PUSH(fp_cat);
+    vu1_run_body(addr);
+    FP_POP();
+}
+
+static void vu1_run_body(uint32_t addr) {
     uint64_t host_c0 = __builtin_ia32_rdtsc();
     static int mode = -1;     /* 0 normal, 1 interpret only, 2 check */
     if (mode < 0) mode = getenv("EP_VU1_CHECK") ? 2 : getenv("EP_VU1_INTERP") ? 1 : 0;

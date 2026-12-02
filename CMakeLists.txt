@@ -79,6 +79,7 @@ add_executable(eternal-poison
     runtime/src/iop_ezmidi.c
     runtime/src/iop_pad.c
     runtime/src/pad_script.c
+    runtime/src/frame_prof.c
     runtime/src/iop_mc.c
     runtime/src/gfx.c
     runtime/src/gs/vif.c

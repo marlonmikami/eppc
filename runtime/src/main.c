@@ -9,6 +9,7 @@
 #include <pmmintrin.h>
 #include "runtime.h"
 #include "game_info.h"
+#include "frame_prof.h"
 #include "hw.h"
 #include "iso.h"
 void gfx_init(void);
@@ -115,6 +116,7 @@ int main(int argc, char **argv) {
     host_seconds();
     ep_log("boot", GAME_PORT_NAME ", %u recompiled functions", g_function_count);
     config_init();
+    frame_prof_init("ee");     /* EP_FRAME_PROFILE: per-frame time per component */
 #ifdef EP_DEBUG_STACK
     {
         /* EP_BREAK="1c96c0,1c9850,...": function entries to log (log.c ep_break_hit) */

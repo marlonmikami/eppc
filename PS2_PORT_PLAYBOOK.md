@@ -323,6 +323,12 @@ versions of those files, not changes everywhere.
 
 ## 11. Performance method
 
+**Principle: use the hardware, do not brute-force.** The PS2 runs EE, VU1, GS and
+IOP in parallel; a port that runs them one after another on one PC core pays their
+costs in sum. Design for parallelism (VU1 on its own thread next to the EE, GS on
+the GPU), do per-instruction bookkeeping at generation time, measure per frame and
+per component (the frame profiler) before deciding, and build missing tools first.
+
 - Measure before changing anything; every claim below came from a counter:
   `EP_FPS=1` (vblank Hz / game fps / drawn fps), the `perf]` log lines (EE time in
   graphics, GS worker drawing vs barrier time, serial jobs by kind, VU1 pairs and

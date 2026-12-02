@@ -146,6 +146,14 @@ committed with the code). Keep this file current: update "Where things stand" an
       it on) broke the 3D scenes even after fixing the clip-only case: needs a per-run test of
       the generated code against the interpreter before it can come back (vu1replay can only
       run the interpreter path today). Attack still dips to ~45 fps for ~3 s.
+- [ ] **Run the PS2's parallel units in parallel** (2026-12-02, from the frame profiler,
+      docs/FRAME_PROFILER.md): in the 3D attack's slow frames the game's own code is 0.5 ms,
+      while VIF1 + VU1 + GS kick take ~16.5 ms in sequence on the main thread, and a missed
+      vblank adds ~10 ms of waiting. Design VIF1/VU1 (and GS submission) on their own thread(s)
+      beside the EE, like the console (and PCSX2's MTVU). The old feed thread (EP_ASYNC_GS) is a
+      starting point; its earlier failure: VU1 alone was over budget at the peak, so VU1 speed
+      still matters, but parallelism comes first. Also explain the waiting (which event the
+      EE waits for in a slow frame) with a per-frame event timeline.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
 - [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it

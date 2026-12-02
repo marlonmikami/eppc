@@ -9,6 +9,7 @@
 #include <windows.h>
 #include "runtime.h"
 #include "hw.h"
+#include "frame_prof.h"
 #include "sif.h"
 void pad_vsync(void);
 
@@ -379,7 +380,16 @@ int hw_timeline(void) {
 void (*hw_poll_hook)(double now);
 double (*hw_next_hook)(void);
 
+static void hw_update_body(void);
 void hw_update(void) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("hw");
+    FP_PUSH(fp_cat);
+    hw_update_body();
+    FP_POP();
+}
+
+static void hw_update_body(void) {
     sif_update();
     double now = host_seconds();
     timers_update(now);

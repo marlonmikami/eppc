@@ -72,6 +72,13 @@ it, here or in the playbook.
    record the cause and the method in STATUS and the playbook.
 
 **Performance work**
+- Use the hardware, do not brute-force: design so the port runs the console's
+  parallel units in parallel on the PC (threads, GPU), and moves per-instruction
+  bookkeeping to generation time. Prefer architectural changes that scale over
+  squeezing cycles out of a design that keeps everything on one core.
+- Measure per frame and per component before optimising; when the question cannot
+  be answered with the existing tools, build the tool first (the owner prefers time
+  spent sharpening the axe over guesswork).
 - Measure first (EP_FPS, perf lines, hitch lines, EP_PROF windows), with the same
   replay before and after; report numbers, not impressions.
 - Keep exactness checks green (EP_VU1_CHECK, EP_GS_GPU_CHECK).

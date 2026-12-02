@@ -17,6 +17,7 @@
 #include <mmsystem.h>
 #include "runtime.h"
 #include "game_info.h"
+#include "frame_prof.h"
 #include "hw.h"
 #include "sif.h"
 
@@ -255,7 +256,16 @@ static void deliver_interrupts(void) {
     }
 }
 
+static void wait_for_event_body(void);
 static void wait_for_event(void) {
+    static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
+    if (fp_cat < 0) fp_cat = frame_prof_category("wait");
+    FP_PUSH(fp_cat);
+    wait_for_event_body();
+    FP_POP();
+}
+
+static void wait_for_event_body(void) {
     double next = hw_next_event();
     for (int k = 0; k < MAX_ALARMS; k++)
         if (g_alarms[k].used && g_alarms[k].when < next) next = g_alarms[k].when;
