@@ -33,7 +33,9 @@
  * the end of the FMAC pipeline, 4 cycles later: a flag test (FMAND, FCAND,
  * FSAND, ...) sees the flags of ops issued 4 or more cycles before it, never
  * those of its own pair. The pipeline holds the pending updates. */
-#define V1_FLAG_LATENCY 4
+#ifndef V1_FLAG_LATENCY
+#define V1_FLAG_LATENCY 4      /* tools can build with another value (vu1replay experiments) */
+#endif
 typedef struct Vu1Flags { uint64_t ready; uint32_t mac, status, clip; } Vu1Flags;
 
 typedef struct Vu1Time {

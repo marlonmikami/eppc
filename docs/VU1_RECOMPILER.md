@@ -120,6 +120,32 @@ already done at run time via `flags_used`), and per-component loops can be
 specialised further by dest masks. Measure first: after this change the
 bottleneck moved to XGKICK/GS submission.
 
+## Replaying runs offline (vu1replay)
+
+When VU1 output looks wrong, capture the runs and replay them outside the game:
+
+```
+EP_VU1_SAVE_RUNS=40 EP_VU1_SAVE_HASH=<image> [EP_VU1_SAVE_ADDR=<entry>] [EP_VU1_SAVE_DEBUG=1] eternal-poison.exe
+build/Release/vu1replay.exe vu1run_*.bin            # one line per run: pairs, XGKICKs, primitives
+build/Release/vu1replay.exe -k vu1run_3.bin         # each kick: GIF tags (prim, loops, registers)
+build/Release/vu1replay.exe -v vu1run_3.bin         # ... and every vertex, colour and A+D write
+build/Release/vu1replay.exe -t vu1run_3.bin         # trace: registers and flags changed by each pair
+```
+
+Each `vu1run_N.bin` holds the entry address, image hash, VIF TOP/ITOP, micro
+memory, data memory and the whole `Vu1State`, saved as the run starts. The tool
+runs `vu1_step` from `vu1_core.h`, the same code as the game, so a replay behaves
+exactly like the game's run; a core change is tested by rebuilding the tool (a
+second) and rerunning the files. `EP_VU1_SAVE_DEBUG=1` limits saving to debug
+frames (`EP_GS_DEBUG_FRAME`, or the `EP_TRACE_TAG_NEXT` trigger), `EP_TRACE_MPG`
+shows which image is loaded when (`image now ...`, `program X (image ...)`).
+
+Experiments: the core's constants can be overridden for a tool build, e.g.
+`clang ... -DV1_FLAG_LATENCY=0 tools/vu1replay.c -o vu1replay_lat0.exe` reran the
+shadow-volume runs with the old flag timing and showed twice as many triangles
+per run (the Eternal Poison shadow bug, 2026-12-01). Files are tied to the build
+that saved them (the tool checks the state size).
+
 ## Reusing it for another game
 
 1. Copy `runtime/src/gs/vu1_core.h`, `vu1.c`, `vu1_compiled.h`, `tools/vu1gen.py`,

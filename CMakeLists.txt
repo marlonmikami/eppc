@@ -46,6 +46,11 @@ target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -ffp-contract=off -Wal
 add_executable(gsreplay tools/gsreplay.c)
 target_link_libraries(gsreplay PRIVATE ep_gs)
 
+# rerun VU1 program runs the game saved (EP_VU1_SAVE_RUNS), with the same VU1 core
+add_executable(vu1replay tools/vu1replay.c)
+target_include_directories(vu1replay PRIVATE runtime/include runtime/src/gs)
+target_compile_options(vu1replay PRIVATE -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+
 # recompiled VU1 micro memory images (tools/vu1gen.py); an empty registry until there are any
 set(EP_VU1_DIR ${EP_GENERATED_DIR}/vu1)
 if(NOT EXISTS ${EP_VU1_DIR}/vu1_registry.c)

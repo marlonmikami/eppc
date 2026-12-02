@@ -262,6 +262,43 @@ int vu1_trace_mpg(void) {
     return now >= from && now <= to;
 }
 
+/* EP_VU1_SAVE_RUNS=n: save the next n program runs (as they start) to
+ * vu1run_<k>.bin for tools/vu1replay: entry, image hash, VIF TOP/ITOP, micro
+ * memory, data memory and the whole VU1 state (Vu1State, this build's layout).
+ * Filters: EP_VU1_SAVE_HASH=<image>, EP_VU1_SAVE_ADDR=<entry>,
+ * EP_VU1_SAVE_DEBUG=1 (only in debug frames: EP_GS_DEBUG_FRAME or the
+ * EP_TRACE_TAG_NEXT trigger). */
+#define VU1RUN_MAGIC 0x43315556u        /* "VU1C" */
+static void vu1_save_run(uint32_t addr) {
+    static int left = -1, k;
+    static uint64_t want_hash;
+    static int64_t want_addr = -1;
+    static int only_debug;
+    if (left < 0) {
+        left = getenv("EP_VU1_SAVE_RUNS") ? atoi(getenv("EP_VU1_SAVE_RUNS")) : 0;
+        want_hash = getenv("EP_VU1_SAVE_HASH") ? strtoull(getenv("EP_VU1_SAVE_HASH"), NULL, 16) : 0;
+        if (getenv("EP_VU1_SAVE_ADDR")) want_addr = (int64_t)strtoul(getenv("EP_VU1_SAVE_ADDR"), NULL, 16);
+        only_debug = getenv("EP_VU1_SAVE_DEBUG") != NULL;
+    }
+    if (left <= 0 || (want_hash && want_hash != g_code_hash) || (want_addr >= 0 && want_addr != (int64_t)addr) ||
+        (only_debug && !g_gs_debug))
+        return;
+    char name[64];
+    snprintf(name, sizeof name, "vu1run_%d.bin", k);
+    FILE *f = fopen(name, "wb");
+    if (!f) return;
+    uint32_t hdr[8] = {VU1RUN_MAGIC, 1, addr, vif1_top(), vif1_itop(), (uint32_t)sizeof(Vu1State),
+                       (uint32_t)g_code_hash, (uint32_t)(g_code_hash >> 32)};
+    fwrite(hdr, sizeof hdr, 1, f);
+    fwrite(g_vu1_code, 0x4000, 1, f);
+    fwrite(g_vu1_data, 0x4000, 1, f);
+    fwrite(&g_v1, sizeof g_v1, 1, f);
+    fclose(f);
+    ep_log("vu1", "run %d saved: program %04x of image %016llx -> %s", k, addr, (unsigned long long)g_code_hash, name);
+    k++;
+    left--;
+}
+
 void vu1_run(uint32_t addr) {
     uint64_t host_c0 = __builtin_ia32_rdtsc();
     static int mode = -1;     /* 0 normal, 1 interpret only, 2 check */
@@ -273,6 +310,7 @@ void vu1_run(uint32_t addr) {
         if (vu1_trace_mpg()) ep_log("mpg", "image now %016llx", (unsigned long long)g_code_hash);
     }
     if (vu1_trace_mpg()) ep_log("mpg", "program %04x (image %016llx)", addr, (unsigned long long)g_code_hash);
+    vu1_save_run(addr);
     int tracing = g_gs_debug && getenv("EP_VU1_TRACE");
     int ended;
     if (g_code_fn && mode == 2) { check_run(addr); ended = 1; }

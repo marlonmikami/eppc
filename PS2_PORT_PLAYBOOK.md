@@ -198,6 +198,11 @@ busy-waits let interrupts in.
 
 ## 7. Debugging tools in the runtime
 
+- **VU1 runs offline** (`tools/vu1replay.c`, docs/VU1_RECOMPILER.md): the game saves
+  selected VU1 program runs (`EP_VU1_SAVE_RUNS`, by image/entry/debug frame), the tool
+  reruns them with the same core and lists kicks / traces pairs. Try a VU1 fix in
+  seconds instead of replaying the game; build the tool with changed core constants
+  to test a hypothesis (flag latency 0 vs 4 reproduced the shadow bug).
 - **Diag build tools for "the game skips something"** (2026-12-01): `EP_BREAK=a,b,c`
   logs the first 3 entries of each listed guest function (registers, the 48 bytes
   each argument register points to, the guest call stack) and every function's
