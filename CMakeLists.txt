@@ -51,6 +51,9 @@ add_executable(vu1replay tools/vu1replay.c)
 target_include_directories(vu1replay PRIVATE runtime/include runtime/src/gs)
 target_compile_options(vu1replay PRIVATE -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off)
 
+# replay a graphics stream recording (EP_GFX_RECORD) offline: VIF1, VU1, GIF, GS
+# (defined after the VU1 sources below)
+
 # recompiled VU1 micro memory images (tools/vu1gen.py); an empty registry until there are any
 set(EP_VU1_DIR ${EP_GENERATED_DIR}/vu1)
 if(NOT EXISTS ${EP_VU1_DIR}/vu1_registry.c)
@@ -61,6 +64,12 @@ const int g_vu1_ncompiled = 0;
 ")
 endif()
 file(GLOB EP_VU1_SOURCES CONFIGURE_DEPENDS ${EP_VU1_DIR}/*.c)
+# compiled once, shared by the game and the tools (each image is one huge
+# function: minutes to compile); same CPU level as the GS library (AVX2; no FMA
+# contraction, so results stay bit-exact)
+add_library(ep_vu1_images OBJECT ${EP_VU1_SOURCES})
+target_include_directories(ep_vu1_images PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
+target_compile_options(ep_vu1_images PRIVATE -march=x86-64-v3 -fwrapv -fno-strict-aliasing -ffp-contract=off)
 
 add_executable(eternal-poison
     runtime/src/main.c
@@ -80,14 +89,16 @@ add_executable(eternal-poison
     runtime/src/iop_pad.c
     runtime/src/pad_script.c
     runtime/src/frame_prof.c
+    runtime/src/watchdog.c
     runtime/src/iop_mc.c
     runtime/src/gfx.c
     runtime/src/gs/vif.c
     runtime/src/gs/vu1.c
+    runtime/src/gs/gfxrec.c
     runtime/src/iso.c
     runtime/src/vu0.c
     runtime/src/dispatch_rt.c
-    ${EP_VU1_SOURCES}
+    $<TARGET_OBJECTS:ep_vu1_images>
     $<TARGET_OBJECTS:ep_game>)
 target_include_directories(eternal-poison PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
 target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-parameter
@@ -96,8 +107,11 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
 target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid)
 
+add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c
+    runtime/src/frame_prof.c $<TARGET_OBJECTS:ep_vu1_images>)
+target_include_directories(gfxreplay PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
+target_compile_options(gfxreplay PRIVATE -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+target_link_libraries(gfxreplay PRIVATE ep_gs)
+
 # line-level profiling of the VU1 interpreter (debug info only)
 set_source_files_properties(runtime/src/gs/vu1.c PROPERTIES COMPILE_OPTIONS "-g;-march=x86-64-v3")
-# the recompiled VU1 programs: the same CPU level as the GS library (AVX2; no
-# FMA contraction, -ffp-contract=off above, so results stay bit-exact)
-set_source_files_properties(${EP_VU1_SOURCES} PROPERTIES COMPILE_OPTIONS "-march=x86-64-v3")

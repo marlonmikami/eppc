@@ -9,6 +9,7 @@
 #include <windows.h>
 #include "runtime.h"
 #include "hw.h"
+#include "watchdog.h"
 #include "frame_prof.h"
 #include "sif.h"
 void pad_vsync(void);
@@ -212,8 +213,21 @@ uint32_t hw_read32(uint32_t a) {
     return EE(p);
 }
 
+/* EP_TRACE_IO=lo,hi (hex, physical): log every register write in the range
+ * with its time (what the game does to a device around a problem) */
+static void trace_io(uint32_t p, uint32_t v) {
+    static int on = -1;
+    static uint32_t lo, hi;
+    if (on < 0) { on = getenv("EP_TRACE_IO") && sscanf(getenv("EP_TRACE_IO"), "%x,%x", &lo, &hi) == 2; }
+    if (on && p >= lo && p <= hi) {
+        Cpu *c = kernel_current_cpu();
+        ep_log("io", "%.6f write %08x = %08x (ra %08x)", host_seconds(), p, v, c ? c->r[31].uw[0] : 0);
+    }
+}
+
 void hw_write32(uint32_t a, uint32_t v) {
     uint32_t p = a & 0x1FFFFFFFu;
+    trace_io(p, v);
     if (p >= 0x10002000 && p < 0x10002040) {       /* IPU: the low word is the register */
         if (!(p & 4)) ipu_write64(p & 0x38, v);
         return;
@@ -221,8 +235,11 @@ void hw_write32(uint32_t a, uint32_t v) {
     if (p >= 0x12000000) {
         uint32_t off = p & 0x1FFF;
         if (off == 0x1000) {
-            /* CSR: writing 1 to the event bits clears them; bit 9 resets */
-            g_gs_priv[off >> 2] &= ~(v & 0x1F);
+            /* CSR: writing 1 to the event bits clears them; bit 9 resets.
+             * Atomic: the graphics feed thread (EP_ASYNC_GS) sets SIGNAL/FINISH
+             * in the same word; a plain read-modify-write here could undo a
+             * FINISH set in between, and the game would wait for it forever. */
+            __atomic_and_fetch(&g_gs_priv[off >> 2], ~(v & 0x1F), __ATOMIC_SEQ_CST);
             return;
         }
         g_gs_priv[off >> 2] = v;
@@ -390,6 +407,8 @@ void hw_update(void) {
 }
 
 static void hw_update_body(void) {
+    g_wd_heartbeat++;
+    if (g_wd_on) wd_poll();
     sif_update();
     double now = host_seconds();
     timers_update(now);
@@ -399,7 +418,8 @@ static void hw_update_body(void) {
         g_vsync_count++;
         g_next_vsync += 1.0 / 59.94;
         if (now > g_next_vsync + 0.1) g_next_vsync = now + 1.0 / 59.94;   /* fell behind */
-        g_gs_priv[0x1000 >> 2] |= 0x8;          /* CSR.VSINT */
+        hw_gs_csr_set(0x8);                     /* CSR.VSINT (atomic: see the CSR write) */
+        WD_EVENT(WD_VBLANK, (uint32_t)g_vsync_count, 0, 0);
         pad_vsync();
         /* a GS FINISH still on its way lands before the vblank: on hardware
          * the GS is long done by then, and games check the FINISH flag

@@ -36,7 +36,7 @@ static const Option k_options[] = {
      "How many times faster the boot runs when skip_logos is on (2-64; above ~32 the game cannot keep up)."},
     {"General", "fast_forward_speed", "2", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
-    {"Audio", "volume", "100", NULL,
+    {"Audio", "volume", "100", "EP_VOLUME",
      "Master volume, 0-100."},
     {"Video", "renderer", "gpu", "EP_RENDERER",
      "gpu: the GS runs on the graphics card (fast); software: on the processor (the reference)."},

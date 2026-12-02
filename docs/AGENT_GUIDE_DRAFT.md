@@ -117,6 +117,14 @@ it, here or in the playbook.
    dist readme if players would notice.
 3. Check the next queued item still makes sense; say which one comes next.
 4. Commit; tell the owner what changed, what was verified, what they can test.
+5. Clean up test output that has served its purpose: recordings, RAM/GS dumps,
+   screenshots, profiles, copies of saves, logs of finished investigations.
+   Large files (recordings run to gigabytes) go as soon as they are analysed,
+   not at the end of the task; keep only what a document or open task points
+   to, and say what was kept and why. Check the test folders' size now and then.
+6. Test runs write into their own folder under `logs/runs/` (the project's test
+   runner does that, also for a single run), never into the build folder; test
+   inputs (scripts, test saves) live in `tests/`.
 
 ## Open questions for this guide
 

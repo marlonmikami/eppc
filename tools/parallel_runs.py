@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Run the game several times at once, each run in its own folder, and summarise.
+
+For intermittent problems (a hang in 2 of 3 runs, a rare glitch): N runs in
+parallel give a rate in one round instead of N sequential runs.
+
+    python tools/parallel_runs.py --runs 6 --label async -e EP_ASYNC_GS=1 -e EP_FEED_FRAMES=1
+    python tools/parallel_runs.py --runs 4 --script tests/scripts/route2_capture.txt --expect 'bgm038.ag'
+
+Each run:
+  - works in logs/runs/<label>-<time>/run<N>/ (game.log, profiles, screenshots land there);
+  - gets its own copy of the test saves (EP_SAVES; default source tests/saves),
+    so runs never touch each other's memory cards or the owner's dist/saves;
+  - runs the pad script (EP_PAD_SCRIPT, absolute path) at EP_FAST_FORWARD (default 8)
+    until the script's exit step (EP_EXIT_AFTER, default 600 game seconds, is a safety net), muted (EP_VOLUME, default 0),
+    minimized and without focus (scripted runs always are), no VU1 image capture.
+
+Summary per run, from its game.log: did it reach --expect (a log text, e.g. a file
+the game loads at the goal), is it still drawing at the end (primitives in the last
+frame), VIF1 DMA count, runaway VU1 programs (STEP LIMIT), fatal errors, exit code.
+Verdict: the watchdog's, when it stopped the run (HOST_HUNG, NO_FRAMES,
+SCRIPT_STALLED, GFX_ERRORS: exit codes 20-23, reason from watchdog_report.txt),
+else ok / STUCK (not reached, not drawing) / NOT REACHED (drawing: e.g. the
+script drifted) / CRASH. A summary.txt is written in the batch folder.
+
+Cleanup (docs/AGENT_GUIDE_DRAFT.md): run folders of ok runs are deleted, failed
+runs keep only game.log (their saves copy is deleted); --keep keeps everything.
+Game-neutral: the exe, script, goal text and environment are parameters.
+"""
+import argparse
+import concurrent.futures as cf
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def summarise(log_path, expect):
+    s = {'reached': None, 'prims': None, 'vif1': None, 'steplimit': 0, 'fatal': 0}
+    if not os.path.exists(log_path):
+        return s
+    last = None
+    with open(log_path, errors='replace') as f:
+        for line in f:
+            if 'vsyncs, ' in line:
+                last = line
+            if 'STEP LIMIT' in line:
+                s['steplimit'] += 1
+            if 'fatal' in line.lower() or 'crash' in line.lower():
+                s['fatal'] += 1
+            if expect and expect in line:
+                s['reached'] = True
+    if expect and not s['reached']:
+        s['reached'] = False
+    if last:
+        m = re.search(r'vsyncs, (\d+) primitives', last)
+        if m:
+            s['prims'] = int(m.group(1))
+        m = re.search(r' (\d+) VIF1 / ', last)
+        if m:
+            s['vif1'] = int(m.group(1))
+    return s
+
+
+WATCHDOG = {20: 'HOST_HUNG', 21: 'NO_FRAMES', 22: 'SCRIPT_STALLED', 23: 'GFX_ERRORS'}
+
+
+def verdict(s, code):
+    if code in WATCHDOG:              # the game's watchdog (docs/WATCHDOG.md) stopped the run
+        return WATCHDOG[code]
+    if code not in (0, None) or s['fatal']:
+        return 'CRASH'
+    if s['reached'] is True:
+        return 'ok'
+    drawing = (s['prims'] or 0) > 0
+    if s['reached'] is None:          # no goal given: judge by drawing only
+        return 'ok' if drawing else 'STUCK'
+    return 'NOT REACHED' if drawing else 'STUCK'
+
+
+def one_run(i, a, batch, base_env):
+    d = os.path.join(batch, 'run%d' % i)
+    os.makedirs(d)
+    saves = os.path.join(d, 'saves')
+    if os.path.isdir(a.saves):
+        shutil.copytree(a.saves, saves)
+    else:
+        os.makedirs(saves)
+    env = dict(base_env)
+    env['EP_SAVES'] = saves
+    t0 = time.time()
+    try:
+        p = subprocess.run([a.exe], cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=a.timeout)
+        code = p.returncode
+    except subprocess.TimeoutExpired:
+        code = 'timeout'
+    s = summarise(os.path.join(d, 'game.log'), a.expect)
+    s['code'] = code
+    s['why'] = ''
+    report = os.path.join(d, 'watchdog_report.txt')
+    if os.path.exists(report):
+        with open(report, errors='replace') as f:
+            f.readline()
+            s['why'] = f.readline().strip()
+    s['secs'] = time.time() - t0
+    s['verdict'] = verdict(s, code if code != 'timeout' else None)
+    if code == 'timeout' and s['verdict'] == 'ok':
+        s['verdict'] = 'TIMEOUT'
+    # cleanup: keep failures' logs only
+    if not a.keep:
+        if s['verdict'] == 'ok':
+            shutil.rmtree(d, ignore_errors=True)
+        else:
+            shutil.rmtree(saves, ignore_errors=True)
+            for name in os.listdir(d):
+                if name not in ('game.log', 'watchdog_report.txt'):
+                    p = os.path.join(d, name)
+                    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
+    return i, s
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--runs', type=int, default=4)
+    ap.add_argument('--jobs', type=int, default=0, help='runs at once (default: min(runs, cores/3))')
+    ap.add_argument('--label', default='batch')
+    ap.add_argument('-e', '--env', action='append', default=[], help='KEY=VALUE for every run')
+    ap.add_argument('--exe', default=os.path.join(ROOT, 'build', 'Release', 'eternal-poison.exe'))
+    ap.add_argument('--script', default=os.path.join(ROOT, 'tests', 'scripts', 'route2_battle.txt'))
+    ap.add_argument('--saves', default=os.path.join(ROOT, 'tests', 'saves'),
+                    help='test saves to copy for each run (never dist/saves)')
+    ap.add_argument('--ff', default='8', help='EP_FAST_FORWARD')
+    ap.add_argument('--exit-after', default='600', help='EP_EXIT_AFTER (game seconds): a safety net; the script exit step and the watchdog end runs')
+    ap.add_argument('--volume', default='0', help='EP_VOLUME')
+    ap.add_argument('--expect', default='bgm038.ag', help="log text that means the goal was reached ('' = none)")
+    ap.add_argument('--timeout', type=float, default=600, help='seconds per run')
+    ap.add_argument('--keep', action='store_true', help='keep every run folder')
+    a = ap.parse_args()
+    a.exe = os.path.abspath(a.exe)
+    a.saves = os.path.abspath(a.saves)
+    if 'dist' in os.path.normpath(a.saves).split(os.sep):
+        sys.exit('refusing to use saves from dist/ (the owner\'s): copy them to a test folder first')
+    jobs = a.jobs or max(1, min(a.runs, (os.cpu_count() or 4) // 3))
+    batch = os.path.join(ROOT, 'logs', 'runs', '%s-%s' % (a.label, time.strftime('%Y%m%d-%H%M%S')))
+    os.makedirs(batch)
+    env = dict(os.environ)
+    env.update({'EP_FAST_FORWARD': a.ff, 'EP_EXIT_AFTER': a.exit_after, 'EP_VOLUME': a.volume,
+                'EP_VU1_NO_CAPTURE': '1'})
+    if a.script:
+        env['EP_PAD_SCRIPT'] = os.path.abspath(a.script)
+    for kv in a.env:
+        k, _, v = kv.partition('=')
+        env[k] = v
+    print('%d runs, %d at once, in %s' % (a.runs, jobs, batch), flush=True)
+    results = {}
+    with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
+        futs = [ex.submit(one_run, i + 1, a, batch, env) for i in range(a.runs)]
+        for fu in cf.as_completed(futs):
+            i, s = fu.result()
+            results[i] = s
+            print('run %d: %-14s reached %-5s prims %-7s vif1 %-6s steplimit %d  (%.0f s)' % (
+                i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['secs']), flush=True)
+            if s['why']:
+                print('       ' + s['why'], flush=True)
+    counts = {}
+    for s in results.values():
+        counts[s['verdict']] = counts.get(s['verdict'], 0) + 1
+    line = ', '.join('%s %d' % kv for kv in sorted(counts.items()))
+    extra = ' '.join(a.env)
+    summary = 'label %s | %s | runs %d: %s\n' % (a.label, extra or '(no extra env)', a.runs, line)
+    for i in sorted(results):
+        s = results[i]
+        summary += 'run %d: %s reached %s prims %s vif1 %s steplimit %d code %s %s\n' % (
+            i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['code'], s['why'])
+    with open(os.path.join(batch, 'summary.txt'), 'w') as f:
+        f.write(summary)
+    print(summary.splitlines()[0])
+    if not a.keep and all(s['verdict'] == 'ok' for s in results.values()):
+        print('all ok: batch folder keeps only summary.txt')
+
+
+if __name__ == '__main__':
+    main()

@@ -26,6 +26,13 @@ void vif1_reset(void) {
 }
 
 uint32_t vif1_top(void) { return V.top; }
+/* for the graphics stream recorder (gfxrec.c): the VIF1 state as a hash */
+uint64_t vif1_state_hash(void) {
+    const uint32_t *w = (const uint32_t *)&V;
+    uint64_t h = 14695981039346656037ull;
+    for (size_t k = 0; k < sizeof V / 4; k++) { h = (h ^ w[k]) * 0x9E3779B97F4A7C15ull; h ^= h >> 29; }
+    return h;
+}
 uint32_t vif1_itop(void) { return V.itop; }
 
 static void start_program(uint32_t addr) {
@@ -179,6 +186,15 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
  * buffer always starts on a stream quadword boundary (g_vif_skip words into
  * it is where parsing resumes), so DIRECT's quadword alignment is exact. */
 static uint32_t g_vif_skip;
+
+uint32_t vif1_carried(void) { return g_vif_ncarry; }
+
+/* diagnosis: what the parser holds (a command waiting for the rest of its data) */
+void vif1_log_state(void) {
+    void ep_log(const char *chan, const char *fmt, ...);
+    ep_log("vif", "VIF1 parser: %u words carried (resume at word %u)%s%08x", g_vif_ncarry, g_vif_skip,
+           g_vif_ncarry ? ", waiting command " : "", g_vif_ncarry ? g_vif_carry[g_vif_skip] : 0);
+}
 
 void vif1_write(const uint32_t *q, uint32_t qwc) {
     uint32_t total = g_vif_ncarry + qwc * 4;

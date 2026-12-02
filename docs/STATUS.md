@@ -100,7 +100,7 @@ committed with the code). Keep this file current: update "Where things stand" an
      (VIF/MSCAL after the 0x3200 clears) and does VU1 output nothing (all clipped: check the
      shadow projection matrix the EE uploads, VU0/FPU math) or does the EE skip the pass?
      Method: EP_GS_DEBUG_FRAME=<vblank> with the replay (frame = script seconds x 60; replay
-     build/Release/replay_shots.txt: shot k at 67.2 + 0.5 k s), stderr = primitive list
+     tests/scripts/replay_shots.txt: shot k at 67.2 + 0.5 k s), stderr = primitive list
      (parser: per group tme/alpha/test/rgba/fb), game.log = VIF/VU1 trace of that frame.
    - also: software and GPU GS differ slightly on this dump (no pixel by more than 8 levels):
      a small rounding difference to find later (bit-exactness).
@@ -164,6 +164,37 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [ ] **Battle map below 60 fps** (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
+- [ ] **Testing tools** (owner, 2026-12-02: "let's do all of these"), from the EP_ASYNC_GS hang
+      hunt, where each run replayed ~60 s of boot/menus and intermittent bugs needed many runs:
+  - [x] **Graphics stream record/replay** (docs/GFX_RECORD.md): replays 32 M items with 0
+        differences; showed the EP_ASYNC_GS hang is not in the graphics processing.
+  - [ ] **Snapshots** (savestate-like: EE RAM, VU, GS, kernel/IOP state) to start a test at the
+        interesting spot in seconds; also a player feature.
+  - [x] **Stuck detection, test version** (docs/WATCHDOG.md, owner's design choices 2026-12-02:
+        exit + report in tests): watchdog thread, verdicts HOST_HUNG / NO_FRAMES /
+        SCRIPT_STALLED / GFX_ERRORS (exit codes 20-23), report with game thread states, host
+        stacks, flight recorder (last 8192 events incl. kernel calls, interrupts, DMA, GS events).
+        Later: picture-based rules (frozen / black picture while a script presses buttons).
+  - [ ] **Bug-report mode for players** (owner: "would be great, later"): the watchdog without
+        exiting, writing a report file to attach; with the settings interface.
+  - [ ] **Thread-ownership checker** (Diag builds): mark shared structures with their owning
+        thread, log the first access from another one (no ThreadSanitizer for this toolchain).
+  - [x] **Parallel test runs** (tools/parallel_runs.py, docs/TEST_SCRIPTS.md): N runs at once,
+        own folder and saves copy each, muted (EP_VOLUME), verdict per run incl. the watchdog's.
+  - [ ] **Build time**: VU1 images now one shared object library for the game and tools
+        (compiled once); next: split each image into several functions/files (parallel compile).
+- [x] **Stuck detection for test runs**: done as the watchdog (testing tools above, docs/WATCHDOG.md); the
+      brainstorm notes below stay for the later rules.
+  **Stuck detection for test runs** (owner, 2026-12-02; tooling, not the game; brainstorm with
+      the owner first). Scripted runs have hung several times without anything noticing: e.g. an
+      EP_ASYNC_GS run where the game stopped drawing at the field map (clock and music running,
+      0 primitives, waiting on a GS FINISH) and sat there for an hour. "Stuck" takes many forms:
+      no new frames/primitives, frames but a static picture, a script step that never happens
+      (its anchor event missing), threads all waiting on the same thing, the host process hung or
+      deadlocked, a crash dialog, a soft lock in a menu loop. Ideas to discuss: a watchdog with
+      several signals (flips, primitives, picture hash, script progress, guest thread states),
+      a deadline per script step, an automatic report at detection (thread dump, last events,
+      screenshot, GS dump) and exit with a distinct code; reusable for other ports.
 - [ ] Clean old test output in `build/Diag` and `build/` if the owner wants.
 - [ ] Game-independence (from the game.ini rename discussion):
   - [x] one per-game definitions file: `runtime/src/game_info.h` (title, port name, serial, ELF

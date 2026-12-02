@@ -9,6 +9,7 @@
 #include <pmmintrin.h>
 #include "runtime.h"
 #include "game_info.h"
+#include "watchdog.h"
 #include "frame_prof.h"
 #include "hw.h"
 #include "iso.h"
@@ -104,6 +105,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
         uint64_t ret = *(uint64_t *)e->ContextRecord->Rsp;
         ep_log("crash", "called from exe address %llx", (unsigned long long)(ret - base + 0x140000000ull));
     }
+    { void wd_crash_report(void); wd_crash_report(); }
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -117,6 +119,7 @@ int main(int argc, char **argv) {
     ep_log("boot", GAME_PORT_NAME ", %u recompiled functions", g_function_count);
     config_init();
     frame_prof_init("ee");     /* EP_FRAME_PROFILE: per-frame time per component */
+    wd_init();                 /* watchdog: scripted runs that get stuck end with a report */
 #ifdef EP_DEBUG_STACK
     {
         /* EP_BREAK="1c96c0,1c9850,...": function entries to log (log.c ep_break_hit) */

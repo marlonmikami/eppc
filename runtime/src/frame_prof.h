@@ -30,6 +30,10 @@ void frame_prof_init(const char *base_name);      /* reads EP_FRAME_PROFILE */
 int frame_prof_category(const char *name);        /* registers a category (up to 15) */
 void frame_prof_push(int cat);
 void frame_prof_pop(void);
+/* measures the calling thread too (a worker beside the frame's owner): its
+ * zones become columns "<name>.<category>", time outside them counts as
+ * base_name (e.g. "idle"). Up to 3 extra threads. */
+void frame_prof_thread(const char *name, const char *base_name);
 void frame_prof_frame(void);                      /* ends the current frame */
 void frame_prof_finish(void);                     /* writes the summary (also at exit) */
 

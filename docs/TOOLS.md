@@ -56,6 +56,12 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
+| `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy, muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
+| `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |
+| `EP_GFX_RECORD=<file>` + `gfxreplay` | record the graphics stream (VIF1/GIF/GS input + state digests), replay it offline and deterministically: bad input or bad processing | docs/GFX_RECORD.md |
+| `EP_TRACE_IO=lo,hi` | log every hardware register write in a range (hex), with time and caller | runtime/src/hw.c |
+| `EP_DUMP_WORDS=a,b,...` | game variables (hex addresses) printed with the thread dump (EP_EXIT_AFTER, F12) | runtime/src/kernel.c |
+| `EP_FEED_CHECK` / `EP_FEED_SERIAL` / `EP_FEED_INLINE` / `EP_FEED_FRAMES=n` | graphics feed thread diagnosis: checksum ring items / never overlap the EE / process ring items on the EE / max frames of lag | runtime/src/gfx.c |
 | `EP_FRAME_PROFILE=from,to` | per-frame time per component (game code, VU1, VIF1, GS kick, waiting, ...) into `frameprof.csv` + a slow-frame summary | docs/FRAME_PROFILER.md |
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
 | perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |

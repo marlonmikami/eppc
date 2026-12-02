@@ -88,3 +88,29 @@ New Game (title -> up to New Game -> confirm; the opening movie, ~2 min, then Ch
 ```
 @title_002.upm+3:start,+4:up,+1.5:cross,@s04.ag+10:shot,+112:shot
 ```
+
+## Many runs at once (intermittent problems)
+
+`tools/parallel_runs.py` starts N runs of a script in parallel (default: cores / 3
+at a time), each in `logs/runs/<label>-<time>/run<N>/` with its own copy of the
+test saves, muted, minimized, and reports one verdict per run from its game.log:
+
+```
+python tools/parallel_runs.py --runs 6 --label async -e EP_ASYNC_GS=1 -e EP_FEED_FRAMES=1
+# run 3: STUCK       reached False prims 0  vif1 2983 steplimit 0  (54 s)
+# label async | EP_ASYNC_GS=1 EP_FEED_FRAMES=1 | runs 6: STUCK 4, ok 2
+```
+
+`--expect` is the log text that means the goal was reached (default: the battle
+BGM of the reference route); without it a run is judged by whether it still
+draws at the end. Passing runs' folders are deleted; failed runs keep game.log.
+Defaults: build/Release exe, `tests/scripts/route2_battle.txt`, saves from `tests/saves`, 8x; a run ends at the script's `exit` step or when the watchdog stops it (EP_EXIT_AFTER 600 as a safety net).
+
+## Where test files live
+
+- `tests/scripts/`: pad scripts for tests (button presses and file names only: committed).
+- `tests/saves/`: the test copy of the memory cards (ignored by git; never `dist/saves`).
+- `logs/runs/<label>-<time>/run<N>/`: everything a test run writes (game.log, profiles,
+  screenshots, dumps, watchdog_report.txt). Every test run goes through
+  `tools/parallel_runs.py`, a single one too (`--runs 1 --keep`), so nothing lands in
+  `build/Release`, which holds only build products, `game.ini` and caches.

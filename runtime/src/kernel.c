@@ -17,6 +17,7 @@
 #include <mmsystem.h>
 #include "runtime.h"
 #include "game_info.h"
+#include "watchdog.h"
 #include "frame_prof.h"
 #include "hw.h"
 #include "sif.h"
@@ -185,7 +186,10 @@ static VOID CALLBACK fiber_main(LPVOID param) {
 /* ---- interrupts ------------------------------------------------------------ */
 int hw_timeline(void);
 static void run_handler(const Handler *h, uint32_t a0) {
-    if (a0 == 0 && hw_timeline()) ep_log("tl", "%.6f GS handler", host_seconds());
+    if (hw_timeline()) {
+        if (a0 == 0) ep_log("tl", "%.6f GS handler", host_seconds());
+        else ep_log("tl", "%.6f handler %08x (a0 %u)", host_seconds(), h->fn, a0);
+    }
     Cpu *ic = &g_intr_cpu;
     memset(ic, 0, sizeof *ic);
     cpu_vu_init(ic);
@@ -218,8 +222,10 @@ static void deliver_interrupts(void) {
             uint32_t m0 = 0, c0 = 0, k0 = 0;
             if (trace_tim && cause == 11) { m0 = hw_read32(0x10001010); c0 = hw_read32(0x10001000); k0 = hw_read32(0x10001020); }
             for (int k = 0; k < MAX_HANDLERS; k++)
-                if (g_intc_handlers[k].used && g_intc_handlers[k].cause == cause)
+                if (g_intc_handlers[k].used && g_intc_handlers[k].cause == cause) {
+                    WD_EVENT(WD_INTC, (uint32_t)cause, 0, 0);
                     run_handler(&g_intc_handlers[k], (uint32_t)cause);
+                }
             if (trace_tim && cause == 11)
                 ep_log("timer", "T2 irq: count %04x comp %04x mode %03x -> count %04x comp %04x mode %03x", c0, k0, m0,
                        hw_read32(0x10001000), hw_read32(0x10001020), hw_read32(0x10001010));
@@ -229,8 +235,10 @@ static void deliver_interrupts(void) {
         for (int ch = 0; ch < 10; ch++) {
             if (!(dmac & (1u << ch))) continue;
             for (int k = 0; k < MAX_HANDLERS; k++)
-                if (g_dmac_handlers[k].used && g_dmac_handlers[k].cause == ch)
+                if (g_dmac_handlers[k].used && g_dmac_handlers[k].cause == ch) {
+                    WD_EVENT(WD_DMAC, (uint32_t)ch, 0, 0);
                     run_handler(&g_dmac_handlers[k], (uint32_t)ch);
+                }
             if (ch == DMA_SIF0) sif_interrupt_done();
         }
     }
@@ -294,9 +302,27 @@ void kernel_dump_threads(const char *why) {
     static const char *st[] = {"?", "run", "ready", "?", "wait", "?", "?", "?", "suspended", "?", "?", "?",
                                "wait+suspended", "?", "?", "?", "dormant"};
     static const char *wait[] = {"", "sleep", "sema", "evflag", "?"};
-    ep_log("threads", "%s: current thread %d; interrupts %s (Status %08x), INTC mask %x stat %x; T2 count %x mode %x comp %x",
-           why, g_current, g_int_enabled ? "on" : "OFF", g_status, hw_read32(INTC_MASK), hw_read32(INTC_STAT),
+    ep_log("threads", "%s: current thread %d; interrupts %s (Status %08x), in handler %d, pending intc %x dmac %x; INTC mask %x stat %x; T2 count %x mode %x comp %x",
+           why, g_current, g_int_enabled ? "on" : "OFF", g_status, g_in_interrupt, g_pending_intc, g_pending_dmac,
+           hw_read32(INTC_MASK), hw_read32(INTC_STAT),
            hw_read32(0x10001000), hw_read32(0x10001010), hw_read32(0x10001020));
+    for (int k = 0; k < MAX_HANDLERS; k++) {
+        const Handler *h = &g_intc_handlers[k];
+        if (h->used) ep_log("threads", "  INTC handler: cause %d fn %08x gp %08x arg %08x", h->cause, h->fn, h->gp, h->arg);
+        h = &g_dmac_handlers[k];
+        if (h->used) ep_log("threads", "  DMAC handler: channel %d fn %08x gp %08x arg %08x", h->cause, h->fn, h->gp, h->arg);
+    }
+    /* EP_DUMP_WORDS=addr,addr,... (hex): game variables to show with the threads */
+    if (getenv("EP_DUMP_WORDS")) {
+        const char *e = getenv("EP_DUMP_WORDS");
+        while (*e) {
+            char *end;
+            uint32_t a = (uint32_t)strtoul(e, &end, 16);
+            if (end == e) break;
+            ep_log("threads", "  word %08x = %08x", a, ld32(a));
+            e = *end == ',' ? end + 1 : end;
+        }
+    }
     for (int k = 1; k < MAX_THREADS; k++) {
         Thread *t = &g_threads[k];
         if (!t->used) continue;
@@ -478,6 +504,7 @@ static uint32_t g_osd_config = 1u << 16;
 
 void ee_syscall(Cpu *c, uint32_t pc) {
     int n = (int)c->r[3].sw[0];
+    WD_EVENT(WD_SYSCALL, (uint32_t)n & 0xFF, c->r[4].uw[0], (uint32_t)g_current);
     if (n < 0) n = -n;
     c->pc = pc;
     g_last_syscall = host_seconds();
@@ -690,7 +717,20 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     case 0x4B: st32(A(0), g_osd_config); RET(0); break;    /* GetOsdConfigParam */
     case 0x64: case 0x68: RET(0); break;           /* FlushCache */
     case 0x70: RET(gs_imr); break;                 /* GsGetIMR */
-    case 0x71: RET(gs_imr); gs_imr = A(0); break;  /* GsPutIMR */
+    case 0x71: {  /* GsPutIMR */
+        /* The GS interrupt is level-like: an event latched in CSR while its
+         * IMR bit masked it raises the interrupt once unmasked. Matters with
+         * the graphics feed thread (EP_ASYNC_GS), where a FINISH can land
+         * while the game has GS interrupts masked; dropping it leaves the
+         * game waiting for that FINISH forever. */
+        uint32_t old = gs_imr, now = A(0);
+        RET(old);
+        gs_imr = now;
+        uint32_t csr = (uint32_t)hw_gs_priv64(0x1000);
+        uint32_t unmasked = (old & ~now) >> 8;               /* SIGNAL 1, FINISH 2 */
+        if (csr & unmasked & 3u) kernel_raise_intc(INTC_GS);
+        break;
+    }
     case 0x73: RET(0); break;                      /* SetVSyncFlag */
     case 0x74:  /* SetSyscall(number, handler) */
         ep_log("kernel", "SetSyscall(0x%x, %08x)", A(0), A(1));

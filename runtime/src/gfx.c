@@ -15,6 +15,8 @@
 #include "runtime.h"
 #include "game_info.h"
 #include "frame_prof.h"
+#include "gfxrec.h"
+#include "watchdog.h"
 #include "hw.h"
 #include "gs.h"
 #include "gif.h"
@@ -37,6 +39,29 @@ static void path3_sink(const uint32_t *q, uint32_t qwc) {
 }
 
 static double g_gs_time;     /* host seconds spent in GIF/VIF/VU1/GS work */
+
+/* ---- processing: where the VIF1/GIF/GS side receives its work ----------------
+ * Called on the thread that does the graphics work (the EE thread, or the
+ * feed thread with EP_ASYNC_GS); the stream recorder (gfxrec.h,
+ * EP_GFX_RECORD) sits here, so a recording looks the same in both modes. */
+static void flip_cb(void *arg);
+static void display_cb(void *arg);
+static void proc_vif1(const uint32_t *q, uint32_t qwc) {
+    if (g_gfxrec_on) gfxrec_item(GFXREC_VIF1, q, qwc * 16, 0);
+    vif1_write(q, qwc);
+    if (g_gfxrec_on) gfxrec_digest();
+}
+static void proc_path3(const uint32_t *q, uint32_t qwc) {
+    if (g_gfxrec_on) gfxrec_item(GFXREC_PATH3, q, qwc * 16, 0);
+    path3_sink(q, qwc);
+    if (g_gfxrec_on) gfxrec_digest();
+}
+static void proc_call(void (*fn)(void *), void *arg) {
+    if (g_gfxrec_on)
+        gfxrec_item(GFXREC_CALL, NULL, 0, fn == flip_cb ? GFXREC_CALL_FLIP : fn == display_cb ? GFXREC_CALL_DISPLAY : GFXREC_CALL_OTHER);
+    fn(arg);
+    if (g_gfxrec_on) gfxrec_digest();
+}
 
 /* ---- the graphics feed thread --------------------------------------------------
  * As on the PS2, VIF1/VU1/GIF/GS work runs beside the EE: DMA kicks copy the
@@ -61,6 +86,18 @@ static SRWLOCK g_gpu_lock = SRWLOCK_INIT;
 static void path3_sink(const uint32_t *q, uint32_t qwc);
 
 static uint64_t g_feed_wait_cyc, g_feed_busy_cyc, g_feed_maxfill;
+/* EP_FEED_CHECK=1 (diagnosis): every item carries a checksum of its bytes,
+ * verified by the feed thread before use (ring corruption) */
+static int g_feed_check = -1, g_feed_serial = -1;
+/* EP_FEED_INLINE=1 (diagnosis): the ring is used, but its items are processed
+ * at once on the EE thread (no feed thread): the ring path without threads */
+static int g_feed_inline = -1;
+static int feed_process_one(void);
+static uint32_t feed_sum(const uint8_t *p, uint32_t n) {
+    uint32_t h = 2166136261u;
+    for (uint32_t k = 0; k < n; k++) { h ^= p[k]; h *= 16777619u; }
+    return h;
+}
 static void feed_put(uint32_t type, const void *a, uint32_t na, const void *b, uint32_t nb) {
     uint32_t need = 16 + ((na + nb + 15) & ~15u);
     uint64_t t0 = __builtin_ia32_rdtsc();
@@ -75,84 +112,157 @@ static void feed_put(uint32_t type, const void *a, uint32_t na, const void *b, u
                 w += to_end;
                 off = 0;
             }
-            uint32_t hdr[4] = {type, na + nb, 0, 0};
-            memcpy(g_feed + off, hdr, 16);
+            uint32_t hdr[4] = {type, na + nb, na, 0};    /* kind, bytes stored, bytes used, checksum */
             if (na) memcpy(g_feed + off + 16, a, na);
             if (nb) memcpy(g_feed + off + 16 + na, b, nb);
+            if (g_feed_check > 0) hdr[3] = feed_sum(g_feed + off + 16, na);
+            memcpy(g_feed + off, hdr, 16);
             __atomic_store_n(&g_feed_w, w + need, __ATOMIC_RELEASE);
             if (g_feed_sleeping) WakeByAddressAll((void *)&g_feed_w);
-            if (tries) g_feed_wait_cyc += __builtin_ia32_rdtsc() - t0;
+            if (tries) { g_feed_wait_cyc += __builtin_ia32_rdtsc() - t0; FP_POP(); }
+            /* EP_FEED_SERIAL=1 (diagnosis): wait until the feed thread has done
+             * this item: the work stays on that thread but never overlaps the EE */
+            if (g_feed_inline > 0) { while (feed_process_one()) {} }
+            else if (g_feed_serial > 0)
+                while (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) < w + need) SwitchToThread();
             if (w + need - r > g_feed_maxfill) g_feed_maxfill = w + need - r;
             return;
         }
-        SwitchToThread();               /* the ring is full: the feed thread is behind */
+        if (!tries) {                   /* the ring is full: the feed thread is behind */
+            static int fp_cat = -1;
+            if (fp_cat < 0) fp_cat = frame_prof_category("feed_full");
+            FP_PUSH(fp_cat);
+        }
+        SwitchToThread();
     }
 }
 
-static void feed_vif1(const uint32_t *q, uint32_t qwc) { feed_put(FEED_VIF1, q, qwc * 16, NULL, 0); }
+/* VIF1 data travels with the 16 bytes that follow it in memory: the
+ * unpacker can read that far past the end (V3: the last vector's W, a
+ * hardware quirk) and must see the same bytes as without the feed thread, not
+ * whatever is next in the ring (possibly being written at that moment) */
+static void feed_vif1(const uint32_t *q, uint32_t qwc) { feed_put(FEED_VIF1, q, qwc * 16, q + qwc * 4, 16); }
 static void feed_path3(const uint32_t *q, uint32_t qwc) { feed_put(FEED_PATH3, q, qwc * 16, NULL, 0); }
 static void feed_call(void (*fn)(void *), void *arg) {
     void *p[2] = {(void *)fn, arg};
     feed_put(FEED_CALL, p, sizeof p, NULL, 0);
 }
 
+/* processes the oldest item of the ring, if any (returns 0 when empty) */
+static int g_fp_work = -1;
+static int feed_process_one(void) {
+    uint64_t r = g_feed_r;
+    uint64_t w = __atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE);
+    if (r == w) return 0;
+    uint32_t off = (uint32_t)(r % FEED_SIZE);
+    uint32_t hdr[4];
+    memcpy(hdr, g_feed + off, FEED_SIZE - off < 16 ? FEED_SIZE - off : 16);
+    if (FEED_SIZE - off < 16 || hdr[0] == FEED_WRAP) {
+        __atomic_store_n(&g_feed_r, r + (FEED_SIZE - off), __ATOMIC_RELEASE);
+        return 1;
+    }
+    const uint8_t *data = g_feed + off + 16;
+    if (g_feed_check > 0 && hdr[0] != FEED_CALL) {
+        static uint64_t items, bad;
+        items++;
+        if (feed_sum(data, hdr[2]) != hdr[3] && bad++ < 10)
+            ep_log("feed", "item %llu (kind %u, %u bytes at ring offset %u) CORRUPT: checksum %08x, written %08x",
+                   (unsigned long long)items, hdr[0], hdr[2], off, feed_sum(data, hdr[2]), hdr[3]);
+    }
+    uint64_t c0 = __builtin_ia32_rdtsc();
+    if (g_fp_work < 0) g_fp_work = frame_prof_category("vif1_dma");   /* exclusive of the VU1 runs and kicks inside */
+    FP_PUSH(g_fp_work);
+    AcquireSRWLockExclusive(&g_gpu_lock);
+    switch (hdr[0]) {
+    case FEED_VIF1: proc_vif1((const uint32_t *)data, hdr[2] / 16); break;
+    case FEED_PATH3: proc_path3((const uint32_t *)data, hdr[2] / 16); break;
+    case FEED_CALL: {
+        void *p[2];
+        memcpy(p, data, sizeof p);
+        proc_call((void (*)(void *))p[0], p[1]);
+        break;
+    }
+    default: break;
+    }
+    ReleaseSRWLockExclusive(&g_gpu_lock);
+    FP_POP();
+    g_feed_busy_cyc += __builtin_ia32_rdtsc() - c0;
+    __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_RELEASE);
+    return 1;
+}
+
 static DWORD WINAPI feed_thread(LPVOID arg) {
     (void)arg;
     _mm_setcsr(_mm_getcsr() | 0x8040);      /* flush-to-zero + denormals-are-zero, as the EE */
     { void prof_target_this_thread(void); prof_target_this_thread(); }
+    frame_prof_thread("feed", "idle");
+    wd_register_thread("graphics feed");
     for (;;) {
+        if (feed_process_one()) continue;
         uint64_t r = g_feed_r;
-        uint64_t w = __atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE);
-        if (r == w) {
-            int spins = 0;
-            while (__atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE) == r && spins < 20000) { __builtin_ia32_pause(); spins++; }
-            if (__atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE) != r) continue;
-            InterlockedIncrement(&g_feed_sleeping);
-            if (__atomic_load_n(&g_feed_w, __ATOMIC_SEQ_CST) == r) {
-                uint64_t seen = r;
-                WaitOnAddress((volatile void *)&g_feed_w, &seen, sizeof seen, 20);
-            }
-            InterlockedDecrement(&g_feed_sleeping);
-            continue;
+        int spins = 0;
+        while (__atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE) == r && spins < 20000) { __builtin_ia32_pause(); spins++; }
+        if (__atomic_load_n(&g_feed_w, __ATOMIC_ACQUIRE) != r) continue;
+        InterlockedIncrement(&g_feed_sleeping);
+        if (__atomic_load_n(&g_feed_w, __ATOMIC_SEQ_CST) == r) {
+            uint64_t seen = r;
+            WaitOnAddress((volatile void *)&g_feed_w, &seen, sizeof seen, 20);
         }
-        uint32_t off = (uint32_t)(r % FEED_SIZE);
-        uint32_t hdr[4];
-        memcpy(hdr, g_feed + off, FEED_SIZE - off < 16 ? FEED_SIZE - off : 16);
-        if (FEED_SIZE - off < 16 || hdr[0] == FEED_WRAP) {
-            __atomic_store_n(&g_feed_r, r + (FEED_SIZE - off), __ATOMIC_RELEASE);
-            continue;
-        }
-        const uint8_t *data = g_feed + off + 16;
-        uint64_t c0 = __builtin_ia32_rdtsc();
-        AcquireSRWLockExclusive(&g_gpu_lock);
-        switch (hdr[0]) {
-        case FEED_VIF1: vif1_write((const uint32_t *)data, hdr[1] / 16); break;
-        case FEED_PATH3: path3_sink((const uint32_t *)data, hdr[1] / 16); break;
-        case FEED_CALL: {
-            void *p[2];
-            memcpy(p, data, sizeof p);
-            ((void (*)(void *))p[0])(p[1]);
-            break;
-        }
-        default: break;
-        }
-        ReleaseSRWLockExclusive(&g_gpu_lock);
-        g_feed_busy_cyc += __builtin_ia32_rdtsc() - c0;
-        __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_RELEASE);
+        InterlockedDecrement(&g_feed_sleeping);
     }
     return 0;
 }
 
 /* runs fn(arg) in order with the graphics work (at once when synchronous) */
 static void gfx_ordered(void (*fn)(void *), void *arg) {
-    if (g_async) feed_call(fn, arg); else fn(arg);
+    if (g_async) feed_call(fn, arg); else proc_call(fn, arg);
 }
 
 /* waits until the feed thread has done everything queued so far */
 static void feed_drain(void) {
     if (!g_async) return;
     uint64_t w = g_feed_w;
+    if (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) >= w) return;
+    static int fp_cat = -1;
+    if (fp_cat < 0) fp_cat = frame_prof_category("feed_drain");
+    FP_PUSH(fp_cat);
     while (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) < w) SwitchToThread();
+    FP_POP();
+}
+
+/* the EE reads or writes VU1 memory directly: finish the queued VU1 work first */
+static void vu1_access_sync(void) {
+    static unsigned n;
+    if (n++ < 3) ep_log("gfx", "EE accesses VU1 memory directly (waits for the feed thread)");
+    feed_drain();
+}
+
+/* At each vblank: the graphics work may lag the EE by at most N frames
+ * (EP_FEED_FRAMES, default 1), as on the PS2 where a frame's drawing overlaps
+ * the next frame's game logic and no more. Without a bound the ring lets the
+ * game run several frames ahead of the picture (input lag). */
+static void feed_frame_bound(void) {
+    if (!g_async) return;
+    static int frames = -1;
+    static uint64_t marks[8];
+    static unsigned n;
+    if (frames < 0) {
+        frames = getenv("EP_FEED_FRAMES") ? atoi(getenv("EP_FEED_FRAMES")) : 1;
+        if (frames < 0) frames = 0;
+        if (frames > 7) frames = 7;
+    }
+    if (!frames) return;                    /* EP_FEED_FRAMES=0: no bound */
+    marks[n++ & 7] = g_feed_w;
+    if (n <= (unsigned)frames) return;
+    uint64_t need = marks[(n - 1 - (unsigned)frames) & 7];
+    if (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) >= need) return;
+    static int fp_cat = -1;
+    if (fp_cat < 0) fp_cat = frame_prof_category("feed_behind");
+    FP_PUSH(fp_cat);
+    for (int sp = 0; __atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) < need; sp++) {
+        if (sp < 2000) __builtin_ia32_pause(); else SwitchToThread();
+    }
+    FP_POP();
 }
 
 /* EP_VIF1_DMA_DELAY_US=n (experiment): start the VIF1 DMA n microseconds after
@@ -194,10 +304,12 @@ static void dma_vif1_run_body(int ch) {
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
     g_vif_dmas++;
+    WD_EVENT(WD_DMA_KICK, 1, madr, tadr);
+    { int hw_timeline(void); if (hw_timeline()) ep_log("tl", "%.6f VIF1 DMA %u kicked (madr %08x tadr %08x)", host_seconds(), g_vif_dmas, madr, tadr); }
     static int logged;
     if (logged++ < 5) ep_log("gfx", "VIF1 DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
     if (chcr & 1)           /* DIR 1: from memory; to memory (VIF1 readback) is not modelled */
-        dma_run_chain(chcr, madr, qwc, tadr, 1, g_async ? feed_vif1 : vif1_write);
+        dma_run_chain(chcr, madr, qwc, tadr, 1, g_async ? feed_vif1 : proc_vif1);
     *dma_reg(ch, 0x20) = 0;
     g_gs_time += host_seconds() - t0;
     dma_complete(ch);
@@ -216,18 +328,20 @@ static void dma_gif_body(int ch) {
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
     g_gif_dmas++;
+    WD_EVENT(WD_DMA_KICK, 2, madr, tadr);
+    { int hw_timeline(void); if (hw_timeline()) ep_log("tl", "%.6f GIF DMA %u kicked (madr %08x tadr %08x)", host_seconds(), g_gif_dmas, madr, tadr); }
     static int logged;
     if (logged++ < 5) ep_log("gfx", "GIF DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
     double t0 = host_seconds();
-    dma_run_chain(chcr, madr, qwc, tadr, 0, g_async ? feed_path3 : path3_sink);
+    dma_run_chain(chcr, madr, qwc, tadr, 0, g_async ? feed_path3 : proc_path3);
     g_gs_time += host_seconds() - t0;
     *dma_reg(ch, 0x20) = 0;
     dma_complete(ch);
 }
 
 static void fifo(uint32_t a, U128 v) {
-    if (a >= 0x10005000 && a < 0x10006000) { if (g_async) feed_vif1(v.uw, 1); else vif1_write(v.uw, 1); }
-    else if (a >= 0x10006000 && a < 0x10007000) { if (g_async) feed_path3(v.uw, 1); else path3_sink(v.uw, 1); }
+    if (a >= 0x10005000 && a < 0x10006000) { if (g_async) feed_vif1(v.uw, 1); else proc_vif1(v.uw, 1); }
+    else if (a >= 0x10006000 && a < 0x10007000) { if (g_async) feed_path3(v.uw, 1); else proc_path3(v.uw, 1); }
 }
 
 /* ---- privileged registers and events ----------------------------------------- */
@@ -245,12 +359,12 @@ static void priv_write(uint32_t off, uint64_t v) {
     case 0x10: p->smode1 = v; break;
     case 0x20: p->smode2 = v; break;
     case 0x70:
-        if (p->dispfb1 != v) { gfx_ordered(flip_cb, NULL); if (!(p->pmode & 2)) g_game_flips++; }
+        if (p->dispfb1 != v) { gfx_ordered(flip_cb, NULL); if (!(p->pmode & 2)) { g_game_flips++; WD_EVENT(WD_FLIP, (uint32_t)g_game_flips, 0, 0); } }
         p->dispfb1 = v;
         break;
     case 0x80: p->display1 = v; break;
     case 0x90:
-        if (p->dispfb2 != v) { gfx_ordered(flip_cb, NULL); if (p->pmode & 2) g_game_flips++; }
+        if (p->dispfb2 != v) { gfx_ordered(flip_cb, NULL); if (p->pmode & 2) { g_game_flips++; WD_EVENT(WD_FLIP, (uint32_t)g_game_flips, 0, 0); } }
         p->dispfb2 = v;
         break;
     case 0xA0: p->display2 = v; break;
@@ -267,6 +381,7 @@ static double g_gs_irq_delay = 0.0005;
 
 static void gs_event(int ev) {
     g_gs_events[ev]++;
+    WD_EVENT(WD_GS_EVENT, (uint32_t)ev, 0, 0);
     {
         int hw_timeline(void);
         if (ev == 1 && hw_timeline()) ep_log("tl", "%.6f FINISH written", host_seconds());
@@ -284,6 +399,10 @@ static void gs_event(int ev) {
     /* the GS reports FINISH once it has drawn what came before: a few
      * milliseconds after the DMA that carried it, not during it */
     if (!off && !(gs_imr & (0x100u << ev))) hw_raise_intc_later(INTC_GS, g_gs_irq_delay);
+    else if (!off) {    /* latched in CSR; raised when the game unmasks it (GsPutIMR) */
+        static int n;
+        if (n++ < 5) ep_log("gfx", "GS %s while masked (IMR %04x): pending until unmasked", ev ? "FINISH" : "SIGNAL", gs_imr);
+    }
 }
 
 /* ---- the window ----------------------------------------------------------------- */
@@ -703,6 +822,7 @@ int g_force_gs_debug;               /* frames to trace (set by EP_TRACE_TAG_NEXT
 
 static void vsync(void) {
     frame_prof_frame();        /* the frame profiler: one line per frame */
+    feed_frame_bound();
     g_vblank_count++;
     gsdump_vsync();
     hitch_check();
@@ -713,6 +833,8 @@ static void vsync(void) {
     if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
     if (exit_after > 0 && host_seconds() >= exit_after) {
         ep_log("gfx", "EP_EXIT_AFTER reached");
+        feed_drain();
+        { void vif1_log_state(void); vif1_log_state(); }
         void kernel_dump_threads(const char *why);
         kernel_dump_threads("exit");
         exit(0);
@@ -831,6 +953,7 @@ void gfx_init(void) {
     gif_reset();
     vif1_reset();
     vu1_reset();
+    gfxrec_init();
     dma_handlers[DMA_VIF1] = dma_vif1;
     dma_handlers[DMA_GIF] = dma_gif;
     fifo_hook = fifo;
@@ -865,8 +988,13 @@ void gfx_init(void) {
      * with a ring of a frame or two. */
     if (getenv("EP_ASYNC_GS")) {
         g_feed = (uint8_t *)malloc(FEED_SIZE);
+        g_feed_check = getenv("EP_FEED_CHECK") != NULL;
+        g_feed_serial = getenv("EP_FEED_SERIAL") != NULL;
+        g_feed_inline = getenv("EP_FEED_INLINE") != NULL;
         g_async = 1;
-        CreateThread(NULL, 0, feed_thread, NULL, 0, NULL);
+        extern void (*mem_vu1_access_hook)(void);
+        mem_vu1_access_hook = vu1_access_sync;
+        if (!g_feed_inline) CreateThread(NULL, 0, feed_thread, NULL, 0, NULL);
         ep_log("gfx", "graphics feed thread started");
     }
 }

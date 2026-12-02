@@ -37,6 +37,7 @@ static ScriptStep *g_script;
 static int g_nscript;
 static volatile int g_script_cur;
 static volatile double g_script_match = -1;
+static volatile double g_cur_since = -1;    /* game time the current step became current */
 volatile int g_shot_request;      /* gfx.c takes a screenshot */
 volatile int g_ram_request;       /* gfx.c saves EE RAM (ram_step_N.bin) */
 volatile int g_gsdump_request;    /* gfx.c writes a GS dump (gsdump_N.gs) */
@@ -182,9 +183,21 @@ static void script_parse(void) {
 }
 
 /* the script's buttons for this frame */
+/* watchdog: seconds (on the script's clock: game frames) the current step has
+ * waited for its event (an anchored step whose event has not come), else -1 */
+extern double (*pad_script_clock)(void);
+double pad_script_waiting(char *anchor, size_t n) {
+    int cur = g_script_cur;
+    if (!g_script || cur >= g_nscript || g_cur_since < 0) return -1;
+    if (g_script[cur].kind != 2 || g_script_match >= 0) return -1;
+    snprintf(anchor, n, "%s", g_script[cur].pat);
+    return pad_script_clock() - g_cur_since;
+}
+
 uint16_t pad_script_buttons(double now) {
     static double prev_press, until[16];
     static int cur;
+    if (g_cur_since < 0) g_cur_since = now;
     while (cur < g_nscript) {
         ScriptStep *st = &g_script[cur];
         double due = -1;
@@ -218,6 +231,7 @@ uint16_t pad_script_buttons(double now) {
         g_script_match = -1;
         cur++;
         g_script_cur = cur;
+        g_cur_since = now;
         ReleaseSRWLockExclusive(&g_anchor_lock);
         look_back(cur, now);
     }

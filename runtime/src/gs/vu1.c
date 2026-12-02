@@ -23,6 +23,7 @@
 Vu1State g_v1;
 uint64_t g_vu1_cycles;      /* host cycles spent in VU1 (statistics) */
 uint64_t g_vu1_kick_cycles; /* of which in XGKICK (GIF + GS front end) */
+volatile int g_vu1_runaways;  /* programs stopped at the step limit (the watchdog reads it) */
 
 uint32_t vu1_tpc(void) { return g_v1.tpc * 8; }
 uint64_t vu1_steps(void) { return g_v1.t.steps; }
@@ -338,6 +339,7 @@ static void vu1_run_body(uint32_t addr) {
     v1_commit_pending(&g_v1.t);
     g_vu1_cycles += __builtin_ia32_rdtsc() - host_c0;
     static int warned;
+    if (!ended) g_vu1_runaways++;
     if (g_gs_debug || (!ended && warned++ < 5))
         ep_log("vu1", "program %04x: %s", addr, ended ? "ended" : "STEP LIMIT");
 }

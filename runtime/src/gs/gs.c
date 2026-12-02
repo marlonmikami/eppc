@@ -25,6 +25,7 @@ void gs_set_backend(int backend) {
 
 GsPriv g_gs_priv_regs;
 void (*gs_event_hook)(int event);
+uint32_t g_gs_event_count[3];       /* SIGNAL, FINISH, LABEL seen (gfxrec digests) */
 uint32_t g_gs_prims, g_gs_pixels;
 int g_gs_debug;
 uint64_t g_gs_cyc[4];      /* rdtsc cycles: 0 sprites, 1 triangles, 2 uploads, 3 other prims */
@@ -437,9 +438,9 @@ void gs_write(int reg, uint64_t v) {
     case GS_TRXREG: R.trxreg = v; break;
     case GS_TRXDIR: R.trxdir = v; trx_start(); break;
     case GS_HWREG: gs_hwreg(v); break;
-    case GS_SIGNAL: if (gs_event_hook) gs_event_hook(0); break;
-    case GS_FINISH: if (gs_event_hook) gs_event_hook(1); break;
-    case GS_LABEL: if (gs_event_hook) gs_event_hook(2); break;
+    case GS_SIGNAL: g_gs_event_count[0]++; if (gs_event_hook) gs_event_hook(0); break;
+    case GS_FINISH: g_gs_event_count[1]++; if (gs_event_hook) gs_event_hook(1); break;
+    case GS_LABEL: g_gs_event_count[2]++; if (gs_event_hook) gs_event_hook(2); break;
     default: break;
     }
 }

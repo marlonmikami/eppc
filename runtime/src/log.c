@@ -10,6 +10,8 @@ static void open_log(void) {
 }
 
 void (*ep_log_hook)(const char *chan, const char *line);
+FILE *g_log_also;                 /* the watchdog's report while it writes the thread dump */
+void wd_text(const char *chan, const char *line);
 
 void ep_log(const char *chan, const char *fmt, ...) {
     char buf[1024];
@@ -18,6 +20,8 @@ void ep_log(const char *chan, const char *fmt, ...) {
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
     if (ep_log_hook) ep_log_hook(chan, buf);
+    wd_text(chan, buf);
+    if (g_log_also) fprintf(g_log_also, "[%s] %s\n", chan, buf);
     open_log();
     fprintf(stderr, "[%s] %s\n", chan, buf);
     if (g_logfile) {

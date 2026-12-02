@@ -15,6 +15,11 @@ void mem_init(void) {
     if (!g_ram) ep_fatal("cannot allocate 32 MB of EE RAM");
 }
 
+/* called before the EE touches VU1 memory: with the graphics feed thread
+ * (EP_ASYNC_GS) VU1 work queued earlier must be done first, as on the console
+ * where the EE's access comes after it (gfx.c) */
+void (*mem_vu1_access_hook)(void);
+
 /* where a non-RAM address lives: a host pointer for plain memory, or NULL
  * for a register the hardware module handles */
 static uint8_t *plain(uint32_t a, unsigned size) {
@@ -23,8 +28,10 @@ static uint8_t *plain(uint32_t a, unsigned size) {
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x11000000 && p < 0x11001000) return g_vu0_code + (p & 0xFFF);
     if (p >= 0x11004000 && p < 0x11005000) return g_vu0_data + (p & 0xFFF);
-    if (p >= 0x11008000 && p < 0x1100C000) return g_vu1_code + (p & 0x3FFF);
-    if (p >= 0x1100C000 && p < 0x11010000) return g_vu1_data + (p & 0x3FFF);
+    if (p >= 0x11008000 && p < 0x11010000) {
+        if (mem_vu1_access_hook) mem_vu1_access_hook();
+        return p < 0x1100C000 ? g_vu1_code + (p & 0x3FFF) : g_vu1_data + (p & 0x3FFF);
+    }
     if (p >= 0x1FC00000 && p < 0x20000000) {
         static uint8_t bios_stub[16];
         memset(bios_stub, 0, sizeof bios_stub);
