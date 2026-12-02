@@ -376,6 +376,17 @@ per component (the frame profiler) before deciding, and build missing tools firs
 
 ## Lessons log
 
+- 2026-12-02 Eternal Poison: running VIF1/VU1/GS on their own thread, keep the console's
+  guarantee that **a frame's graphics work is done by the next vblank**: games check
+  GS FINISH right after waiting for the vblank, and a "not finished yet" answer sent this one
+  down a path real hardware never takes (it kicked a half-built DMA chain; the VIF1 stream
+  turned to garbage, VU1 programs ran away, the game waited forever). Fix: the EE waits for
+  the graphics thread at each vblank. Found with the watchdog (docs/WATCHDOG.md), parallel
+  runs and graphics record/replay; the tools turned hours of guessing into a few runs.
+- 2026-12-02 Eternal Poison: when moving work to another thread, measure **frames drawn per
+  second**, not ms per vblank: a faster pipeline lets the game skip less, so it draws more
+  and does more work per second; per-vblank costs then look worse while the game is better.
+
 - **Test VU core changes offline first** (2026-12-02): capture a few hundred real
   program runs (`EP_VU1_SAVE_RUNS`), keep the old `vu1replay` build, rebuild only the
   tool with the change (a second), and diff the full kick output (`-v`) of both.

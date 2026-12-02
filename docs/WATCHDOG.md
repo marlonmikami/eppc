@@ -53,6 +53,14 @@ display flips, vblanks. Each with its game time and whether the EE thread or
 another (the graphics feed thread) recorded it. Cost: one formatted entry per
 event, only when on.
 
+## Comparing a good run with a stuck one
+
+`EP_WATCHDOG_DUMP="<log text>+<s>"`: s game seconds after the first log line
+containing the text, the events since that line go to `watchdog_dump.txt` and
+the run goes on. Run it in both modes and compare the summaries (what each did
+from the same moment). The recorder also keeps the game's hardware register
+reads (consecutive reads of one address folded into one entry with a count).
+
 ## With the parallel runner
 
 `tools/parallel_runs.py` maps the exit codes to verdicts, prints the report's
