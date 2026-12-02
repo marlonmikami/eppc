@@ -45,8 +45,9 @@ committed with the code). Keep this file current: update "Where things stand" an
    were visible at once; on hardware they reach the flag registers 4 cycles after the op that
    sets them (end of the FMAC pipeline). The shadow-volume microcode (image 3afbe39f..., uploaded
    per frame by MPG pairs 0x000-0x370 just before the shadow list) tests MAC flags in the same
-   pair as the op that sets them (e.g. "maddw vf14 | fmand vi2, vi8"): it read the new flags,
-   decided no edge casts a shadow and never kicked. Fix: vu1_core.h queues flag updates
+   pair as the op that sets them (e.g. "maddw vf14 | fmand vi2, vi8"): it read the new flags
+   and built the wrong shadow-volume triangles (vu1replay with V1_FLAG_LATENCY=0 on saved runs:
+   up to twice as many per run), so the destination-alpha count was wrong. Fix: vu1_core.h queues flag updates
    (Vu1Time.fq, V1_FLAG_LATENCY 4), committed per pair on the cycle model, drained between
    programs. Verified: shadow matches PCSX2; EP_VU1_CHECK 0 differences in 600,000 runs; the dark
    halo around enemies in the attack range is gone in a screenshot (user to confirm: it flickered).
