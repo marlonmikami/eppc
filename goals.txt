@@ -1,6 +1,7 @@
 Eventual features:
 
 Necessary:
+* Settings interface: remap buttons, choose video options, etc. (a launcher, or an in-game overlay?)
 * Run at 60 fps at least
 * Iso location picker
 * Button remap

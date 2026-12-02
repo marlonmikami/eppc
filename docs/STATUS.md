@@ -135,8 +135,15 @@ committed with the code). Keep this file current: update "Where things stand" an
       "late" black frames; the hold-the-previous-picture rule covers at most 4 in a row. Harmless
       to play (Tab 2x keeps up); for tests, drop to 1x with an `ff` step before screenshots.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
-- [ ] Owner to confirm in play: 3D shadows, and whether the halo around units in the attack
-      range is gone (it flickered).
+- [x] Owner confirmed (2026-12-02): 3D shadows correct.
+- [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it
+      flickers). Not the flag bug. Screenshot: a dark rectangular block cutting into the green
+      range tiles to the right of the targeted enemy (Caprus D), besides the halo along outlines.
+      Method: GS dump of that moment (gsdump step in a route), compare with a PCSX2 dump of the
+      same scene; the range overlay vs the units' shadow/silhouette passes.
+- [ ] **Battle map below 60 fps** (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
+      returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
+      measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
 - [ ] Clean old test output in `build/Diag` and `build/` if the owner wants.
 - [ ] Game-independence (from the game.ini rename discussion):
   - [ ] one per-game definitions file: serial (SLUS-21779), ELF name (SLUS_217.79), CRC
