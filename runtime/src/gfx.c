@@ -547,10 +547,83 @@ static void hitch_check(void) {
 
 volatile long g_vblank_count;      /* emulated vblanks so far (pad scripts count time in frames) */
 
+/* GS dumps in PCSX2's format (gsdump_N.gs): a "gsdump" pad-script step or
+ * EP_GS_DUMP_AT=<vblank> starts one at the next vsync; EP_GS_DUMP_FRAMES vsyncs
+ * (default 4: our game can draw two frames in one vsync after a late one). Layout: 0xFFFFFFFF, header length, header (state version,
+ * state size, serial offset/length, CRC, no screenshot) + serial, the GS state
+ * (gs_save_pcsx2_state), 8 KB privileged registers, then packets: 0 = transfer
+ * (u8 path, u32 bytes, data; paths numbered as PCSX2: VU1 3, VIF 1, GIF DMA 2),
+ * 3 = privileged registers (8 KB), 1 = vsync (u8 field). Replay with gsreplay,
+ * or open in PCSX2's GS dump runner, next to a dump PCSX2 made of the same scene. */
+static FILE *g_gsdump;
+static int g_gsdump_left, g_gsdump_n;
+static SRWLOCK g_gsdump_lock = SRWLOCK_INIT;
+static void gsdump_record(int path, const void *data, uint32_t qwc) {
+    static const uint8_t pcsx2_path[4] = {3, 3, 1, 2};
+    AcquireSRWLockExclusive(&g_gsdump_lock);
+    if (g_gsdump) {
+        uint8_t hdr[6] = {0, pcsx2_path[path & 3]};
+        uint32_t bytes = qwc * 16;
+        memcpy(hdr + 2, &bytes, 4);
+        fwrite(hdr, 1, 6, g_gsdump);
+        fwrite(data, 1, bytes, g_gsdump);
+    }
+    ReleaseSRWLockExclusive(&g_gsdump_lock);
+}
+static void gsdump_vsync(void) {
+    extern volatile int g_gsdump_request;
+    const uint32_t *hw_gs_priv_block(void);
+    static long start_at = -2;
+    if (start_at == -2) start_at = getenv("EP_GS_DUMP_AT") ? atol(getenv("EP_GS_DUMP_AT")) : -1;
+    extern volatile long g_vblank_count;
+    if (!g_gsdump && (g_gsdump_request || (start_at >= 0 && g_vblank_count >= start_at))) {
+        g_gsdump_request = 0;
+        start_at = -1;
+        feed_drain();
+        gs_flush();                     /* VRAM back from the GPU */
+        char name[64];
+        snprintf(name, sizeof name, "gsdump_%d.gs", g_gsdump_n++);
+        FILE *f = fopen(name, "wb");
+        if (!f) return;
+        static const char serial[] = "SLUS-21779";
+        uint32_t hdr[9] = {9, 441 + GS_VRAM_WORDS * 4, 36, 10, 0x2BE55519u, 0, 0, 0, 0};
+        uint32_t magic = 0xFFFFFFFFu, hlen = sizeof hdr + 10;
+        fwrite(&magic, 4, 1, f);
+        fwrite(&hlen, 4, 1, f);
+        fwrite(hdr, sizeof hdr, 1, f);
+        fwrite(serial, 1, 10, f);
+        gs_save_pcsx2_state(f);
+        fwrite(hw_gs_priv_block(), 1, 8192, f);
+        const char *e = getenv("EP_GS_DUMP_FRAMES");
+        g_gsdump_left = e ? atoi(e) : 4;
+        AcquireSRWLockExclusive(&g_gsdump_lock);
+        g_gsdump = f;
+        ReleaseSRWLockExclusive(&g_gsdump_lock);
+        gif_record_hook = gsdump_record;
+        ep_log("gfx", "GS dump -> %s (%d frames)", name, g_gsdump_left);
+        return;
+    }
+    if (!g_gsdump) return;
+    feed_drain();                       /* everything of this frame is recorded */
+    AcquireSRWLockExclusive(&g_gsdump_lock);
+    uint8_t t3 = 3, t1[2] = {1, 0};
+    fwrite(&t3, 1, 1, g_gsdump);
+    fwrite(hw_gs_priv_block(), 1, 8192, g_gsdump);
+    fwrite(t1, 1, 2, g_gsdump);
+    if (--g_gsdump_left <= 0) {
+        fclose(g_gsdump);
+        g_gsdump = NULL;
+        gif_record_hook = NULL;
+        ep_log("gfx", "GS dump done");
+    }
+    ReleaseSRWLockExclusive(&g_gsdump_lock);
+}
+
 int g_force_gs_debug;               /* frames to trace (set by EP_TRACE_TAG_NEXT in vif.c) */
 
 static void vsync(void) {
     g_vblank_count++;
+    gsdump_vsync();
     hitch_check();
     ram_dumps();
     f12_dump();

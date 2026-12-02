@@ -14,6 +14,7 @@ void pad_vsync(void);
 
 static uint32_t g_ee_regs[0x10000 / 4];    /* 0x10000000 .. 0x1000FFFF */
 static uint32_t g_gs_priv[0x2000 / 4];     /* 0x12000000 .. 0x12001FFF, 64-bit regs */
+const uint32_t *hw_gs_priv_block(void) { return g_gs_priv; }   /* 8 KB, PCSX2's layout (GS dumps) */
 static uint8_t g_logged[0x10000 / 4];
 
 #define EE(a) g_ee_regs[((a) & 0xFFFF) >> 2]

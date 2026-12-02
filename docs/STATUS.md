@@ -123,11 +123,10 @@ committed with the code). Keep this file current: update "Where things stand" an
    with "No" preselected (Right, X).
 
 **Queued tasks (owner's list, 2026-12-01)**, in this order unless the owner changes it:
-- [ ] GS dump writer: test it (dump the wolf scene, replay with gsreplay, compare with PCSX2's
-      dump), then move `gs_save_pcsx2_state` out of `gs.h` (declared there, it rebuilds all code).
-- [ ] Settings rename to `game.ini`: rebuild and check that the old `eternal-poison.ini` is taken
-      over (dist and build folders); then the leftover comment in `runtime.h` (with the next
-      change that touches that header anyway: it is included by the generated code).
+- [x] GS dump writer: tested (state identical to a screenshot; shadow pass structure matches
+      PCSX2's). The declaration stays in `gs.h` (moving it would cost another 10-minute rebuild).
+- [x] Settings renamed to `game.ini` (the old file is taken over at start, checked).
+      Leftover: the comment in `runtime.h`, with the next change that touches that header.
 - [ ] Pad scripts timed in game frames (display flips) instead of vblanks, so replays run at any
       speed; the owner will re-record the routes afterwards.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).

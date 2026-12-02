@@ -1,4 +1,4 @@
-/* User settings: eternal-poison.ini next to the program.
+/* User settings: game.ini next to the program.
  *
  * Every option has a built-in default (the table below). If the file is
  * missing it is written with all defaults and a comment per option, so
@@ -112,7 +112,15 @@ static void append_missing(void) {
 void config_init(void) {
     DWORD n = GetModuleFileNameA(NULL, g_path, sizeof g_path);
     char *slash = n ? strrchr(g_path, '\\') : NULL;
-    if (slash) strcpy(slash + 1, "eternal-poison.ini"); else strcpy(g_path, "eternal-poison.ini");
+    if (slash) strcpy(slash + 1, "game.ini"); else strcpy(g_path, "game.ini");
+    /* the file was called eternal-poison.ini before 2026-12-01: take it over */
+    if (GetFileAttributesA(g_path) == INVALID_FILE_ATTRIBUTES) {
+        char old[MAX_PATH];
+        snprintf(old, sizeof old, "%s", g_path);
+        char *s2 = strrchr(old, '\\');
+        if (s2) strcpy(s2 + 1, "eternal-poison.ini"); else strcpy(old, "eternal-poison.ini");
+        if (MoveFileA(old, g_path)) ep_log("config", "renamed eternal-poison.ini to game.ini");
+    }
     FILE *f = fopen(g_path, "r");
     if (!f) { write_defaults(); return; }
     char line[1200], section[64] = "";

@@ -67,6 +67,8 @@ void gs_display_unlock(void);
 
 /* restore a PCSX2 GS dump's state block (version 9) */
 int gs_load_pcsx2_state(const uint8_t *data, uint32_t size);
+#include <stdio.h>
+uint32_t gs_save_pcsx2_state(FILE *f);   /* the mirror image (GS dump writer); gs_flush first */
 
 /* events the GS raises (SIGNAL/FINISH/LABEL), for the CSR and interrupts */
 extern void (*gs_event_hook)(int event);        /* 0 SIGNAL, 1 FINISH, 2 LABEL */

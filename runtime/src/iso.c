@@ -2,7 +2,7 @@
  * from the files extracted out of it (tools/extract_iso.py, the data folder
  * next to the program), so the image is only needed to build.
  *
- * The image's path: [General] iso in eternal-poison.ini (or EP_ISO), the old
+ * The image's path: [General] iso in game.ini (or EP_ISO), the old
  * ep.ini, or the first .iso in a place_game_iso_here folder. The data folder:
  * [General] data (empty: "data" next to the program); used when it holds a
  * disc_index.txt.

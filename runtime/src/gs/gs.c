@@ -1480,6 +1480,33 @@ int gs_display_lock(uint32_t **pixels, int *width, int *height) {
 void gs_display_unlock(void) { if (g_gs_backend != 1) LeaveCriticalSection(&g_disp_lock); }
 
 /* ---- PCSX2 GS dump state (version 9) ----------------------------------------------- */
+/* writes the GS state as a PCSX2 version-9 state block (what
+ * gs_load_pcsx2_state reads; VRAM at byte 425); returns its size. Call
+ * gs_flush first (the GPU GS keeps VRAM on the GPU). */
+uint32_t gs_save_pcsx2_state(FILE *f) {
+    uint8_t *d = (uint8_t *)calloc(1, 441 + GS_VRAM_WORDS * 4);
+    uint32_t ver = 9;
+    memcpy(d, &ver, 4);
+    uint8_t *p = d + 4;
+#define WR(src) do { memcpy(p, &(src), 8); p += 8; } while (0)
+    uint64_t zero = 0;
+    WR(R.prim); WR(R.prmodecont); WR(R.texclut); WR(R.scanmsk); WR(R.texa); WR(R.fogcol); WR(R.dimx);
+    WR(R.dthe); WR(R.colclamp); WR(R.pabe); WR(R.bitbltbuf); WR(R.trxdir); WR(R.trxpos); WR(R.trxreg);
+    WR(zero);
+    for (int i = 0; i < 2; i++) {
+        Ctx *c = &R.ctx[i];
+        WR(c->xyoffset); WR(c->tex0); WR(c->tex1); WR(c->clamp); WR(c->miptbp1); WR(c->miptbp2);
+        WR(c->scissor); WR(c->alpha); WR(c->test); WR(c->fba); WR(c->frame); WR(c->zbuf);
+    }
+    WR(R.rgbaq); WR(R.st); WR(R.uv); WR(R.fog); WR(R.xyz);
+#undef WR
+    memcpy(d + 425, g_gs_vram, GS_VRAM_WORDS * 4);
+    uint32_t size = 441 + GS_VRAM_WORDS * 4;
+    fwrite(d, 1, size, f);
+    free(d);
+    return size;
+}
+
 int gs_load_pcsx2_state(const uint8_t *d, uint32_t size) {
     if (size < 441 + GS_VRAM_WORDS * 4) return 0;
     uint32_t ver; memcpy(&ver, d, 4);

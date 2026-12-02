@@ -235,6 +235,18 @@ PCSX2 dumps: 0 to 86 pixels per frame off by at most 2 levels.
 | `EP_KEEP_BLACK=1` | game | show late black frames (as the game produced them) |
 | `[Video] renderer = software` | ini | the reference renderer |
 
+**Our own GS dumps** (2026-12-01): a `gsdump` step in a pad script (or
+`EP_GS_DUMP_AT=<vblank>`) writes `gsdump_N.gs` in PCSX2's format: the GS state
+(`gs_save_pcsx2_state`, the mirror of the loader), the privileged registers, then
+every GIF transfer (recorded in `gif_transfer` through `gif_record_hook`, paths
+numbered as PCSX2: VU1 3, VIF 1, GIF DMA 2) and a register block plus vsync marker
+per vsync, for `EP_GS_DUMP_FRAMES` vsyncs (default 4). `gsreplay` frame 0 is the
+state as captured (identical to a screenshot taken at that moment); later frames
+are the recorded drawing. Compare with PCSX2's dump of the same scene with
+`GS_DEBUG=2` (primitive lists grouped by setup: what is drawn where). First use:
+the shadow pass matched PCSX2's structure, and the dump showed our frame bunching
+(a vsync with nothing drawn, then two frames in the next).
+
 Method that worked: compare on recorded dumps first (fast, repeatable),
 then in the game with a pad script (`EP_PAD_SCRIPT`) through the content;
 when a frame differs, look at the difference image (scattered pixels =

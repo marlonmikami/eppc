@@ -51,7 +51,16 @@ static void packed(int reg, const uint32_t w[4]) {
     }
 }
 
+void (*gif_record_hook)(int path, const void *data, uint32_t qwc);
+
+static uint32_t gif_transfer_run(int path, const void *data, uint32_t qwc);
 uint32_t gif_transfer(int path, const void *data, uint32_t qwc) {
+    uint32_t used = gif_transfer_run(path, data, qwc);
+    if (gif_record_hook && used) gif_record_hook(path, data, used);
+    return used;
+}
+
+static uint32_t gif_transfer_run(int path, const void *data, uint32_t qwc) {
     GifPath *p = &g_path[path & 3];
     const uint32_t *q = (const uint32_t *)data;
     uint32_t used = 0;
