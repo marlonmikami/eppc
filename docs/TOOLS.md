@@ -1,0 +1,62 @@
+# Tools and debug switches
+
+An index of what is available for testing and debugging, grouped by question.
+Details are in the linked documents. First version (2026-12-01): to be
+consolidated as the project goes on.
+
+Switches are environment variables (`EP_...`) set when starting the game; "Diag"
+means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call stack).
+
+## Reproducing a scene
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| F9 recording | records the player's buttons into `recording_N.txt` | docs/INPUT_RECORDING.md |
+| `EP_PAD_SCRIPT=file` | replays a recording or script (frame-timed, anchored on file events) | docs/INPUT_RECORDING.md, docs/TEST_SCRIPTS.md |
+| script steps `shot`, `ram`, `gsdump`, `ff`, `exit` | screenshot; EE RAM + VU1 memory dump; GS dump; fast forward on/off; quit | src/pad_script.c header |
+| `EP_FAST_FORWARD=N` | run at N x (replays: 2x at most for now) | docs/TEST_SCRIPTS.md |
+| `EP_EXIT_AFTER=s`, `EP_SHOT=t1,t2`, `EP_DUMP_RAM=t1,...` | quit / screenshots / RAM dumps at game times | docs/TEST_SCRIPTS.md |
+| F12 | screenshot, RAM dump, all thread states into ep.log | docs/TEST_SCRIPTS.md |
+| crash handler | a crash logs its address (and the caller of a NULL call) in ep.log | src/main.c |
+
+## Graphics (GS)
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| `gsreplay dump.gs out` | replays a PCSX2 GS dump with our GS (software or `GS_GPU=1/2`), PNG per frame; `GS_DEBUG=2` lists every primitive | PS2_PORT_PLAYBOOK.md section 4 |
+| GS dump writer | `gsdump` script step / `EP_GS_DUMP_AT=<vblank>`: our frames as PCSX2 `.gs` (compare with PCSX2's dump of the same scene) | src/gfx.c (new, being tested) |
+| `EP_GS_DEBUG_FRAME=<vblank>` | logs every primitive (stderr) and the VIF/VU1 trace (ep.log) for two frames | docs/GPU_RENDERER.md |
+| `EP_GS_GPU_CHECK=1` | runs both renderers and compares every displayed frame | docs/GPU_RENDERER.md section 8 |
+| `EP_DISP_DIAG=1`, `EP_KEEP_BLACK=1` | late/black frame handling | docs/GPU_RENDERER.md |
+
+## VU1
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| `vu1replay` + `EP_VU1_SAVE_RUNS=n` | save VU1 program runs in the game, rerun them offline with the same core: kicks, vertices, pair trace | docs/VU1_RECOMPILER.md "Replaying runs offline" |
+| `EP_VU1_CHECK=1` | runs every program in the interpreter and the recompiled code, compares everything | docs/VU1_RECOMPILER.md |
+| `EP_VU1_TRACE=<entry>` (+ `_HASH`, `_COUNT`) | pair-by-pair trace in a debug frame (interpreter) | src/gs/vu1.c |
+| `EP_TRACE_MPG=from,to` (or `0,0` = debug frames) | microcode uploads, image changes, every program start with its image | src/gs/vu1.c |
+| `tools/vu1_update.sh` | recompiles VU1 images the game saved (and recorded jump targets) | docs/VU1_RECOMPILER.md |
+| `tools/vudis.py image.bin` | VU disassembler | |
+| VU quirks checklist | what to check first when VU output is wrong | PS2_PORT_PLAYBOOK.md lessons log |
+
+## DMA, VIF, game code
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| `EP_TRACE_TAG=addr`, `EP_TRACE_TAG_NEXT=addr` | log when a DMA chain passes a tag; trace two frames the first time it links elsewhere | src/gs/vif.c |
+| `EP_VIF1_DMA_DELAY_US` | experiment: start VIF1 DMA later | src/gfx.c |
+| `EP_BREAK=a,b,...`, `EP_BREAK_SKIP=N` (Diag) | log entries of guest functions (registers, argument memory, call stack) and entry counts | PS2_PORT_PLAYBOOK.md section 7 |
+| `EP_WATCH_WRITES=addr,len` (Diag) | log every guest write into a RAM range with its writer | PS2_PORT_PLAYBOOK.md section 7 |
+| `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
+| `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/STATUS.md (method notes) |
+
+## Performance
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
+| perf and hitch lines in ep.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
+| `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |
+| `EP_CLOCK_CALLERS=1` | who reads the clock how often | src/log.c |

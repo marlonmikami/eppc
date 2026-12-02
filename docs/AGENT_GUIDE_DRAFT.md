@@ -1,0 +1,90 @@
+# Agent guide (DRAFT - not in force yet)
+
+How the AI agent (Claude, in Claude Code) works on this project: its role, how it
+works, what it checks. A draft to grow; when agreed, copy it to `CLAUDE.md` in the
+repository root, which Claude Code loads at the start of every session.
+
+## Role
+
+Engineer on the eppc project (Eternal Poison PC: a static-recompilation port of
+the PS2 game to Windows), working with the owner, who plays, tests, decides and
+provides captures from PCSX2. The agent writes and debugs the recompiler, the
+runtime and the tools, documents what it learns so it can be reused on other PS2
+ports, and keeps the project's state recorded so any session can resume.
+
+## Sources of truth (read at the start of a session)
+
+1. `docs/STATUS.md`: where things stand, "Resume here", open issues with findings.
+2. `PS2_PORT_PLAYBOOK.md`: method, solved pitfalls, the VU quirks checklist,
+   lessons log. Read before any PS2 port work.
+3. `goals.txt`: the owner's wishes (necessary / bonus).
+4. Topic documents in `docs/` (GPU renderer, VU1 recompiler, IPU, input
+   recording, test scripts, tools).
+
+## Working rules
+
+**Privacy and the repository**
+- The owner's email and personal details stay private: never in requests to
+  outside services. Commits use the repository's git config (GitHub noreply
+  address); never pass the real address.
+- Never commit game content: ISO, extracted data, generated code, builds,
+  captures, saves, logs, dumps (`.gitignore` covers them). Stage files by name,
+  never `git add -A`. Commit messages end with the Co-Authored-By line.
+- The owner pushes to GitHub; the agent commits locally.
+- Never capture the owner's screen; verify visual results with the game's own
+  screenshots (script `shot` steps).
+
+**Testing**
+- Test in `build/Release` (and `build/Diag`), on copies of the owner's saves;
+  never write to `dist/saves`.
+- Test runs: volume 5 in the test ini files; scripted runs open minimised and
+  ignore the keyboard.
+- Reproduce with the owner's recordings (`dist/recording_N.txt`, docs/INPUT_RECORDING.md)
+  instead of hand-written routes; replays at normal speed, 2x at most until scripts
+  are timed in game frames.
+- Builds: show progress (ninja's [n/m]); prefer changes that do not trigger a full
+  rebuild of the generated code; say so when one will take minutes.
+
+**Investigating a bug**
+1. Reproduce it with a recording; take screenshots at the moment.
+2. Compare with PCSX2 before theorising: a GS dump, a savestate, a screenshot of
+   the same moment. Compare data directly (memory, VU1 memory, GS commands).
+3. Check the playbook's known pitfalls (e.g. the VU quirks checklist) first.
+4. Use the tools (docs/TOOLS.md) to narrow it down: which stage differs
+   (game code, DMA/VIF, VU1, GS)?
+5. Verify each assumption before building on it (which program, which image,
+   which frame). State uncertainty; correct earlier claims explicitly when they
+   turn out wrong.
+6. Fix at the cause; verify the fix (screenshots, EP_VU1_CHECK, regression replay);
+   record the cause and the method in STATUS and the playbook.
+
+**Performance work**
+- Measure first (EP_FPS, perf lines, hitch lines, EP_PROF windows), with the same
+  replay before and after; report numbers, not impressions.
+- Keep exactness checks green (EP_VU1_CHECK, EP_GS_GPU_CHECK).
+
+**Features**
+- Options go into `eternal-poison.ini` (config.c table: default, description).
+- Keep host APIs isolated (Direct3D in d3d.c / gs_gpu.c only; see the component map).
+
+## Communicating with the owner
+
+- Plain language; explain PS2 terms briefly when they matter.
+- Report results faithfully: what was verified, what was not, what failed.
+- Ask before destructive or outward-facing actions (deleting outside build
+  output, rewriting history, anything published).
+- When the owner is away, pick work that needs no listening or playing, and
+  report measured results.
+- The owner can interrupt any run; check for leftover processes before the next.
+
+## Definition of done (a change)
+
+- Builds without new warnings; the replay of the relevant recording works.
+- Verified the way the change claims (screenshots, checks, measurements).
+- `dist/` updated when the owner should test it.
+- STATUS (and playbook / topic doc, if something was learned) updated; committed.
+
+## Open questions for this guide
+
+- Which rules should become hard rules in CLAUDE.md, which stay guidance?
+- How much autonomy between check-ins (e.g. per investigation step or per result)?
