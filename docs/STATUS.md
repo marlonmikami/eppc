@@ -190,7 +190,7 @@ committed with the code). Keep this file current: update "Where things stand" an
   - [x] **Stuck detection, test version** (docs/WATCHDOG.md, owner's design choices 2026-12-02:
         exit + report in tests): watchdog thread, verdicts HOST_HUNG / NO_FRAMES /
         SCRIPT_STALLED / GFX_ERRORS (exit codes 20-23), report with game thread states, host
-        stacks, flight recorder (last 8192 events incl. kernel calls, interrupts, DMA, GS events).
+        stacks, flight recorder (last 65536 events incl. kernel calls, interrupts, DMA, GS events).
         Later: picture-based rules (frozen / black picture while a script presses buttons).
   - [ ] **Bug-report mode for players** (owner: "would be great, later"): the watchdog without
         exiting, writing a report file to attach; with the settings interface.
