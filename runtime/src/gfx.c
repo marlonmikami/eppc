@@ -268,6 +268,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
 }
 
+static int test_window_hidden(void) {
+    return getenv("EP_PAD_SCRIPT") && !getenv("EP_SHOW_WINDOW");
+}
+
 static void window_open(void) {
     WNDCLASSA wc = {0};
     wc.lpfnWndProc = wndproc;
@@ -277,8 +281,15 @@ static void window_open(void) {
     RegisterClassA(&wc);
     RECT r = {0, 0, 1280, 896};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-    g_wnd = CreateWindowA(wc.lpszClassName, "Eternal Poison", WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT,
+    /* scripted test runs open minimised and without taking the focus (shown
+     * after Direct3D is set up: window_show); EP_SHOW_WINDOW=1 shows them */
+    DWORD style = WS_OVERLAPPEDWINDOW | (test_window_hidden() ? 0 : WS_VISIBLE);
+    g_wnd = CreateWindowA(wc.lpszClassName, "Eternal Poison", style, CW_USEDEFAULT,
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
+}
+
+static void window_show(void) {
+    if (g_wnd && test_window_hidden()) ShowWindow(g_wnd, SW_SHOWMINNOACTIVE);
 }
 
 static unsigned g_black_presents, g_presents;
@@ -675,6 +686,7 @@ void gfx_init(void) {
     if (!getenv("EP_HEADLESS")) {
         window_open();
         g_d3d = g_wnd && !getenv("EP_GDI") && d3d_init(g_wnd);
+        window_show();
         if (!g_d3d) ep_log("gfx", "presenting with GDI");
         /* the renderer: [Video] renderer = gpu | software; EP_GS_GPU_CHECK=1 runs
          * both and compares every displayed frame (slow; for testing) */

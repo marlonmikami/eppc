@@ -156,6 +156,7 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
         uint32_t addr = (uint32_t)imm * 8;
         for (uint32_t k = 0; k < words; k++) memcpy(g_vu1_code + ((addr + k * 4) & 0x3FFF), &w[1 + k], 4);
         { void vu1_code_changed(uint32_t byte_addr, uint32_t bytes); vu1_code_changed(addr, words * 4); }
+        { int vu1_trace_mpg(void); if (vu1_trace_mpg()) ep_log("mpg", "MPG pairs %03x-%03x", addr / 8, addr / 8 + cnt - 1); }
         return 1 + words;
     }
     default:

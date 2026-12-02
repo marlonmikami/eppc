@@ -31,6 +31,10 @@ l2 r2, and `shot`. Event anchors are any text the log prints: file loads
 `title reached` (end of the fast boot), etc. Anchoring on events keeps scripts
 working when timings change (fast boot speed, loading times).
 
+Scripted runs open their window minimised and without taking the focus
+(keys typed elsewhere stay there; the run ignores the keyboard anyway);
+`EP_SHOW_WINDOW=1` shows it normally.
+
 Other helpers: `EP_FAST_FORWARD=1` (start with fast forward on at the ini's
 speed) or `EP_FAST_FORWARD=N` (N x, tests only); the script step `+0:ff` toggles
 it (e.g. drop to normal speed before the part being measured). **2x is the

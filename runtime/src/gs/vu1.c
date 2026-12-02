@@ -170,10 +170,18 @@ static int interpret(uint32_t addr) {
     vu1_run_begin(&st);
     /* EP_VU1_TRACE=1 with EP_GS_DEBUG_FRAME: every register change of the
      * frame's first program (or the one at a hex address), one line per pair */
-    static int trace_done;
+    /* EP_VU1_TRACE_HASH=<image hash>: only runs of that micro image (the game
+     * swaps images within a frame); EP_VU1_TRACE_COUNT=n: trace n runs (1) */
+    static int trace_done, trace_max = -1;
+    static uint64_t trace_hash;
+    if (trace_max < 0) {
+        trace_max = getenv("EP_VU1_TRACE_COUNT") ? atoi(getenv("EP_VU1_TRACE_COUNT")) : 1;
+        trace_hash = getenv("EP_VU1_TRACE_HASH") ? strtoull(getenv("EP_VU1_TRACE_HASH"), NULL, 16) : 0;
+    }
     const char *tr = g_gs_debug ? getenv("EP_VU1_TRACE") : NULL;
-    int trace = tr && !trace_done && (!strcmp(tr, "1") || strtoul(tr, NULL, 16) == addr);
-    if (trace) { trace_done = 1; ep_log("vu1", "trace of program %04x", addr); }
+    int trace = tr && trace_done < trace_max && (!trace_hash || trace_hash == g_code_hash) &&
+                (!strcmp(tr, "1") || strtoul(tr, NULL, 16) == addr);
+    if (trace) { trace_done++; ep_log("vu1", "trace of program %04x (image %016llx)", addr, (unsigned long long)g_code_hash); }
     U128 tvf[32], tacc;
     uint32_t tvi[32];
     for (uint32_t steps = 0; steps < 4000000; steps++) {
@@ -238,13 +246,33 @@ static void check_run(uint32_t addr) {
 }
 
 /* ---- running a program ------------------------------------------------------------ */
+/* EP_TRACE_MPG=from,to (game seconds): log microcode uploads (vif.c), image
+ * changes and every program start with its image, in that window: shows the
+ * order of uploads and calls (a program run against the wrong microcode) */
+int vu1_trace_mpg(void) {
+    static double from = -2, to;
+    if (from == -2) {
+        from = -1;
+        const char *e = getenv("EP_TRACE_MPG");
+        if (e) { char *end; from = strtod(e, &end); to = *end == ',' ? strtod(end + 1, NULL) : 1e30; }
+    }
+    if (from < 0) return 0;
+    if (from == 0 && to == 0) return g_gs_debug != 0;     /* EP_TRACE_MPG=0,0: in debug frames */
+    double now = host_seconds();
+    return now >= from && now <= to;
+}
+
 void vu1_run(uint32_t addr) {
     uint64_t host_c0 = __builtin_ia32_rdtsc();
     static int mode = -1;     /* 0 normal, 1 interpret only, 2 check */
     if (mode < 0) mode = getenv("EP_VU1_CHECK") ? 2 : getenv("EP_VU1_INTERP") ? 1 : 0;
     V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;
     V1R.vf[0].f[3] = 1.0f;
-    if (g_code_dirty) code_update();
+    if (g_code_dirty) {
+        code_update();
+        if (vu1_trace_mpg()) ep_log("mpg", "image now %016llx", (unsigned long long)g_code_hash);
+    }
+    if (vu1_trace_mpg()) ep_log("mpg", "program %04x (image %016llx)", addr, (unsigned long long)g_code_hash);
     int tracing = g_gs_debug && getenv("EP_VU1_TRACE");
     int ended;
     if (g_code_fn && mode == 2) { check_run(addr); ended = 1; }

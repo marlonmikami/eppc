@@ -29,12 +29,22 @@
 /* The timing model (FMAC stalls, Q/P latencies). A program run works on its
  * own copy (Vu1Run.t: vu1_run_begin / vu1_run_end), so the compiler can keep
  * it in registers instead of reloading the global after every pair. */
+/* Flags (MAC, status, clip) set by an upper op reach the flag registers at
+ * the end of the FMAC pipeline, 4 cycles later: a flag test (FMAND, FCAND,
+ * FSAND, ...) sees the flags of ops issued 4 or more cycles before it, never
+ * those of its own pair. The pipeline holds the pending updates. */
+#define V1_FLAG_LATENCY 4
+typedef struct Vu1Flags { uint64_t ready; uint32_t mac, status, clip; } Vu1Flags;
+
 typedef struct Vu1Time {
     uint64_t cycle, steps;
     uint64_t vf_ready[32];
     float q_next, p, p_next;
     uint64_t q_ready, p_ready;
     int q_pending, p_pending;
+    Vu1Flags fq[8];             /* pending flag updates, oldest first */
+    int fq_n;
+    uint32_t mac_tail, status_tail, clip_tail;   /* the flags after all pending updates */
 } Vu1Time;
 
 typedef struct Vu1State {
@@ -69,7 +79,23 @@ void vu1_xgkick(uint32_t addr);
 #define VI(n) (V1R.vi[(n) & 15])
 #define DMEM(addr) (g_vu1_data + ((addr) & 0x3FF0))
 
+/* flag updates whose time has come become the visible flags */
+V1INLINE void v1_commit_flags(Vu1Time *T, int all) {
+    int k = 0;
+    while (k < T->fq_n && (all || T->fq[k].ready <= T->cycle)) {
+        g_v1.mac = T->fq[k].mac;
+        g_v1.status = T->fq[k].status;
+        V1R.vi[VI_CLIP] = T->fq[k].clip;
+        k++;
+    }
+    if (k) {
+        for (int j = k; j < T->fq_n; j++) T->fq[j - k] = T->fq[j];
+        T->fq_n -= k;
+    }
+}
+
 V1INLINE void v1_commit_pending(Vu1Time *T) {
+    if (T->fq_n) v1_commit_flags(T, 0);
     if (T->q_pending && T->cycle >= T->q_ready) { vu_setq(&V1R, T->q_next); T->q_pending = 0; }
     if (T->p_pending && T->cycle >= T->p_ready) { T->p = T->p_next; T->p_pending = 0; }
 }
@@ -392,6 +418,11 @@ V1INLINE void vu1_run_begin(Vu1Run *st) {
     st->vi_hazard = -1;
     st->vi_hazard_old = 0;
     st->t = g_v1.t;
+    /* between programs the pipeline has long drained on hardware */
+    v1_commit_flags(&st->t, 1);
+    st->t.mac_tail = g_v1.mac;
+    st->t.status_tail = g_v1.status;
+    st->t.clip_tail = V1R.vi[VI_CLIP];
 }
 V1INLINE void vu1_run_end(const Vu1Run *st) { g_v1.t = st->t; }
 
@@ -415,11 +446,35 @@ V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) {
     int uw = lower_vf ? v1_upper_writes(hi) : -1;
     U128 old = {0};
     if (uw > 0) old = V1R.vf[uw];
+    /* the upper op works on the newest flags (sticky status bits accumulate
+     * through the pipeline); what it sets is queued, the lower op and the
+     * next pairs see the committed flags until the update is due */
+    uint32_t c_mac = g_v1.mac, c_status = g_v1.status, c_clip = V1R.vi[VI_CLIP];
+    g_v1.mac = st->t.mac_tail; g_v1.status = st->t.status_tail; V1R.vi[VI_CLIP] = st->t.clip_tail;
     int written = v1_upper(hi);
+    if (g_v1.mac != st->t.mac_tail || g_v1.status != st->t.status_tail || V1R.vi[VI_CLIP] != st->t.clip_tail) {
+        if (st->t.fq_n == 8) {          /* full (cannot happen with 4-cycle latency): commit the oldest */
+            uint64_t cyc = st->t.cycle;
+            st->t.cycle = st->t.fq[0].ready;
+            v1_commit_flags(&st->t, 0);
+            st->t.cycle = cyc;
+            c_mac = g_v1.mac; c_status = g_v1.status; c_clip = V1R.vi[VI_CLIP];
+        }
+        Vu1Flags *f = &st->t.fq[st->t.fq_n++];
+        f->ready = st->t.cycle + V1_FLAG_LATENCY;
+        f->mac = g_v1.mac; f->status = g_v1.status; f->clip = V1R.vi[VI_CLIP];
+        st->t.mac_tail = g_v1.mac; st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP];
+    }
+    g_v1.mac = c_mac; g_v1.status = c_status; V1R.vi[VI_CLIP] = c_clip;
     U128 neu = {0};
     if (written > 0 && lower_vf) { neu = V1R.vf[written]; V1R.vf[written] = old; }
     Vu1Lower L = {0, 0, -1, 0};
-    if (!(hi & 0x80000000u)) v1_lower(&st->t, lo, pc, &L, st->vi_hazard, st->vi_hazard_old);
+    if (!(hi & 0x80000000u)) {
+        v1_lower(&st->t, lo, pc, &L, st->vi_hazard, st->vi_hazard_old);
+        /* FSSET / FCSET write the flags directly: the pipeline's newest
+         * values follow when nothing is pending */
+        if (!st->t.fq_n) { st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP]; st->t.mac_tail = g_v1.mac; }
+    }
     if (written > 0) { if (lower_vf) V1R.vf[written] = neu; st->t.vf_ready[written] = st->t.cycle + 4; }
     V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;
     V1R.vf[0].f[3] = 1.0f;

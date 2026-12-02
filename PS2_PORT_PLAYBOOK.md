@@ -365,6 +365,19 @@ versions of those files, not changes everywhere.
 
 ## Lessons log
 
+- **VU quirks checklist (check these first when VU output is wrong or missing)**:
+  1. **Flag latency**: MAC/status/clip flags set by an upper (FMAC) op become
+     visible to FMxx/FSxx/FCxx 4 cycles later, never in the same pair. Eternal
+     Poison's shadow volumes vanished without it (2026-12-01).
+  2. Q (DIV/SQRT/RSQRT 7/13 cycles) and P (EFU) results arrive late; WAITQ/WAITP.
+  3. The lower op reads VF registers as they were before the upper op of the pair.
+  4. A branch reading a VI register written by the previous pair sees the old value.
+  5. Integer ops on VI are 16-bit; MFIR sign-extends.
+  6. vf0 = (0,0,0,1) always; writes to it are ignored.
+  7. PS2 floats: no infinities/NaN (exponent 255 is a large number), results clamp.
+  When a program "runs but outputs nothing", trace it (EP_VU1_TRACE + EP_VU1_TRACE_HASH)
+  and look for flag tests next to the ops that set the flags.
+
 - **A recompiled function with a label on every instruction is slow** (VU1,
   2026-12-01): with all 2048 pairs reachable through a computed goto, the
   compiler keeps every value in a fixed stack slot at every label (~160

@@ -41,7 +41,18 @@ committed with the code). Keep this file current: update "Where things stand" an
      labels; and XGKICK (~8 cycles per pair: gif_transfer / GS submission).
    - tools added: EP_PROF=from,to (window), DLL samples named, EP_CLOCK_CALLERS=1 (who reads
      the clock), "GPU GS waits" perf line (driver/GPU waits per kind).
-2. **Shadows in the 3D attack view** (user, 2026-12-01): no shadow under our units, and dark
+2. **FIXED (2026-12-01): shadows in the 3D attack view** - cause: VU1 flags (MAC, status, clip)
+   were visible at once; on hardware they reach the flag registers 4 cycles after the op that
+   sets them (end of the FMAC pipeline). The shadow-volume microcode (image 3afbe39f..., uploaded
+   per frame by MPG pairs 0x000-0x370 just before the shadow list) tests MAC flags in the same
+   pair as the op that sets them (e.g. "maddw vf14 | fmand vi2, vi8"): it read the new flags,
+   decided no edge casts a shadow and never kicked. Fix: vu1_core.h queues flag updates
+   (Vu1Time.fq, V1_FLAG_LATENCY 4), committed per pair on the cycle model, drained between
+   programs. Verified: shadow matches PCSX2; EP_VU1_CHECK 0 differences in 600,000 runs; the dark
+   halo around enemies in the attack range is gone in a screenshot (user to confirm: it flickered).
+   Detours worth remembering: the empty list was only the between-frames state; PCSX2's
+   vu1MicroMem in a savestate is whatever image is loaded at that moment, not "the" program.
+   History of the investigation: no shadow under our units, and dark
    "3D-looking" slivers around the wolf's legs. PCSX2 dump: logs/snaps/..._20261201120606.gs.zst
    (wolf howling). Findings so far:
    - our GS replays PCSX2's dump correctly (shadow present): the GS is not the cause.
