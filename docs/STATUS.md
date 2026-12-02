@@ -129,7 +129,8 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] Settings renamed to `game.ini` (the old file is taken over at start, checked).
       Leftover: the comment in `runtime.h`, with the next change that touches that header.
 - [x] Pad scripts timed in game frames (display flips): the old recording replays at 4x (26 s)
-      and 8x (18 s). Owner to re-record the routes with the new clock (old ones: EP_SCRIPT_CLOCK=vblank).
+      and 8x (18 s). The owner re-recorded the attack route: `dist/recording_2.txt` (new clock) is
+      the reference route; at 8x it reaches the 3D attack in ~21 s (then `+0:ff` for 1x).
 - [ ] (low) Black frames in very fast replays (4x-8x): the game cannot keep up and draws its
       "late" black frames; the hold-the-previous-picture rule covers at most 4 in a row. Harmless
       to play (Tab 2x keeps up); for tests, drop to 1x with an `ff` step before screenshots.
@@ -144,6 +145,18 @@ committed with the code). Keep this file current: update "Where things stand" an
   - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);
   - keep game-named: `eternal-poison.exe`, repository, README (what players see).
 - [ ] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; becomes CLAUDE.md when agreed.
+- [ ] (future) **A `ps2-recomp-template` repository**, made from this one: clone it, put an ISO
+      in `place_game_iso_here/`, open the folder in VS Code and tell the agent "CLAUDE.md guides
+      you; the ISO, docs and scripts get you started". Needs, roughly in order:
+  - a clean folder structure that separates the game-independent parts (recompiler, runtime,
+    GS/VU1/IPU, tools, docs, playbook) from the game-specific ones (definitions file, the game's
+    own IOP module HLE, game patches, STATUS);
+  - the per-game definitions file and the `EP_` prefix rename (game-independence items above);
+  - the agent guide as `CLAUDE.md`, game-neutral (it is already written that way);
+  - a "first steps" document: the phase plan from the playbook as a checklist the agent follows
+    for a new game (extract, recompile, boot, IOP, graphics, sound, movies, input), and what to
+    ask the owner for (PCSX2 captures, savestates, recordings);
+  - scripts that work for any ISO (find the ELF from SYSTEM.CNF, checksums recorded, not fixed).
 - [ ] Later (owner's goals): upscaling, Vulkan (docs/GPU_RENDERER.md section 12), CRT shaders, 16:9,
       brighter subtitles, a real logo skip instead of the fast-boot hack.
 

@@ -59,6 +59,15 @@ window (RAM, screenshot and thread states into ep.log).
 | `/movie/` | a movie's video starts loading |
 | `s04.ag` | the opening movie's sound starts (New Game) |
 
+## Reference routes (owner's recordings)
+
+| file | route | notes |
+| --- | --- | --- |
+| `dist/recording_2.txt` | title -> options (battle animations ON) -> load -> first battle -> move -> attack (skill) into the 3D view | game-frame clock; 8x reaches the attack in ~21 s; append `+0:ff,` before screenshots |
+| `dist/recording_1.txt`, `recording_0.txt` | the same route, older | vblank clock: `EP_SCRIPT_CLOCK=vblank` |
+
+Always replay on a copy of the saves the recording was made with (`dist/saves`).
+
 ## Scripts
 
 Load the save (`saves/mc0/BASLUS-21779`) and reach the first battle's MOVE
