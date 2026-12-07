@@ -32,7 +32,7 @@ partial progress is noted on the item.
 - [x] Fast forward (don't mess with the music): Tab, music keeps its speed
 - [x] 2x fast forward (without messing with the music): speed set in game.ini
 - [ ] More than 60 fps (maybe?)
-- [ ] Discord integration?
+- [ ] Discord integration? On hold (owner, 2026-12-07: later, given the grey area). Route when wanted: Rich Presence over the local IPC pipe (no SDK), needs an application the owner registers in the Discord Developer Portal (its ID; name = what "Playing" shows); no-code option: Discord's Registered Games list.
 - [ ] Look into running on Linux
 - [x] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature) (owner, 2026-12-07):
       any RetroArch slang preset through librashader, [Video] shader / shader_area, F8 or the
