@@ -519,7 +519,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       Icon set option "remove_outline" (prompt_paste.py): the pack's bright outer ring made
       transparent (flood fill from the outside through light pixels, stops at the dark
       outline, never reaches a white letter); without it the steps hardly show
-      (logs/prompts/compare_no_ring.png). Not applied to dist until the owner chooses.
+      (logs/prompts/compare_no_ring.png). Owner chose no ring, variant 1 (2026-12-07):
+      logs/prompts/xbox/iconset.json has remove_outline; dist/mods rebuilt, checked in game.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
