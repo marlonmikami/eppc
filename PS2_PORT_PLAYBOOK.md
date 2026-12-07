@@ -195,6 +195,7 @@ busy-waits let interrupts in.
 | "no recompiled function" for vtable targets right after `jal X; nop` | X never returns (std::terminate wrapper, fatal exit) but has few callers | structural rule: a callee that reaches a call followed by another prologue before any jr/j never returns |
 | A second chunk of a big file repeats the first | the game's loader passes a byte position inside the file (EZMIDI +0x0c) | dump the request words of consecutive loads of the same file |
 | Pad never reads buttons; the game stays in "pad setup" | libpad (4.0) reads results of SetMainMode/actuator/info commands from reply **word 5**, others from word 3 | write the result to both |
+| Every frame drawn twice (double primitives vs PCSX2), outlines/halos from stale alpha in the undrawn buffer | after a source chain the DMAC leaves TADR on the END tag (refe: past it) and MADR at the data end; games restart the channel without setting TADR ("continue") to flush | write TADR/MADR back after every chain (EP: vif.h dma_run_chain); compare primitives per vblank with a PCSX2 GS dump |
 
 ## 7. Debugging tools in the runtime
 
@@ -515,3 +516,4 @@ is now handled.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.
+- 2026-12-07 Eternal Poison: black outline around targeted units = the battle map drawn twice per vblank (DMA chain never wrote TADR back; the game's "continue" restart re-sent the whole previous list). Found by counting scenes per clear in our GS dump vs PCSX2's; fixing it also halved VU1/GS work on the map.

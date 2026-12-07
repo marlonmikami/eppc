@@ -127,6 +127,10 @@ it, here or in the playbook.
   press came before the menu takes input. Recorded presses are as tight as a
   human made them; loading times vary between runs, so give anchored presses a
   margin.
+- **Graphics differences against the emulator: compare amounts before pixels.**
+  Count primitives, transfers and scenes per vblank in both GS dumps first; a
+  2x difference points at DMA/chain handling, not at the GS rules. (EP's outline
+  took long pixel probing before the count showed every frame drawn twice.)
 
 **Shell and edit scripts**
 - Write multi-line patch scripts to a file (scratchpad) and run that; heredocs

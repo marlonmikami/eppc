@@ -268,8 +268,10 @@ static uint32_t g_chain_start;   /* diagnosis: where the current chain began */
 
 /* runs a whole source-chain (or normal) transfer; sink gets quadwords */
 void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, int vif,
-                   void (*sink)(const uint32_t *q, uint32_t qwc)) {
+                   void (*sink)(const uint32_t *q, uint32_t qwc), uint32_t *end_tadr, uint32_t *end_madr) {
     int mode = (chcr >> 2) & 3, tte = (chcr >> 6) & 1;
+    if (end_tadr) *end_tadr = tadr;
+    if (end_madr) *end_madr = madr + qwc * 16;
     if (mode == 0) {
         if (qwc) sink((const uint32_t *)dma_ptr(madr, 0), qwc);
         return;
@@ -353,8 +355,20 @@ void dma_run_chain(uint32_t chcr, uint32_t madr, uint32_t qwc, uint32_t tadr, in
             }
         }
         if (tq) sink(data, tq);
-        if (end) return;
-        if ((t0 >> 31) & 1 && (chcr >> 7) & 1) return;     /* IRQ with TIE: stop */
+        uint32_t src_end = ((id == 0 || id == 3 || id == 4) ? addr : tadr + 16) + tq * 16;
+        if (end) {
+            /* end / empty ret: TADR stays on the tag; refe: TADR moves past it */
+            if (end_tadr) *end_tadr = id == 0 ? tadr + 16 : tadr;
+            if (end_madr) *end_madr = src_end;
+            return;
+        }
+        if ((t0 >> 31) & 1 && (chcr >> 7) & 1) {           /* IRQ with TIE: stop */
+            if (end_tadr) *end_tadr = next;
+            if (end_madr) *end_madr = src_end;
+            return;
+        }
         tadr = next;
     }
+    if (end_tadr) *end_tadr = tadr;
+    if (end_madr) *end_madr = madr;
 }

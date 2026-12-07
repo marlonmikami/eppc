@@ -102,6 +102,7 @@ int main(int argc, char **argv) {
             const uint8_t *data = p + 5;
             uint32_t qwc = size / 16, done = 0;
             double t0 = now_s();
+            if (g_gs_debug) fprintf(stderr, "transfer path %u, %u qwords\n", path, qwc);
             while (done < qwc) done += gif_transfer(path, data + done * 16, qwc - done);
             g_render_time += now_s() - t0;
             p += 5 + size;

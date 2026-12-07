@@ -597,6 +597,8 @@ static void pixel(const Setup *S, int x, int y, uint32_t z, float r, float g, fl
     if (S->date && (S->fpsm == PSMCT32 || S->fpsm == PSMCT16 || S->fpsm == PSMCT16S)) {
         dst = fb_read(S, x, y); have_dst = 1;
         int bit = (dst >> 31) & 1;
+        if (probe) fprintf(stderr, "probe %d,%d prim %u: date dst %08x datm %d -> %s\n", x, y, g_gs_prims, dst, S->datm,
+                           bit != S->datm ? "fail" : "pass");
         if (bit != S->datm) return;
     }
     /* depth test */
@@ -648,6 +650,8 @@ static void pixel(const Setup *S, int x, int y, uint32_t z, float r, float g, fl
         }
     }
     if (S->zte && write_z) gs_surf_write(&S->zb, (uint32_t)x, (uint32_t)y, z);
+    if (probe) fprintf(stderr, "probe %d,%d prim %u: write fb %d (%08x) z %d alpha %d\n", x, y, g_gs_prims, write_fb,
+                       write_fb ? fb_read(S, x, y) : 0, S->zte && write_z, write_alpha);
 }
 
 static void setup(Setup *S, int ctx, uint64_t attr) {
@@ -880,11 +884,11 @@ static void draw_prim(int type, const Vtx *v) {
     if (g_gs_debug)
         fprintf(stderr, "prim %u type %d ctx %d (%d,%d)-(%d,%d) tme %d fst %d tex psm %02x tbp %05x tbw %u %ux%u "
                 "tfx %d tcc %d cpsm %u csa %u cld %u | abe %d alpha %d%d%d%d fix %d | test %08x | fb %05x psm %02x "
-                "| rgba %.0f %.0f %.0f %.0f clamp %d%d sc %d-%d,%d-%d\n",
+                "| rgba %.0f %.0f %.0f %.0f clamp %d%d sc %d-%d,%d-%d | z %05x psm %02x zte %d ztst %d zmsk %d fbmsk %08x\n",
                 g_gs_prims, type, ctx, v[0].x >> 4, v[0].y >> 4, v[1].x >> 4, v[1].y >> 4, S.tme, S.fst, S.tpsm,
                 S.tbp, S.tbw, S.tw, S.th, S.tfx, S.tcc, S.cpsm, S.csa, BITS(R.ctx[ctx].tex0, 61, 3), S.abe,
                 S.ba, S.bb, S.bc, S.bd, S.fix, (uint32_t)R.ctx[ctx].test, S.fbp, S.fpsm, v[1].r, v[1].g, v[1].b,
-                v[1].a, S.wms, S.wmt, S.scax0, S.scax1, S.scay0, S.scay1);
+                v[1].a, S.wms, S.wmt, S.scax0, S.scax1, S.scay0, S.scay1, S.zbp, S.zpsm, S.zte, S.ztst, S.zmsk, S.fbmsk);
     if (g_gs_debug > 1 && S.tme && (S.tpsm == PSMT8 || S.tpsm == PSMT4))
         fprintf(stderr, "    cbp %05x clut %08x %08x %08x %08x ... [32] %08x [128] %08x [255] %08x\n",
                 BITS(R.ctx[ctx].tex0, 37, 14), clut_lookup(g_clut, 0, 0, 0, 0, 0), clut_lookup(g_clut, 1, 0, 0, 0, 0),

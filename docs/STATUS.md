@@ -239,8 +239,19 @@ committed with the code). Keep this file current: update "Where things stand" an
       EE waits for in a slow frame) with a per-frame event timeline.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
-- [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it
-      flickers). Not the flag bug. (The dark block cutting into the green tiles in the owner's
+- [ ] **Halo / dark shapes around units in the attack range: FIXED in the test build, owner to
+      confirm in a new dist** (owner, 2026-12-02; it flickers). Not the flag bug.
+      ROOT CAUSE (2026-12-07): our DMA never wrote TADR/MADR back after a chain. Each vblank the
+      game restarts VIF1 DMA at 001db1f8 (CHCR 0x145) without setting TADR ("continue the chain"),
+      then sets TADR to the new list and kicks it (001db244). On hardware/PCSX2 TADR is still on
+      the previous chain's END tag, so the restart moves nothing; ours re-sent the whole previous
+      list: every battle-map frame was drawn twice (13,901 prims per vblank vs PCSX2's 6,951), the
+      extra copy into the buffer the game had not cleared. Its stale destination alpha (0x86) made
+      the unit's soft-edge pass (DATE, DATM 0) fail, so the dark copy underneath showed as the
+      outline. Fix: dma_run_chain returns TADR/MADR as the hardware leaves them (vif.h), both DMA
+      kicks write them back. After: one scene per clear, 0 into an uncleared buffer, no outline at
+      1x (frame-by-frame GS dump of the targeting moment), ~6,900 prims on the map, route2_battle
+      8/8 ok, attack scene 60 fps. The notes below are the investigation. (The dark block cutting into the green tiles in the owner's
       screenshot is level geometry in front of them: correct, not this bug.)
       2026-12-07: the dark soft ellipse is the game's blob shadow (SYSTEM.DAT cir_sdw/sdw_000.tm2,
       128x64 grey ellipse with alpha), drawn under every unit and visible on the bright range

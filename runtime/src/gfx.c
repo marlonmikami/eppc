@@ -347,8 +347,12 @@ static void dma_vif1_run_body(int ch) {
     { int hw_timeline(void); if (hw_timeline()) ep_log("tl", "%.6f VIF1 DMA %u kicked (madr %08x tadr %08x)", host_seconds(), g_vif_dmas, madr, tadr); }
     static int logged;
     if (logged++ < 5) ep_log("gfx", "VIF1 DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
-    if (chcr & 1)           /* DIR 1: from memory; to memory (VIF1 readback) is not modelled */
-        dma_run_chain(chcr, madr, qwc, tadr, 1, g_async ? feed_vif1 : proc_vif1);
+    if (chcr & 1) {         /* DIR 1: from memory; to memory (VIF1 readback) is not modelled */
+        uint32_t et, em;
+        dma_run_chain(chcr, madr, qwc, tadr, 1, g_async ? feed_vif1 : proc_vif1, &et, &em);
+        *dma_reg(ch, 0x30) = et;     /* as the hardware leaves them: a "continue" restart */
+        *dma_reg(ch, 0x10) = em;     /* must not re-send the finished chain (vif.h) */
+    }
     *dma_reg(ch, 0x20) = 0;
     g_gs_time += host_seconds() - t0;
     dma_complete(ch);
@@ -372,7 +376,10 @@ static void dma_gif_body(int ch) {
     static int logged;
     if (logged++ < 5) ep_log("gfx", "GIF DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
     double t0 = host_seconds();
-    dma_run_chain(chcr, madr, qwc, tadr, 0, g_async ? feed_path3 : proc_path3);
+    uint32_t et, em;
+    dma_run_chain(chcr, madr, qwc, tadr, 0, g_async ? feed_path3 : proc_path3, &et, &em);
+    *dma_reg(ch, 0x30) = et;
+    *dma_reg(ch, 0x10) = em;
     g_gs_time += host_seconds() - t0;
     *dma_reg(ch, 0x20) = 0;
     dma_complete(ch);
