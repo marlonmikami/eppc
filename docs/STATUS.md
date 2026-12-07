@@ -396,6 +396,11 @@ committed with the code). Keep this file current: update "Where things stand" an
       wherever it ships. Next: owner checks in game, points out missed places (prompts drawn
       as text or from other sheets would not be found by the scan); then shoulder buttons,
       START/SELECT, d-pad; the style setting.
+      Owner (2026-12-07): options menu icons had wrong colours (grey A, orange B): sys009/sys042
+      use all 256 palette entries, so png2tim2 mapped the new icons to the nearest old colours.
+      Fixed in png2tim2: merge the closest existing colours to free up to 32 entries (unedited
+      pixels move <= 14 levels); all 36 textures regenerated, icons within ~2 levels of the
+      intended picture.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

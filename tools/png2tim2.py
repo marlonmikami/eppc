@@ -10,9 +10,12 @@ original texture as the template (size, pixel format, header).
   included; edited blocks are averaged down to one pixel.
 - --bg R,G,B: the flat background the enlarged copy was shown on (it has no
   transparency): in edited blocks that colour becomes transparent again.
-- 8-bit (256-colour palette) and 4-bit textures: a new palette is built for the
-  whole image (the original's entries are usually all in use); the tool reports
-  how much the unedited pixels moved (normally a few levels, invisible).
+- 8-bit (256-colour palette) and 4-bit textures: unedited pixels keep their
+  palette entries; entries only the edits used take the new colours. When the
+  palette is full (big pictures use all 256), the closest pairs of existing
+  colours are merged until up to 1/8 of the entries are free for the edits;
+  the tool reports how much the unedited pixels moved (a few levels, at most
+  ~14 on Eternal Poison's full-screen pictures: invisible).
 - Alpha is written PS2 style (0x80 = opaque); 256-colour palettes in the GS's
   CSM1 order like the original.
 
@@ -120,9 +123,36 @@ def main():
             (op[x, y][3] if not bg else 255))) for c in range(4)) <= 2
         for j in range(k) for i in range(k)) for x in range(w)] for y in range(h)]
     keep = {orig_index(x, y) for y in range(h) for x in range(w) if not edited_at[y][x]}
+    new = [px[x, y] for y in range(h) for x in range(w) if edited_at[y][x]]
+    # Full palettes (big pictures use all 256 entries): the edits would only get
+    # the nearest existing colours (an Xbox A turned grey, B orange: owner,
+    # 2026-12-07). Make room: merge the two closest kept colours (the less used
+    # into the more used) until enough entries are free for the new colours.
+    remap = {}
+    need = min(colours // 8, len(set(new)))
+    if len(set(range(colours)) - keep) < need:
+        use = {}
+        for y in range(h):
+            for x in range(w):
+                if not edited_at[y][x]:
+                    n = orig_index(x, y)
+                    use[n] = use.get(n, 0) + 1
+        live = sorted(keep)
+        dist = lambda p, q: sum((opal[p][t] - opal[q][t]) ** 2 for t in range(4))
+        while len(set(range(colours)) - keep) < need and len(live) > 1:
+            _, i, j = min((dist(p, q), p, q) for a_, p in enumerate(live) for q in live[a_ + 1:])
+            if use.get(i, 0) < use.get(j, 0):
+                i, j = j, i
+            remap[j] = i                           # j's pixels take i's colour
+            use[i] = use.get(i, 0) + use.pop(j, 0)
+            live.remove(j)
+            keep.discard(j)
+        for j in list(remap):                      # follow chains (j -> i -> k)
+            while remap[j] in remap:
+                remap[j] = remap[remap[j]]
+        print(f"palette full: merged {len(remap)} near-identical colours to free entries for the edits")
     free = [n for n in range(colours) if n not in keep]
     pal = [opal[n] for n in range(colours)]
-    new = [px[x, y] for y in range(h) for x in range(w) if edited_at[y][x]]
     if new and free:
         strip = Image.new("RGBA", (len(new), 1))
         strip.putdata(new)
@@ -140,7 +170,8 @@ def main():
     for y in range(h):
         for x in range(w):
             if not edited_at[y][x]:
-                index[y][x] = orig_index(x, y)
+                n = orig_index(x, y)
+                index[y][x] = remap.get(n, n)
             else:
                 c = px[x, y]
                 if c not in cache:
