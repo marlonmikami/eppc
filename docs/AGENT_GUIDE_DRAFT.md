@@ -116,6 +116,17 @@ it, here or in the playbook.
   between runs, and a difference that shows up twice in 560,000 program runs, in 3
   runs of 4, passed a 2-run check once. When a fix closes a bug, ask where else the
   same cause acts (the same reset ran on every pair, not only the one fixed).
+- **An intermittent failure needs a rate, not an anecdote:** one failure in two
+  runs is not a rate. Run 20+ and keep the failed runs' evidence (screen, log); the
+  conditions matter (here 3 runs at once failed 1 in 5, 12 at once never), so try
+  more than one. Compare a failed run with a good one step by step to find the
+  first point where they differ, then test the explanation by changing only that
+  (a margin, a setting) and running the same batch again.
+- **Scripted input against menus:** before blaming the port for lost input, check
+  that the game received the press (who reads the pad, how often) and whether the
+  press came before the menu takes input. Recorded presses are as tight as a
+  human made them; loading times vary between runs, so give anchored presses a
+  margin.
 
 **Shell and edit scripts**
 - Write multi-line patch scripts to a file (scratchpad) and run that; heredocs

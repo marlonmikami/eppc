@@ -41,6 +41,10 @@ images); a game legitimately waiting for input with no script running.
    first; look them up with llvm-nm or tools/profres.py);
 4. the flight recorder.
 
+Beside it, `watchdog_shot.png`: the picture on screen when the run was stopped
+(every verdict except HOST_HUNG), so a script that went off course shows which
+menu it is in.
+
 The game's log gets one line naming the verdict. Crashes (the crash handler)
 also write a report with the flight recorder.
 
@@ -64,7 +68,9 @@ reads (consecutive reads of one address folded into one entry with a count).
 ## With the parallel runner
 
 `tools/parallel_runs.py` maps the exit codes to verdicts, prints the report's
-reason under the run, and keeps `watchdog_report.txt` with the run's log.
+reason under the run, and keeps `watchdog_report.txt` and `watchdog_shot.png`
+with the run's log. Its "reached" check ignores the watchdog's and the script's
+own lines (they quote the goal text while still waiting for it).
 
 ## Porting it
 

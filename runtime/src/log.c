@@ -151,6 +151,19 @@ void ep_break_hit(Cpu *c, uint32_t addr) {
     static int64_t skip = -1;           /* EP_BREAK_SKIP=N: log entries N+1..N+3 (later ones) */
     if (skip < 0) skip = getenv("EP_BREAK_SKIP") ? atoll(getenv("EP_BREAK_SKIP")) : 0;
     uint64_t cnt = g_break_n[k].n++;
+    /* EP_BREAK_TRACE=1: one line per entry (caller, guest thread, vblank and
+     * game-frame counts): who calls a function, from which thread, how often
+     * per frame */
+    static int trace = -1;
+    if (trace < 0) trace = getenv("EP_BREAK_TRACE") != NULL;
+    if (trace) {
+        extern volatile long g_vblank_count, g_game_flips;
+        int kernel_current_thread(void);
+        if (cnt < 200000)
+            ep_log("break", "%08x from %08x thread %d vblank %ld frame %ld", addr, c->r[31].uw[0],
+                   kernel_current_thread(), g_vblank_count, g_game_flips);
+        return;
+    }
     if (cnt < (uint64_t)skip || cnt >= (uint64_t)skip + 3) return;
     static const char *n[32] = {"zr","at","v0","v1","a0","a1","a2","a3","t0","t1","t2","t3","t4","t5","t6","t7",
                                 "s0","s1","s2","s3","s4","s5","s6","s7","t8","t9","k0","k1","gp","sp","fp","ra"};

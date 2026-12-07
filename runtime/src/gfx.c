@@ -650,6 +650,18 @@ static void screenshots(void) {
     next++;
 }
 
+/* the picture the window shows, as a PNG (the watchdog: which screen a stuck
+ * run was on). EE thread. */
+void gfx_save_display(const char *name) {
+    uint32_t *px; int w, h;
+    feed_drain();
+    if (gs_display_lock(&px, &w, &h)) {
+        write_png(name, px, w, h);
+        gs_display_unlock();
+        ep_log("gfx", "screenshot %s (%dx%d)", name, w, h);
+    }
+}
+
 /* EP_DUMP_RAM="3,6": write EE RAM to ram_N.bin at those seconds (to compare with savestates) */
 static void ram_dumps(void) {
     static double times[16];

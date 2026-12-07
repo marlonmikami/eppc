@@ -271,6 +271,10 @@ void wd_poll(void) {
     }
     FILE *f = open_report(v);
     ep_log("watchdog", "%s: %s -> watchdog_report.txt", k_verdicts[v], g_reason);
+    {   /* which screen the game is on (a menu the script did not expect...) */
+        void gfx_save_display(const char *name);
+        gfx_save_display("watchdog_shot.png");
+    }
     if (f) {
         fprintf(f, "\n== game threads ==\n");
         g_log_also = f;

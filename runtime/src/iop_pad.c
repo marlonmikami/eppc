@@ -125,7 +125,23 @@ static void pad_read_host(PadState *s) {
     }
     double now = pad_script_clock();
     pad_record(s->buttons, now, focused);         /* the player's buttons only */
-    s->buttons |= pad_script_buttons(now);
+    uint16_t sb = pad_script_buttons(now);
+    s->buttons |= sb;
+    {   /* each script press, when released: how long it was held in vblanks and
+         * in game frames (flips). Menus that count vblanks (key repeat, input
+         * locks) see a press of N frames as longer when the game drops frames */
+        extern volatile long g_vblank_count, g_game_flips;
+        static uint16_t prev;
+        static long v0[16], f0[16];
+        for (int k = 0; k < 16; k++) {
+            uint16_t m = (uint16_t)(1u << k);
+            if ((sb & m) && !(prev & m)) { v0[k] = g_vblank_count; f0[k] = g_game_flips; }
+            if (!(sb & m) && (prev & m))
+                ep_log("pad", "script release of button %d: held %ld vblanks, %ld game frames", k,
+                       g_vblank_count - v0[k], g_game_flips - f0[k]);
+        }
+        prev = sb;
+    }
 }
 
 /* ---- the pad area -------------------------------------------------------------- */

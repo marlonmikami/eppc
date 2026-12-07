@@ -31,6 +31,16 @@ l2 r2, and `shot`. Event anchors are any text the log prints: file loads
 `title reached` (end of the fast boot), etc. Anchoring on events keeps scripts
 working when timings change (fast boot speed, loading times).
 
+**Leave a margin after an anchor before the first press in a menu** (about 1 s; 2026-12-07).
+The anchor is usually a file load or a music start, and the menu takes input some frames
+later; how many varies between runs, because loads and memory-card reads finish on host
+time. A recording presses about as soon as the menu appears; replayed, such a press now and
+then comes before the menu takes input and is ignored. That made 9 of 48 reference runs go
+off course (wrong save, Status screen) until the route2_* scripts got 0.5 s more. A press
+the game ignored shows in the log as a normal `script release` line (its length in vblanks
+and game frames) with the game going somewhere else after it; the watchdog's
+`watchdog_shot.png` shows the screen the run ended on.
+
 Scripted runs open their window minimised and without taking the focus
 (keys typed elsewhere stay there; the run ignores the keyboard anyway);
 `EP_SHOW_WINDOW=1` shows it normally.

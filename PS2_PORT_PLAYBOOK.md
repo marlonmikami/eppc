@@ -505,6 +505,13 @@ is now handled.
   decoder; then trace the IPU command sequence and write only what the game uses. For bit-level
   decoding bugs, a small Python model of the decoder run on the file finds them in minutes
   (a solid-colour first frame gives a periodic bit pattern that pins down the code tables).
+- 2026-12-07 Eternal Poison: flaky scripted menus (9 of 48 runs) were presses landing before the
+  menu took input, not lost input. Method that found it in an hour: a batch of 24 runs with the
+  failed runs' screen kept (watchdog_shot.png), compare a failed and a good run step by step,
+  RAM diff with a button held vs not to find the game's pad variables, EP_WATCH_WRITES to find the
+  reader, EP_BREAK_TRACE to see its callers and threads; then change only the margin and rerun
+  the batch (24 of 24). Loads and memory-card reads finish on host time in a port, so frame
+  counts between an event and "menu ready" vary: scripts need margins after anchors.
 - 2026-11-30 Eternal Poison: VU1 recompiler by partial evaluation (always_inline step function called with
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.

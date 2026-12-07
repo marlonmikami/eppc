@@ -55,7 +55,9 @@ def summarise(log_path, expect):
                 s['steplimit'] += 1
             if 'fatal' in line.lower() or 'crash' in line.lower():
                 s['fatal'] += 1
-            if expect and expect in line:
+            # the goal text in the game's own lines: the watchdog's and the
+            # script's lines quote it while still waiting for it
+            if expect and expect in line and ' watchdog]' not in line and ' pad]' not in line:
                 s['reached'] = True
     if expect and not s['reached']:
         s['reached'] = False
@@ -122,7 +124,7 @@ def one_run(i, a, batch, base_env):
         else:
             shutil.rmtree(saves, ignore_errors=True)
             for name in os.listdir(d):
-                if name not in ('game.log', 'watchdog_report.txt'):
+                if name not in ('game.log', 'watchdog_report.txt', 'watchdog_shot.png'):
                     p = os.path.join(d, name)
                     shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
     return i, s

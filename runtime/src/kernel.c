@@ -81,6 +81,9 @@ static int g_trace_syscalls;
  * searches for it; entries are 0 for the syscalls this file implements */
 #define SYSCALL_TABLE 0x80020000u
 
+/* the running guest thread (0: an interrupt handler) */
+int kernel_current_thread(void) { return g_in_interrupt ? 0 : g_current; }
+
 Cpu *kernel_current_cpu(void) {
     if (g_in_interrupt) return &g_intr_cpu;
     return g_threads[g_current].used ? &g_threads[g_current].cpu : NULL;

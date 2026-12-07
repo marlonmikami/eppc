@@ -242,9 +242,15 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [ ] **Halo / dark shapes around units in the attack range: persists** (owner, 2026-12-02; it
       flickers). Not the flag bug. (The dark block cutting into the green tiles in the owner's
       screenshot is level geometry in front of them: correct, not this bug.)
+      2026-12-07: the dark soft ellipse is the game's blob shadow (SYSTEM.DAT cir_sdw/sdw_000.tm2,
+      128x64 grey ellipse with alpha), drawn under every unit and visible on the bright range
+      tiles. Our GS matches PCSX2 on the owner's battle-map dump; our software and GPU renderers
+      agree on our attack-range dump (logs/halo/). Open: whether the PS2 shows it on range tiles,
+      and the flicker (shadow and tile at the same depth?). Waiting for the owner's PCSX2 test
+      (savestate SS5_During_Battle_Attack_Area; maybe a PCSX2 setting removes it).
       Method: GS dump of that moment (gsdump step in a route), compare with a PCSX2 dump of the
       same scene; the range overlay vs the units' shadow/silhouette passes.
-- [ ] **Battle map below 60 fps** (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
+- [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
 - [ ] **Testing tools** (owner, 2026-12-02: "let's do all of these"), from the EP_ASYNC_GS hang
@@ -310,6 +316,16 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Battle map at 60 fps** (owner, 2026-12-07: "runs super fast now", after the VU1 work).
 - [x] **L3 / R3 toggle fast forward** (owner's request, 2026-12-07): clicking either stick acts like
       Tab; L3/R3 are no longer passed to the game (it does not use them). iop_pad.c.
+- [x] **Reference route flaky in the menus at 8x** (2026-12-07): 9 of 48 runs went off course
+      (options left late, the wrong save loaded, an empty slot, a Status screen) and the watchdog
+      stopped them (SCRIPT_STALLED). Not lost input: the game reads the pad once per frame on its
+      main thread (f_0020b850 from 0010083c; "just pressed" = held & ~previous read), and every
+      press reached it. The recorded presses came as soon as each menu appeared; memory-card scans
+      and file loads finish on host time, so some runs needed a few more frames before the menu
+      took input, and the press was ignored. Fix: 0.5 s more before the first press of each menu
+      in the route2_* scripts (the replay* scripts already had it): 48 of 48 runs ok. Found with
+      the new tools: watchdog_shot.png (the screen a stopped run was on), the "script release"
+      log line (each press's length in vblanks and game frames), EP_BREAK_TRACE (Diag).
 - [ ] **Button prompts (owner's Xbox icons)** (found 2026-12-07; tools/dat_extract.py lists and
       extracts the DATA/*.DAT archives, tools/tim2png.py converts their TIM2 textures). All in
       DATA/STATUS.DAT, 8-bit images with one 256-colour palette:
