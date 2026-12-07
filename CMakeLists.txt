@@ -47,9 +47,10 @@ add_executable(gsreplay tools/gsreplay.c)
 target_link_libraries(gsreplay PRIVATE ep_gs)
 
 # rerun VU1 program runs the game saved (EP_VU1_SAVE_RUNS), with the same VU1 core
+# (with the recompiled images: -c compares them with the interpreter, -b times them)
 add_executable(vu1replay tools/vu1replay.c)
 target_include_directories(vu1replay PRIVATE runtime/include runtime/src/gs)
-target_compile_options(vu1replay PRIVATE -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+target_compile_options(vu1replay PRIVATE -O2 -march=x86-64-v3 -fwrapv -fno-strict-aliasing -ffp-contract=off)
 
 # replay a graphics stream recording (EP_GFX_RECORD) offline: VIF1, VU1, GIF, GS
 # (defined after the VU1 sources below)
@@ -70,6 +71,9 @@ file(GLOB EP_VU1_SOURCES CONFIGURE_DEPENDS ${EP_VU1_DIR}/*.c)
 add_library(ep_vu1_images OBJECT ${EP_VU1_SOURCES})
 target_include_directories(ep_vu1_images PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
 target_compile_options(ep_vu1_images PRIVATE -march=x86-64-v3 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+# vu1replay runs captured runs through them too (-c, -b)
+target_sources(vu1replay PRIVATE $<TARGET_OBJECTS:ep_vu1_images>)
+target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 
 add_executable(eternal-poison
     runtime/src/main.c

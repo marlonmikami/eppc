@@ -173,7 +173,33 @@ already done at run time via `flags_used`), and per-component loops can be
 specialised further by dest masks. Measure first: after this change the
 bottleneck moved to XGKICK/GS submission.
 
+### Chunked images (build time, 2026-12-07)
+
+One function per image took ~10 minutes to compile (the optimiser is slow on
+huge functions). Each image is now ~8 chunk functions in separate files plus a
+small dispatcher: about 30-45 s for all images, in parallel. `chunk_ranges` cuts
+where no branch spans the cut, loops (backward branches) above all; a jump to a
+pair in another chunk returns to the dispatcher, which calls that chunk. A
+chunk's first pair always has a label: without one, a program running off the
+end of a chunk went on in the interpreter fallback (exact, so the check passed,
+but at interpreter speed: the benchmark showed 33 instead of 24 cycles per
+pair). `EP_VU1GEN_CHUNK=<pairs>` sets the size (0 = one function).
+
 ## Replaying runs offline (vu1replay)
+
+**Check and benchmark of the recompiled images** (2026-12-07):
+
+```
+EP_VU1_SAVE_RUNS=2800 EP_VU1_SAVE_FROM=72 EP_VU1_SAVE_EVERY=60   # in a run through the scene
+vu1replay -c logs/vu1bench          # recompiled vs interpreter, every part: 2800 runs in 0.7 s
+vu1replay -b 7 [-i] logs/vu1bench   # host cycles per pair per image (best of 7, one core)
+```
+
+The benchmark also counts interpreter fallbacks (should be ~0); it is
+repeatable to about +-1.5%. Use it for every change to the generator or the
+core: seconds instead of a game run, no run-to-run noise.
+
+
 
 When VU1 output looks wrong, capture the runs and replay them outside the game:
 

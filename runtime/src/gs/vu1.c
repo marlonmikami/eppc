@@ -301,8 +301,15 @@ static void vu1_save_run(uint32_t addr) {
     static int left = -1, k;
     static uint64_t want_hash;
     static int64_t want_addr = -1;
-    static int only_debug;
+    static int only_debug, every = 1;
+    static double from;
+    static uint64_t seen;
     if (left < 0) {
+        /* EP_VU1_SAVE_FROM=<game s> / EP_VU1_SAVE_EVERY=<n>: start then, keep
+         * every n-th matching run (a sample across a scene: tools/vu1replay -b) */
+        from = getenv("EP_VU1_SAVE_FROM") ? atof(getenv("EP_VU1_SAVE_FROM")) : 0;
+        every = getenv("EP_VU1_SAVE_EVERY") ? atoi(getenv("EP_VU1_SAVE_EVERY")) : 1;
+        if (every < 1) every = 1;
         left = getenv("EP_VU1_SAVE_RUNS") ? atoi(getenv("EP_VU1_SAVE_RUNS")) : 0;
         want_hash = getenv("EP_VU1_SAVE_HASH") ? strtoull(getenv("EP_VU1_SAVE_HASH"), NULL, 16) : 0;
         if (getenv("EP_VU1_SAVE_ADDR")) want_addr = (int64_t)strtoul(getenv("EP_VU1_SAVE_ADDR"), NULL, 16);
@@ -311,6 +318,8 @@ static void vu1_save_run(uint32_t addr) {
     if (left <= 0 || (want_hash && want_hash != g_code_hash) || (want_addr >= 0 && want_addr != (int64_t)addr) ||
         (only_debug && !g_gs_debug))
         return;
+    if (from > 0 && host_seconds() < from) return;
+    if (seen++ % (uint64_t)every) return;
     char name[64];
     snprintf(name, sizeof name, "vu1run_%d.bin", k);
     FILE *f = fopen(name, "wb");
@@ -322,7 +331,8 @@ static void vu1_save_run(uint32_t addr) {
     fwrite(g_vu1_data, 0x4000, 1, f);
     fwrite(&g_v1, sizeof g_v1, 1, f);
     fclose(f);
-    ep_log("vu1", "run %d saved: program %04x of image %016llx -> %s", k, addr, (unsigned long long)g_code_hash, name);
+    if (k < 5 || left == 1)
+        ep_log("vu1", "run %d saved: program %04x of image %016llx -> %s", k, addr, (unsigned long long)g_code_hash, name);
     k++;
     left--;
 }

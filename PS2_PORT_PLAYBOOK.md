@@ -376,6 +376,11 @@ per component (the frame profiler) before deciding, and build missing tools firs
 
 ## Lessons log
 
+- 2026-12-07 Eternal Poison: an **exact fallback hides slowness from exactness checks**.
+  Splitting the recompiled VU1 code into chunks sent every program that ran off a chunk's
+  end into the interpreter: results identical, 40% slower. Only a benchmark on captured runs
+  showed it; it now also counts fallbacks. Pair every exactness check with a speed check.
+
 - 2026-12-02 Eternal Poison: running VIF1/VU1/GS on their own thread, keep the console's
   guarantee that **a frame's graphics work is done by the next vblank**: games check
   GS FINISH right after waiting for the vblank, and a "not finished yet" answer sent this one

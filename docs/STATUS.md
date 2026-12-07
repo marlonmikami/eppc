@@ -240,8 +240,17 @@ committed with the code). Keep this file current: update "Where things stand" an
         thread, log the first access from another one (no ThreadSanitizer for this toolchain).
   - [x] **Parallel test runs** (tools/parallel_runs.py, docs/TEST_SCRIPTS.md): N runs at once,
         own folder and saves copy each, muted (EP_VOLUME), verdict per run incl. the watchdog's.
-  - [ ] **Build time**: VU1 images now one shared object library for the game and tools
-        (compiled once); next: split each image into several functions/files (parallel compile).
+  - [x] **Build time** (2026-12-07): VU1 images are one shared object library for the game and
+        tools, and each image is split into ~8 chunk functions in separate files (cut where no
+        loop spans the cut; a dispatcher calls the chunk holding the current pair). All images:
+        ~30-45 s instead of ~10 min, same speed (vu1replay -b). docs/VU1_RECOMPILER.md.
+  - [x] **Offline VU1 check and benchmark** (2026-12-07): vu1replay -c / -b runs captured runs
+        (EP_VU1_SAVE_RUNS + _FROM / _EVERY) through the recompiled images and the interpreter:
+        every part compared, host cycles per pair per image (best of N, one core), interpreter
+        fallbacks counted. Bench set: logs/vu1bench (2800 runs of the 3D attack, game data).
+        Check of 2800 runs: 0.7 s; benchmark: ~1 s. Baseline: 23.9-24.1 cycles per pair.
+  - [x] **Frame-rate summary** (2026-12-07): tools/parallel_runs.py --fps (EP_FPS per run, one
+        run at a time). 3D attack route baseline: min 44-45 fps, 5-6 s below 58, mean ~56.
 - [x] **Stuck detection for test runs**: done as the watchdog (testing tools above, docs/WATCHDOG.md); the
       brainstorm notes below stay for the later rules.
   **Stuck detection for test runs** (owner, 2026-12-02; tooling, not the game; brainstorm with

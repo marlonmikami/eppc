@@ -40,7 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def summarise(log_path, expect):
-    s = {'reached': None, 'prims': None, 'vif1': None, 'steplimit': 0, 'fatal': 0}
+    s = {'reached': None, 'prims': None, 'vif1': None, 'steplimit': 0, 'fatal': 0, 'fps': []}
     if not os.path.exists(log_path):
         return s
     last = None
@@ -48,6 +48,9 @@ def summarise(log_path, expect):
         for line in f:
             if 'vsyncs, ' in line:
                 last = line
+            m = re.search(r' fps\] .*drawn (\d+) fps', line)     # EP_FPS lines (normal speed only)
+            if m and 'FAST FORWARD' not in line:
+                s['fps'].append(int(m.group(1)))
             if 'STEP LIMIT' in line:
                 s['steplimit'] += 1
             if 'fatal' in line.lower() or 'crash' in line.lower():
@@ -142,12 +145,16 @@ def main():
     ap.add_argument('--expect', default='bgm038.ag', help="log text that means the goal was reached ('' = none)")
     ap.add_argument('--timeout', type=float, default=600, help='seconds per run')
     ap.add_argument('--keep', action='store_true', help='keep every run folder')
+    ap.add_argument('--fps', action='store_true',
+                    help='frame-rate summary per run (EP_FPS; runs one at a time unless --jobs)')
     a = ap.parse_args()
     a.exe = os.path.abspath(a.exe)
     a.saves = os.path.abspath(a.saves)
     if 'dist' in os.path.normpath(a.saves).split(os.sep):
         sys.exit('refusing to use saves from dist/ (the owner\'s): copy them to a test folder first')
-    jobs = a.jobs or max(1, min(a.runs, (os.cpu_count() or 4) // 3))
+    jobs = a.jobs or (1 if a.fps else max(1, min(a.runs, (os.cpu_count() or 4) // 3)))
+    if a.fps:
+        a.env.append('EP_FPS=1')
     batch = os.path.join(ROOT, 'logs', 'runs', '%s-%s' % (a.label, time.strftime('%Y%m%d-%H%M%S')))
     env = dict(os.environ)
     env.update({'EP_FAST_FORWARD': a.ff, 'EP_EXIT_AFTER': a.exit_after, 'EP_VOLUME': a.volume,
@@ -180,6 +187,10 @@ def main():
                 i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['secs']), flush=True)
             if s['why']:
                 print('       ' + s['why'], flush=True)
+            if a.fps and s['fps']:
+                f = s['fps'][1:-1] or s['fps']      # the first and last seconds are partial
+                print('       drawn fps: min %d, %d s below 58, mean %.1f over %d s' % (
+                    min(f), sum(1 for v in f if v < 58), sum(f) / len(f), len(f)), flush=True)
     counts = {}
     for s in results.values():
         counts[s['verdict']] = counts.get(s['verdict'], 0) + 1

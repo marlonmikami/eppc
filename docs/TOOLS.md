@@ -56,6 +56,10 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
+| `vu1replay -c <runs>` / `-b N [-i] <runs>` | captured VU1 runs (files or folders) through the recompiled images vs the interpreter: every part compared / host cycles per pair per image (best of N), interpreter fallbacks counted | docs/VU1_RECOMPILER.md |
+| `EP_VU1_SAVE_RUNS=n` + `EP_VU1_SAVE_FROM=<s>` / `EP_VU1_SAVE_EVERY=<k>` | capture VU1 runs (a sample across a scene) for vu1replay | runtime/src/gs/vu1.c |
+| `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring) | docstring |
+| `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
 | `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy, muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
 | `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |
 | `EP_GFX_RECORD=<file>` + `gfxreplay` | record the graphics stream (VIF1/GIF/GS input + state digests), replay it offline and deterministically: bad input or bad processing | docs/GFX_RECORD.md |

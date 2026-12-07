@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""List / extract the files packed in the game's DATA/*.DAT archives.
+
+    python tools/dat_extract.py <data dir> [--list] [--out DIR] [--archive STATUS] [--match .tm2]
+
+<data dir> is the extracted disc's DATA folder (e.g. dist/data/DATA). Each
+archive X.DAT has an index X.HED:
+
+    u32 a, u32 file_count
+    directory records: name[32] + 12 bytes, ending with a "--DirEnd--" name
+    then per file, 44 bytes: u32 hash, u32 byte offset in X.DAT, u32 size, name[32]
+
+(Worked out 2026-12-07 from STATUS.HED and the game's own load requests, which
+give the same offsets in sectors.) Names repeat across sub-folders (e.g. "DI"),
+so extracted files are prefixed with their index number. Game data: the
+output stays in logs/ and is never committed.
+"""
+import argparse
+import os
+import struct
+import sys
+
+
+def read_index(hed: bytes):
+    count = struct.unpack_from("<I", hed, 4)[0]
+    end = hed.find(b"--DirEnd--")
+    if end < 0:
+        raise ValueError("no --DirEnd-- record")
+    pos = end + 32
+    files = []
+    for k in range(count):
+        if pos + 44 > len(hed):
+            break
+        h, off, size = struct.unpack_from("<III", hed, pos)
+        name = hed[pos + 12:pos + 44].split(b"\0")[0].decode("latin-1")
+        files.append((k, name, off, size, h))
+        pos += 44
+    return files
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("data")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--out", default=os.path.join("logs", "dat"))
+    ap.add_argument("--archive", default="", help="only this archive (e.g. STATUS)")
+    ap.add_argument("--match", default="", help="only names containing this (e.g. .tm2)")
+    a = ap.parse_args()
+    total = 0
+    for fn in sorted(os.listdir(a.data)):
+        if not fn.upper().endswith(".HED"):
+            continue
+        arc = fn[:-4].upper()
+        if a.archive and arc != a.archive.upper():
+            continue
+        dat_path = os.path.join(a.data, fn[:-4] + ".DAT")
+        if not os.path.exists(dat_path):
+            continue
+        files = read_index(open(os.path.join(a.data, fn), "rb").read())
+        dat_size = os.path.getsize(dat_path)
+        bad = [f for f in files if f[2] + f[3] > dat_size]
+        print(f"{arc}: {len(files)} files{' (' + str(len(bad)) + ' outside the archive!)' if bad else ''}")
+        sel = [f for f in files if a.match.lower() in f[1].lower()]
+        if a.list:
+            for k, name, off, size, h in sel:
+                print(f"  {k:5d} {name:32s} {size:9d} bytes at {off:#010x}")
+            continue
+        os.makedirs(os.path.join(a.out, arc), exist_ok=True)
+        with open(dat_path, "rb") as d:
+            for k, name, off, size, h in sel:
+                d.seek(off)
+                with open(os.path.join(a.out, arc, f"{k:05d}_{name}"), "wb") as o:
+                    o.write(d.read(size))
+                total += 1
+    if not a.list:
+        print(f"{total} files extracted to {a.out}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

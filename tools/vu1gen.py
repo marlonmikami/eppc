@@ -228,36 +228,166 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
         f"   {len(skips)} pairs whose flag update is never seen (vu1_step_f fskip);",
         f"   stall checks kept: {sum(bin(t & 15).count('1') for t in tms)}, ready-time stores kept: "
         f"{sum(1 for t in tms if t & 16)} (vu1_step_ft tm) */",
-        f"int {name}(uint32_t addr) {{",
-        "    static void *const L[2048] = {",
     ]
-    labels = [f"&&P{pc:03x}" if pc in targets else "&&X" for pc in range(2048)]
-    for k in range(0, 2048, 8):
-        out.append("        " + ", ".join(labels[k:k + 8]) + ",")
-    out += [
-        "    };",
+    chunks = chunk_ranges(code)
+    files = {}
+    if len(chunks) == 1:          # one function, as before the split (EP_VU1GEN_CHUNK=0)
+        out.append(f"int {name}(uint32_t addr) {{")
+        out += chunk_body(code, targets, skips, tms, 0, 2048, single=True)
+        files[""] = "\n".join(out)
+        return files
+    # Chunks: each a function over a range of pairs, compiled separately (in
+    # parallel, and far faster than one huge function). A jump to a pair in
+    # another chunk returns to the dispatcher, which calls that chunk; the run
+    # state is a restrict pointer, so a chunk keeps it in registers as before.
+    disp = out + [f"/* {len(chunks)} chunks: " + ", ".join(f"{a:03x}-{b - 1:03x}" for a, b in chunks) + " */"]
+    for k, (a, b) in enumerate(chunks):
+        disp.append(f"int {name}_c{k}(Vu1Run *restrict st, int n, uint32_t *budget);")
+    owner = [0] * 2048
+    for k, (a, b) in enumerate(chunks):
+        for pc in range(a, b):
+            owner[pc] = k
+    disp += [
+        f"static int (*const C[{len(chunks)}])(Vu1Run *restrict, int, uint32_t *) = {{" +
+        ", ".join(f"{name}_c{k}" for k in range(len(chunks))) + "};",
+        "static const unsigned char O[2048] = {",
+    ]
+    for k in range(0, 2048, 32):
+        disp.append("    " + ",".join(str(o) for o in owner[k:k + 32]) + ",")
+    disp += [
+        "};",
+        f"int {name}(uint32_t addr) {{",
         "    Vu1Run st;",
         "    vu1_run_begin(&st);",
         "    uint32_t budget = 4000000;",
         "    int n = (int)((addr / 8) & 0x7FF);",
-        "    goto *L[n];",
+        "    for (;;) {",
+        "        n = C[O[n]](&st, n, &budget);",
+        "        if (n == -1) { vu1_run_end(&st); return 1; }        /* ended */",
+        "        if (n == -2) { vu1_run_end(&st); return 0; }        /* step limit */",
+        "        if (n >= 4096) return vu1_continue(&st, (uint32_t)(n - 4096), budget);   /* no label */",
+        "    }",
+        "}",
+        "",
     ]
+    files[""] = "\n".join(disp)
+    for k, (a, b) in enumerate(chunks):
+        body = [
+            f"/* VU1 image {name}, chunk {k}: pairs {a:03x}-{b - 1:03x} (tools/vu1gen.py). Derived from the",
+            " * game's code: never commit. */",
+            '#include "vu1_core.h"',
+            "",
+            f"int {name}_c{k}(Vu1Run *restrict stp, int n, uint32_t *bp) {{",
+        ]
+        body += chunk_body(code, targets, skips, tms, a, b, single=False)
+        files[f"_c{k}"] = "\n".join(body)
+    return files
+
+
+def chunk_ranges(code: bytes):
+    """Pair ranges for the chunk functions: about EP_VU1GEN_CHUNK pairs each
+    (default 256; 0 = one function), cut where a program ends (after the delay
+    slot of an E-bit pair) so that jumps rarely cross chunks."""
+    size = int(os.environ.get("EP_VU1GEN_CHUNK", "256"))
+    if size <= 0 or size >= 2048:
+        return [(0, 2048)]
+    # Where to cut: a jump across a cut costs a return to the dispatcher, so
+    # cut where few branches span the cut, loops (backward branches) above all:
+    # a loop across a cut pays on every iteration. Cost of a cut before pair
+    # p: 16 per backward branch spanning it, 1 per forward branch; the
+    # cheapest in [size/2, 2*size] after the chunk start, the nearest to size
+    # on ties. (Computed JR targets are not known here; rare in loops.)
+    spans = []
     for pc in range(2048):
+        lo, hi = struct.unpack_from("<II", code, pc * 8)
+        if hi & 0x80000000:
+            continue
+        op = lo >> 25
+        if op in REL_BRANCHES:
+            imm = lo & 0x7FF
+            if imm & 0x400:
+                imm -= 0x800
+            t = (pc + 1 + imm) & 0x7FF
+            spans.append((min(pc, t), max(pc, t), 16 if t <= pc else 1))
+    cost = [0] * 2049
+    for lo_, hi_, w in spans:          # cutting before p splits lo_ < p <= hi_
+        for p in range(lo_ + 1, hi_ + 1):
+            cost[p] += w
+    out, a = [], 0
+    while a < 2048:
+        if a + size >= 2048:
+            out.append((a, 2048))
+            break
+        cands = range(a + size // 2, min(a + 2 * size, 2048) + 1)
+        b = min(cands, key=lambda p: (cost[p], abs(p - (a + size))))
+        if b >= 2048:
+            out.append((a, 2048))
+            break
+        out.append((a, b))
+        a = b
+    return out
+
+
+def chunk_body(code, targets, skips, tms, a, b, single):
+    """The pairs a..b-1 of an image. single: the whole image in one function
+    (the run state is a local); else a chunk function (state via st, returns
+    the next pair to the dispatcher, -1 ended, -2 step limit, 4096 + pair for
+    a jump to a pair with no label)."""
+    s = "&st"          # chunks work on a local copy of the run state (registers), written back on return
+    # a chunk's first pair is entered when the previous chunk runs off its end:
+    # it needs a label (without one the run would go on in the interpreter:
+    # exact, but at interpreter speed; found 2026-12-07 with vu1replay -b)
+    targets = set(targets) | ({a} if not single else set())
+    out = ["    static void *const L[2048] = {"]
+    labels = []
+    for pc in range(2048):
+        if pc in targets and (single or a <= pc < b):
+            labels.append(f"&&P{pc:03x}")
+        elif single or a <= pc < b or pc not in targets:
+            labels.append("&&X")
+        else:
+            labels.append("&&OUT")           # a label in another chunk
+    for k in range(0, 2048, 8):
+        out.append("        " + ", ".join(labels[k:k + 8]) + ",")
+    out.append("    };")
+    if single:
+        out += [
+            "    Vu1Run st;",
+            "    vu1_run_begin(&st);",
+            "    uint32_t budget = 4000000;",
+            "    int n = (int)((addr / 8) & 0x7FF);",
+        ]
+    else:
+        out += ["    Vu1Run st = *stp;", "    uint32_t budget = *bp;"]
+    out.append("    goto *L[n];")
+    for pc in range(a, b):
         lo, hi = struct.unpack_from("<II", code, pc * 8)
         nxt = (pc + 1) & 0x7FF
         lab = f"P{pc:03x}: " if pc in targets else "      "
         fs = 1 if pc in skips else 0
-        out.append(f"{lab}n = vu1_step_ft(&st, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}, 0x{tms[pc]:02x}); if (n != {nxt}) goto J;")
-    out += [
-        "    goto P000;",
-        "J:  if (n < 0) { vu1_run_end(&st); return 1; }",
-        "    if (--budget == 0) { vu1_run_end(&st); return 0; }",
-        "    goto *L[n];",
-        "X:  return vu1_continue(&st, (uint32_t)n, budget);   /* no label: the interpreter runs on */",
-        "}",
-        "",
-    ]
-    return "\n".join(out)
+        out.append(f"{lab}n = vu1_step_ft({s}, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}, 0x{tms[pc]:02x}); if (n != {nxt}) goto J;")
+    if single:
+        out += [
+            "    goto P000;",
+            "J:  if (n < 0) { vu1_run_end(&st); return 1; }",
+            "    if (--budget == 0) { vu1_run_end(&st); return 0; }",
+            "    goto *L[n];",
+            "X:  return vu1_continue(&st, (uint32_t)n, budget);   /* no label: the interpreter runs on */",
+            "}",
+            "",
+        ]
+    else:
+        out += [
+            f"    n = {b & 0x7FF}; goto OUT;                /* falls through into the next chunk */",
+            "J:  if (n < 0) { *stp = st; *bp = budget; return -1; }",
+            "    if (--budget == 0) { *stp = st; *bp = budget; return -2; }",
+            "    goto *L[n];",
+            "X:  *stp = st; *bp = budget; return 4096 + n;   /* no label: the interpreter runs on (dispatcher) */",
+            "OUT: *stp = st; *bp = budget; return n;         /* a pair in another chunk */",
+            "}",
+            "",
+        ]
+    return out
 
 
 def main(argv):
@@ -273,17 +403,24 @@ def main(argv):
             continue
         h = fn[:-4].lower()
         name = f"vu1x_{h}"
-        path = os.path.join(dst, f"vu1_{h}.c")
         extra = []
         tpath = os.path.join(src, f"{h}.targets")
         if os.path.exists(tpath):
             extra = [int(x, 16) for x in open(tpath).read().split() if x]
-        text = gen_image(code, name, extra)
+        files = gen_image(code, name, extra)
         # rewrite only when the content changes (a generator change reaches
         # every image; unchanged files keep their time stamp: no rebuild)
-        if not os.path.exists(path) or open(path).read() != text:
-            with open(path, "w") as f:
-                f.write(text)
+        wanted = set()
+        for suffix, text in files.items():
+            path = os.path.join(dst, f"vu1_{h}{suffix}.c")
+            wanted.add(os.path.basename(path))
+            if not os.path.exists(path) or open(path).read() != text:
+                with open(path, "w") as f:
+                    f.write(text)
+        # chunk files of this image from an earlier split that is no longer made
+        for old in os.listdir(dst):
+            if old.startswith(f"vu1_{h}_c") and old.endswith(".c") and old not in wanted:
+                os.remove(os.path.join(dst, old))
         images.append((h, name))
     reg = ["/* Recompiled VU1 images (tools/vu1gen.py). Generated: never commit. */",
            '#include "vu1_compiled.h"', ""]
