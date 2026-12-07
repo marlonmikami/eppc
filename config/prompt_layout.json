@@ -110,24 +110,24 @@
     {"icon": "circle", "rect": [173, 411, 20, 20], "grow": 1}
   ],
   "/status/sys009.tm2": [
-    {"icon": "cross", "rect": [32, 131, 20, 20], "grow": 1},
-    {"icon": "circle", "rect": [131, 131, 20, 20], "grow": 1}
+    {"icon": "cross", "rect": [32, 131, 20, 20], "grow": 1, "erase": "outline"},
+    {"icon": "circle", "rect": [131, 131, 20, 20], "grow": 1, "erase": "outline"}
   ],
   "/status/sys021.tm2": [
-    {"icon": "circle", "rect": [82, 98, 20, 20], "grow": 1},
-    {"icon": "cross", "rect": [106, 98, 20, 20], "grow": 1}
+    {"icon": "circle", "rect": [82, 98, 20, 20], "grow": 1, "erase": "outline"},
+    {"icon": "cross", "rect": [106, 98, 20, 20], "grow": 1, "erase": "outline"}
   ],
   "/status/sys027.tm2": [
-    {"icon": "cross", "rect": [32, 10, 20, 20], "grow": 1},
-    {"icon": "circle", "rect": [131, 10, 20, 20], "grow": 1}
+    {"icon": "cross", "rect": [32, 10, 20, 20], "grow": 1, "erase": "outline"},
+    {"icon": "circle", "rect": [131, 10, 20, 20], "grow": 1, "erase": "outline"}
   ],
   "/status/sys040.tm2": [
-    {"icon": "circle", "rect": [234, 2, 20, 20], "grow": 1},
-    {"icon": "cross", "rect": [234, 26, 20, 20], "grow": 1}
+    {"icon": "circle", "rect": [234, 2, 20, 20], "grow": 1, "erase": "outline"},
+    {"icon": "cross", "rect": [234, 26, 20, 20], "grow": 1, "erase": "outline"}
   ],
   "/status/sys042.tm2": [
-    {"icon": "cross", "rect": [58, 106, 20, 20], "grow": 1},
-    {"icon": "circle", "rect": [58, 134, 20, 20], "grow": 1}
+    {"icon": "cross", "rect": [58, 106, 20, 20], "grow": 1, "erase": "outline"},
+    {"icon": "circle", "rect": [58, 134, 20, 20], "grow": 1, "erase": "outline"}
   ],
   "/status/sysicn.tm2": [
     {"icon": "circle", "rect": [2, 2, 20, 20], "erase": "clear"},

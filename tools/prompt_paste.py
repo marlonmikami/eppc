@@ -18,8 +18,12 @@ layout.json (per game, committed):
   rect:  x, y, width, height in texture pixels; the icon is fitted inside,
          centred, keeping its proportions
   erase: "clear" = make the rectangle transparent first (icon sheets on a
-         transparent background); "none" (default) = paste over what is there
-         (icons baked into a picture: the new icon must cover the old one)
+         transparent background); "outline" = remove the old icon with its
+         outline (opaque pixels reaching up to 3 px outside the rectangle) and
+         fill it from the faint background around it (menu pictures whose
+         background is transparent or a soft glow; erase_outline()); "none"
+         (default) = paste over what is there (icons baked into an opaque
+         picture: the new icon must cover the old one)
   grow:  optional pixels added on every side (to cover an old icon's outline)
 
 icon set.json (per prompt style; paths relative to the file):
@@ -97,6 +101,50 @@ def remove_outline(im, light=200, spread=40):
     return out
 
 
+def erase_outline(pic, x, y, w, h, margin=3, solid=64):
+    """Remove the game's own icon, outline included, from a picture whose
+    background around it is (nearly) transparent: the opaque pixels connected to
+    the rectangle (up to `margin` pixels outside it) are filled from their
+    surroundings (the faint glow or shadow behind the row), so no ring of the old
+    outline is left around the new icon."""
+    W, H = pic.size
+    x0, y0, x1, y1 = max(0, x - margin), max(0, y - margin), min(W, x + w + margin), min(H, y + h + margin)
+    px = pic.load()
+    mark = set()
+    stack = [(i, j) for i in range(x, x + w) for j in range(y, y + h) if px[i, j][3] >= solid]
+    while stack:
+        i, j = stack.pop()
+        if (i, j) in mark or not (x0 <= i < x1 and y0 <= j < y1) or px[i, j][3] < solid:
+            continue
+        mark.add((i, j))
+        stack += [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)]
+    # fill from the outside in: each round, marked pixels next to known ones take
+    # their average (premultiplied, so transparent neighbours do not darken)
+    known = {}
+    while mark:
+        done = {}
+        for (i, j) in mark:
+            acc, n = [0.0, 0.0, 0.0, 0.0], 0
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    q = (i + di, j + dj)
+                    if q == (i, j) or q in mark or not (0 <= q[0] < W and 0 <= q[1] < H):
+                        continue
+                    r, g, b, al = known.get(q) or px[q]
+                    acc[0] += r * al; acc[1] += g * al; acc[2] += b * al; acc[3] += al
+                    n += 1
+            if n:
+                al = acc[3] / n
+                done[(i, j)] = ((round(acc[0] / acc[3]) if acc[3] else 0), (round(acc[1] / acc[3]) if acc[3] else 0),
+                                (round(acc[2] / acc[3]) if acc[3] else 0), round(al))
+        if not done:
+            break
+        for q, v in done.items():
+            known[q] = v
+            px[q] = v
+        mark -= set(done)
+
+
 def load_icon(path, strip=False):
     im = Image.open(path).convert("RGBA")
     if strip:
@@ -141,6 +189,17 @@ def main():
             orig = f.read(size)
         pic = decode(orig)[0].convert("RGBA")
         used = 0
+        # all erasing first, then pasting: neighbouring icons' areas may touch
+        for p in places:
+            if icons.get(p["icon"]) is None:
+                continue
+            x, y, w, h = p["rect"]
+            g = p.get("grow", 0)
+            x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
+            if p.get("erase", "none") == "clear":
+                pic.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+            elif p.get("erase", "none") == "outline":
+                erase_outline(pic, x, y, w, h)
         for p in places:
             icon = icons.get(p["icon"])
             if icon is None:
@@ -148,8 +207,6 @@ def main():
             x, y, w, h = p["rect"]
             g = p.get("grow", 0)
             x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
-            if p.get("erase", "none") == "clear":
-                pic.paste((0, 0, 0, 0), (x, y, x + w, y + h))
             ic = fit(icon, w, h)
             pic.alpha_composite(ic, (x + (w - ic.width) // 2, y + (h - ic.height) // 2))
             used += 1

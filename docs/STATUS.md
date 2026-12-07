@@ -521,6 +521,14 @@ committed with the code). Keep this file current: update "Where things stand" an
       outline, never reaches a white letter); without it the steps hardly show
       (logs/prompts/compare_no_ring.png). Owner chose no ring, variant 1 (2026-12-07):
       logs/prompts/xbox/iconset.json has remove_outline; dist/mods rebuilt, checked in game.
+      Owner (2026-12-07): Load (red) and Twilight's Rest (black) showed a border around the new
+      icons, the Lexicon (sysicn, erase clear) none. The baked-in menu pictures keep the old
+      icon's opaque outline ~2 px outside the pasted rectangle, on a faint glow (alpha 4-24).
+      New erase mode "outline" (prompt_paste.py erase_outline): the old icon's opaque pixels
+      connected to the rectangle (up to 3 px outside) are filled from the glow around them,
+      all erasing before any pasting (sys021's two icons touch). Used for sys009, sys021,
+      sys027, sys040, sys042; the dmap tutorial/gallery pictures have opaque backgrounds and
+      keep "none". Checked in game: Twilight's Rest, Load, Lexicon alike.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
