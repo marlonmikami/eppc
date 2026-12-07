@@ -29,7 +29,9 @@ What the port does beyond running the game:
   beside the game, as on the console; the heaviest 3D scenes hold 60 fps.
   ([performance](docs/PERFORMANCE.md))
 - **CRT and other shaders**: any RetroArch shader preset (CRT effects, bezels)
-  can be applied to the picture, chosen in game.ini; F8 switches it off and on.
+  can be applied to the picture, picked in the settings menu or game.ini; F8 (or
+  the menu's Shader button) switches it off and on. For CRT presets, picture
+  scale "integer" gives even scanlines.
   ([how it works](docs/SHADERS.md))
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set
   brightness, highlights up to the TV's peak), adjustable live in the settings
@@ -37,8 +39,9 @@ What the port does beyond running the game:
   ([how it works](docs/HDR.md))
 - **Movies with sound**: the PS2's MPEG decoder (IPU) is emulated.
   ([how it works](docs/IPU.md))
-- **Quick start**: the company logos are skipped (fast-forwarded behind a black
-  screen); the title appears about a second after launch.
+- **Quick start**: the company logos are skipped inside the game's own logo
+  sequence (title music and all); the title appears about 4 seconds after launch,
+  after the start-up loading. `skip_logos = false` plays them.
 - **No disc image needed after the build**: the game files are extracted once
   into a `data` folder.
 - **Settings menu** (F1, Esc, or Back + Start on a controller): pauses the game;

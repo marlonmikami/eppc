@@ -631,17 +631,10 @@ static void present_body(void) {
     uint32_t *px; int w, h;
     /* fast forward: the game runs N vblanks per 1/60 s; show about 60 of them */
     static double ff_acc;
-    if (fast_forward_active() && !fast_boot_active()) {
+    if (fast_forward_active()) {
         ff_acc += 1.0 / clock_speed();
         if (ff_acc < 1.0) return;
         ff_acc -= 1.0;
-    }
-    if (g_d3d && fast_boot_active()) {
-        /* fast boot (logos): nothing worth seeing, a black screen */
-        AcquireSRWLockExclusive(&g_gpu_lock);
-        d3d_present_srv(NULL, 0, 0);
-        ReleaseSRWLockExclusive(&g_gpu_lock);
-        return;
     }
     if (g_d3d && g_gs_backend == 1) {
         /* the picture is already on the GPU: no copy, no statistics */
@@ -868,7 +861,7 @@ static void hitch_check(void) {
     uint64_t tsc = __builtin_ia32_rdtsc();
     if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&now);
-    if (last.QuadPart && !fast_boot_active()) {
+    if (last.QuadPart) {
         double ms = (double)(now.QuadPart - last.QuadPart) * 1000.0 / (double)freq.QuadPart;
         if (ms > 1.0) tsc_per_ms = tsc_per_ms * 0.9 + 0.1 * (double)(tsc - tsc_last) / ms;
         if (ms > 25.0)
@@ -980,7 +973,6 @@ static void vsync(void) {
         kernel_dump_threads("exit");
         exit(0);
     }
-    if (fast_boot_active() && host_seconds() > 60.0) skip_logos_done();   /* safety net */
     static long debug_frame = -2;
     static long vs;
     if (debug_frame == -2) debug_frame = getenv("EP_GS_DEBUG_FRAME") ? atol(getenv("EP_GS_DEBUG_FRAME")) : -1;

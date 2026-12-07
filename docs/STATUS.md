@@ -5,7 +5,7 @@ method and every solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root,
 committed with the code). Keep this file current: update "Where things stand" and
 "Resume here" whenever a piece lands.
 
-## Where things stand (2026-12-01)
+## Where things stand (2026-12-07)
 
 | Area | State |
 | --- | --- |
@@ -15,7 +15,8 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Graphics | VIF1, VU1 recompiled (jump-target labels, flag pipeline: 3D shadows correct), GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps; heavy 3D moments still bunch frames |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | game.ini, settings menu, logo skip (in the game's logo sequence), fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" (icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remap, every option, shader on/off, restart, quit), logo skip (in the game's logo sequence), fast forward (Tab), picture scale 1x/2x/4x/8x/stretch/integer, borderless fullscreen, vsync, data folder (no ISO needed) |
+| Post-processing | RetroArch slang shader presets through librashader (docs/SHADERS.md), HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view: much faster, shadows fixed; a 3-4 s dip at the end of an attack) |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, Diag tracing (docs/TOOLS.md) |
 
@@ -113,8 +114,8 @@ committed with the code). Keep this file current: update "Where things stand" an
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
 3. Done 2026-12-07: the logo skip is in the game's own logo sequence (runtime/src/logo_skip.c,
-   "Logo skip" below); the 32x fast boot is gone from the player's build (tests can still ask
-   for it), so the "fast boot misbehaves with vsync on" report should be gone too: owner to confirm.
+   "Logo skip" below); the 32x fast boot is removed entirely, so the "fast boot misbehaves
+   with vsync on" report should be gone too: owner to confirm.
 4. Bonus goals (goals.md): brighter subtitle text (after 3D battles), upscaling + PCSX2-like
    graphics options (GPU_RENDERER.md section 12), CRT shaders, 16:9.
 5. Test scripts and anchors: docs/TEST_SCRIPTS.md. The load list preselects the NEWEST save; after
@@ -353,7 +354,11 @@ committed with the code). Keep this file current: update "Where things stand" an
       the game, window alive, until the preset is ready (Mega Bezel POTATO: 1.2 s); the game clock
       and the logo skip start after.
 - [x] **Logo skip in the game's code** (2026-12-07, owner asked; "Logo skip" section): replaces
-      the 32x fast boot; skip_logos_speed already gone. Owner to try (also with vsync on).
+      the 32x fast boot, which is removed (main.c g_fast_boot, its black-screen present and
+      60 s safety net in gfx.c; skip_logos_done is now title_reached). Owner: works.
+- [x] **No white window at start** (owner, 2026-12-07): the window was shown at creation, before
+      Direct3D drew, with no background brush. Now a black class brush, created hidden, shown in
+      window_show after a black frame is presented (and fullscreen applied).
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
       2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the
@@ -527,7 +532,7 @@ committed with the code). Keep this file current: update "Where things stand" an
     ask the owner for (PCSX2 captures, savestates, recordings);
   - scripts that work for any ISO (find the ELF from SYSTEM.CNF, checksums recorded, not fixed).
 - [ ] Later (owner's goals): upscaling, Vulkan (docs/GPU_RENDERER.md section 12), CRT shaders, 16:9,
-      brighter subtitles, a real logo skip instead of the fast-boot hack.
+      brighter subtitles (the real logo skip is done, 2026-12-07).
 
 Older history (title, saves, battle start, sound effects) is in the sections below and in git.
 
@@ -537,7 +542,7 @@ The GS runs in Direct3D 11 compute shaders on a copy of GS memory (docs/GPU_REND
 60 drawn fps in menus and battle (software: 20-30). Bit-exact with the software GS on 2161
 in-game frames (EP_GS_GPU_CHECK=1). `[Video] renderer = gpu | software`. Presenting is D3D11
 (GDI fallback, EP_GDI=1). Shaders compile once (~6 s) into dist\shader_cache.
-Late-frame black flashes (battle, fast boot) are hidden by keeping the previous picture
+Late-frame black flashes (battle, the old fast boot) are hidden by keeping the previous picture
 (user report 2026-11-30; EP_DISP_DIAG / EP_KEEP_BLACK).
 
 ## Game data without the image
@@ -557,7 +562,7 @@ next two (same script); not disc reads (none logged). Ask the user for game.log 
 `game.ini` next to the exe (runtime/src/config.c): options table with defaults and
 help text; the settings menu (overlay.cpp) lists the table and changes values in place (config_set); written with defaults when missing, new options appended to an existing file,
 unknown keys and bad values logged and replaced by the default. Environment variables override
-it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches
+it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_HDR, EP_SHADER, EP_SHADER_AREA, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches
 stay environment-only. The old ep.ini (`iso =`, written by build_from_iso.sh) is still read as
 a fallback. To add an option: a row in `k_options`, then `config_bool/num/str` where it is used.
 
@@ -572,9 +577,13 @@ scene itself. The third logo's sprite entry gets a null texture pointer (+16), w
 draw skips: without that Flight Plan showed for a frame and through the fade (the hold draws no
 fade; the closing fade starts clear). Title (and "title reached") ~0.02 s after the skip, 3.8 s
 after start (all logos: 16 s). Checked with the hold stretched to 90 frames: black throughout.
-`EP_SKIP_LOGOS` overrides: 0 plays the logos, 1 skips, N > 1 skips and also runs the game clock
-at N x until the title music (the old fast boot; `host_seconds()` speed factor, log.c
-`clock_set_speed`). Older scripts in this file were timed with that 8x boot: `EP_SKIP_LOGOS=8`.
+`EP_SKIP_LOGOS=0/1` overrides the setting. "title reached" (main.c title_reached, called by
+the first BGM stream in iop_ezmidi.c) is logged on every run; test scripts anchor on it or on
+file loads such as `title_002.upm"`.
+History: until 2026-12-07 the logos were "skipped" by running the game clock at 32x behind a
+black screen until the title music (the fast boot; misbehaved with vsync on). Removed; scripts
+in older notes that say `EP_SKIP_LOGOS=8` were timed with it (all scripts in tests/scripts
+anchor on events and still work).
 
 ## Movies (IPU): working (2026-11-30)
 
@@ -636,8 +645,7 @@ picture or the whole window.
 
 Tab toggles it ([General] fast_forward_speed, default 2). The game clock runs N x (as the fast
 boot does: vsync, timers, alarms and IOP latency all follow it), the window shows ~60 of the N x 60
-frames, audio streams and voices stay real time (the mixer pulls them). The fast boot now has its
-own flag (main.c g_fast_boot) instead of "clock speed != 1". Measured: 120 vblanks/s, every frame
+frames, audio streams and voices stay real time (the mixer pulls them). Measured: 120 vblanks/s, every frame
 drawn, in the first battle. EP_FAST_FORWARD=1 starts with it on (test scripts).
 
 ## Crash after the first battle's closing dialogue (fixed 2026-12-01)
@@ -759,7 +767,7 @@ correctly; when touching related code, keep these in mind (e.g. config in ep.ini
 
 `EP_TRACE=1` syscalls, `EP_TRACE_RPC=1` RPC calls, `EP_SAMPLE=1` thread dumps every 2 s
 (Diag build shows guest call stacks), `EP_DUMP_EZMIDI=1` EZMIDI request buffers,
-`EP_PAD_SCRIPT="t:button,..."` (game seconds), `EP_SKIP_LOGOS` (0 = play the logos, 1 = skip, N > 1 = skip + N x clock until the title music), `EP_ISO=path`. gsreplay: `GS_DEBUG=1|2`,
+`EP_PAD_SCRIPT="t:button,..."` (game seconds), `EP_SKIP_LOGOS` (0 = play the logos, 1 = skip), `EP_ISO=path`. gsreplay: `GS_DEBUG=1|2`,
 `GS_PROBE=x,y`, `GS_TEX=tbp,tbw,psm,w,h`, `GS_VRAM_OFF` (default 425), `GS_PROF=1` (sampling
 profile to gsprof.txt, resolve with `tools/profres.py exe gsprof.txt [function]`).
 Runtime: `EP_SHOT=s1,s2`, `EP_HEADLESS=1`, `EP_GS_DEBUG_FRAME=N` (also VIF trace and VU1

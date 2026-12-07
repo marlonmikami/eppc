@@ -280,7 +280,7 @@ only the first start after a shader change pays.
 | symptom | cause | fix |
 | --- | --- | --- |
 | first start hangs ~4 minutes | fxc optimizing | skip optimization + cache |
-| fast boot ended early, wrong timings at boot | shader compile ran at 8x game clock (40 game-s safety limit hit) | start the fast boot after initialisation |
+| fast boot ended early, wrong timings at boot | shader compile ran at 8x game clock (40 game-s safety limit hit) | start the fast boot after initialisation (the fast boot itself was replaced by a real logo skip, 2026-12-07) |
 | screenshots took minutes | a debug path read GS memory per pixel through `gs_debug_read`, each call syncing 4 MB from the GPU | sync once (`gs_flush`), then read `g_gs_vram` |
 | black frames every few frames during fast boot, rarely in battle | game runs late and flips an undrawn buffer (not a renderer bug) | keep the previous picture (section 6) |
 | HLSL "syntax error near pass" | `pass` is a reserved word (effects) | rename |

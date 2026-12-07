@@ -35,9 +35,10 @@ partial progress is noted on the item.
 - [ ] Discord integration?
 - [ ] Look into running on Linux
 - [x] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature) (owner, 2026-12-07):
-      any RetroArch slang preset through librashader, [Video] shader / shader_area, F8 on/off,
-      compiled before the game starts (docs/SHADERS.md). Picking presets in a settings UI belongs
-      to the settings interface goal.
+      any RetroArch slang preset through librashader, [Video] shader / shader_area, F8 or the
+      menu's "Shader: on/off" button, picked in the settings menu, compiled before the game starts
+      (docs/SHADERS.md). [Video] scale = integer for even scanlines. On hold (owner): a curated
+      preset list for releases (config/shader_list.txt, tools/shader_pack.py, uncommitted).
 - [ ] Brighter subtitle text in story scenes (grey is hard to read); after the 3D battle animations
 - [ ] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
@@ -57,7 +58,9 @@ partial progress is noted on the item.
 - [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does). Built 2026-12-07
       (docs/HDR.md): [Video] hdr = auto switches to HDR10 when the display is in HDR mode;
-      brightness / peak / saturation in the settings menu, live. Waiting for the owner's TV test.
+      brightness / peak / saturation in the settings menu, live. Owner 2026-12-07: works without
+      shaders and with most; Mega Bezel fixed (was taken for an HDR preset). Left open until the
+      owner calls it done.
 - [ ] Auto updater?
 - [x] Supports the undubbed version ("Eternal Poison (USA)(Undub v1.1a)": Japanese voices and movie
       audio; same game executable, only the sound and movie archives differ; tested 2026-12-06)

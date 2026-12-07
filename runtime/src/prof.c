@@ -16,7 +16,7 @@ static volatile int g_stop;
 static DWORD WINAPI sampler(LPVOID arg) {
     (void)arg;
     /* EP_PROF=seconds: start sampling at that game time (1 = at once); game
-     * time, like pad scripts and EP_EXIT_AFTER (the fast boot runs it faster) */
+     * time, like pad scripts and EP_EXIT_AFTER (fast forward runs it faster) */
     double start = atof(getenv("EP_PROF")), stop = 1e30;
     const char *comma = strchr(getenv("EP_PROF"), ',');     /* EP_PROF=from,to: only that window */
     if (comma) stop = atof(comma + 1);

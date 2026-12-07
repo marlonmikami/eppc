@@ -121,7 +121,7 @@ static void file_request(SifRpcCall *c) {
         void audio_stream_start(int slot, uint32_t lsn, uint32_t size);
         int slot = (int)rd32(r, 284);
         audio_stream_start(slot, dat.lsn + offset, size);
-        skip_logos_done();             /* the first music is the title */
+        title_reached();               /* the first music is the title */
         ep_log("ezmidi", "BGM \"%s\" -> stream slot %d (sector %u, %u bytes)", path, slot, dat.lsn + offset, size);
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x %08x %08x %08x %08x %08x", c->fno,

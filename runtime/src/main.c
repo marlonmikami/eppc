@@ -55,26 +55,18 @@ static void load_elf(const char *path) {
     free(d);
 }
 
-/* the fast boot (skip_logos) and the fast-forward key share the game clock's
- * speed; the fast boot ends at the title music (or the 60 s safety net) */
-static int g_fast_boot, g_fast_forward;
-int fast_boot_active(void) { return g_fast_boot; }
+/* the fast-forward key (Tab) sets the game clock's speed */
+static int g_fast_forward;
 int fast_forward_active(void) { return g_fast_forward; }
 
-static double fast_forward_speed(void);
-
-/* the first music (the title's) started: the fast boot's clock speed ends, the logo
- * skip is off; "title reached" is logged once on every run (test scripts anchor on it) */
-void skip_logos_done(void) {
+/* the first music (the title's) started: the logo skip is off; "title reached" is
+ * logged once on every run (test scripts anchor on it) */
+void title_reached(void) {
     static int done;
     if (done) return;
     done = 1;
     void logo_skip_enable(int on);
     logo_skip_enable(0);
-    if (g_fast_boot) {
-        g_fast_boot = 0;
-        clock_set_speed(g_fast_forward ? fast_forward_speed() : 1.0);
-    }
     ep_log("boot", "title reached: %s speed (%.1f s)", g_fast_forward ? "fast forward" : "normal", host_seconds());
 }
 
@@ -91,7 +83,7 @@ static double fast_forward_speed(void) {
 void fast_forward_toggle(void) {
     g_fast_forward = !g_fast_forward;
     double speed = fast_forward_speed();
-    if (!g_fast_boot) clock_set_speed(g_fast_forward ? speed : 1.0);
+    clock_set_speed(g_fast_forward ? speed : 1.0);
     ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
 }
 
@@ -202,15 +194,10 @@ int main(int argc, char **argv) {
     { void gfx_wait_shader(void); gfx_wait_shader(); }   /* [Video] shader compiling: wait, game not started */
     /* after the set-up (the first start compiles the GPU shaders, seconds) */
     {   /* [General] skip_logos: skip the logos in the game's own logo sequence
-         * (logo_skip.c). EP_SKIP_LOGOS overrides: 0 = play them, 1 = skip, N > 1 =
-         * skip and also run the game clock at N x until the title music (tests:
-         * the old fast boot, which their timings were made with) */
+         * (logo_skip.c); EP_SKIP_LOGOS=0/1 overrides it */
         const char *e = getenv("EP_SKIP_LOGOS");
-        int skip = e ? atof(e) > 0 : config_bool("General", "skip_logos");
-        double speed = e ? atof(e) : 1.0;
         void logo_skip_enable(int on);
-        logo_skip_enable(skip);
-        if (speed > 1.0) { g_fast_boot = 1; clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
+        logo_skip_enable(e ? atoi(e) != 0 : config_bool("General", "skip_logos"));
     }
     /* tests: start with fast forward on (EP_FAST_FORWARD=1: the ini's speed; =N: N x) */
     if (getenv("EP_FAST_FORWARD")) fast_forward_toggle();

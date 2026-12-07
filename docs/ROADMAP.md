@@ -44,19 +44,16 @@ change what these ports can do; it waits until the rest is settled.
    triangles with textures/CLUTs -> blending and tests -> render targets reused as textures
    (texture cache) -> depth formats -> the game's post effects. Validate against gsreplay dumps.
 9. Upscaling (render at 2x/3x/4x) once the GPU renderer works.
-9b. CRT shaders (bonus goal): a post-processing pass in the Direct3D 11 presenter (d3d.c), in the
-    spirit of RetroArch's crt-royale / crt-geom / crt-lottes (scanlines, shadow mask, curvature,
-    bloom); written for this project (or ported where the licence allows), chosen in
-    game.ini ([Video] shader = none | crt-...).
+9b. CRT shaders: done 2026-12-07 (docs/SHADERS.md): any RetroArch slang preset through
+    librashader in the Direct3D 11 presenter. HDR output: built (docs/HDR.md).
 
 ## C. PC port features (goals.md)
 10. Configuration file (done: game.ini, runtime/src/config.c; add new options to its
-    table) and in-game/launcher options: ISO picker, save location, renderer,
-    resolution, window/fullscreen.
-11. Input: button remapping, controller prompt styles (needs the user's button art), keyboard
+    table) and the in-game settings menu (done 2026-12-07: runtime/src/overlay.cpp, Dear ImGui).
+11. Input: button remapping (done: settings menu), controller prompt styles (needs the user's button art), keyboard
     layout.
-12. Skip logos, 16:9 widescreen (port of the PCSX2 widescreen patch: projection matrix and 2D
-    layout changes), fast forward (decouple the game clock from audio).
+12. Skip logos (done 2026-12-07, runtime/src/logo_skip.c), 16:9 widescreen (port of the PCSX2 widescreen patch: projection matrix and 2D
+    layout changes), fast forward (done: decoupled game clock and audio).
 13. Discord rich presence (optional).
 
 ## D. Toward a real decompilation (long term)

@@ -12,7 +12,12 @@ Eternal Poison; copy it as is for another port.
 [Video]
 shader = crt/crt-royale.slangp     ; a preset inside the shaders folder; empty = none
 shader_area = picture              ; window: for bezel presets (they get the whole window)
+scale = integer                    ; even scanlines: 4:3 at a whole multiple of the game's height
 ```
+
+All three are also in the settings menu (F1 / Esc / Back+Start), which lists the
+presets it finds (shaders/crt, shaders/hdr, the Mega Bezel presets) and has a
+"Shader: on/off" button (shown when a preset is loaded).
 
 - `shaders/` next to the program holds the presets in the layout of the
   libretro collection (presets refer to files elsewhere in it: keep it whole).
