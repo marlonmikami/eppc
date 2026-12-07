@@ -31,7 +31,7 @@ static const Option k_options[] = {
     {"General", "saves", "", "EP_SAVES",
      "Folder for the memory cards (mc0, mc1). Empty: the saves folder next to the program."},
     {"General", "skip_logos", "true", NULL,
-     "Skip the company logos at startup: the boot runs fast-forwarded behind a black screen (true/false)."},
+     "Skip the company logos at startup: the title comes right after the start-up loading (true/false)."},
     {"General", "fast_forward_speed", "2", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"Audio", "volume", "100", "EP_VOLUME",

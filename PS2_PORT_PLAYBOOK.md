@@ -534,6 +534,13 @@ is now handled.
 - 2026-12-07 Eternal Poison: ship the exe as a Windows (GUI) program (-mwindows) once the log
   file has everything: no console window. Errors that end the program must then show a message
   box (fatal path and crash filter), suppressed in scripted runs so tests never block.
+- 2026-12-07 Eternal Poison: skip logos in the game's own scene, not with a fast clock. Find the
+  scene from its texture loads (the logo .tm2 names), log its work area's fields per vblank to get
+  the state machine, then at a vblank move it to the last step before the scene ends on its own
+  (here: last logo, hold timer 1), so the game still starts the title music and frees everything.
+  Check what that step draws: here the last logo flashed for a frame and through the fade; a null
+  texture pointer in its sprite entry (the draw skips null) hid it. Verify by stretching the
+  remaining step (timer 90) and taking screenshots, with and without the fix.
 - 2026-12-07 Eternal Poison: declare DPI awareness (SetProcessDpiAwarenessContext per-monitor
   v2) from day one. Without it Windows scaling (150% on 4K) renders the game at a virtual
   resolution and stretches it: CRT shader scanlines band, integer scaling picks wrong sizes.

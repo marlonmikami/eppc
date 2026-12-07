@@ -26,7 +26,7 @@ partial progress is noted on the item.
 ## Bonus
 
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
-- [ ] Skip logos: done as a fast-forward hack; to do: a real skip in the game's code (the hack misbehaves with vsync on)
+- [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
 - [ ] 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
 - [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
 - [x] Fast forward (don't mess with the music): Tab, music keeps its speed

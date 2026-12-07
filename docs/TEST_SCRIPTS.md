@@ -28,8 +28,8 @@ before the title appears, so the first step anchors on `title reached`.
 Buttons: start select cross circle square triangle up down left right l1 r1
 l2 r2, and `shot`. Event anchors are any text the log prints: file loads
 (`load "/status/title_1.tm2"`), music (`BGM "/sound/BGM/bgm038.ag"`), voices,
-`title reached` (end of the fast boot), etc. Anchoring on events keeps scripts
-working when timings change (fast boot speed, loading times).
+`title reached` (the title music started: end of the logo skip), etc. Anchoring on events keeps scripts
+working when timings change (logo skip, loading times).
 
 **Leave a margin after an anchor before the first press in a menu** (about 1 s; 2026-12-07).
 The anchor is usually a file load or a music start, and the menu takes input some frames

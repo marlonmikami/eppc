@@ -77,6 +77,7 @@ target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 
 add_executable(eternal-poison
     runtime/src/main.c
+    runtime/src/logo_skip.c
     runtime/src/prof.c
     runtime/src/audio.c
     runtime/src/log.c

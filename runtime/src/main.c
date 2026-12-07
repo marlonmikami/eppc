@@ -63,10 +63,18 @@ int fast_forward_active(void) { return g_fast_forward; }
 
 static double fast_forward_speed(void);
 
+/* the first music (the title's) started: the fast boot's clock speed ends, the logo
+ * skip is off; "title reached" is logged once on every run (test scripts anchor on it) */
 void skip_logos_done(void) {
-    if (!g_fast_boot) return;
-    g_fast_boot = 0;
-    clock_set_speed(g_fast_forward ? fast_forward_speed() : 1.0);
+    static int done;
+    if (done) return;
+    done = 1;
+    void logo_skip_enable(int on);
+    logo_skip_enable(0);
+    if (g_fast_boot) {
+        g_fast_boot = 0;
+        clock_set_speed(g_fast_forward ? fast_forward_speed() : 1.0);
+    }
     ep_log("boot", "title reached: %s speed (%.1f s)", g_fast_forward ? "fast forward" : "normal", host_seconds());
 }
 
@@ -193,13 +201,15 @@ int main(int argc, char **argv) {
     ipu_init();
     { void gfx_wait_shader(void); gfx_wait_shader(); }   /* [Video] shader compiling: wait, game not started */
     /* after the set-up (the first start compiles the GPU shaders, seconds) */
-    {   /* fast boot: run at N x until the title music starts (skip_logos_done).
-         * Settings [General] skip_logos (32x); EP_SKIP_LOGOS
-         * overrides (0 = off, 1 = on, N = speed) */
+    {   /* [General] skip_logos: skip the logos in the game's own logo sequence
+         * (logo_skip.c). EP_SKIP_LOGOS overrides: 0 = play them, 1 = skip, N > 1 =
+         * skip and also run the game clock at N x until the title music (tests:
+         * the old fast boot, which their timings were made with) */
         const char *e = getenv("EP_SKIP_LOGOS");
-        double speed = config_bool("General", "skip_logos") ? 32.0 : 1.0;   /* placeholder until a real logo skip */
-        if (e) speed = !strcmp(e, "1") ? 32.0 : atof(e);
-        if (speed < 1.0) speed = 1.0;
+        int skip = e ? atof(e) > 0 : config_bool("General", "skip_logos");
+        double speed = e ? atof(e) : 1.0;
+        void logo_skip_enable(int on);
+        logo_skip_enable(skip);
         if (speed > 1.0) { g_fast_boot = 1; clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
     }
     /* tests: start with fast forward on (EP_FAST_FORWARD=1: the ini's speed; =N: N x) */
@@ -208,3 +218,4 @@ int main(int argc, char **argv) {
     kernel_init();
     kernel_run_main(g_entry_point);
 }
+

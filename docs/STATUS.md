@@ -15,7 +15,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Graphics | VIF1, VU1 recompiled (jump-target labels, flag pipeline: 3D shadows correct), GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps; heavy 3D moments still bunch frames |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | game.ini, fast boot, fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
+| Front end | game.ini, settings menu, logo skip (in the game's logo sequence), fast forward (Tab), window scale 1x/2x/4x/8x/stretch, vsync, data folder (no ISO needed) |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view: much faster, shadows fixed; a 3-4 s dip at the end of an attack) |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, Diag tracing (docs/TOOLS.md) |
 
@@ -112,11 +112,9 @@ committed with the code). Keep this file current: update "Where things stand" an
 5. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
-3. **To do (fast boot vs vsync):** with [Video] vsync = true the fast boot misbehaves (user
-   report, not yet looked at). The fast boot is a hack (32x clock behind a black screen); the
-   proper fix is to skip the logo sequence in the game itself: find the boot state machine
-   (loads of atlus/bnglogo/fplogo.tm2, then the copyright screen) and jump to the title state,
-   or shorten the logo timers. Then drop the 32x clock trick.
+3. Done 2026-12-07: the logo skip is in the game's own logo sequence (runtime/src/logo_skip.c,
+   "Logo skip" below); the 32x fast boot is gone from the player's build (tests can still ask
+   for it), so the "fast boot misbehaves with vsync on" report should be gone too: owner to confirm.
 4. Bonus goals (goals.md): brighter subtitle text (after 3D battles), upscaling + PCSX2-like
    graphics options (GPU_RENDERER.md section 12), CRT shaders, 16:9.
 5. Test scripts and anchors: docs/TEST_SCRIPTS.md. The load list preselects the NEWEST save; after
@@ -354,6 +352,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       music then played behind it: main.c now waits (gfx_wait_shader) before loading and starting
       the game, window alive, until the preset is ready (Mega Bezel POTATO: 1.2 s); the game clock
       and the logo skip start after.
+- [x] **Logo skip in the game's code** (2026-12-07, owner asked; "Logo skip" section): replaces
+      the 32x fast boot; skip_logos_speed already gone. Owner to try (also with vsync on).
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
       2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the
@@ -561,15 +561,20 @@ it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); de
 stay environment-only. The old ep.ini (`iso =`, written by build_from_iso.sh) is still read as
 a fallback. To add an option: a row in `k_options`, then `config_bool/num/str` where it is used.
 
-## Fast boot
+## Logo skip (2026-12-07)
 
-The logos (atlus/bnglogo/fplogo.tm2) cannot be skipped with buttons. `host_seconds()` is a game
-clock with a speed factor (log.c `clock_set_speed`); the boot runs at 32x behind a black screen
-until the first BGM stream (title music), or 60 game seconds. Title after ~1.0 s real (8x: 2.3 s,
-original 18 s); faster than ~32x the EE cannot keep up. Pad scripts, EP_SHOT and EP_EXIT_AFTER
-are in game time: the title now comes at game ~33 s (8x: ~17 s). The scripts in this file were
-timed with 8x: run them with `EP_SKIP_LOGOS=8`.
-To do: misbehaves with vsync on (see "Resume here"); replace by a real skip in the game's code.
+The logos (atlus/bnglogo/fplogo.tm2) cannot be skipped with buttons. [General] skip_logos skips
+them in the game's own logo scene (runtime/src/logo_skip.c, addresses in its header): the scene's
+state machine (f_00311760; per logo 100 start, 101 fade in, 102 hold, 103 fade out, then
+9000-9002 free the textures and the title loads) is moved, when the first logo starts fading in,
+to "third logo, hold ends next frame". The game then starts the title music, fades and ends the
+scene itself. The third logo's sprite entry gets a null texture pointer (+16), which the sprite
+draw skips: without that Flight Plan showed for a frame and through the fade (the hold draws no
+fade; the closing fade starts clear). Title (and "title reached") ~0.02 s after the skip, 3.8 s
+after start (all logos: 16 s). Checked with the hold stretched to 90 frames: black throughout.
+`EP_SKIP_LOGOS` overrides: 0 plays the logos, 1 skips, N > 1 skips and also runs the game clock
+at N x until the title music (the old fast boot; `host_seconds()` speed factor, log.c
+`clock_set_speed`). Older scripts in this file were timed with that 8x boot: `EP_SKIP_LOGOS=8`.
 
 ## Movies (IPU): working (2026-11-30)
 
@@ -754,7 +759,7 @@ correctly; when touching related code, keep these in mind (e.g. config in ep.ini
 
 `EP_TRACE=1` syscalls, `EP_TRACE_RPC=1` RPC calls, `EP_SAMPLE=1` thread dumps every 2 s
 (Diag build shows guest call stacks), `EP_DUMP_EZMIDI=1` EZMIDI request buffers,
-`EP_PAD_SCRIPT="t:button,..."` (game seconds), `EP_SKIP_LOGOS` (default 8x until the title music; 0 = off, N = speed), `EP_ISO=path`. gsreplay: `GS_DEBUG=1|2`,
+`EP_PAD_SCRIPT="t:button,..."` (game seconds), `EP_SKIP_LOGOS` (0 = play the logos, 1 = skip, N > 1 = skip + N x clock until the title music), `EP_ISO=path`. gsreplay: `GS_DEBUG=1|2`,
 `GS_PROBE=x,y`, `GS_TEX=tbp,tbw,psm,w,h`, `GS_VRAM_OFF` (default 425), `GS_PROF=1` (sampling
 profile to gsprof.txt, resolve with `tools/profres.py exe gsprof.txt [function]`).
 Runtime: `EP_SHOT=s1,s2`, `EP_HEADLESS=1`, `EP_GS_DEBUG_FRAME=N` (also VIF trace and VU1
