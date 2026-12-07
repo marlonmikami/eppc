@@ -46,8 +46,8 @@ What the port does beyond running the game:
   shader on and off, restart or quit.
 - **Settings file** (`game.ini`): changed by the settings menu, or edited with the game closed;
   delete it to get the defaults back. Renderer, graphics thread, logo skipping,
-  volume, frame skipping, picture size (1x/2x/4x/8x pixel-exact, or stretched to the window
-  in 4:3), vsync (no tearing, without ever slowing the game), smoothing, paths.
+  volume, frame skipping, picture size (1x/2x/4x/8x pixel-exact, stretched to the window
+  in 4:3, or integer: 4:3 at a whole multiple of the game's height, best with CRT shaders), vsync (no tearing, without ever slowing the game), smoothing, paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
 - **Fast forward** (Tab, or click either stick on a controller): the whole game runs 2x (adjustable) while music and

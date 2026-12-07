@@ -306,12 +306,17 @@ committed with the code). Keep this file current: update "Where things stand" an
       to 10 s for the old copy to close before opening game.log / the memory cards; checked: a
       10 s wait held the start). [General] skip_logos_speed removed (placeholder until a real
       logo skip): fixed 32x.
+      Restart opened behind the console and taskbar (owner): the old copy now starts the new one
+      suspended, AllowSetForegroundWindow(its pid), resumes it; window_show calls
+      SetForegroundWindow. Owner's note: the exe is a console program (a terminal opens with it).
 - [ ] **HDR** (built 2026-12-07, docs/HDR.md; owner to try on the OLED TV). [Video] hdr = auto /
       off / on, hdr_brightness 200, hdr_peak 600, hdr_saturation 1 (live in the menu). HDR10 swap
       chain when the window's display is in HDR mode; picture into an RGBA16F texture, our pass
       expands and PQ-encodes; HDR presets write HDR10 themselves; the menu laid over at paper
       white. Checked with EP_HDR=on (forced) and present_shot's HDR decode. Open: real-TV look,
-      default levels, the Megatron parameters. Original plan: Owner: like RetroArch's
+      default levels, the Megatron parameters. Owner 2026-12-07: fine without shaders and with most;
+      Mega Bezel oversaturated, settings ignored -> it was taken for an HDR preset (float output);
+      fixed (HDRMode check). CRT scanline bands -> new [Video] scale = integer. Original plan: Owner: like RetroArch's
       own HDR setting, applied regardless of the shader. Plan: RetroArch's video drivers do it as a
       final pass after the shader chain (inverse tone map of the SDR picture, Rec.709 -> Rec.2020
       optionally, PQ encode; settings paper white, peak nits, contrast, expand gamut). Ours: an HDR10

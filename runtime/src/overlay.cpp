@@ -60,7 +60,7 @@ static const Hint k_hints[] = {
     {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
-    {"Video", "scale", K_LIST, "stretch\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, false, "Picture size"},
+    {"Video", "scale", K_LIST, "stretch\0" "integer\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, false, "Picture size"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, false, "Shader"},
@@ -204,7 +204,11 @@ static void restart_game(void) {
     char pid[16];
     snprintf(pid, sizeof pid, "%lu", (unsigned long)GetCurrentProcessId());
     SetEnvironmentVariableA("EP_RESTART_WAIT", pid);     /* main.c: the new copy waits for this one to close */
-    if (CreateProcessW(exe, &cmd[0], NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+    if (CreateProcessW(exe, &cmd[0], NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+        /* we have the foreground: let the new copy take it (else Windows opens it behind
+         * the console and the taskbar, owner 2026-12-07) */
+        AllowSetForegroundWindow(pi.dwProcessId);
+        ResumeThread(pi.hThread);
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     } else {

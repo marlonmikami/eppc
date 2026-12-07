@@ -530,6 +530,9 @@ static void window_open(void) {
 static void window_show(void) {
     if (g_wnd && test_window_hidden()) { ShowWindow(g_wnd, SW_SHOWMINNOACTIVE); return; }
     if (config_bool("Video", "fullscreen")) fullscreen_set(1);
+    /* in front of everything (the console, the taskbar): after the menu's Restart the
+     * old copy allowed it (AllowSetForegroundWindow); a normal start has it anyway */
+    SetForegroundWindow(g_wnd);
 }
 
 static unsigned g_black_presents, g_presents;

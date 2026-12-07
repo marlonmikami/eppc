@@ -29,10 +29,12 @@ preset parameters (Megatron: set its peak/paper white parameters for the TV).
 | switch | `hdr_switch`: `ResizeBuffers` to `R10G10B10A2_UNORM` + `SetColorSpace1(RGB_FULL_G2084_NONE_P2020)` after `CheckColorSpaceSupport`; back: `R8G8B8A8_UNORM` + `G22_NONE_P709`. Failure: stays SDR for the session |
 | draw | the picture (or an SDR shader chain) goes into `g_sdr` (RGBA16F, back-buffer size) instead of the back buffer |
 | HDR pass | `k_hdr_hlsl`: gamma 2.2 to linear; saturation around Rec.709 luminance y; gain `lerp(1, peak/paper, y^3)` (shadows and midtones stay, highlights stretch); Rec.709 -> Rec.2020 matrix; x paper white nits; PQ (SMPTE ST 2084) |
-| HDR presets | `shaders_hdr()` (librashader `libra_preset_color_space` != SDR): the chain renders straight into the back buffer with frame option `color_space = HDR10`, `brightness_nits = paper white` |
+| HDR presets | `shaders_hdr()`: librashader's `libra_preset_color_space` is HDR10 (10-bit final pass: Megatron v1), or scRGB (float final pass) **and** a pass reads the `HDRMode` uniform (Megatron v2, crt-adamant; shaders.c scans the passes' sources and includes through `#reference`s). Float output alone is not HDR: Mega Bezel uses float framebuffers for SDR (treated as HDR it came out oversaturated, owner 2026-12-07). The chain renders straight into the back buffer with frame option `color_space = HDR10`, `brightness_nits = paper white` |
 | menu | ImGui draws into `g_ui` (cleared to 0), laid over with the same pass in `ui` mode: un-premultiply, no expansion (paper white), alpha blend |
 | checking | `present_shot_N.png` decodes HDR10 back (PQ inverse, 2020 -> 709, paper white = 255) and logs the peak nits and the share of pixels above paper white; `EP_HDR=on` forces HDR on an SDR display (Windows tone-maps it) |
 
+Preset classification checked: Mega Bezel POTATO SDR (our pass, peak 412 nits, normal
+colours); Megatron v1 default-hdr, v2 default, crt-adamant default: own HDR10.
 Checked 2026-12-07 with `EP_HDR=on`: title peak 598 nits at peak 600, 6.4% of
 pixels above paper white; midtones identical to SDR; menu at 199 nits; crt-lottes
 through the pass (432 nits); Sony Megatron HDR writing HDR10 itself (784 nits).

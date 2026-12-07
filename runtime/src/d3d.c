@@ -565,15 +565,24 @@ void d3d_present(void) {
         /* [Video] scale: 1x/2x/4x/8x show the game's picture at that whole
          * multiple of its size, centred (every game pixel the same size; the
          * largest multiple that fits when the window is smaller); stretch fills
-         * the window keeping the 4:3 shape (black bars) */
+         * the window keeping the 4:3 shape (black bars); integer: 4:3 with the
+         * height the largest whole multiple of the game's lines that fits (CRT
+         * shaders: every scanline the same thickness, no bands) */
         static int mult = -1;
         if (mult < 0) {
             const char *s = config_str("Video", "scale");
-            mult = atoi(s);
-            if (mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
+            mult = !_stricmp(s, "integer") ? -2 : atoi(s);
+            if (mult != -2 && mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
         }
         int bw = (int)g_bb_w, bh = (int)g_bb_h, vw, vh;
-        if (mult && g_frame_w > 0 && g_frame_h > 0) {
+        int im = 0;                         /* integer: the multiple */
+        if (mult == -2 && g_frame_h > 0) {
+            im = bh / g_frame_h;
+            while (im > 0 && (g_frame_h * im * 4 + 1) / 3 > bw) im--;
+        }
+        if (im > 0) {
+            vh = g_frame_h * im; vw = (vh * 4 + 1) / 3;
+        } else if (mult > 0 && g_frame_w > 0 && g_frame_h > 0) {
             int m = mult;
             while (m > 1 && (g_frame_w * m > bw || g_frame_h * m > bh)) m--;
             vw = g_frame_w * m; vh = g_frame_h * m;

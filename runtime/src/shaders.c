@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "runtime.h"
 #include "shaders.h"
@@ -43,6 +44,91 @@ static void log_error(const char *what, libra_error_t err) {
         ep_log("shader", "%s failed", what);
     }
     g_lib.error_free(&err);
+}
+
+/* ---- does the preset really write HDR? -------------------------------------
+ * librashader's libra_preset_color_space goes by the final pass's output format:
+ * Mega Bezel's float framebuffers count as scRGB, although its output is plain
+ * SDR (owner 2026-12-07: oversaturated, our HDR settings ignored). Presets made
+ * for HDR read the HDRMode uniform (Sony Megatron, crt-adamant): look for it in
+ * the passes' sources and their includes. */
+static char *read_all(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *s = (char *)malloc((size_t)n + 1);
+    if (s) { s[fread(s, 1, (size_t)n, f)] = 0; }
+    fclose(f);
+    return s;
+}
+static void dir_of(const char *path, char *dir, size_t cap) {
+    snprintf(dir, cap, "%s", path);
+    char *a = strrchr(dir, '/'), *b = strrchr(dir, '\\');
+    char *cut = a > b ? a : b;
+    if (cut) cut[1] = 0; else dir[0] = 0;
+}
+/* the text between the first pair of quotes after p (or the rest of the line) */
+static void value_of(const char *p, char *out, size_t cap) {
+    while (*p == ' ' || *p == '\t' || *p == '=') p++;
+    size_t n = 0;
+    if (*p == '"') { p++; while (*p && *p != '"' && *p != '\n' && n + 1 < cap) out[n++] = *p++; }
+    else while (*p && *p != '\r' && *p != '\n' && *p != ' ' && n + 1 < cap) out[n++] = *p++;
+    out[n] = 0;
+}
+static int source_uses(const char *path, const char *word, int depth) {
+    char *s = read_all(path);
+    if (!s) return 0;
+    int found = strstr(s, word) != NULL;
+    char dir[MAX_PATH];
+    dir_of(path, dir, sizeof dir);
+    for (char *p = s; !found && depth > 0 && (p = strstr(p, "#include")); p += 8) {
+        char inc[MAX_PATH], full[MAX_PATH * 2];
+        value_of(p + 8, inc, sizeof inc);
+        snprintf(full, sizeof full, "%s%s", dir, inc);
+        found = source_uses(full, word, depth - 1);
+    }
+    free(s);
+    return found;
+}
+#define MAX_PASSES 64
+/* the passes' shader files: #reference presets first, then this file's shaderN lines */
+static void preset_passes(const char *path, char (*pass)[MAX_PATH * 2], int depth) {
+    char *s = read_all(path);
+    if (!s) return;
+    char dir[MAX_PATH];
+    dir_of(path, dir, sizeof dir);
+    for (char *line = s; line && *line; ) {
+        char *next = strchr(line, '\n');
+        while (*line == ' ' || *line == '\t') line++;
+        char v[MAX_PATH], full[MAX_PATH * 2];
+        int k;
+        if (!strncmp(line, "#reference", 10) && depth > 0) {
+            value_of(line + 10, v, sizeof v);
+            snprintf(full, sizeof full, "%s%s", dir, v);
+            preset_passes(full, pass, depth - 1);
+        } else if (!strncmp(line, "shader", 6) && line[6] >= '0' && line[6] <= '9' &&
+                   sscanf(line + 6, "%d", &k) == 1 && k >= 0 && k < MAX_PASSES) {
+            const char *eq = strchr(line, '=');
+            if (eq && (!next || eq < next)) {
+                value_of(eq + 1, v, sizeof v);
+                snprintf(pass[k], sizeof pass[k], "%s%s", dir, v);
+            }
+        }
+        line = next ? next + 1 : NULL;
+    }
+    free(s);
+}
+static int preset_reads_hdrmode(const char *path) {
+    char (*pass)[MAX_PATH * 2] = calloc(MAX_PASSES, sizeof *pass);
+    if (!pass) return 0;
+    preset_passes(path, pass, 8);
+    int found = 0;
+    for (int k = 0; k < MAX_PASSES && !found; k++)
+        if (pass[k][0]) found = source_uses(pass[k], "HDRMode", 6);
+    free(pass);
+    return found;
 }
 
 /* Compiling a heavy preset (bezels: several seconds) on the presenting thread
@@ -75,8 +161,14 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     if (err) { log_error(path, err); InterlockedExchange(&g_state, -1); return 0; }
     LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
     if (g_lib.preset_color_space(&preset, &cs) == NULL && cs != LIBRA_COLOR_SPACE_SDR) {
-        g_preset_hdr = 1;
-        ep_log("shader", "the preset has its own HDR output (used on HDR displays)");
+        /* HDR10 output (10-bit final pass: Megatron v1 HDR presets) is meant as HDR;
+         * float output only when a pass reads HDRMode (Megatron v2; not Mega Bezel) */
+        if (cs == LIBRA_COLOR_SPACE_HDR10 || preset_reads_hdrmode(path)) {
+            g_preset_hdr = 1;
+            ep_log("shader", "the preset has its own HDR output (used on HDR displays)");
+        } else {
+            ep_log("shader", "the preset has float output but no HDR mode: treated as SDR (our HDR pass)");
+        }
     }
     ID3D11DeviceContext *dc = NULL;
     if (FAILED(ID3D11Device_CreateDeferredContext(dev, 0, &dc))) {
