@@ -216,11 +216,77 @@ static void present_shot(void) {
     ID3D11Texture2D_Release(bb);
 }
 
+/* "Compiling shader..." as a texture (white text on black, drawn once with GDI) */
+static ID3D11ShaderResourceView *g_msg_srv;
+static int g_msg_w, g_msg_h;
+static void make_message(const char *text) {
+    HDC dc = CreateCompatibleDC(NULL);
+    HFONT font = CreateFontA(-32, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                             "Segoe UI");
+    HGDIOBJ old_font = SelectObject(dc, font);
+    SIZE sz;
+    GetTextExtentPoint32A(dc, text, (int)strlen(text), &sz);
+    int w = sz.cx + 16, h = sz.cy + 8;
+    BITMAPINFO bi = {0};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = NULL;
+    HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (bm && bits) {
+        HGDIOBJ old_bm = SelectObject(dc, bm);
+        memset(bits, 0, (size_t)w * h * 4);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(200, 200, 200));
+        TextOutA(dc, 8, 4, text, (int)strlen(text));
+        GdiFlush();
+        uint32_t *px = (uint32_t *)bits;            /* BGRA -> RGBA (grey text: same either way) */
+        for (int k = 0; k < w * h; k++) px[k] |= 0xFF000000u;
+        D3D11_TEXTURE2D_DESC td = {0};
+        td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM; td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_IMMUTABLE; td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA sd = {px, (UINT)w * 4, 0};
+        ID3D11Texture2D *tex = NULL;
+        if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &td, &sd, &tex))) {
+            ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)tex, NULL, &g_msg_srv);
+            ID3D11Texture2D_Release(tex);
+            g_msg_w = w; g_msg_h = h;
+        }
+        SelectObject(dc, old_bm);
+        DeleteObject(bm);
+    }
+    SelectObject(dc, old_font);
+    DeleteObject(font);
+    DeleteDC(dc);
+}
+
 void d3d_present(void) {
     resize_if_needed();
     if (!g_rtv) return;
     static const float black[4] = {0, 0, 0, 1};
     ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_rtv, black);
+    if (shaders_pending()) {
+        /* the [Video] shader is still compiling (shaders.c): a black screen with a
+         * note rather than the game without its shader (owner, 2026-12-07) */
+        if (!g_msg_srv) make_message("Compiling shader...");
+        if (g_msg_srv) {
+            D3D11_VIEWPORT vp = {(float)(((int)g_bb_w - g_msg_w) / 2), (float)(((int)g_bb_h - g_msg_h) / 2),
+                                 (float)g_msg_w, (float)g_msg_h, 0, 1};
+            ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
+            ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+            ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
+            ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+            ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
+            ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_msg_srv);
+            ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
+            ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+        }
+        present_shot();
+        IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+        return;
+    }
     if (g_frame_srv) {
         /* [Video] scale: 1x/2x/4x/8x show the game's picture at that whole
          * multiple of its size, centred (every game pixel the same size; the

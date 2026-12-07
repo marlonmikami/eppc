@@ -97,6 +97,8 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     return 0;
 }
 
+int shaders_pending(void) { return g_state == 0; }
+
 void shaders_start(void *dev) {
     const char *name = config_str("Video", "shader");
     if (!name || !*name || !dev) { g_state = -1; return; }
