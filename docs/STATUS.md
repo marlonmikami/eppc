@@ -555,6 +555,14 @@ committed with the code). Keep this file current: update "Where things stand" an
       lettering erased (unlabel: lighter pixels inside the face, the face's box from rows and
       columns at least half face colour) and redrawn after scaling in Verdana Bold, one size
       for LB and RB (the largest both fit). Checked in game: gallery.
+      START / SELECT (owner, 2026-12-07): pack's menu_1 / view_1, ring removed. The game's
+      pictures are a symbol (flag / small key) over the word; no game text names the buttons
+      (searched /system/us/*.db: plain ASCII, no START/SELECT), so the words live only in
+      the pictures. Icon set "caption": the symbol replaced by the Xbox button, the word
+      redrawn under it as MENU / VIEW (white, dark 1 px outline, unsmoothed, one size for
+      both). Places: sysicn START 27,47 / SELECT 73,47 (clear), ev158-161 bottom START,
+      ev161 list START, sys042 START (fill). Checked as edited textures; not yet seen in game
+      (the tutorial pages and the screen position menu were not reached in a test run).
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

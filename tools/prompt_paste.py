@@ -45,6 +45,12 @@ icon set.json (per prompt style; paths relative to the file):
              allows (pack letters shrink to a few unreadable pixels at 20 px);
              "font" (default verdanab.ttf, a face made for small sizes) and
              "label_colour" (default white) optional
+    caption: a word drawn under the icon, as the game's START / SELECT pictures
+             have (symbol above, word below): the place's rectangle is split, the
+             icon fitted in the top part, the word in the bottom "caption_h" pixels
+             (layout field, default 10), white with a dark 1 px outline, unsmoothed
+             like the game's lettering; "font" as for label. One size for every
+             caption of the set (the largest all fit), so MENU and VIEW match
   remove_outline: make each icon's light outer ring transparent (remove_outline())
   Icons are cropped to their visible part (alpha) before fitting.
 
@@ -244,6 +250,33 @@ def draw_label(ic, box, text, font="verdanab.ttf", colour=(255, 255, 255, 255), 
     ImageDraw.Draw(ic).text((round(x), round(y)), text, font=f, fill=colour)
 
 
+def caption_font(texts, w, h, font="verdanab.ttf"):
+    """the largest size at which every text fits w x h with its 1 px outline"""
+    from PIL import ImageFont
+    best = None
+    for size in range(4, 64):
+        f = ImageFont.truetype(font, size)
+        if any(r - l + 2 > w or b - t + 2 > h for l, t, r, b in (f.getbbox(q) for q in texts)):
+            break
+        best = f
+    return best
+
+
+def draw_caption(pic, x, y, w, h, text, f, colour=(255, 255, 255, 255), edge=(40, 34, 30, 255)):
+    """word centred in the box, white on a dark outline, no smoothing"""
+    from PIL import ImageDraw, ImageFilter
+    l, t, r, b = f.getbbox(text)
+    m = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(m)
+    d.fontmode = "1"
+    d.text(((w - (r - l)) // 2 - l, (h - (b - t)) // 2 - t), text, font=f, fill=255)
+    ring = m.filter(ImageFilter.MaxFilter(3))
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    layer.paste(Image.new("RGBA", (w, h), edge), (0, 0), ring)
+    layer.paste(Image.new("RGBA", (w, h), colour), (0, 0), m)
+    pic.alpha_composite(layer, (x, y))
+
+
 def load_icon(base, spec, strip=False):
     """an icon set entry: a picture's path, or {"lighter": [path, path, ...]}: per
     pixel the lightest of the pictures, each first cleaned (remove_outline) and
@@ -328,6 +361,13 @@ def main():
             g = p.get("grow", 0) - p.get("inset", 0)
             x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
             o = opts.get(p["icon"], {})
+            if o.get("caption"):
+                ch = p.get("caption_h", 10)
+                caps = [v["caption"] for v in opts.values() if v.get("caption")]
+                f = caption_font(caps, w, ch, o.get("font", "verdanab.ttf"))
+                if f:
+                    draw_caption(pic, x, y + h - ch, w, ch, o["caption"], f)
+                h -= ch
             if o.get("stretch"):
                 ic = icon.convert("RGBa").resize((w, h), Image.BOX).convert("RGBA")
             else:
