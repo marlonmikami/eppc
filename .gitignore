@@ -23,6 +23,7 @@ data/
 *.gs.zst
 # saves and caches made while playing
 saves/
+/tests/saves*/
 shader_cache/
 recording_*.txt
 build/

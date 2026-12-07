@@ -199,8 +199,8 @@ int main(int argc, char **argv) {
         void logo_skip_enable(int on);
         logo_skip_enable(e ? atoi(e) != 0 : config_bool("General", "skip_logos"));
     }
-    /* tests: start with fast forward on (EP_FAST_FORWARD=1: the ini's speed; =N: N x) */
-    if (getenv("EP_FAST_FORWARD")) fast_forward_toggle();
+    /* tests: start with fast forward on (EP_FAST_FORWARD=1: the ini's speed; =N: N x; =0: off) */
+    { const char *ff = getenv("EP_FAST_FORWARD"); if (ff && strcmp(ff, "0")) fast_forward_toggle(); }
     load_elf(elf);
     kernel_init();
     kernel_run_main(g_entry_point);

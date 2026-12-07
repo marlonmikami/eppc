@@ -575,21 +575,25 @@ void d3d_present(void) {
             if (mult != -2 && mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
         }
         int bw = (int)g_bb_w, bh = (int)g_bb_h, vw, vh;
+        /* the picture's shape: 4:3, or 16:9 with [Video] widescreen (not during movies) */
+        int ax = picture_wide() ? 16 : 4, ay = picture_wide() ? 9 : 3;
         int im = 0;                         /* integer: the multiple */
         if (mult == -2 && g_frame_h > 0) {
             im = bh / g_frame_h;
-            while (im > 0 && (g_frame_h * im * 4 + 1) / 3 > bw) im--;
+            while (im > 0 && (g_frame_h * im * ax + ay / 2) / ay > bw) im--;
         }
         if (im > 0) {
-            vh = g_frame_h * im; vw = (vh * 4 + 1) / 3;
+            vh = g_frame_h * im; vw = (vh * ax + ay / 2) / ay;
         } else if (mult > 0 && g_frame_w > 0 && g_frame_h > 0) {
             int m = mult;
-            while (m > 1 && (g_frame_w * m > bw || g_frame_h * m > bh)) m--;
-            vw = g_frame_w * m; vh = g_frame_h * m;
-        } else if (bw * 3 > bh * 4) {
-            vh = bh; vw = (bh * 4 + 1) / 3;
+            /* widescreen: the same height, the width x 4/3 (16:9 is 4:3 widened by 4/3) */
+            int fw = ax == 16 ? (g_frame_w * 4 + 1) / 3 : g_frame_w;
+            while (m > 1 && (fw * m > bw || g_frame_h * m > bh)) m--;
+            vw = fw * m; vh = g_frame_h * m;
+        } else if (bw * ay > bh * ax) {
+            vh = bh; vw = (bh * ax + ay / 2) / ay;
         } else {
-            vw = bw; vh = (bw * 3 + 2) / 4;
+            vw = bw; vh = (bw * ay + ax / 2) / ax;
         }
         D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
         {   /* in game.log when it changes: picture size questions (banding, scaling) */

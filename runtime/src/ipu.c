@@ -485,6 +485,20 @@ uint64_t ipu_read64(uint32_t off) {
     return v;
 }
 
+/* a movie is playing: IPU commands in every one of the last 10 vblanks; over
+ * after 30 vblanks without any (a single picture decoded at a load is no movie).
+ * Called each vblank (widescreen.c: movies stay 4:3) */
+static unsigned g_cmd_count;
+int ipu_movie_playing(void) {
+    static unsigned seen, busy, idle;
+    static int movie;
+    if (g_cmd_count != seen) { seen = g_cmd_count; busy++; idle = 0; }
+    else { idle++; busy = 0; }
+    if (busy >= 10) movie = 1;
+    if (idle >= 30) movie = 0;
+    return movie;
+}
+
 void ipu_write64(uint32_t off, uint64_t v) {
     trace("write %s = %016llx", (const char *[]){"CMD", "CTRL", "BP", "TOP"}[(off >> 4) & 3], (unsigned long long)v);
     switch (off & 0x30) {
@@ -492,6 +506,7 @@ void ipu_write64(uint32_t off, uint64_t v) {
         if (g_busy) { ep_log("ipu", "command %08x while busy: ignored", (uint32_t)v); return; }
         g_cmd = (uint32_t)v;
         g_busy = 1;
+        g_cmd_count++;
         step();
         break;
     case 0x10:

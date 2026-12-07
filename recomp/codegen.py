@@ -14,7 +14,14 @@ Control flow:
   - a jump or branch out of the function is a tail call;
   - backward branches tick the preemption budget.
 
-usage: python recomp/codegen.py build/disc/SLUS_217.79 [out=generated] [per_file=60]
+Code patches (--patches FILE, e.g. config/code_patches.txt): named sets of
+instruction replacements and data words, switched on and off by the runtime
+while the game runs. A patched instruction becomes
+`if (g_code_patch[set]) { replacement } else { original }`; the data words go
+into a table (code_patches.c) the runtime writes and restores. The file
+format is described in its header. Game-neutral.
+
+usage: python recomp/codegen.py build/disc/SLUS_217.79 [out=generated] [per_file=60] [--patches FILE]
 """
 import os
 import sys
@@ -90,7 +97,19 @@ def vu_arith(i):
     return None
 
 
-def emit(i):  # noqa: C901 (a flat table is the clearest form)
+# pc -> (set index, replacement C), from --patches
+PATCHES = {}
+
+
+def emit(i):
+    code = emit_insn(i)
+    p = PATCHES.get(i.pc)
+    if p is None:
+        return code
+    return f"if (g_code_patch[{p[0]}]) {{ {p[1]} }} else {{ {code} }}"
+
+
+def emit_insn(i):  # noqa: C901 (a flat table is the clearest form)
     o, rs, rt, rd, sa, imm = i.op, i.rs, i.rt, i.rd, i.sa, i.imm
     # ---- integer ----
     if o == "nop" or o in ("sync", "cache", "pref"):
@@ -518,11 +537,48 @@ class FunctionWriter:
         return f"{{ int t = ({cnd}); {d} if (t) {{ {self.goto(pc, i.target)} }} }}"
 
 
+def read_patches(path, prog):
+    """config/code_patches.txt -> set names, PATCHES (code), data rows"""
+    sets, data = [], []
+    for n, line in enumerate(open(path, encoding="utf-8"), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("|")]
+        if len(parts) < 4:
+            sys.exit(f"{path}:{n}: expected set | kind | address original | replacement | note")
+        name, kind, where, repl = parts[:4]
+        note = parts[4] if len(parts) > 4 else ""
+        addr, orig = (int(x, 16) for x in where.split())
+        if name not in sets:
+            sets.append(name)
+        k = sets.index(name)
+        have = prog.read32(addr)
+        if have != orig:
+            sys.exit(f"{path}:{n}: {addr:08x} holds {have if have is None else hex(have)}, "
+                     f"expected {orig:08x}: not the executable this patch was made for")
+        if kind == "code":
+            if not prog.in_text(addr):
+                sys.exit(f"{path}:{n}: {addr:08x} is not in the code")
+            PATCHES[addr] = (k, f"/* {name}: {note} */ {repl}")
+        elif kind == "data":
+            data.append((k, addr, orig, int(repl, 16), note))
+        else:
+            sys.exit(f"{path}:{n}: kind must be code or data")
+    return sets, data
+
+
 def main(argv):
+    patches = None
+    if "--patches" in argv:
+        k = argv.index("--patches")
+        patches = argv[k + 1]
+        argv = argv[:k] + argv[k + 2:]
     path = argv[1]
     out = argv[2] if len(argv) > 2 else "generated"
     per_file = int(argv[3]) if len(argv) > 3 else 60
     prog = Program(path)
+    sets, data = read_patches(patches, prog) if patches else ([], [])
     prog.extra_entries = set()
     # first pass: find jumps into the middle of other functions
     for fn in prog.functions:
@@ -569,9 +625,19 @@ def main(argv):
         f.write("};\n")
         f.write(f"const unsigned g_function_count = {len(prog.functions)};\n")
         f.write(f"const uint32_t g_entry_point = 0x{prog.elf.entry:08x}u;\n")
+    with open(os.path.join(out, "code_patches.c"), "w") as f:
+        f.write('#include "runtime.h"\n\n')
+        f.write("const char *const g_code_patch_names[] = {"
+                + "".join(f'"{s}", ' for s in sets) + "0};\n")
+        f.write("const CodePatchData g_code_patch_data[] = {\n")
+        for k, addr, orig, new, note in data:
+            f.write(f"    {{{k}, 0x{addr:08x}u, 0x{orig:08x}u, 0x{new:08x}u}},   /* {sets[k]}: {note} */\n")
+        f.write("    {-1, 0, 0, 0}\n};\n")
     with open(os.path.join(out, "sources.cmake"), "w") as f:
         f.write("set(EP_GENERATED_SOURCES\n" + "".join(f"    ${{EP_GENERATED_DIR}}/{n}\n" for n in files)
-                + "    ${EP_GENERATED_DIR}/dispatch.c\n)\n")
+                + "    ${EP_GENERATED_DIR}/dispatch.c\n    ${EP_GENERATED_DIR}/code_patches.c\n)\n")
+    if patches:
+        print(f"patches: {len(sets)} sets ({', '.join(sets)}), {len(PATCHES)} code, {len(data)} data")
     print(f"{len(prog.functions)} functions in {len(files)} files, {len(failures)} not recompiled, "
           f"{len(prog.extra_entries)} secondary entry points, "
           f"{len(unresolved)} call targets outside the code")

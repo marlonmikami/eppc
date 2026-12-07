@@ -75,6 +75,8 @@ window (RAM, screenshot and thread states into game.log).
 | --- | --- | --- |
 | `dist/recording_2.txt` | title -> options (battle animations ON) -> load -> first battle -> move -> attack (skill) into the 3D view | game-frame clock; 8x reaches the attack in ~21 s; append `+0:ff,` before screenshots |
 | `dist/recording_1.txt`, `recording_0.txt` | the same route, older | vblank clock: `EP_SCRIPT_CLOCK=vblank` |
+| `tests/scripts/ws_town.txt` | Twilight's Rest menus, Refugees, Lexicon, Options, Load, town, the Uzaporium, Iryth's tavern, Traviata House (18 shots) | saves `tests/saves_ws`; replay at 1x (`--ff 0`); widescreen checks |
+| `tests/scripts/ws_battle.txt` | load -> battle map -> skill -> 3D attack (5 shots) | same saves and speed |
 
 Always replay on a copy of the saves the recording was made with (`dist/saves`).
 

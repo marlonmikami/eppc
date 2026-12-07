@@ -61,6 +61,7 @@ static const Hint k_hints[] = {
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch\0" "integer\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, false, "Picture size"},
+    {"Video", "widescreen", K_BOOL, NULL, 0, 0, true, "Widescreen (16:9)"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, false, "Shader"},

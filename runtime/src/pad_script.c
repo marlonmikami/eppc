@@ -22,6 +22,8 @@
  *                         writes it, EP_GS_DUMP_FRAMES vsyncs, default 4)
  *   "+1:menu"             the settings menu tour (the port's overlay: each page as
  *                         present_shot_10N.png, then a remap check, then closed)
+ *   "+0:toggle"           the port's test switch (pad_script_on_toggle; Eternal Poison:
+ *                         widescreen on/off, for 4:3 / 16:9 shots of the same moment)
  *   "+0:ff"               fast forward on/off (pad_script_on_ff; e.g. run a replay at 8x
  *                         with EP_FAST_FORWARD=8 and drop to normal speed where it matters)
  * EP_PAD_SCRIPT is the script itself or the name of a file holding it
@@ -34,7 +36,7 @@
  * differences do not break the replay. F12 during a
  * recording adds a "shot" step. Steps are written as soon as the buttons are
  * released, so closing the window keeps everything recorded so far. */
-typedef struct ScriptStep { int kind; double t, hold; int ps2; char pat[64]; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
+typedef struct ScriptStep { int kind; double t, hold; int ps2; char pat[64]; uint8_t sx, sy; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
 static ScriptStep *g_script;
 static int g_nscript;
 static volatile int g_script_cur;
@@ -117,7 +119,10 @@ static const struct { const char *n; int b; } k_names[] = {
     {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"up", B_UP}, {"down", B_DOWN},
     {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2},
     {"l3", B_L3}, {"r3", B_R3},
-    {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}, {"gsdump", 104}, {"menu", 105}};
+    {"lup", S_LUP}, {"ldown", S_LDOWN}, {"lleft", S_LLEFT}, {"lright", S_LRIGHT},
+    {"rup", S_RUP}, {"rdown", S_RDOWN}, {"rleft", S_RLEFT}, {"rright", S_RRIGHT},
+    {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}, {"gsdump", 104}, {"menu", 105}, {"toggle", 106},
+    {"lstick=", 107}, {"rstick=", 108}};
 
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
@@ -176,6 +181,11 @@ static void script_parse(void) {
             if (!strncmp(sc, k_names[k].n, n)) { st->ps2 = k_names[k].b; sc += n; break; }
         }
         st->hold = 0.2;
+        if (st->ps2 == 107 || st->ps2 == 108) {   /* lstick=x,y: the stick's position from now on */
+            st->sx = (uint8_t)strtol(sc, (char **)&sc, 10);
+            if (*sc == ';') sc++;
+            st->sy = (uint8_t)strtol(sc, (char **)&sc, 10);
+        }
         if (*sc == '/') { sc++; st->hold = strtod(sc, (char **)&sc); }
         if (st->ps2 >= 0) g_nscript++;
         while (*sc && *sc != ',') sc++;
@@ -197,8 +207,16 @@ double pad_script_waiting(char *anchor, size_t n) {
     return pad_script_clock() - g_cur_since;
 }
 
-uint16_t pad_script_buttons(double now) {
-    static double prev_press, until[16];
+static uint8_t g_sticks[4] = {128, 128, 128, 128};
+static int g_sticks_set;
+int pad_script_sticks(uint8_t sticks[4]) {
+    if (!g_sticks_set) return 0;
+    memcpy(sticks, g_sticks, 4);
+    return 1;
+}
+
+uint32_t pad_script_buttons(double now) {
+    static double prev_press, until[PAD_INPUTS];
     static int cur;
     if (g_cur_since < 0) g_cur_since = now;
     while (cur < g_nscript) {
@@ -207,7 +225,8 @@ uint16_t pad_script_buttons(double now) {
         if (st->kind == 0) due = st->t;
         else if (st->kind == 1) due = prev_press + st->t;
         else if (g_script_match >= 0) due = g_script_match + st->t;
-        if (due < 0 || now < due) break;
+        /* half a frame early is on time: recorded times are rounded (1 ms), frames are 16.7 ms */
+        if (due < 0 || now < due - 0.008) break;
         if (st->ps2 == 100) {
             ep_log("pad", "script step %d: screenshot at %.1f s", cur + 1, now);
             g_shot_request = 1;
@@ -217,6 +236,13 @@ uint16_t pad_script_buttons(double now) {
         } else if (st->ps2 == 104) {
             ep_log("pad", "script step %d: GS dump at %.1f s", cur + 1, now);
             g_gsdump_request = 1;
+        } else if (st->ps2 == 107 || st->ps2 == 108) {
+            int r = st->ps2 == 108;
+            g_sticks[r * 2] = st->sx; g_sticks[r * 2 + 1] = st->sy;
+            g_sticks_set = 1;
+        } else if (st->ps2 == 106) {
+            ep_log("pad", "script step %d: toggle at %.1f s", cur + 1, now);
+            if (pad_script_on_toggle) pad_script_on_toggle();
         } else if (st->ps2 == 103) {
             ep_log("pad", "script step %d: fast forward on/off at %.1f s", cur + 1, now);
             if (pad_script_on_ff) pad_script_on_ff();
@@ -241,21 +267,35 @@ uint16_t pad_script_buttons(double now) {
         ReleaseSRWLockExclusive(&g_anchor_lock);
         look_back(cur, now);
     }
-    uint16_t b = 0;
-    for (int k = 0; k < 16; k++)
-        if (now < until[k]) b |= (uint16_t)(1u << k);
+    uint32_t b = 0;
+    for (int k = 0; k < PAD_INPUTS; k++)
+        if (now < until[k] - 0.008) b |= 1u << k;
     return b;
 }
 
-/* F9: record the player's buttons (see above) */
-void pad_record(uint16_t human, double now, int focused) {
+/* F9: record the player's buttons, stick positions and F12 shots (see above).
+ * Every step is an entry in one queue, in the order it happened, and is written
+ * when it is complete and first in line: a press when its button is up again
+ * (its length measured at that release), a stick position or a shot at once.
+ * Each entry keeps its own data: the same button pressed again while its
+ * earlier press still waits behind a longer hold is a second entry (it used to
+ * overwrite the first: two identical lines, owner's keyboard recording,
+ * 2026-12-07), and a shot no longer jumps ahead of presses still held. */
+#define REC_QUEUE 1024
+typedef struct RecEntry {
+    int k;                  /* button (0..PAD_INPUTS-1), or -1: text only (stick, shot) */
+    double t0, t1;          /* press and release (t1 < 0: still held) */
+    char text[96];          /* the step's time prefix; for text-only entries the whole step */
+} RecEntry;
+
+void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused) {
+    static RecEntry q[REC_QUEUE];
+    static int nq;
+    static uint8_t stick_w[4];        /* the stick positions last written */
     static FILE *f;
     static int down, n_file;
-    static uint16_t last;
+    static uint32_t last;
     static double prev_press = -1, anchor_used = -1;
-    static double press_t[16];
-    static char prefix[16][80];       /* how each pending press is anchored */
-    static int order[64], norder;     /* pending presses in press order */
     int f9 = focused && key(VK_F9);
     if (f9 && !down) {
         if (!f) {
@@ -270,9 +310,10 @@ void pad_record(uint16_t human, double now, int focused) {
             if (f) {
                 ep_log("pad", "recording input into %s (F9 stops)", name);
                 last = human;          /* buttons already down are not recorded */
+                stick_w[0] = stick_w[1] = stick_w[2] = stick_w[3] = 128;
                 prev_press = -1;
                 anchor_used = -1;
-                norder = 0;
+                nq = 0;
             }
         } else {
             fclose(f);
@@ -282,7 +323,7 @@ void pad_record(uint16_t human, double now, int focused) {
     }
     down = f9;
     if (!f) { g_record_shot = 0; return; }
-    /* where a press now would be anchored */
+    /* where a step now would be anchored */
     char anchor[64];
     AcquireSRWLockShared(&g_anchor_lock);
     snprintf(anchor, sizeof anchor, "%s", g_anchor);
@@ -291,43 +332,68 @@ void pad_record(uint16_t human, double now, int focused) {
     char pre[80];
     int fresh = at >= 0 && at > prev_press && at != anchor_used;
     /* the first step: anchor on the newest event, else game time */
-    if (fresh) snprintf(pre, sizeof pre, "@%s+%.2f", anchor, now - at);
-    else if (prev_press >= 0) snprintf(pre, sizeof pre, "+%.2f", now - prev_press);
-    else snprintf(pre, sizeof pre, "%.2f", now);
-    int pressed_any = 0;
-    for (int k = 0; k < 16; k++) {
-        uint16_t m = (uint16_t)(1u << k);
-        if ((human & m) && !(last & m) && norder < 64) {
-            press_t[k] = now;
-            if (!pressed_any) snprintf(prefix[k], sizeof prefix[k], "%s", pre);
-            else snprintf(prefix[k], sizeof prefix[k], "+0");      /* same frame as the previous one */
-            order[norder++] = k;
-            pressed_any = 1;
+    if (fresh) snprintf(pre, sizeof pre, "@%s+%.3f", anchor, now - at);
+    else if (prev_press >= 0) snprintf(pre, sizeof pre, "+%.3f", now - prev_press);
+    else snprintf(pre, sizeof pre, "%.3f", now);
+    int stepped = 0;                  /* a step this frame: later ones in the frame are "+0" */
+#define REC_PREFIX (stepped ? "+0" : pre)
+    /* releases first: the presses still held whose button is up now */
+    for (int j = 0; j < nq; j++)
+        if (q[j].k >= 0 && q[j].t1 < 0 && !(human & (1u << q[j].k))) q[j].t1 = now;
+    /* new presses */
+    for (int k = 0; k < PAD_INPUTS; k++) {
+        uint32_t m = 1u << k;
+        if ((human & m) && !(last & m) && nq < REC_QUEUE) {
+            RecEntry *e = &q[nq++];
+            e->k = k; e->t0 = now; e->t1 = -1;
+            snprintf(e->text, sizeof e->text, "%s", REC_PREFIX);
+            stepped = 1;
         }
     }
-    if (pressed_any) {
-        if (fresh) anchor_used = at;
-        prev_press = now;
+    /* a stick moved: its position as a step (one per stick and frame at most; small
+     * moves are skipped, except back to the centre) */
+    for (int st = 0; st < 2; st++) {
+        int x = sticks[st * 2], y = sticks[st * 2 + 1];
+        int dx = x - stick_w[st * 2], dy = y - stick_w[st * 2 + 1];
+        int centre = x == 128 && y == 128;
+        if ((dx * dx + dy * dy > 64 || (centre && (dx || dy))) && nq < REC_QUEUE) {
+            stick_w[st * 2] = (uint8_t)x; stick_w[st * 2 + 1] = (uint8_t)y;
+            RecEntry *e = &q[nq++];
+            e->k = -1;
+            snprintf(e->text, sizeof e->text, "%s:%cstick=%d;%d", REC_PREFIX, st ? 'r' : 'l', x, y);
+            stepped = 1;
+        }
     }
-    if (g_record_shot) {               /* F12 (gfx.c) during a recording: a screenshot step */
+    if (g_record_shot && nq < REC_QUEUE) {     /* F12 (gfx.c) during a recording: a screenshot step */
         g_record_shot = 0;
-        fprintf(f, "%s:shot,\n", pre);
+        RecEntry *e = &q[nq++];
+        e->k = -1;
+        snprintf(e->text, sizeof e->text, "%s:shot", REC_PREFIX);
+        stepped = 1;
+    }
+#undef REC_PREFIX
+    if (stepped) {
         if (fresh) anchor_used = at;
         prev_press = now;
-        fflush(f);
     }
-    /* write the presses whose button is up again, in press order */
-    while (norder > 0 && !(human & (1u << order[0]))) {
-        int k = order[0];
-        fprintf(f, "%s:%s/%.2f,\n", prefix[k], button_name(k), now - press_t[k]);
+    /* write the complete entries at the head of the queue, in order */
+    int done = 0;
+    while (done < nq && (q[done].k < 0 || q[done].t1 >= 0)) {
+        RecEntry *e = &q[done++];
+        if (e->k < 0) fprintf(f, "%s,\n", e->text);
+        else fprintf(f, "%s:%s/%.3f,\n", e->text, button_name(e->k), e->t1 - e->t0);
+    }
+    if (done) {
         fflush(f);
-        memmove(order, order + 1, (size_t)--norder * sizeof order[0]);
+        memmove(q, q + done, (size_t)(nq - done) * sizeof q[0]);
+        nq -= done;
     }
     last = human;
 }
 
 void (*pad_script_on_exit)(void);
 void (*pad_script_on_ff)(void);
+void (*pad_script_on_toggle)(void);
 double (*pad_script_clock)(void) = host_seconds;
 
 void pad_script_init(void) {

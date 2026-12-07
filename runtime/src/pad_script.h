@@ -18,13 +18,24 @@
 
 /* PS2 pad button bits (libpad order; 1 = pressed) */
 enum { B_SELECT = 0, B_L3, B_R3, B_START, B_UP, B_RIGHT, B_DOWN, B_LEFT,
-       B_L2, B_R2, B_L1, B_R1, B_TRIANGLE, B_CIRCLE, B_CROSS, B_SQUARE };
+       B_L2, B_R2, B_L1, B_R1, B_TRIANGLE, B_CIRCLE, B_CROSS, B_SQUARE,
+       /* the analog sticks pushed fully in one direction (bits 16-23), for scripts
+        * written by hand; recordings store the sticks' positions instead
+        * ("lstick=x,y" steps, pad_script_sticks) */
+       S_LUP, S_LDOWN, S_LLEFT, S_LRIGHT, S_RUP, S_RDOWN, S_RLEFT, S_RRIGHT, PAD_INPUTS };
 
 void pad_script_init(void);                         /* reads EP_PAD_SCRIPT, hooks the log */
-uint16_t pad_script_buttons(double now);            /* the script's buttons at game time `now` */
-void pad_record(uint16_t human, double now, int focused);   /* F9 recording */
+uint32_t pad_script_buttons(double now);            /* the script's buttons and stick pushes at game time `now` */
+/* F9 recording: the player's buttons and the sticks' positions (lx, ly, rx, ry;
+ * 0-255, centre 128): a stick step is written when a position moves by more
+ * than a little (menus read the sticks, and walking around depends on how far
+ * the stick is pushed: town routes went elsewhere with buttons only, 2026-12-07) */
+void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused);
+/* the sticks' positions the script has set so far; 0 until a stick step ran */
+int pad_script_sticks(uint8_t sticks[4]);
 extern void (*pad_script_on_exit)(void);            /* runs before an "exit" step ends the program */
 extern void (*pad_script_on_ff)(void);              /* an "ff" step: toggle fast forward */
+extern void (*pad_script_on_toggle)(void);          /* a "toggle" step: the port's test switch */
 /* the script clock in seconds (default: host_seconds, the game clock). Best:
  * emulated frames / 60, so stalls, fast forward and loading speed do not shift
  * presses against the game's own frame-counted menus and animations. Pass the

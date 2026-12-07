@@ -45,6 +45,9 @@ static const Option k_options[] = {
      "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "
      "fills the window keeping the 4:3 shape (black bars); integer: 4:3 at the largest whole multiple of the "
      "game's height (CRT shaders: even scanlines, no bands)."},
+    {"Video", "widescreen", "false", "EP_WIDESCREEN",
+     "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
+     "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched."},
     {"Video", "vsync", "true", NULL,
      "Change the picture only between screen refreshes: no tearing (a line through the picture during movement). "
      "false: slightly less delay, with tearing (true/false)."},

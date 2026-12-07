@@ -34,6 +34,14 @@ Steps separated by commas (line breaks ignored), each one button press:
 | `+3:exit` | end the program |
 
 Buttons: start select cross circle square triangle up down left right l1 r1 l2 r2 l3 r3.
+
+Sticks: `+0.5:lstick=188;137` sets the left stick to x 188, y 137 (0-255, centre 128)
+from then on (`rstick=` the right one); recordings write one whenever a stick moves
+by more than about 8 or returns to the centre. For hand-written scripts, `lup ldown
+lleft lright rup rdown rleft rright` push a stick fully for the hold time.
+
+Other steps: `toggle` (the port's test switch: Eternal Poison's widescreen), `ff`
+(fast forward on/off), `ram`, `gsdump`.
 A recording looks like:
 
 ```
@@ -79,6 +87,22 @@ Holds are recorded with their real length (holding a direction to scroll), and
 steps are written to the file as soon as the buttons are released, so a crash or a
 closed window keeps the recording up to that point.
 
+**Every step is its own entry, written in the order it happened** (fixed 2026-12-07,
+found with the owner's keyboard recordings): a press waits in a queue until its button
+is released, and stick steps and F12 shots wait behind it. Before, the recorder kept
+one record per button, so a button pressed again while its earlier press still waited
+behind a longer hold overwrote that press (two identical lines, the replay went
+elsewhere); a short press made during a long one was given the long one's length; and
+shots were written ahead of presses still held. Times are written to the millisecond
+and a step up to half a frame early counts as on time (frames are 16.7 ms; with 10 ms
+rounding presses landed a frame off). `tests/pad_record_test.c` (CMake target
+`pad_record_test`) records made-up input of all these kinds, replays it and compares
+frame by frame: run it after changing the recorder.
+
+**Sticks are recorded as positions** (2026-12-07): menus read the sticks too, and
+walking around a town depends on how far the stick is pushed; a town route recorded
+with buttons only (and then with directions pushed fully) walked elsewhere on replay.
+
 ## 4. Porting it to another game
 
 1. Copy `pad_script.c/.h`. Dependencies: `ep_log(chan, fmt, ...)` and the hook
@@ -87,8 +111,9 @@ closed window keeps the recording up to that point.
 2. In the controller code, every frame (see `iop_pad.c` `pad_read_host`):
    ```c
    human = keyboard_and_controller();            /* PS2 bit order, pad_script.h */
-   pad_record(human, host_seconds(), focused);   /* F9 */
+   pad_record(human, sticks, host_seconds(), focused);   /* F9; sticks = lx, ly, rx, ry */
    buttons = human | pad_script_buttons(host_seconds());
+   if (pad_script_sticks(st)) sticks = st;       /* the script's stick positions */
    ```
    and `pad_script_init()` once.
 3. F12 (or whatever saves a screenshot) sets `g_record_shot = 1`.
@@ -99,4 +124,3 @@ closed window keeps the recording up to that point.
 ## 5. Ideas
 
 - A replay that compares its screenshots with the recording's (regression tests).
-- Recording analog sticks (only buttons now; this game uses the D-pad).

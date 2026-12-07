@@ -27,7 +27,8 @@ partial progress is noted on the item.
 
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
-- [ ] 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
+- [x] 16:9 widescreen (2026-12-07, docs/WIDESCREEN.md): the PCSX2 patch (Arapapa) compiled in as code patches, [Video] widescreen live, movies 4:3. Checked with the owner's recordings.
+- [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar)
 - [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
 - [x] Fast forward (don't mess with the music): Tab, music keeps its speed
 - [x] 2x fast forward (without messing with the music): speed set in game.ini

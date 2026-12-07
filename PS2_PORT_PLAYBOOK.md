@@ -534,6 +534,18 @@ is now handled.
 - 2026-12-07 Eternal Poison: ship the exe as a Windows (GUI) program (-mwindows) once the log
   file has everything: no console window. Errors that end the program must then show a message
   box (fatal path and crash filter), suppressed in scripted runs so tests never block.
+- 2026-12-07 Eternal Poison: PCSX2 pnach patches on a recompiled game. Data writes work as-is
+  (write them after loading the ELF; restore to switch off). Code writes do nothing: the code was
+  translated before it runs, and the usual pnach hook (a jump to added instructions in unused
+  memory and back) is never seen. Read each hook, reduce it to what it does (here: one store or
+  multiply), and compile it in as an alternative to the original instruction behind a runtime
+  switch (codegen --patches, config/code_patches.txt). Leave out the hook's side effects
+  (clobbered registers, branches in delay slots). Check the original word at each address.
+- 2026-12-07 Eternal Poison: input recorder, test it like code. Record sticks (positions, not
+  directions: walking depends on how far), keep one queue entry per press (a re-press while
+  waiting behind a hold must not overwrite), measure holds at release, keep F12 shots in order,
+  write ms and accept half a frame early. A round-trip test with made-up input (record, replay,
+  compare per frame) found three of these bugs in minutes; owner recordings found them in hours.
 - 2026-12-07 Eternal Poison: skip logos in the game's own scene, not with a fast clock. Find the
   scene from its texture loads (the logo .tm2 names), log its work area's fields per vblank to get
   the state machine, then at a vblank move it to the last step before the scene ends on its own

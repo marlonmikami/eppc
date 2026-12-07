@@ -822,6 +822,25 @@ static void tab_fast_forward(void) {
     down = now;
 }
 
+/* F12's RAM dump: a copy of EE RAM written by a background thread. Written in
+ * place, one F12 on a loading screen held the game 6.6 s (owner, 2026-12-07; the
+ * other 17 took 0.06 s: the disk or a virus scan of the new 32 MB file) */
+static DWORD WINAPI ram_save_thread(LPVOID arg) {
+    char *name = (char *)arg;
+    FILE *f = fopen(name, "wb");
+    if (f) { fwrite(name + 64, 1, 0x02000000, f); fclose(f); }
+    free(name);
+    return 0;
+}
+static void ram_save_async(const char *name) {
+    char *buf = (char *)malloc(64 + 0x02000000);
+    if (!buf) return;
+    snprintf(buf, 64, "%s", name);
+    memcpy(buf + 64, g_ram, 0x02000000);
+    HANDLE t = CreateThread(NULL, 0, ram_save_thread, buf, 0, NULL);
+    if (t) CloseHandle(t); else free(buf);
+}
+
 static void f12_dump(void) {
     static int down, n;
     if (!g_wnd || GetForegroundWindow() != g_wnd) return;
@@ -831,8 +850,7 @@ static void f12_dump(void) {
         feed_drain();                   /* the picture read below uses Direct3D (see g_gpu_lock) */
         char name[64];
         snprintf(name, sizeof name, "ram_F12_%d.bin", n);
-        FILE *f = fopen(name, "wb");
-        if (f) { fwrite(g_ram, 1, 0x02000000, f); fclose(f); }
+        ram_save_async(name);           /* the game does not wait for the disk */
         uint32_t *px; int w, h;
         if (gs_display_lock(&px, &w, &h)) {
             snprintf(name, sizeof name, "shot_F12_%d.png", n);

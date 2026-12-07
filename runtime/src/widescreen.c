@@ -1,0 +1,29 @@
+/* [Video] widescreen: the "widescreen" code patch set (config/code_patches.txt, from
+ * the PCSX2 widescreen patch) plus a 16:9 picture (d3d.c), movies kept at 4:3.
+ * Switched live: the setting is checked at each vblank (game thread, between
+ * frames), as the settings menu changes it. */
+#include "runtime.h"
+
+static int g_wide, g_movie;
+static volatile int g_test = -1;    /* a pad script "toggle" step: overrides the setting */
+
+void widescreen_toggle(void) { g_test = !g_wide; }
+
+int picture_wide(void) { return g_wide && !g_movie; }
+
+void widescreen_vblank(void) {
+    static int gen = -1;
+    if (gen != config_generation() || g_test >= 0) {
+        gen = config_generation();
+        int on = g_test >= 0 ? g_test : config_bool("Video", "widescreen");
+        if (on != g_wide) {
+            if (!code_patch_set("widescreen", on) && on)
+                ep_log("patch", "widescreen: not in this build (generated without config/code_patches.txt)");
+            g_wide = on;
+        }
+    }
+    int ipu_movie_playing(void);
+    int m = ipu_movie_playing();
+    if (m != g_movie && g_wide) ep_log("gfx", "movie %s: picture %s", m ? "playing" : "over", m ? "4:3" : "16:9");
+    g_movie = m;
+}

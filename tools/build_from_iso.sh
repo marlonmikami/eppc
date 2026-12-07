@@ -19,7 +19,7 @@ CONFIG=${2:-Release}
 PY=${PYTHON:-python}
 ELF=$("$PY" -I tools/game_info.py GAME_ELF)      # runtime/src/game_info.h
 MSYS_NO_PATHCONV=1 "$PY" -I tools/extract_disc.py "$ISO" build/disc --elf-only
-"$PY" -I recomp/codegen.py "build/disc/$ELF" generated
+"$PY" -I recomp/codegen.py "build/disc/$ELF" generated --patches config/code_patches.txt
 # VU1 microprograms recompiled earlier (images the game saved; see tools/vu1_update.sh)
 [ -d build/vu1_images ] && "$PY" -I tools/vu1gen.py build/vu1_images generated/vu1
 tools/build.sh "$CONFIG"

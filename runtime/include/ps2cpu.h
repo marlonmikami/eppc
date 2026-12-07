@@ -66,6 +66,8 @@ typedef struct Cpu {
 /* ---- memory ------------------------------------------------------------ */
 extern uint8_t *g_ram;          /* 32 MB of EE main RAM */
 extern uint8_t g_spr[0x4000];   /* 16 KB scratchpad */
+#define CODE_PATCH_SETS 16
+extern volatile uint8_t g_code_patch[CODE_PATCH_SETS];   /* code_patches.c: patched instructions' switches */
 
 uint8_t mem_read8_slow(uint32_t a);
 uint16_t mem_read16_slow(uint32_t a);

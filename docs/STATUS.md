@@ -17,6 +17,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
 | Front end | "Eternal Poison Recomp.exe" (icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remap, every option, shader on/off, restart, quit), logo skip (in the game's logo sequence), fast forward (Tab), picture scale 1x/2x/4x/8x/stretch/integer, borderless fullscreen, vsync, data folder (no ISO needed) |
 | Post-processing | RetroArch slang shader presets through librashader (docs/SHADERS.md), HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
+| Widescreen | [Video] widescreen: the PCSX2 16:9 patch compiled in as switchable code patches (config/code_patches.txt, docs/WIDESCREEN.md) |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view: much faster, shadows fixed; a 3-4 s dip at the end of an attack) |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, Diag tracing (docs/TOOLS.md) |
 
@@ -357,6 +358,19 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Logo skip in the game's code** (2026-12-07, owner asked; "Logo skip" section): replaces
       the 32x fast boot, which is removed (main.c g_fast_boot, its black-screen present and
       60 s safety net in gfx.c; skip_logos_done is now title_reached). Owner: works.
+- [x] **16:9 widescreen** (2026-12-07, owner asked; docs/WIDESCREEN.md). The owner's PCSX2 pnach
+      (Arapapa): 6 data words + 5 code hooks; the hooks jump to added code, useless for a
+      recompiled game, so each became a compiled-in alternative instruction (codegen --patches,
+      config/code_patches.txt), switched live. 16:9 picture, movies 4:3 (IPU activity). Checked
+      with two owner recordings replayed 4:3 / 16:9 (tests/scripts/ws_town.txt, ws_battle.txt,
+      saves tests/saves_ws): covered screens correct, menus stretched as on PCSX2. Open: menus;
+      shaders with 16:9 (owner).
+      Recorder fixes found on the way (docs/INPUT_RECORDING.md): sticks were not recorded (a town
+      route went elsewhere), now positions ("lstick=x;y"); a press re-pressed while waiting behind
+      a hold overwrote the earlier one (two identical lines); a short press during a long one got
+      the long one's length; F12 shots jumped ahead of held presses; times now 1 ms, replays accept
+      half a frame. Round-trip test tests/pad_record_test.c (CMake target pad_record_test).
+      F12's RAM dump is written on a thread (one F12 on a loading screen held the game 6.6 s).
 - [x] **No white window at start** (owner, 2026-12-07): the window was shown at creation, before
       Direct3D drew, with no background brush. Now a black class brush, created hidden, shown in
       window_show after a black frame is presented (and fullscreen applied).

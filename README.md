@@ -37,6 +37,10 @@ What the port does beyond running the game:
   brightness, highlights up to the TV's peak), adjustable live in the settings
   menu; HDR shader presets (Sony Megatron) write HDR themselves.
   ([how it works](docs/HDR.md))
+- **16:9 widescreen** (optional, live in the settings menu): the 3D view shows more at
+  the sides, characters and portraits keep their shape, movies stay 4:3. Based on the
+  PCSX2 widescreen patch by Arapapa, compiled into the recompiled code.
+  ([how it works](docs/WIDESCREEN.md))
 - **Movies with sound**: the PS2's MPEG decoder (IPU) is emulated.
   ([how it works](docs/IPU.md))
 - **Quick start**: the company logos are skipped inside the game's own logo
@@ -60,7 +64,7 @@ What the port does beyond running the game:
   banks.
 
 Planned (see `goals.md` and `docs/ROADMAP.md`): higher rendering resolution
-(upscaling), 16:9 widescreen,
+(upscaling), widescreen fixes for the menus,
 button prompt styles, more readable subtitles, and in the long run frame rates
 above 60.
 
@@ -124,7 +128,7 @@ voices. With several images in `place_game_iso_here` the game takes the first by
 name and logs which; `iso` in game.ini ([General]) chooses.
 
 The steps separately: `tools/extract_disc.py <iso> build/disc --elf-only`,
-`recomp/codegen.py build/disc/SLUS_217.79 generated`, `tools/build.sh`,
+`recomp/codegen.py build/disc/SLUS_217.79 generated --patches config/code_patches.txt`, `tools/build.sh`,
 `tools/extract_iso.py <iso> build/Release/data`.
 
 ## How it works

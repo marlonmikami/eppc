@@ -433,6 +433,7 @@ static void hw_update_body(void) {
         WD_EVENT(WD_VBLANK, (uint32_t)g_vsync_count, 0, 0);
         pad_vsync();
         { void logo_skip_vblank(void); logo_skip_vblank(); }   /* [General] skip_logos (logo_skip.c) */
+        { void widescreen_vblank(void); widescreen_vblank(); } /* [Video] widescreen (widescreen.c) */
         /* a GS FINISH still on its way lands before the vblank: on hardware
          * the GS is long done by then, and games check the FINISH flag
          * right after waiting for the vblank */

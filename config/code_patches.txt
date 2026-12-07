@@ -1,0 +1,26 @@
+# Code and data patches compiled into the recompiled game (recomp/codegen.py --patches).
+# Each line: set | kind | address original | replacement | note
+#   set:   a named switch the runtime turns on and off live (code_patch_set("name", on))
+#   code:  address and the original instruction word (checked against the executable);
+#          the replacement is C that runs instead of that instruction while the set is on
+#          (it may be in a branch delay slot)
+#   data:  address and the original word; the replacement word is written while the set
+#          is on and the original put back when it is turned off (only if the word still
+#          holds the value expected)
+#
+# widescreen: from the PCSX2 widescreen patch SLUS-21779_2BE55519.pnach, "Widescreen 16:9"
+# by Arapapa. Its code parts jump to added code and back; here each is the one store
+# (or multiply) it amounts to, without the patch's side effects (it overwrote f30/f31,
+# and the conversation fix put a jal in the jump's delay slot).
+
+widescreen | data | 00487114 bf800000 | bf400000 | X field of view (3D)
+widescreen | data | 00557404 439c0000 | 43c00000 | text box
+widescreen | data | 005573e0 42b00000 | 42c00000 | text box
+widescreen | data | 005573e4 43cf8000 | 00000000 | text box
+widescreen | data | 0055736c 43d10000 | 43c80000 | message indicator position
+widescreen | data | 00557378 3f800000 | 3f400000 | conversation font width
+widescreen | code | 00132e24 e61501d8 | st32(c->r[16].uw[0] + 472u, 0x3faaaaabu); | 2D characters (town and battle field): 4/3 instead of f21 at 472(s0)
+widescreen | code | 002d9360 e6140090 | st32(c->r[16].uw[0] + 144u, 0x3f400000u); | Traviata House: x scale 0.75 at 144(s0)
+widescreen | code | 002ac0ac e6150090 | st32(c->r[16].uw[0] + 144u, 0x3f400000u); | the Uzaporium shop: x scale 0.75 at 144(s0)
+widescreen | code | 00286be0 e6150094 | st32(c->r[16].uw[0] + 148u, 0x3f400000u); | Twilight's Rest portraits: 0.75 at 148(s0)
+widescreen | code | 0023cdd8 c4400008 | c->f[0].u = ld32(c->r[2].uw[0] + 8u); c->f[0].f = fpu_fix(FA(0) * 0.75f); | 2D characters (conversation, Twilight's Rest): f0 = 8(v0) x 0.75

@@ -52,8 +52,8 @@ change what these ports can do; it waits until the rest is settled.
     table) and the in-game settings menu (done 2026-12-07: runtime/src/overlay.cpp, Dear ImGui).
 11. Input: button remapping (done: settings menu), controller prompt styles (needs the user's button art), keyboard
     layout.
-12. Skip logos (done 2026-12-07, runtime/src/logo_skip.c), 16:9 widescreen (port of the PCSX2 widescreen patch: projection matrix and 2D
-    layout changes), fast forward (done: decoupled game clock and audio).
+12. Skip logos (done 2026-12-07, runtime/src/logo_skip.c), 16:9 widescreen (done 2026-12-07: the PCSX2
+    patch as code patches, docs/WIDESCREEN.md; menus still stretched), fast forward (done: decoupled game clock and audio).
 13. Discord rich presence (optional).
 
 ## D. Toward a real decompilation (long term)

@@ -78,6 +78,8 @@ target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 add_executable(eternal-poison
     runtime/src/main.c
     runtime/src/logo_skip.c
+    runtime/src/code_patches.c
+    runtime/src/widescreen.c
     runtime/src/prof.c
     runtime/src/audio.c
     runtime/src/log.c
@@ -133,6 +135,10 @@ if(EXISTS "${EP_ICON}")
     target_sources(eternal-poison PRIVATE "${CMAKE_BINARY_DIR}/icon.rc")
 endif()
 target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid dwmapi)
+
+# the input recorder's round-trip test (tests/pad_record_test.c): run it in an empty folder
+add_executable(pad_record_test tests/pad_record_test.c)
+target_include_directories(pad_record_test PRIVATE runtime/include runtime/src)
 
 add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c
     runtime/src/frame_prof.c $<TARGET_OBJECTS:ep_vu1_images>)

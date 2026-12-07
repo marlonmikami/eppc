@@ -107,20 +107,38 @@ static void pad_read_host(PadState *s) {
         pad_script_init();
         pad_script_on_exit = pad_exit_dump;
         pad_script_on_ff = fast_forward_toggle;
+        { void widescreen_toggle(void); pad_script_on_toggle = widescreen_toggle; }
         pad_script_clock = frame_clock;
     }
     double now = pad_script_clock();
-    pad_record(s->buttons, now, focused);         /* the player's buttons only */
-    uint16_t sb = pad_script_buttons(now);
-    s->buttons |= sb;
+    /* the player's buttons and the sticks' positions */
+    {
+        uint8_t st[4] = {s->lx, s->ly, s->rx, s->ry};
+        pad_record(s->buttons, st, now, focused);
+    }
+    uint32_t sb = pad_script_buttons(now);
+    s->buttons |= (uint16_t)sb;
+    {   /* the script's stick positions ("lstick=x;y" steps, recordings) */
+        uint8_t st[4];
+        if (pad_script_sticks(st)) { s->lx = st[0]; s->ly = st[1]; s->rx = st[2]; s->ry = st[3]; }
+    }
+    /* a scripted stick push: full deflection */
+    if (sb & (1u << S_LUP)) s->ly = 0x00;
+    if (sb & (1u << S_LDOWN)) s->ly = 0xFF;
+    if (sb & (1u << S_LLEFT)) s->lx = 0x00;
+    if (sb & (1u << S_LRIGHT)) s->lx = 0xFF;
+    if (sb & (1u << S_RUP)) s->ry = 0x00;
+    if (sb & (1u << S_RDOWN)) s->ry = 0xFF;
+    if (sb & (1u << S_RLEFT)) s->rx = 0x00;
+    if (sb & (1u << S_RRIGHT)) s->rx = 0xFF;
     {   /* each script press, when released: how long it was held in vblanks and
          * in game frames (flips). Menus that count vblanks (key repeat, input
          * locks) see a press of N frames as longer when the game drops frames */
         extern volatile long g_vblank_count, g_game_flips;
-        static uint16_t prev;
-        static long v0[16], f0[16];
-        for (int k = 0; k < 16; k++) {
-            uint16_t m = (uint16_t)(1u << k);
+        static uint32_t prev;
+        static long v0[PAD_INPUTS], f0[PAD_INPUTS];
+        for (int k = 0; k < PAD_INPUTS; k++) {
+            uint32_t m = 1u << k;
             if ((sb & m) && !(prev & m)) { v0[k] = g_vblank_count; f0[k] = g_game_flips; }
             if (!(sb & m) && (prev & m))
                 ep_log("pad", "script release of button %d: held %ld vblanks, %ld game frames", k,

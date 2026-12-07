@@ -47,7 +47,15 @@ void clock_pause(int on);          /* the settings menu: game time stands still 
 void clock_set_speed(double speed);
 int fast_forward_active(void);     /* the fast-forward key is on */
 void fast_forward_toggle(void);
-void title_reached(void);          /* the title music started (logs "title reached" once) */
+void title_reached(void);
+
+/* code patches (code_patches.c; the tables are generated from config/code_patches.txt) */
+typedef struct { int set; uint32_t addr, orig, patched; } CodePatchData;
+extern const char *const g_code_patch_names[];
+extern const CodePatchData g_code_patch_data[];
+int code_patch_set(const char *name, int on);   /* 0: no such set in this build */
+int code_patch_on(const char *name);
+int picture_wide(void);            /* show the picture at 16:9 (widescreen.c) */          /* the title music started (logs "title reached" once) */
 
 /* memory and hardware */
 void mem_init(void);

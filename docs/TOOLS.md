@@ -75,6 +75,10 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_RESTART_WAIT=<pid>` | set by the menu's Restart for the new copy: wait for that process to exit before starting | runtime/src/main.c |
 | `EP_HDR=on/off/auto` | [Video] hdr for one run; `on` forces HDR10 output on an SDR display (present_shot then decodes it back and logs peak nits) | runtime/src/d3d.c, docs/HDR.md |
 | `EP_SHADER=<preset>`, `EP_SHADER_AREA=picture/window` | [Video] shader / shader_area for one run (absolute path or under shaders/) | runtime/src/shaders.c, docs/SHADERS.md |
+| `EP_WIDESCREEN=0/1`, script step `toggle` | [Video] widescreen for one run; `toggle` switches it mid-run (4:3 / 16:9 shots of the same moment) | docs/WIDESCREEN.md |
+| `config/code_patches.txt` + `codegen.py --patches` | switchable instruction / data patches compiled into the recompiled code (from a pnach) | docs/WIDESCREEN.md |
+| `pad_record_test` (built with the program) | input recorder round trip: made-up buttons, sticks and shots recorded, replayed, compared frame by frame; run in an empty folder, exit 0 = exact | tests/pad_record_test.c |
+| `EP_FAST_FORWARD=0` (`parallel_runs.py --ff 0`) | replay at normal speed (the runner's default is 8x) | runtime/src/main.c |
 | `EP_SKIP_LOGOS=0/1` | [General] skip_logos for one run (0: the logos play) | runtime/src/logo_skip.c, docs/STATUS.md "Logo skip" |
 | `"title reached"` log line | the title music started (every run); a script anchor | runtime/src/main.c |
 | `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy, muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
