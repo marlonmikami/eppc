@@ -82,5 +82,5 @@ Decisions:
 | `"\\"` in C strings broken by a patch script | heredoc + Python raw string | edit C sources with the Edit tool (docs/AGENT_GUIDE_DRAFT.md) |
 
 Open (not needed for the goal): presets tuned for 240-line sources may treat
-448 lines as interlaced; HDR presets with the HDR goal; a preset picker in the
-settings interface.
+448 lines as interlaced. HDR presets (shaders/hdr): on an HDR display they write
+HDR10 themselves (docs/HDR.md). The settings menu (F1) lists the presets.

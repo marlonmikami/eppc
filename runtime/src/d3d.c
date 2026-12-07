@@ -11,7 +11,8 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
-#include <dxgi1_5.h>
+#include <dxgi1_6.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +45,52 @@ static const char k_present_hlsl[] =
     "    o.uv = t; o.pos = float4(t * float2(2, -2) + float2(-1, 1), 0, 1); return o;\n"
     "}\n"
     "float4 ps_main(V i) : SV_Target { return float4(pic.Sample(smp, i.uv).rgb, 1); }\n";
+
+/* ---- HDR output -------------------------------------------------------------
+ * [Video] hdr = auto: when the window's display is in HDR mode (Windows HDR on)
+ * the swap chain becomes HDR10 (R10G10B10A2, PQ / Rec.2020; checked about once a
+ * second, so switching Windows HDR or moving the window to another display
+ * follows). The picture (with an SDR shader preset) is drawn into g_sdr as
+ * before, then this pass expands it to HDR: gamma 2.2 to linear, saturation,
+ * highlights pushed from paper white (hdr_brightness) toward hdr_peak (the
+ * brighter a pixel, the more: y^3), Rec.709 -> Rec.2020, PQ (SMPTE ST 2084).
+ * Presets with their own HDR output (shaders.c shaders_hdr) write HDR10 straight
+ * into the back buffer instead. The settings menu is drawn into g_ui and laid
+ * over at paper white without expansion (ui = 1: its colours are premultiplied
+ * by ImGui's blending into a cleared target). Same idea as RetroArch's HDR
+ * option (a final pass after the shader chain), written from scratch. */
+static const char k_hdr_hlsl[] =
+    "Texture2D<float4> src : register(t0);\n"
+    "cbuffer P : register(b0) { float paper; float peak; float sat; float ui; };\n"
+    "float3 pq(float3 nits) {\n"
+    "    float3 y = pow(saturate(nits / 10000.0), 0.1593017578125);\n"
+    "    return pow((0.8359375 + 18.8515625 * y) / (1.0 + 18.6875 * y), 78.84375);\n"
+    "}\n"
+    "float4 ps_hdr(float4 pos : SV_Position) : SV_Target {\n"
+    "    float4 s = src.Load(int3(pos.xy, 0));\n"
+    "    float a = 1;\n"
+    "    if (ui > 0.5) { a = s.a; s.rgb = a > 0.0001 ? s.rgb / a : 0; }\n"
+    "    float3 l = pow(saturate(s.rgb), 2.2);\n"
+    "    if (ui < 0.5) {\n"
+    "        float y = dot(l, float3(0.2126, 0.7152, 0.0722));\n"
+    "        l = max(y + (l - y) * sat, 0);\n"
+    "        l *= lerp(1.0, peak / paper, y * y * y);\n"
+    "    }\n"
+    "    float3x3 to2020 = { 0.627404, 0.329283, 0.043313,  0.069097, 0.919540, 0.011362,  0.016391, 0.088013, 0.895595 };\n"
+    "    return float4(pq(mul(to2020, l) * paper), a);\n"
+    "}\n";
+
+static int g_hdr;                           /* the swap chain is HDR10 now */
+static int g_hdr_failed;                    /* HDR10 not possible here: stay SDR */
+static float g_paper = 200, g_peak = 600, g_sat = 1;
+static ID3D11Texture2D *g_sdr_tex, *g_ui_tex;
+static ID3D11RenderTargetView *g_sdr_rtv, *g_ui_rtv;
+static ID3D11ShaderResourceView *g_sdr_srv, *g_ui_srv;
+static UINT g_sdr_w, g_sdr_h;
+static ID3D11PixelShader *g_ps_hdr;
+static ID3D11Buffer *g_hdr_cb;
+static ID3D11BlendState *g_blend_ui;
+static IDXGIFactory1 *g_dxgi;               /* for finding the window's display */
 
 ID3DBlob *d3d_compile(const char *src, size_t len, const char *entry, const char *target) {
     ID3DBlob *code = NULL, *err = NULL;
@@ -133,6 +180,28 @@ int d3d_init(HWND hwnd) {
     smp.AddressU = smp.AddressV = smp.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     smp.MaxLOD = D3D11_FLOAT32_MAX;
     ID3D11Device_CreateSamplerState(g_dev, &smp, &g_samp);
+    {   /* HDR output pass (used when the display is in HDR mode) */
+        ID3DBlob *hp = d3d_compile(k_hdr_hlsl, sizeof k_hdr_hlsl - 1, "ps_hdr", "ps_5_0");
+        if (hp) {
+            ID3D11Device_CreatePixelShader(g_dev, ID3D10Blob_GetBufferPointer(hp), ID3D10Blob_GetBufferSize(hp), NULL,
+                                           &g_ps_hdr);
+            ID3D10Blob_Release(hp);
+        }
+        D3D11_BUFFER_DESC bd = {0};
+        bd.ByteWidth = 16; bd.Usage = D3D11_USAGE_DEFAULT; bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        ID3D11Device_CreateBuffer(g_dev, &bd, NULL, &g_hdr_cb);
+        D3D11_BLEND_DESC bl = {0};
+        bl.RenderTarget[0].BlendEnable = TRUE;
+        bl.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        bl.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        bl.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+        bl.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+        bl.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+        bl.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        bl.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        ID3D11Device_CreateBlendState(g_dev, &bl, &g_blend_ui);
+        if (!g_ps_hdr || !g_hdr_cb || !g_blend_ui) g_hdr_failed = 1;
+    }
     ep_log("d3d", "presenting with Direct3D 11 (flip model%s)", g_tearing ? ", tearing allowed" : "");
     shaders_start(g_dev);               /* compiles while the game boots */
     return 1;
@@ -147,6 +216,146 @@ static void resize_if_needed(void) {
     if (g_rtv) { ID3D11RenderTargetView_Release(g_rtv); g_rtv = NULL; }
     IDXGISwapChain1_ResizeBuffers(g_swap, 0, w, h, DXGI_FORMAT_UNKNOWN, g_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
     make_rtv();
+}
+
+/* the display holding most of the window: 1 in HDR mode, 0 not, -1 unknown (minimized) */
+static int display_is_hdr(void) {
+    if (!g_dxgi || !IDXGIFactory1_IsCurrent(g_dxgi)) {     /* display changes make the factory stale */
+        if (g_dxgi) IDXGIFactory1_Release(g_dxgi);
+        g_dxgi = NULL;
+        if (FAILED(CreateDXGIFactory1(&IID_IDXGIFactory1, (void **)&g_dxgi))) return -1;
+    }
+    RECT wr;
+    if (IsIconic(g_hwnd) || !GetWindowRect(g_hwnd, &wr)) return -1;
+    long best = 0;
+    int hdr = -1;
+    IDXGIAdapter1 *ad;
+    for (UINT a = 0; IDXGIFactory1_EnumAdapters1(g_dxgi, a, &ad) != DXGI_ERROR_NOT_FOUND; a++) {
+        IDXGIOutput *out;
+        for (UINT o = 0; IDXGIAdapter1_EnumOutputs(ad, o, &out) != DXGI_ERROR_NOT_FOUND; o++) {
+            IDXGIOutput6 *o6 = NULL;
+            if (SUCCEEDED(IDXGIOutput_QueryInterface(out, &IID_IDXGIOutput6, (void **)&o6))) {
+                DXGI_OUTPUT_DESC1 d;
+                RECT i;
+                if (SUCCEEDED(IDXGIOutput6_GetDesc1(o6, &d)) && IntersectRect(&i, &wr, &d.DesktopCoordinates)) {
+                    long area = (long)(i.right - i.left) * (i.bottom - i.top);
+                    if (area > best) { best = area; hdr = d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020; }
+                }
+                IDXGIOutput6_Release(o6);
+            }
+            IDXGIOutput_Release(out);
+        }
+        IDXGIAdapter1_Release(ad);
+    }
+    return hdr;
+}
+
+/* [Video] hdr and its levels (re-read when the settings menu changes them);
+ * the display's mode is looked up about once a second */
+static int hdr_wanted(void) {
+    static int gen = -1, mode, cached;
+    static ULONGLONG last;
+    if (gen != config_generation()) {
+        gen = config_generation();
+        const char *s = config_str("Video", "hdr");
+        mode = !_stricmp(s, "off") ? 0 : !_stricmp(s, "on") ? 2 : 1;
+        g_paper = (float)config_num("Video", "hdr_brightness", 80, 480);
+        g_peak = (float)config_num("Video", "hdr_peak", 80, 10000);
+        if (g_peak < g_paper) g_peak = g_paper;
+        g_sat = (float)config_num("Video", "hdr_saturation", 0.5, 2);
+    }
+    if (mode != 1) return mode == 2;
+    ULONGLONG now = GetTickCount64();
+    if (!last || now - last >= 1000) {
+        last = now;
+        int h = display_is_hdr();
+        if (h >= 0) cached = h;
+    }
+    return cached;
+}
+
+static void release_hdr_targets(void) {
+    if (g_sdr_srv) ID3D11ShaderResourceView_Release(g_sdr_srv);
+    if (g_sdr_rtv) ID3D11RenderTargetView_Release(g_sdr_rtv);
+    if (g_sdr_tex) ID3D11Texture2D_Release(g_sdr_tex);
+    if (g_ui_srv) ID3D11ShaderResourceView_Release(g_ui_srv);
+    if (g_ui_rtv) ID3D11RenderTargetView_Release(g_ui_rtv);
+    if (g_ui_tex) ID3D11Texture2D_Release(g_ui_tex);
+    g_sdr_srv = g_ui_srv = NULL; g_sdr_rtv = g_ui_rtv = NULL; g_sdr_tex = g_ui_tex = NULL;
+    g_sdr_w = g_sdr_h = 0;
+}
+
+static int make_target(ID3D11Texture2D **t, ID3D11RenderTargetView **r, ID3D11ShaderResourceView **s) {
+    D3D11_TEXTURE2D_DESC td = {0};
+    td.Width = g_bb_w; td.Height = g_bb_h; td.MipLevels = 1; td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;      /* no banding when the highlights are stretched */
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    return SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &td, NULL, t)) &&
+           SUCCEEDED(ID3D11Device_CreateRenderTargetView(g_dev, (ID3D11Resource *)*t, NULL, r)) &&
+           SUCCEEDED(ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)*t, NULL, s));
+}
+
+/* the SDR picture and the menu, the back buffer's size */
+static int hdr_targets(void) {
+    if (g_sdr_tex && g_sdr_w == g_bb_w && g_sdr_h == g_bb_h) return 1;
+    release_hdr_targets();
+    if (!make_target(&g_sdr_tex, &g_sdr_rtv, &g_sdr_srv) || !make_target(&g_ui_tex, &g_ui_rtv, &g_ui_srv)) {
+        release_hdr_targets();
+        return 0;
+    }
+    g_sdr_w = g_bb_w; g_sdr_h = g_bb_h;
+    return 1;
+}
+
+/* the swap chain to HDR10 or back to SDR */
+static void hdr_switch(int on) {
+    IDXGISwapChain3 *sc3 = NULL;
+    if (FAILED(IDXGISwapChain1_QueryInterface(g_swap, &IID_IDXGISwapChain3, (void **)&sc3))) { g_hdr_failed = 1; return; }
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 0, NULL, NULL);
+    if (g_rtv) { ID3D11RenderTargetView_Release(g_rtv); g_rtv = NULL; }
+    release_hdr_targets();
+    UINT flags = g_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    DXGI_COLOR_SPACE_TYPE cs = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    UINT support = 0;
+    if (on && (FAILED(IDXGISwapChain1_ResizeBuffers(g_swap, 0, g_bb_w, g_bb_h, DXGI_FORMAT_R10G10B10A2_UNORM, flags)) ||
+               FAILED(IDXGISwapChain3_CheckColorSpaceSupport(sc3, cs, &support)) ||
+               !(support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) ||
+               FAILED(IDXGISwapChain3_SetColorSpace1(sc3, cs)))) {
+        ep_log("d3d", "HDR10 output not available: staying SDR");
+        g_hdr_failed = 1;
+        on = 0;
+    }
+    if (!on) {
+        IDXGISwapChain1_ResizeBuffers(g_swap, 0, g_bb_w, g_bb_h, DXGI_FORMAT_R8G8B8A8_UNORM, flags);
+        IDXGISwapChain3_SetColorSpace1(sc3, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
+    }
+    IDXGISwapChain3_Release(sc3);
+    g_hdr = on;
+    make_rtv();
+    if (on) ep_log("d3d", "HDR10 output: paper white %.0f nits, peak %.0f nits, saturation %.2f", g_paper, g_peak, g_sat);
+    else ep_log("d3d", "SDR output");
+}
+
+/* the HDR pass: src (g_sdr: the picture, or g_ui: the menu, blended) into the back buffer */
+static void hdr_pass(ID3D11ShaderResourceView *srv, int ui) {
+    float cb[4] = {g_paper, g_peak, g_sat, (float)ui};
+    ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)g_hdr_cb, 0, NULL, cb, 0, 0);
+    D3D11_VIEWPORT vp = {0, 0, (float)g_bb_w, (float)g_bb_h, 0, 1};
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
+    ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+    ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
+    ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+    ID3D11DeviceContext_PSSetShader(g_ctx, g_ps_hdr, NULL, 0);
+    ID3D11DeviceContext_PSSetConstantBuffers(g_ctx, 0, 1, &g_hdr_cb);
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &srv);
+    ID3D11DeviceContext_OMSetBlendState(g_ctx, ui ? g_blend_ui : NULL, NULL, 0xffffffffu);
+    ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+    ID3D11DeviceContext_OMSetBlendState(g_ctx, NULL, NULL, 0xffffffffu);
+    ID3D11ShaderResourceView *none = NULL;
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);   /* a render target again next frame */
 }
 
 /* the picture as RGBA8 rows (the GS's 0xAABBGGRR words are R8G8B8A8 in memory) */
@@ -202,15 +411,46 @@ static void present_shot(void) {
         D3D11_MAPPED_SUBRESOURCE m;
         if (SUCCEEDED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m))) {
             uint32_t *px = (uint32_t *)malloc((size_t)d.Width * d.Height * 4);
+            int hdr = d.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
+            double peak = 0;
+            size_t over = 0;
+            static float nits[1024];            /* PQ code -> nits (SMPTE ST 2084 inverse) */
+            if (hdr && nits[1023] == 0)
+                for (int k = 0; k < 1024; k++) {
+                    double v = pow(k / 1023.0, 1 / 78.84375), n = v - 0.8359375;
+                    nits[k] = (float)(10000 * pow((n > 0 ? n : 0) / (18.8515625 - 18.6875 * v), 1 / 0.1593017578125));
+                }
             for (UINT y = 0; y < d.Height; y++)
-                for (UINT x = 0; x < d.Width; x++)
-                    px[y * d.Width + x] = ((const uint32_t *)((const uint8_t *)m.pData + y * m.RowPitch))[x] | 0xFF000000u;
+                for (UINT x = 0; x < d.Width; x++) {
+                    uint32_t p = ((const uint32_t *)((const uint8_t *)m.pData + y * m.RowPitch))[x];
+                    if (hdr) {  /* HDR10 back to a viewable SDR picture (paper white = 255) + statistics */
+                        double r = nits[p & 1023], g = nits[(p >> 10) & 1023], b = nits[(p >> 20) & 1023];
+                        double lum = 0.2627 * r + 0.6780 * g + 0.0593 * b;
+                        if (lum > peak) peak = lum;
+                        if (lum > g_paper * 1.05) over++;
+                        double c[3] = {1.660491 * r - 0.587641 * g - 0.072850 * b,     /* Rec.2020 -> 709 */
+                                       -0.124550 * r + 1.132900 * g - 0.008349 * b,
+                                       -0.018151 * r - 0.100579 * g + 1.118730 * b};
+                        uint32_t o = 0xFF000000u;
+                        for (int k = 0; k < 3; k++) {
+                            double v = c[k] / g_paper;
+                            v = v < 0 ? 0 : v > 1 ? 1 : v;
+                            o |= (uint32_t)(pow(v, 1 / 2.2) * 255 + 0.5) << (8 * k);
+                        }
+                        p = o;
+                    }
+                    px[y * d.Width + x] = p | 0xFF000000u;
+                }
             ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)st, 0);
             char name[64];
             snprintf(name, sizeof name, "present_shot_%d.png", want - 1);
             write_png(name, px, (int)d.Width, (int)d.Height);
             free(px);
-            ep_log("d3d", "%s (%ux%u)", name, d.Width, d.Height);
+            if (hdr)
+                ep_log("d3d", "%s (%ux%u, HDR10 shown at paper white: peak %.0f nits, %.1f%% of pixels above paper white)",
+                       name, d.Width, d.Height, peak, 100.0 * over / ((double)d.Width * d.Height));
+            else
+                ep_log("d3d", "%s (%ux%u)", name, d.Width, d.Height);
         }
         ID3D11Texture2D_Release(st);
     }
@@ -262,11 +502,45 @@ static void make_message(const char *text) {
     DeleteDC(dc);
 }
 
+/* the end of every frame: the HDR passes, the settings menu, the test capture, present.
+ * scene_in_bb: an HDR preset already wrote the picture as HDR10 into the back buffer. */
+static void finish(int scene_in_bb) {
+    if (g_hdr) {
+        if (!scene_in_bb) hdr_pass(g_sdr_srv, 0);
+        if (overlay_active()) {         /* the menu at paper white, over the HDR picture */
+            static const float clear0[4] = {0, 0, 0, 0};
+            ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_ui_rtv, clear0);
+            overlay_draw(g_ui_rtv, (int)g_bb_w, (int)g_bb_h);
+            hdr_pass(g_ui_srv, 1);
+        }
+    } else {
+        overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
+    }
+    present_shot();
+    /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
+     * would block us when the queue is full (always, when the window is hidden
+     * behind others): DO_NOT_WAIT drops the frame instead, the game never waits */
+    IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+}
+
 void d3d_present(void) {
     resize_if_needed();
+    if (!g_hdr_failed) {
+        int want = hdr_wanted();
+        if (want != g_hdr) hdr_switch(want);
+    }
     if (!g_rtv) return;
+    if (g_hdr && !hdr_targets()) {
+        ep_log("d3d", "no HDR intermediate textures: SDR output");
+        g_hdr_failed = 1;
+        hdr_switch(0);
+        if (!g_rtv) return;
+    }
+    /* where the picture goes: the back buffer, or with HDR the SDR picture for the HDR pass */
+    ID3D11RenderTargetView *rt = g_hdr ? g_sdr_rtv : g_rtv;
     static const float black[4] = {0, 0, 0, 1};
     ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_rtv, black);
+    if (rt != g_rtv) ID3D11DeviceContext_ClearRenderTargetView(g_ctx, rt, black);
     if (shaders_pending()) {
         /* the [Video] shader is still compiling (shaders.c): a black screen with a
          * note rather than the game without its shader (owner, 2026-12-07) */
@@ -274,7 +548,7 @@ void d3d_present(void) {
         if (g_msg_srv) {
             D3D11_VIEWPORT vp = {(float)(((int)g_bb_w - g_msg_w) / 2), (float)(((int)g_bb_h - g_msg_h) / 2),
                                  (float)g_msg_w, (float)g_msg_h, 0, 1};
-            ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
+            ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
             ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
             ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
@@ -284,8 +558,7 @@ void d3d_present(void) {
             ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
             ID3D11DeviceContext_Draw(g_ctx, 3, 0);
         }
-        present_shot();
-        IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+        finish(0);
         return;
     }
     if (g_frame_srv) {
@@ -315,14 +588,14 @@ void d3d_present(void) {
          * the shape itself (bezel presets such as Mega Bezel draw the frame around it) */
         static int whole = -1;
         if (whole < 0) whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;
-        if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, g_rtv, whole ? 0 : (bw - vw) / 2,
-                         whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh)) {
-            overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
-            present_shot();
-            IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+        int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
+        if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
+                         whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh,
+                         hdr_preset, g_paper)) {
+            finish(hdr_preset);
             return;
         }
-        ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
+        ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
         ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
         ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
@@ -332,10 +605,5 @@ void d3d_present(void) {
         ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
         ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     }
-    /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
-     * would block us when the queue is full (always, when the window is hidden
-     * behind others): DO_NOT_WAIT drops the frame instead, the game never waits */
-    overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);
-    present_shot();
-    IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+    finish(0);
 }

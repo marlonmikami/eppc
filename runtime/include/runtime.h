@@ -34,6 +34,7 @@ const char *config_str(const char *section, const char *key);
 int config_bool(const char *section, const char *key);
 double config_num(const char *section, const char *key, double lo, double hi);
 void config_set(const char *section, const char *key, const char *value);   /* also writes game.ini */
+int config_generation(void);   /* changes with every config_set: re-read cached settings */
 int config_count(void);
 void config_info(int k, const char **section, const char **key, const char **def, const char **help);
 

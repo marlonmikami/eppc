@@ -31,6 +31,10 @@ What the port does beyond running the game:
 - **CRT and other shaders**: any RetroArch shader preset (CRT effects, bezels)
   can be applied to the picture, chosen in game.ini; F8 switches it off and on.
   ([how it works](docs/SHADERS.md))
+- **HDR** on HDR displays: the picture is expanded to HDR (whites at a set
+  brightness, highlights up to the TV's peak), adjustable live in the settings
+  menu; HDR shader presets (Sony Megatron) write HDR themselves.
+  ([how it works](docs/HDR.md))
 - **Movies with sound**: the PS2's MPEG decoder (IPU) is emulated.
   ([how it works](docs/IPU.md))
 - **Quick start**: the company logos are skipped (fast-forwarded behind a black
@@ -52,7 +56,7 @@ What the port does beyond running the game:
   banks.
 
 Planned (see `goals.md` and `docs/ROADMAP.md`): higher rendering resolution
-(upscaling), HDR, 16:9 widescreen,
+(upscaling), 16:9 widescreen,
 button prompt styles, more readable subtitles, and in the long run frame rates
 above 60.
 

@@ -58,6 +58,16 @@ static const Option k_options[] = {
     {"Video", "shader_area", "picture", "EP_SHADER_AREA",
      "Where the shader draws: picture = the game's 4:3 area (as the scale setting places it); window = the whole "
      "window, for presets that keep the shape themselves and draw around it (bezels, e.g. Mega Bezel)."},
+    {"Video", "hdr", "auto", "EP_HDR",
+     "HDR output: auto = when the window's display is in HDR mode (Windows HDR on); off = never; on = always "
+     "(testing). The game's picture is expanded to HDR: whites at the brightness below, highlights up to the peak."},
+    {"Video", "hdr_brightness", "200", NULL,
+     "HDR: brightness of the game's white in nits (paper white), 80-480. Raise it if the picture looks dim."},
+    {"Video", "hdr_peak", "600", NULL,
+     "HDR: brightness of the brightest highlights in nits, 80-10000 (about your TV's peak). The same as "
+     "hdr_brightness: no highlight expansion."},
+    {"Video", "hdr_saturation", "1", NULL,
+     "HDR: colour saturation, 0.5-2 (1 = the game's own colours)."},
     {"Video", "graphics_thread", "true", "EP_ASYNC_GS",
      "Do the graphics work (the PS2's VIF1, VU1 and GS) on its own processor core, beside the game, as the PS2's "
      "own units ran beside its main processor: steadier frame rates in heavy 3D scenes. Each frame is still "
@@ -270,9 +280,13 @@ void config_info(int k, const char **section, const char **key, const char **def
 
 /* change a setting and write it into game.ini in place (comments and the
  * other lines stay as they are; a missing key is added under its section) */
+static volatile int g_generation;
+int config_generation(void) { return g_generation; }
+
 void config_set(const char *section, const char *key, const char *value) {
     int k = find(section, key);
     if (k < 0) return;
+    g_generation++;
     free(g_value[k]);
     g_value[k] = _strdup(value);
     FILE *f = fopen(g_path, "r");

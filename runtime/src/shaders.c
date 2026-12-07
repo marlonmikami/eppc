@@ -32,6 +32,7 @@ static volatile LONG g_state;
 static ID3D11CommandList *g_setup;
 static volatile int g_bypass;       /* F8 */
 static size_t g_frames;
+static int g_preset_hdr;            /* the preset's final pass can write HDR (libra_preset_color_space) */
 
 static void log_error(const char *what, libra_error_t err) {
     char *msg = NULL;
@@ -72,6 +73,11 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     libra_shader_preset_t preset = NULL;
     libra_error_t err = g_lib.preset_create(path, &preset);
     if (err) { log_error(path, err); InterlockedExchange(&g_state, -1); return 0; }
+    LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
+    if (g_lib.preset_color_space(&preset, &cs) == NULL && cs != LIBRA_COLOR_SPACE_SDR) {
+        g_preset_hdr = 1;
+        ep_log("shader", "the preset has its own HDR output (used on HDR displays)");
+    }
     ID3D11DeviceContext *dc = NULL;
     if (FAILED(ID3D11Device_CreateDeferredContext(dev, 0, &dc))) {
         ep_log("shader", "no deferred context");
@@ -98,6 +104,7 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
 }
 
 int shaders_pending(void) { return g_state == 0; }
+int shaders_hdr(void) { return g_preset_hdr && g_state > 0 && !g_bypass; }
 
 void shaders_start(void *dev) {
     const char *name = config_str("Video", "shader");
@@ -112,7 +119,7 @@ void shaders_toggle(void) {
 }
 
 int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void *dst_rtv, int x, int y, int w,
-                 int h) {
+                 int h, int hdr10, float paper_white_nits) {
     if (g_state == 2) {             /* compiled: its GPU set-up first, once */
         if (g_setup) { ID3D11DeviceContext_ExecuteCommandList((ID3D11DeviceContext *)ctx, g_setup, FALSE);
                        ID3D11CommandList_Release(g_setup); g_setup = NULL; }
@@ -126,6 +133,10 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
     fo.total_subframes = 1;
     fo.current_subframe = 1;
     fo.frames_per_second = 59.94f;
+    if (hdr10 && g_preset_hdr) {    /* the preset's HDRMode uniform: it writes HDR10 itself */
+        fo.color_space = LIBRA_COLOR_SPACE_HDR10;
+        fo.brightness_nits = paper_white_nits;
+    }
     libra_error_t err = g_lib.d3d11_filter_chain_frame(&g_chain, (ID3D11DeviceContext *)ctx, g_frames++,
                                                        (ID3D11ShaderResourceView *)src_srv,
                                                        (ID3D11RenderTargetView *)dst_rtv, &vp, NULL, &fo);
