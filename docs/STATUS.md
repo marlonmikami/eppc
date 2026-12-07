@@ -270,8 +270,10 @@ committed with the code). Keep this file current: update "Where things stand" an
       every frame ends with a full-screen half-pixel softening pass that writes z 0x7f00. Next:
       the owner plays our dump in PCSX2's GS dump player (frame 14): outline there too -> the game's
       data differs (EE/VU1 side, e.g. a depth clear or draw order); none -> our GS (depth rules).
-      Side finding: screenshot steps every frame often give black pictures (both thread modes);
-      use GS dumps for frame-by-frame work.
+      Side finding: screenshot steps every frame often gave black pictures (both thread modes).
+      Same cause, fixed with it: a 25-shot battle script gives 6/25 (graphics thread) and 22/25
+      (without) black shots with the old exe, 0/25 in both with the fix. Both frame buffers were
+      really black then (shot_N_fb0/1), so the screenshot code itself was fine.
       Method: GS dump of that moment (gsdump step in a route), compare with a PCSX2 dump of the
       same scene; the range overlay vs the units' shadow/silhouette passes.
 - [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
