@@ -252,6 +252,7 @@ committed with the code). Keep this file current: update "Where things stand" an
       1x (frame-by-frame GS dump of the targeting moment), ~6,900 prims on the map, route2_battle
       8/8 ok, attack scene 60 fps. The notes below are the investigation. (The dark block cutting into the green tiles in the owner's
       screenshot is level geometry in front of them: correct, not this bug.)
+      (The investigation's dumps, logs/halo/, were deleted 2026-12-07 after the fix.)
       2026-12-07: the dark soft ellipse is the game's blob shadow (SYSTEM.DAT cir_sdw/sdw_000.tm2,
       128x64 grey ellipse with alpha), drawn under every unit and visible on the bright range
       tiles. Our GS matches PCSX2 on the owner's battle-map dump; our software and GPU renderers
