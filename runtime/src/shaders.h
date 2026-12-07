@@ -7,5 +7,6 @@
  * Takes ID3D11Device / ID3D11DeviceContext / ShaderResourceView / RenderTargetView. */
 int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void *dst_rtv, int x, int y, int w, int h);
 void shaders_toggle(void);      /* F8 */
+void shaders_start(void *device); /* start compiling the [Video] shader in the background (d3d_init) */
 
 #endif

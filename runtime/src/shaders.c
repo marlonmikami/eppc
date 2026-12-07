@@ -26,7 +26,10 @@
 
 static libra_instance_t g_lib;
 static libra_d3d11_filter_chain_t g_chain;
-static int g_state;                 /* 0 not tried, 1 ready, -1 off (no shader or failed) */
+/* 0 compiling (or not started), 2 compiled (its GPU set-up waits in g_setup),
+ * 1 ready, -1 off (no shader or it failed) */
+static volatile LONG g_state;
+static ID3D11CommandList *g_setup;
 static volatile int g_bypass;       /* F8 */
 static size_t g_frames;
 
@@ -41,9 +44,14 @@ static void log_error(const char *what, libra_error_t err) {
     g_lib.error_free(&err);
 }
 
-static int load(ID3D11Device *dev) {
+/* Compiling a heavy preset (bezels: several seconds) on the presenting thread
+ * showed nothing while the game ran on (menu music over a black screen, owner
+ * 2026-12-07). It runs on its own thread from start-up instead, recording its
+ * GPU set-up (lookup textures) on a deferred context; the picture is drawn
+ * without the shader until it is ready, then the set-up is submitted once. */
+static DWORD WINAPI compile_thread(LPVOID arg) {
+    ID3D11Device *dev = (ID3D11Device *)arg;
     const char *name = config_str("Video", "shader");
-    if (!name || !*name) return 0;
     char path[MAX_PATH * 2];
     if (name[0] == '\\' || name[0] == '/' || (name[0] && name[1] == ':')) {
         snprintf(path, sizeof path, "%s", name);
@@ -57,20 +65,43 @@ static int load(ID3D11Device *dev) {
     g_lib = librashader_load_instance();
     if (!g_lib.instance_loaded) {
         ep_log("shader", "librashader.dll not found next to the program (or a different version): no shader");
+        InterlockedExchange(&g_state, -1);
         return 0;
     }
     ULONGLONG t0 = GetTickCount64();
     libra_shader_preset_t preset = NULL;
     libra_error_t err = g_lib.preset_create(path, &preset);
-    if (err) { log_error(path, err); return 0; }
+    if (err) { log_error(path, err); InterlockedExchange(&g_state, -1); return 0; }
+    ID3D11DeviceContext *dc = NULL;
+    if (FAILED(ID3D11Device_CreateDeferredContext(dev, 0, &dc))) {
+        ep_log("shader", "no deferred context");
+        g_lib.preset_free(&preset);
+        InterlockedExchange(&g_state, -1);
+        return 0;
+    }
     filter_chain_d3d11_opt_t opt = {0};
     opt.version = LIBRASHADER_CURRENT_VERSION;
     opt.disable_cache = true;       /* the cache would go to AppData */
-    err = g_lib.d3d11_filter_chain_create(&preset, dev, &opt, &g_chain);
+    err = g_lib.d3d11_filter_chain_create_deferred(&preset, dev, dc, &opt, &g_chain);
     if (preset) g_lib.preset_free(&preset);
-    if (err) { log_error("compiling the shader", err); return 0; }
-    ep_log("shader", "%s ready (%.1f s to compile)", path, (GetTickCount64() - t0) / 1000.0);
-    return 1;
+    if (err) {
+        log_error("compiling the shader", err);
+        ID3D11DeviceContext_Release(dc);
+        InterlockedExchange(&g_state, -1);
+        return 0;
+    }
+    ID3D11DeviceContext_FinishCommandList(dc, FALSE, &g_setup);
+    ID3D11DeviceContext_Release(dc);
+    ep_log("shader", "%s ready (%.1f s to compile, in the background)", path, (GetTickCount64() - t0) / 1000.0);
+    InterlockedExchange(&g_state, 2);
+    return 0;
+}
+
+void shaders_start(void *dev) {
+    const char *name = config_str("Video", "shader");
+    if (!name || !*name || !dev) { g_state = -1; return; }
+    HANDLE t = CreateThread(NULL, 0, compile_thread, dev, 0, NULL);
+    if (t) CloseHandle(t); else g_state = -1;
 }
 
 void shaders_toggle(void) {
@@ -80,8 +111,12 @@ void shaders_toggle(void) {
 
 int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void *dst_rtv, int x, int y, int w,
                  int h) {
-    if (!g_state) g_state = load((ID3D11Device *)dev) ? 1 : -1;
-    if (g_state < 0 || g_bypass || !src_srv || w <= 0 || h <= 0) return 0;
+    if (g_state == 2) {             /* compiled: its GPU set-up first, once */
+        if (g_setup) { ID3D11DeviceContext_ExecuteCommandList((ID3D11DeviceContext *)ctx, g_setup, FALSE);
+                       ID3D11CommandList_Release(g_setup); g_setup = NULL; }
+        g_state = 1;
+    }
+    if (g_state != 1 || g_bypass || !src_srv || w <= 0 || h <= 0) return 0;
     (void)src_w; (void)src_h;
     libra_viewport_t vp = {(float)x, (float)y, (uint32_t)w, (uint32_t)h};
     frame_d3d11_opt_t fo = {0};

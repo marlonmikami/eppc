@@ -291,6 +291,11 @@ committed with the code). Keep this file current: update "Where things stand" an
       that expect 240p (interlace detection), HDR presets with the HDR goal.
       [Video] shader_area = window (owner, 2026-12-07): the preset gets the whole window, for
       bezel presets that keep the shape themselves (Mega Bezel MBZ__5__POTATO checked).
+      Heavy presets compiled on the first presented frame showed nothing for seconds while the
+      game ran (menu music on a black screen, owner). Now compiled on a thread from d3d_init
+      (librashader's deferred creation: its GPU set-up recorded on a deferred context, submitted
+      on the first frame after); the plain picture shows until then. Mega Bezel POTATO is ready
+      ~1.5 s after start, before the title.
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
       2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the

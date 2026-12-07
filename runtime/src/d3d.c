@@ -133,6 +133,7 @@ int d3d_init(HWND hwnd) {
     smp.MaxLOD = D3D11_FLOAT32_MAX;
     ID3D11Device_CreateSamplerState(g_dev, &smp, &g_samp);
     ep_log("d3d", "presenting with Direct3D 11 (flip model%s)", g_tearing ? ", tearing allowed" : "");
+    shaders_start(g_dev);               /* compiles while the game boots */
     return 1;
 }
 
