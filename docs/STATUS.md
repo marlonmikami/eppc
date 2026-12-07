@@ -382,6 +382,20 @@ committed with the code). Keep this file current: update "Where things stand" an
       player's machine. Prompt styles (Xbox / Nintendo / PS) = icon sets with the same layout.
       To build when the owner's list of places is complete: the layout format, the paste step
       (tools/, reusable for other ports), a style setting (goals.md: button prompt style).
+      2026-12-07 later: built. tools/icon_scan.py found every texture with the icons (all
+      archives; real hits score <= 57, false >= 61): STATUS sysicn, sys004 (R1 only), sys009,
+      sys021, sys027, sys040, sys042 (screen position menu); DMAP gallery/gathum01-09 (OK, Back,
+      L1 R1); DMAP ev/ev136-161 (tutorial and help screens, some Japanese leftovers). BATTLE:
+      none. Baked-in pictures only use circle and cross (plus d-pad, START, L1/R1); triangle and
+      square only appear in the sheet. config/prompt_layout.json = 36 textures, 64 face-button
+      places; tools/prompt_paste.py builds mods/ from it. Owner's test (Arks' Xbox pack, first
+      variant of A/B/X/Y; mapping cross A, circle B, square X, triangle Y) written to dist/mods;
+      the game loads them (mods log lines). The owner's earlier sysicn test is kept in
+      logs/prompts/owner_test_sysicn.tm2. The pack's README asks for credit ("UI Elements" by
+      Mikkel Julian 'Arks' Petersen / Arks @ScissorMarks, https://arks.itch.io/xbox-buttons)
+      wherever it ships. Next: owner checks in game, points out missed places (prompts drawn
+      as text or from other sheets would not be found by the scan); then shoulder buttons,
+      START/SELECT, d-pad; the style setting.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

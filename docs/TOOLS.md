@@ -63,7 +63,10 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `vu1replay -p <runs>` | how often each instruction pair runs, per image, hottest first (vu1prof_<image>.txt): the hot code to optimise | docs/VU1_RECOMPILER.md |
 | `vu1replay -c <runs>` / `-b N [-i] <runs>` | captured VU1 runs (files or folders) through the recompiled images vs the interpreter: every part compared / host cycles per pair per image (best of N), interpreter fallbacks counted | docs/VU1_RECOMPILER.md |
 | `EP_VU1_SAVE_RUNS=n` + `EP_VU1_SAVE_FROM=<s>` / `EP_VU1_SAVE_EVERY=<k>` | capture VU1 runs (a sample across a scene) for vu1replay | runtime/src/gs/vu1.c |
-| `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring) | docstring |
+| `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring); `--list` shows each file's game path (= its mods/ path) | docstring |
+| `tools/icon_scan.py <repo> <out>` / `--test <tm2>` | find the game's button icons inside every texture of the archives (FFT template match, all cores) | docstring |
+| `tools/prompt_paste.py <layout> <icon set> <DATA> <mods>` | paste a prompt style's icons into the player's own textures by the layout (config/prompt_layout.json) and write mods/ replacements | docstring |
+| `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
 | `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
 | `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy, muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
 | `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |

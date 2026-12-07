@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Paste button-prompt icons into the game's own textures, as replacement files.
+
+    python tools/prompt_paste.py <layout.json> <icon set.json> <DATA dir> <mods dir> [--work DIR]
+
+For each texture in the layout: take the player's copy from the disc archives,
+paste the icons at the listed rectangles, convert back to TIM2 (png2tim2.py)
+and write it as <mods dir>/<game path> (the runtime loads it instead of the
+archive copy). No game pixels are shipped: the layout holds coordinates only,
+the icon set holds our own (or free-to-use) pictures.
+
+layout.json (per game, committed):
+    {"textures": {
+        "/status/sysicn.tm2": [
+            {"icon": "cross", "rect": [2, 2, 20, 20], "erase": "clear"},
+            ...]}}
+  icon:  a name the icon set maps to a picture (cross, circle, triangle, square, ...)
+  rect:  x, y, width, height in texture pixels; the icon is fitted inside,
+         centred, keeping its proportions
+  erase: "clear" = make the rectangle transparent first (icon sheets on a
+         transparent background); "none" (default) = paste over what is there
+         (icons baked into a picture: the new icon must cover the old one)
+  grow:  optional pixels added on every side (to cover an old icon's outline)
+
+icon set.json (per prompt style; paths relative to the file):
+    {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png", ...},
+     "credit": "..."}
+  Icons are cropped to their visible part (alpha) before fitting.
+
+--work DIR keeps the edited PNGs there for checking (default: a temp folder).
+Game-neutral: archive reading comes from dat_extract.py (replace for another
+game's archive format). Needs Pillow.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import dat_extract  # noqa: E402
+from tim2png import decode  # noqa: E402
+
+
+def find_files(data_dir):
+    """game path -> (archive .DAT path, offset, size)"""
+    out = {}
+    for fn in sorted(os.listdir(data_dir)):
+        if not fn.upper().endswith(".HED"):
+            continue
+        dat = os.path.join(data_dir, fn[:-4] + ".DAT")
+        if not os.path.exists(dat):
+            continue
+        hed = open(os.path.join(data_dir, fn), "rb").read()
+        paths = dat_extract.read_paths(hed, fn[:-4])
+        for k, name, off, size, h in dat_extract.read_index(hed):
+            if k in paths:
+                out[paths[k].lower()] = (dat, off, size)
+    return out
+
+
+def load_icon(path):
+    im = Image.open(path).convert("RGBA")
+    bb = im.getchannel("A").getbbox()
+    return im.crop(bb) if bb else im
+
+
+def fit(icon, w, h):
+    s = min(w / icon.width, h / icon.height)
+    nw, nh = max(1, round(icon.width * s)), max(1, round(icon.height * s))
+    # premultiplied while scaling, so transparent pixels' colour does not bleed in
+    return icon.convert("RGBa").resize((nw, nh), Image.LANCZOS).convert("RGBA")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("layout")
+    ap.add_argument("iconset")
+    ap.add_argument("data")
+    ap.add_argument("mods")
+    ap.add_argument("--work", default="")
+    a = ap.parse_args()
+    layout = json.load(open(a.layout))
+    iset = json.load(open(a.iconset))
+    base = os.path.dirname(os.path.abspath(a.iconset))
+    icons = {k: load_icon(os.path.join(base, v)) for k, v in iset["icons"].items()}
+    files = find_files(a.data)
+    work = a.work or tempfile.mkdtemp(prefix="prompts_")
+    os.makedirs(work, exist_ok=True)
+    done = 0
+    for gpath, places in layout["textures"].items():
+        if gpath.lower() not in files:
+            print(f"{gpath}: not in the archives, skipped")
+            continue
+        dat, off, size = files[gpath.lower()]
+        with open(dat, "rb") as f:
+            f.seek(off)
+            orig = f.read(size)
+        pic = decode(orig)[0].convert("RGBA")
+        used = 0
+        for p in places:
+            icon = icons.get(p["icon"])
+            if icon is None:
+                continue                      # this style has no picture for it: keep the game's
+            x, y, w, h = p["rect"]
+            g = p.get("grow", 0)
+            x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
+            if p.get("erase", "none") == "clear":
+                pic.paste((0, 0, 0, 0), (x, y, x + w, y + h))
+            ic = fit(icon, w, h)
+            pic.alpha_composite(ic, (x + (w - ic.width) // 2, y + (h - ic.height) // 2))
+            used += 1
+        if not used:
+            continue
+        stem = gpath.strip("/").replace("/", "_")
+        png = os.path.join(work, stem + ".png")
+        src = os.path.join(work, stem + ".orig.tm2")
+        pic.save(png)
+        open(src, "wb").write(orig)
+        out = os.path.join(a.mods, *gpath.strip("/").split("/"))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        r = subprocess.run([sys.executable, os.path.join(HERE, "png2tim2.py"), png, src, out],
+                           capture_output=True, text=True)
+        if r.returncode:
+            print(f"{gpath}: conversion failed: {r.stderr.strip()}")
+            continue
+        if os.path.getsize(out) != size:
+            print(f"{gpath}: converted size {os.path.getsize(out)} differs from the original {size}")
+        print(f"{gpath}: {used} icons -> {out}")
+        done += 1
+    print(f"{done} textures written; edited pictures in {work}")
+
+
+if __name__ == "__main__":
+    main()
