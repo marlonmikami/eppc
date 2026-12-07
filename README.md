@@ -42,7 +42,7 @@ What the port does beyond running the game:
 - **Seamless music loops**, sound effects and voices from the game's own sound
   banks.
 
-Planned (see `goals.txt` and `docs/ROADMAP.md`): higher rendering resolution
+Planned (see `goals.md` and `docs/ROADMAP.md`): higher rendering resolution
 (upscaling), CRT shaders, 16:9 widescreen, button remapping and
 button prompt styles, more readable subtitles, and in the long run frame rates
 above 60.

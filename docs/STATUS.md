@@ -117,7 +117,7 @@ committed with the code). Keep this file current: update "Where things stand" an
    proper fix is to skip the logo sequence in the game itself: find the boot state machine
    (loads of atlus/bnglogo/fplogo.tm2, then the copyright screen) and jump to the title state,
    or shorten the logo timers. Then drop the 32x clock trick.
-4. Bonus goals (goals.txt): brighter subtitle text (after 3D battles), upscaling + PCSX2-like
+4. Bonus goals (goals.md): brighter subtitle text (after 3D battles), upscaling + PCSX2-like
    graphics options (GPU_RENDERER.md section 12), CRT shaders, 16:9.
 5. Test scripts and anchors: docs/TEST_SCRIPTS.md. The load list preselects the NEWEST save; after
    loading the checkpoint save, X at the door opens the menu (SAVE = 7th entry); overwriting asks
@@ -271,7 +271,12 @@ committed with the code). Keep this file current: update "Where things stand" an
       saves), `tools\` (recompiler + compiler, setup only). The repository stays the development
       setup (`dist` = test build); a release script makes the player package. Decisions needed:
       package size (bundled compiler, a few hundred MB), Python (embedded vs recompiler in C),
-      saves (portable vs AppData), launcher look (plain dialog vs styled).
+      launcher look (plain dialog vs styled).
+      Owner's goals added 2026-12-06 (goals.md, "necessary"): **a single executable**, simple on
+      first run (setup unless the game is already built in the given folder), and afterwards it
+      just runs the game; **fully portable**: nothing in AppData or other folders outside the
+      game's own (decides the saves question: portable; today ini, saves, shader cache and
+      vu1_images already live next to the exe). Bonus: an **auto updater** (maybe).
 - [ ] (future) **A `ps2-recomp-template` repository**, made from this one: clone it, put an ISO
       in `place_game_iso_here/`, open the folder in VS Code and tell the agent "CLAUDE.md guides
       you; the ISO, docs and scripts get you started". Needs, roughly in order:
@@ -374,7 +379,7 @@ ALLOW_TEARING. Windows then changes the picture only at a refresh; DO_NOT_WAIT m
 it Present blocks when the queue is full, and with the window hidden behind others the game
 crawled (300 vblanks in 20 s). With it a frame is dropped instead; the emulation never waits for
 the monitor (user's monitor: 120 Hz, each frame shown twice).
-Later: 16:9 without stretching (goals.txt), and CRT shaders must decide whether they get the
+Later: 16:9 without stretching (goals.md), and CRT shaders must decide whether they get the
 picture or the whole window.
 
 ## Playtest notes (2026-12-01)
@@ -453,7 +458,7 @@ bottleneck (title ~15 ms/frame, battle ~17-22 ms with 8 workers). Frame skipping
 primitives for a vblank interval when the GS is a frame behind (`EP_NO_FRAMESKIP=1` disables);
 the window never shows a half-drawn frame. Result: 60 fps, no black frames on the title, ~20%
 of title primitives skipped. Next for speed: a faster rasterizer (specialised span loops) or
-the GPU renderer from goals.txt. One unexplained slow stretch: 300 vsyncs took 8.7 s around
+the GPU renderer from goals.md. One unexplained slow stretch: 300 vsyncs took 8.7 s around
 30-38 s after boot in one run.
 Measure with `EP_COUNT_BLACK=1` (perf line "presented N frames, M black"; note mostly-black
 screens such as the copyright count as black), `EP_TIMELINE=from,to` (vblank / FINISH /
@@ -461,7 +466,7 @@ GS handler times), `EP_DISPLAY_LOG` (perturbs timing: it drains the GS every vsy
 
 ## Future goals
 
-The user keeps `goals.txt` (ISO picker, button remap and prompt styles, save location,
+The user keeps `goals.md` (ISO picker, button remap and prompt styles, save location,
 GPU renderer, skip logos, 16:9, fast forward, Discord, Linux). Priority is still running
 correctly; when touching related code, keep these in mind (e.g. config in ep.ini).
 

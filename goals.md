@@ -1,0 +1,42 @@
+# Goals
+
+The owner's list of features for the port. Tick an item when it is complete;
+partial progress is noted on the item.
+
+## Necessary
+
+- [ ] Single executable: simple on first run (unless found in the specified folder), just runs the game after that
+- [ ] Being fully portable (nothing goes into AppData or other external folders)
+- [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
+- [x] Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
+- [ ] Settings interface: remap buttons, choose video options, etc. (a launcher, or an in-game overlay?)
+- [ ] Run at 60 fps at least
+- [ ] ISO location picker
+- [ ] Button remap
+- [ ] Button prompt style (Xbox, Nintendo or PS; the owner provides the assets)
+- [ ] Save location (same folder? somewhere in AppData? let the user choose)
+- [ ] Renderer? (Vulkan? DirectX?)
+
+## Bonus
+
+- [ ] Skip logos: done as a fast-forward hack; to do: a real skip in the game's code (the hack misbehaves with vsync on)
+- [ ] 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
+- [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
+- [x] Fast forward (don't mess with the music): Tab, music keeps its speed
+- [x] 2x fast forward (without messing with the music): speed set in game.ini
+- [ ] More than 60 fps (maybe?)
+- [ ] Discord integration?
+- [ ] Look into running on Linux
+- [ ] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature), selectable in the settings
+- [ ] Brighter subtitle text in story scenes (grey is hard to read); after the 3D battle animations
+- [ ] Higher rendering resolution and PCSX2-like graphics options
+- [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
+      upscaling, glyphs from a high-resolution font or replaced font textures. The English font is found
+      (logs/fonts/eng_font_ordered.png). Other text styles seen: the serif title menu, bold italic stat
+      labels (ATK/STR...), outlined digits, vertical "ENTRY" on portraits, gradient text ("Starving"):
+      map which come from the font and which from images (GS dumps of those screens: texture per sprite)
+- [ ] Xbox (and Nintendo) button prompts: find the prompt textures (they come from the game's files, which
+      the runtime loads itself, so replacements can be swapped in at load time); the owner provides the images
+- [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
+      expansion in the presenter, with brightness settings, like Auto HDR does)
+- [ ] Auto updater?

@@ -363,7 +363,7 @@ PCSX2 GS dumps. Zero differing frames is the bar the Direct3D backend met.
   is drawn and displayed, and resolved back into `vram` when a primitive
   textures from it (paraLLEl-GS does super-sampling this way). Needs care
   with feedback effects.
-- **CRT shaders** (goals.txt): a post-processing pass in `d3d.c` between the
+- **CRT shaders** (goals.md): a post-processing pass in `d3d.c` between the
   display texture and the swap chain.
 - Fewer dispatches for games with many small uploads (batch uploads like CLUT
   loads, one dispatch for all).

@@ -1,6 +1,6 @@
 # Roadmap (as far as can be seen, 2026-11-30)
 
-Order is a recommendation; the user's feature list is `goals.txt`.
+Order is a recommendation; the user's feature list is `goals.md`.
 
 ## A. Make the game fully playable (correctness first)
 1. Play through a battle: menus, unit movement, attacks, skills, enemy turns, results screen.
@@ -49,7 +49,7 @@ change what these ports can do; it waits until the rest is settled.
     bloom); written for this project (or ported where the licence allows), chosen in
     game.ini ([Video] shader = none | crt-...).
 
-## C. PC port features (goals.txt)
+## C. PC port features (goals.md)
 10. Configuration file (done: game.ini, runtime/src/config.c; add new options to its
     table) and in-game/launcher options: ISO picker, save location, renderer,
     resolution, window/fullscreen.

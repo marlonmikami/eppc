@@ -290,7 +290,7 @@ Status:
   timestamp). The game reads the `.HED` files itself through fileio at boot.
 - Graphics: everything through path 1 (VU1).
 - PCSX2: no FPU clamping; GS half-pixel offset fix; widescreen pnach exists.
-- Status: see `docs/STATUS.md`. Layout: one folder (`eternal-poison-pc/`) with the code, this playbook, `goals.txt`, `logs/` (owner captures, ignored), `place_game_iso_here/` (the ISO, ignored), `dist/` (runnable build, ignored).
+- Status: see `docs/STATUS.md`. Layout: one folder (`eternal-poison-pc/`) with the code, this playbook, `goals.md`, `logs/` (owner captures, ignored), `place_game_iso_here/` (the ISO, ignored), `dist/` (runnable build, ignored).
 
 ## 10. Architecture that worked (reuse it)
 
