@@ -679,8 +679,8 @@ Automated test scripts with event anchors: docs/TEST_SCRIPTS.md.
    operands with exponent 255 now read as +-FLT_MAX (`fpu_in`). The same fix cured the
    character turning right on its own after a move.
 1b. **Battle 3D attack view (Options toggle) -> white screen, hangs.** With the toggle off,
-   attacks work (user confirmed enemies attack now). F12 dumps in logs/battle_3d_view/
-   (on_white_* = stuck, off_ok_* = toggle off). Deferred by the user; likely new data loads,
+   attacks work (user confirmed enemies attack now). (Its F12 dumps, logs/battle_3d_view/, were
+   deleted 2026-12-07: fixed since.) Deferred by the user; likely new data loads,
    VU1 images or IPU. The user wants this view to load faster than on the PS2.
 2. Fixed (user confirmed): no sound on START at "Press START". The EE maps its SE numbers
    to (bank, id) through a table it builds from the start of each .th (the 1 KB SEINTBL), which
