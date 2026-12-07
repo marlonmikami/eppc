@@ -22,19 +22,25 @@ import sys
 
 
 def read_index(hed: bytes):
-    count = struct.unpack_from("<I", hed, 4)[0]
+    """Every file record, sub-folders included. The index is hierarchical:
+    after the top folder's list (ended by --DirEnd--) come the sub-folders'
+    lists, each ended by its own --DirEnd--; folder records (".." and named
+    sub-folders) hold small numbers instead of byte offsets: files always sit
+    at sector-aligned offsets."""
     end = hed.find(b"--DirEnd--")
     if end < 0:
         raise ValueError("no --DirEnd-- record")
     pos = end + 32
     files = []
-    for k in range(count):
-        if pos + 44 > len(hed):
-            break
+    k = 0
+    while pos + 44 <= len(hed):
         h, off, size = struct.unpack_from("<III", hed, pos)
         name = hed[pos + 12:pos + 44].split(b"\0")[0].decode("latin-1")
-        files.append((k, name, off, size, h))
+        is_dir = name in ("..", "--DirEnd--") or off % 0x800 != 0 or (off == 0 and size < 0x800 and "." not in name)
+        if not is_dir and name:
+            files.append((k, name, off, size, h))
         pos += 44
+        k += 1
     return files
 
 
