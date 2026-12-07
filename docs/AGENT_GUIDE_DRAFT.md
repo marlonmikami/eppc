@@ -87,6 +87,10 @@ it, here or in the playbook.
   difference in a check is a stop signal (revert or fix), not something to
   explain away. Analyses that assume "the next X always happens" must be checked
   against every configuration (e.g. images that read only some of the flags).
+  Run the check on a batch of parallel runs (6+), not one or two: timing varies
+  between runs, and a difference that shows up twice in 560,000 program runs, in 3
+  runs of 4, passed a 2-run check once. When a fix closes a bug, ask where else the
+  same cause acts (the same reset ran on every pair, not only the one fixed).
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).

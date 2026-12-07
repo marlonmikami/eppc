@@ -262,7 +262,19 @@ committed with the code). Keep this file current: update "Where things stand" an
       (eng_font_ordered.png + README). `kanji.dat`/`kantable.dat` not decoded yet. Putting
       upscaled glyphs back needs higher-resolution text rendering (upscaling, or the runtime
       drawing text glyphs from a replacement texture).
-- [ ] (future, needs the owner's decisions) **Player package and launcher.** The game's code
+- [ ] (future) **Player package and launcher: DECIDED 2026-12-06, option A** (owner: "the most
+      legally clear, let's go with that; implement later"). The player's PC builds the game: the
+      download has a launcher, the recompiler and a C toolchain, never game code or data. First run:
+      pick / verify the ISO (hash), recompile, compile, extract the data; afterwards the launcher
+      just starts the game (the "single executable" goal), everything inside its folder (the
+      "fully portable" goal). Release zip made by a release script from the repository (nothing
+      from the workshop leaks in); published on GitHub Releases with a checksum; the launcher can
+      later check there for updates (the auto-updater goal). Rejected: shipping the compiled exe
+      (B) or an exe encrypted with a key from the player's ISO (C): both distribute code derived
+      from the game. Size idea for later: a recompiler that emits machine code directly would
+      drop the C toolchain from the download (large project).
+      Earlier notes:
+      The game's code
       cannot be shipped (it is derived from the game), so players build it from their own disc.
       Recommendation (2026-12-02): one launcher at the top of the player folder,
       `EternalPoisonPC.exe`: first run = setup (find + verify the ISO, recompile, build, extract
