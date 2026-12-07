@@ -15,6 +15,11 @@ void widescreen_vblank(void) {
     static int gen = -1;
     if (gen != config_generation() || g_test >= 0) {
         gen = config_generation();
+        /* [Video] dialog_text_fix: the conversation text drawn after its box (the game's
+         * own order puts the box's dark background over the text) */
+        static int fix = -1;
+        int f = config_bool("Video", "dialog_text_fix");
+        if (f != fix) { code_patch_set("dialog_text", f); fix = f; }
         int on = g_test >= 0 ? g_test : config_bool("Video", "widescreen");
         if (on != g_wide) {
             if (!code_patch_set("widescreen", on) && on)

@@ -3,7 +3,8 @@
 #   set:   a named switch the runtime turns on and off live (code_patch_set("name", on))
 #   code:  address and the original instruction word (checked against the executable);
 #          the replacement is C that runs instead of that instruction while the set is on
-#          (it may be in a branch delay slot)
+#          (it may be in a branch delay slot; on a jump or branch it replaces the
+#          jump together with its delay slot)
 #   data:  address and the original word; the replacement word is written while the set
 #          is on and the original put back when it is turned off (only if the word still
 #          holds the value expected)
@@ -14,9 +15,10 @@
 # and the conversation fix put a jal in the jump's delay slot).
 
 widescreen | data | 00487114 bf800000 | bf400000 | X field of view (3D)
-widescreen | data | 00557404 439c0000 | 43c00000 | text box
-widescreen | data | 005573e0 42b00000 | 42c00000 | text box
-widescreen | data | 005573e4 43cf8000 | 00000000 | text box
+# Not used: the pnach's three text box words (0x557404 312 -> 384, 0x5573e0 88 -> 96,
+# 0x5573e4 415 -> 0) lowered the message box so its dark background no longer covered
+# the text. With dialog_text (below) the text is drawn on the box and the game's own
+# box position is right in 16:9 too (owner's dialog recording, 2026-12-07).
 widescreen | data | 0055736c 43d10000 | 43c80000 | message indicator position
 widescreen | data | 00557378 3f800000 | 3f400000 | conversation font width
 widescreen | code | 00132e24 e61501d8 | st32(c->r[16].uw[0] + 472u, 0x3faaaaabu); | 2D characters (town and battle field): 4/3 instead of f21 at 472(s0)
@@ -24,3 +26,13 @@ widescreen | code | 002d9360 e6140090 | st32(c->r[16].uw[0] + 144u, 0x3f400000u)
 widescreen | code | 002ac0ac e6150090 | st32(c->r[16].uw[0] + 144u, 0x3f400000u); | the Uzaporium shop: x scale 0.75 at 144(s0)
 widescreen | code | 00286be0 e6150094 | st32(c->r[16].uw[0] + 148u, 0x3f400000u); | Twilight's Rest portraits: 0.75 at 148(s0)
 widescreen | code | 0023cdd8 c4400008 | c->f[0].u = ld32(c->r[2].uw[0] + 8u); c->f[0].f = fpu_fix(FA(0) * 0.75f); | 2D characters (conversation, Twilight's Rest): f0 = 8(v0) x 0.75
+
+# dialog_text: the game's own bug (PCSX2 shows it too). The conversation loop
+# (f_00268ef8) runs the event script (f_00218638), which queues the message text
+# (f_0024b490 -> f_00267808), and only then queues the message box (f_00267880),
+# so the box's dark background is drawn over the text: grey and half hidden in 4:3.
+# Here the box is queued just before the event script, so the text lands on it.
+# (Found with EP_WATCH_WRITES + EP_WATCH_VALUE on the text's VIF DIRECT code and
+# EP_BREAK_TRACE on both functions, Diag build.)
+dialog_text | code | 00269084 0c08618e | c->r[31].ud[0] = 0x002690b0u; c->r[4].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[16].uw[0] + 10568u))); f_00267880(c); c->r[31].ud[0] = 0x0026908cu; f_00218638(c); | message box, then the event script (and its text)
+dialog_text | code | 002690a8 0c099e20 | c->r[17].ud[0] = SE32(0x550000u); | the box is already queued (the delay slot's s1 kept)

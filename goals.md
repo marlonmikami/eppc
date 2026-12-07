@@ -40,7 +40,7 @@ partial progress is noted on the item.
       menu's "Shader: on/off" button, picked in the settings menu, compiled before the game starts
       (docs/SHADERS.md). [Video] scale = integer for even scanlines. On hold (owner): a curated
       preset list for releases (config/shader_list.txt, tools/shader_pack.py, uncommitted).
-- [ ] Brighter subtitle text in story scenes (grey is hard to read); after the 3D battle animations
+- [x] Readable conversation text (2026-12-07): it was grey because the game draws the message box over it (a bug in the game, PCSX2 too); [Video] dialog_text_fix draws the box first. docs/STATUS.md
 - [ ] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
       upscaling, glyphs from a high-resolution font or replaced font textures. The English font is found

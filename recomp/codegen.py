@@ -480,7 +480,12 @@ class FunctionWriter:
                     if d.has_delay:
                         raise Unsupported(f"branch in delay slot at {pc + 4:08x}")
                     d_code = emit(d)
-                o.append("    " + self.control(i, d_code, jts))
+                ctl = self.control(i, d_code, jts)
+                pt = PATCHES.get(pc)
+                if pt is not None:
+                    # a patched jump or branch: the replacement stands for it and its delay slot
+                    ctl = f"if (g_code_patch[{pt[0]}]) {{ {pt[1]} }} else {{ {ctl} }}"
+                o.append("    " + ctl)
                 ends_flow = i.op in ("j", "jr") or (
                     i.op == "beq" and i.rs == 0 and i.rt == 0 and not i.is_likely)
                 if pc + 4 < fn.end and pc + 4 in targets:

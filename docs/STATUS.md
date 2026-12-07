@@ -358,6 +358,18 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Logo skip in the game's code** (2026-12-07, owner asked; "Logo skip" section): replaces
       the 32x fast boot, which is removed (main.c g_fast_boot, its black-screen present and
       60 s safety net in gfx.c; skip_logos_done is now title_reached). Owner: works.
+- [x] **Grey conversation text** (2026-12-07, owner found it via 16:9; a bug in the game: PCSX2
+      shows it too). The text was drawn first and the message box (a dark gradient from y 312,
+      meant to sit behind it) over it: grey, second line hidden. Found with the owner's recording
+      (tests/scripts/dialog_grey.txt) and a GS dump (text: VIF DIRECT; box: VU1 sprites, later in
+      the same stream), then in a Diag build EP_WATCH_WRITES + EP_WATCH_VALUE=500000c4 (the
+      text's DIRECT code: the writer's guest stack) and EP_BREAK_TRACE on both functions: the
+      conversation loop f_00268ef8 runs the event script (f_00218638 -> f_0024b490 ->
+      f_00267808, the text) before queuing the box (f_00267880). Code patch set dialog_text
+      queues the box before the event script; [Video] dialog_text_fix (default on). The
+      widescreen patch's three text box words (a workaround: box lowered) dropped. Checked:
+      the dialog in 4:3 and 16:9, ws_town / ws_battle (conversations, menus, battle box).
+      codegen: a code patch on a jump now replaces the jump with its delay slot.
 - [x] **16:9 widescreen** (2026-12-07, owner asked; docs/WIDESCREEN.md). The owner's PCSX2 pnach
       (Arapapa): 6 data words + 5 code hooks; the hooks jump to added code, useless for a
       recompiled game, so each became a compiled-in alternative instruction (codegen --patches,

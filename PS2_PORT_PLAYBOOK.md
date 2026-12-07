@@ -534,6 +534,14 @@ is now handled.
 - 2026-12-07 Eternal Poison: ship the exe as a Windows (GUI) program (-mwindows) once the log
   file has everything: no console window. Errors that end the program must then show a message
   box (fatal path and crash filter), suppressed in scripted runs so tests never block.
+- 2026-12-07 Eternal Poison: a draw-order bug in the game itself (dialog box over its text) and how
+  to find the two writers: a GS dump shows which primitives come in which order and through which
+  path; then a write watch on the DMA buffers filtered by one unique value of the late packet (its
+  VIF DIRECT code) gives the guest call stack that builds it, and an entry trace of both functions
+  (EP_BREAK_TRACE) gives their order per frame and their callers. Fix by calling them in the other
+  order from the common caller (code patch on the jal). Check the obvious candidate first: the
+  first guess (a similar draw function elsewhere) was the wrong function, and the test said so.
+  A pnach may contain workarounds for such bugs (here: the box lowered): drop them once fixed.
 - 2026-12-07 Eternal Poison: PCSX2 pnach patches on a recompiled game. Data writes work as-is
   (write them after loading the ELF; restore to switch off). Code writes do nothing: the code was
   translated before it runs, and the usual pnach hook (a jump to added instructions in unused

@@ -37,6 +37,8 @@ What the port does beyond running the game:
   brightness, highlights up to the TV's peak), adjustable live in the settings
   menu; HDR shader presets (Sony Megatron) write HDR themselves.
   ([how it works](docs/HDR.md))
+- **Readable conversation text**: the game draws the message box over its own text
+  (grey, partly hidden, on a PS2 too); the port draws the text on top (can be turned off).
 - **16:9 widescreen** (optional, live in the settings menu): the 3D view shows more at
   the sides, characters and portraits keep their shape, movies stay 4:3. Based on the
   PCSX2 widescreen patch by Arapapa, compiled into the recompiled code.
