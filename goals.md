@@ -22,7 +22,6 @@ partial progress is noted on the item.
 
 ## Bonus
 
-- [ ] Button prompt style (Xbox, Nintendo or PS; the owner provides the assets)
 - [ ] Skip logos: done as a fast-forward hack; to do: a real skip in the game's code (the hack misbehaves with vsync on)
 - [ ] 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
 - [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
@@ -45,7 +44,9 @@ partial progress is noted on the item.
       in (sys027, sys009, sys040, sys021, sys004); see docs/STATUS.md. Converter and mods/ folder
       done; test sheet works in game. Route decided: ship only our own icon pictures + a layout
       file; the setup pastes them into the player's own textures (no game art distributed).
-      Waiting on the owner's list of every place a prompt appears.
+      2026-12-07: every texture with icons found (tools/icon_scan.py: 36 textures), Xbox A/B/X/Y
+      pasted by layout (tools/prompt_paste.py), owner checked in game. To do: shoulder buttons,
+      START/SELECT, d-pad; look (owner: later); a style setting (Xbox / Nintendo / PS).
 - [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does)
 - [ ] Auto updater?
