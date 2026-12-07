@@ -279,7 +279,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
-- [ ] **Settings menu / button remapping** (goals.md, 2026-12-07; owner to try). In-game overlay
+- [x] **Settings menu / button remapping** (done, owner confirmed 2026-12-07 with a controller, Back+Start opens it; later: fewer options). In-game overlay
       with Dear ImGui 1.93.1 (runtime/third_party/imgui, MIT; Win32 + DX11 backends, built as the
       ep_imgui static library; the exe links -static so no C++ runtime DLL). runtime/src/overlay.cpp
       (the only C++ file; C interface overlay.h): F1, Esc or Back+Start open it; gfx.c

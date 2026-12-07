@@ -521,3 +521,12 @@ is now handled.
   constant instruction words, one C function per micro memory image, computed gotos). 0 differences in
   check mode, VU1 3x faster, battles 46 -> 60 game fps. Details and reuse steps: docs/VU1_RECOMPILER.md.
 - 2026-12-07 Eternal Poison: black outline around targeted units = the battle map drawn twice per vblank (DMA chain never wrote TADR back; the game's "continue" restart re-sent the whole previous list). Found by counting scenes per clear in our GS dump vs PCSX2's; fixing it also halved VU1/GS work on the map.
+- 2026-12-07 Eternal Poison: settings menu with Dear ImGui over the paused game. Pause = a modal
+  loop inside the vsync handler (game thread parked; freeze the game clock rather than setting its
+  speed to 0 if anything divides by it; silence the mixer; swallow the buttons that closed the
+  menu). ImGui pitfalls hit: SetNextWindowFocus every frame closes all popups (dropdowns, modals)
+  and pulls gamepad navigation out of child windows: focus only on the opening frame; a scrolling
+  child needs ImGuiChildFlags_NavFlattened for the pad to enter it; set io.DisplaySize from the
+  back buffer (a minimized test window reports 0 and nothing draws). Test it with a pad-script
+  step that tours the pages and injects keyboard navigation (io.AddKeyEvent), capturing the
+  swap chain. Link -static with llvm-mingw so the C++ runtime needs no DLL.
