@@ -279,6 +279,12 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
+- [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
+      2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
+      (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the
+      last tag's upper 16 bits; some games read the tag ID there to see how a chain ended); IPU
+      chain refe should leave TADR past the tag (ipu.c keeps it on the tag); channels "completing
+      at once" (hw.c dma_start: not modelled) leave MADR/TADR untouched.
 - [ ] **Testing tools** (owner, 2026-12-02: "let's do all of these"), from the EP_ASYNC_GS hang
       hunt, where each run replayed ~60 s of boot/menus and intermittent bugs needed many runs:
   - [x] **Graphics stream record/replay** (docs/GFX_RECORD.md): replays 32 M items with 0

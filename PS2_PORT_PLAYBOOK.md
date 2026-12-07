@@ -196,6 +196,7 @@ busy-waits let interrupts in.
 | A second chunk of a big file repeats the first | the game's loader passes a byte position inside the file (EZMIDI +0x0c) | dump the request words of consecutive loads of the same file |
 | Pad never reads buttons; the game stays in "pad setup" | libpad (4.0) reads results of SetMainMode/actuator/info commands from reply **word 5**, others from word 3 | write the result to both |
 | Every frame drawn twice (double primitives vs PCSX2), outlines/halos from stale alpha in the undrawn buffer | after a source chain the DMAC leaves TADR on the END tag (refe: past it) and MADR at the data end; games restart the channel without setting TADR ("continue") to flush | write TADR/MADR back after every chain (EP: vif.h dma_run_chain); compare primitives per vblank with a PCSX2 GS dump |
+| (same family, not yet seen) a game polls how far a DMA got, or reads how a chain ended | the DMAC leaves MADR/TADR/QWC and CHCR.TAG (bits 16-31: the last tag's upper half) at the transfer's end state; a port that completes DMAs at once but leaves the registers as written hands the game a stale picture | for every channel you model, write back MADR, TADR, QWC (0) and CHCR.TAG exactly as the hardware would (PCSX2 Dmac.cpp / the EE User's Manual DMAC chapter); EP status: docs/STATUS.md 'DMA register state' |
 
 ## 7. Debugging tools in the runtime
 
