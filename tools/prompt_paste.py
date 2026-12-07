@@ -37,6 +37,14 @@ icon set.json (per prompt style; paths relative to the file):
     {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png",
                                "dpad": {"lighter": ["up.png", "down.png"]}, ...},
      "credit": "...", "remove_outline": false}
+  An entry may also be {"path": "lb.png", "stretch": true, "label": "LB"}:
+    stretch: fill the place's rectangle exactly instead of keeping the proportions
+             (a wide button taking the size of the game's own)
+    label:   erase the picture's own lettering (pixels lighter than its face colour,
+             inside the face) and draw this text after scaling, as large as the face
+             allows (pack letters shrink to a few unreadable pixels at 20 px);
+             "font" (default verdanab.ttf, a face made for small sizes) and
+             "label_colour" (default white) optional
   remove_outline: make each icon's light outer ring transparent (remove_outline())
   Icons are cropped to their visible part (alpha) before fitting.
 
@@ -190,11 +198,62 @@ def lighter(pics):
     return out
 
 
+def unlabel(im):
+    """erase an icon's lettering: the face is its most common opaque colour; pixels
+    inside the face's box lighter than it become the face colour. Returns the
+    face's box (left, top, right, bottom) as fractions of the picture."""
+    from collections import Counter
+    px = im.load()
+    W, H = im.size
+    face = Counter(px[x, y] for x in range(W) for y in range(H) if px[x, y][3] == 255).most_common(1)[0][0]
+    # the face's box: rows and columns at least half face-coloured (a few stray
+    # edge pixels of the same colour would widen a plain bounding box)
+    cols = [sum(px[x, y] == face for y in range(H)) for x in range(W)]
+    rows = [sum(px[x, y] == face for x in range(W)) for y in range(H)]
+    xs = [x for x in range(W) if cols[x] >= max(cols) / 2]
+    ys = [y for y in range(H) if rows[y] >= max(rows) / 2]
+    x0, x1, y0, y1 = xs[0], xs[-1] + 1, ys[0], ys[-1] + 1
+    lum = sum(face[:3])
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if px[x, y][3] == 255 and sum(px[x, y][:3]) > lum + 15:
+                px[x, y] = face
+    return (x0 / W, y0 / H, x1 / W, y1 / H)
+
+
+def draw_label(ic, box, text, font="verdanab.ttf", colour=(255, 255, 255, 255), fit_texts=()):
+    """text as large as fits the face (box in fractions) with a margin, centred on
+    it; fit_texts: all labels of the set, so each gets the size the widest fits
+    (LB and RB alike)"""
+    from PIL import ImageDraw, ImageFont
+    fx0, fy0, fx1, fy1 = box[0] * ic.width, box[1] * ic.height, box[2] * ic.width, box[3] * ic.height
+    fw, fh = fx1 - fx0, fy1 - fy0
+    best = None
+    for size in range(4, 64):
+        f = ImageFont.truetype(font, size)
+        boxes = [f.getbbox(q) for q in (fit_texts or (text,))]
+        if any(r - l > fw - 3 or b - t > fh - 2 for l, t, r, b in boxes):
+            break
+        best = f
+    if not best:
+        return
+    f = best
+    l, t, r, b = f.getbbox(text)
+    x = fx0 + (fw - (r - l)) / 2 - l
+    y = fy0 + (fh - (b - t)) / 2 - t
+    ImageDraw.Draw(ic).text((round(x), round(y)), text, font=f, fill=colour)
+
+
 def load_icon(base, spec, strip=False):
     """an icon set entry: a picture's path, or {"lighter": [path, path, ...]}: per
     pixel the lightest of the pictures, each first cleaned (remove_outline) and
     cropped to what is left, so they line up (e.g. two d-pads, each with one arm
     pressed and its arrow beside it, give one with every arm in its light state)"""
+    if isinstance(spec, dict) and "path" in spec:
+        im = load_icon(base, spec["path"], strip)
+        if spec.get("label"):
+            im.info["face"] = unlabel(im)
+        return im
     paths = [spec] if isinstance(spec, str) else spec["lighter"]
     pics = []
     for q in paths:
@@ -230,6 +289,7 @@ def main():
     base = os.path.dirname(os.path.abspath(a.iconset))
     strip = bool(iset.get("remove_outline"))
     icons = {k: load_icon(base, v, strip) for k, v in iset["icons"].items()}
+    opts = {k: v for k, v in iset["icons"].items() if isinstance(v, dict) and "path" in v}
     files = find_files(a.data)
     work = a.work or tempfile.mkdtemp(prefix="prompts_")
     os.makedirs(work, exist_ok=True)
@@ -267,7 +327,15 @@ def main():
             x, y, w, h = p["rect"]
             g = p.get("grow", 0) - p.get("inset", 0)
             x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
-            ic = fit(icon, w, h, p.get("aspect", 1.0))
+            o = opts.get(p["icon"], {})
+            if o.get("stretch"):
+                ic = icon.convert("RGBa").resize((w, h), Image.BOX).convert("RGBA")
+            else:
+                ic = fit(icon, w, h, p.get("aspect", 1.0))
+            if o.get("label"):
+                draw_label(ic, icon.info["face"], o["label"], o.get("font", "verdanab.ttf"),
+                           tuple(o.get("label_colour", (255, 255, 255, 255))),
+                           [v["label"] for v in opts.values() if v.get("label")])
             pic.alpha_composite(ic, (x + (w - ic.width) // 2, y + (h - ic.height) // 2))
             used += 1
         if not used:

@@ -156,7 +156,7 @@
     {"icon": "circle", "rect": [446, 230, 18, 22], "erase": "clear", "aspect": 1.25}
   ],
   "/status/sys004.tm2": [
-    {"icon": "R1", "rect": [40, 175, 19, 14], "grow": 2, "erase": "outline"}
+    {"icon": "R1", "rect": [40, 175, 19, 14], "grow": 2, "inset": 1, "erase": "outline"}
   ],
   "/status/sys009.tm2": [
     {"icon": "cross", "rect": [32, 131, 20, 20], "grow": 1, "erase": "outline"},
@@ -188,8 +188,8 @@
     {"icon": "cross", "rect": [26, 2, 20, 20], "erase": "clear"},
     {"icon": "triangle", "rect": [50, 2, 20, 20], "erase": "clear"},
     {"icon": "square", "rect": [74, 2, 20, 20], "erase": "clear"},
-    {"icon": "L1", "rect": [0, 26, 24, 22], "erase": "clear", "inset": 1},
-    {"icon": "R1", "rect": [24, 26, 24, 22], "erase": "clear", "inset": 1},
+    {"icon": "L1", "rect": [0, 27, 24, 20], "erase": "clear", "inset": 1},
+    {"icon": "R1", "rect": [24, 27, 24, 20], "erase": "clear", "inset": 1},
     {"icon": "dpad", "rect": [0, 48, 24, 24], "erase": "clear", "inset": 2},
     {"icon": "dpad_ud", "rect": [0, 72, 24, 24], "erase": "clear", "inset": 2},
     {"icon": "dpad_lr", "rect": [24, 72, 24, 24], "erase": "clear", "inset": 2}

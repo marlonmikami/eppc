@@ -549,6 +549,12 @@ committed with the code). Keep this file current: update "Where things stand" an
       R1, which touch, are not filled from each other); the gallery's cross/circle moved to it
       too (their red ring is gone as well). 38 textures. Checked in game: story select +
       Details, gallery. The pack's dark bumpers are dark on dark rows, their LB/RB label small.
+      Owner chose bumper_light_1/2, as large as the game's own L1/R1 and with bigger letters
+      (2026-12-07): icon set entries {"path", "stretch": true, "label": "LB"}: stretched to
+      the place's rectangle (sizes now the originals' grey box + its 1 px edge), the pack's
+      lettering erased (unlabel: lighter pixels inside the face, the face's box from rows and
+      columns at least half face colour) and redrawn after scaling in Verdana Bold, one size
+      for LB and RB (the largest both fit). Checked in game: gallery.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
