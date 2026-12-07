@@ -68,6 +68,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/prompt_paste.py <layout> <icon set> <DATA> <mods>` | paste a prompt style's icons into the player's own textures by the layout (config/prompt_layout.json) and write mods/ replacements | docstring |
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
 | `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
+| `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |
 | `present_shot_N.png` (with every screenshot) | what the window shows, post-processing shaders included (the swap chain's picture), next to shot_N.png (the GS picture) | runtime/src/d3d.c |
 | pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104, a dropdown opened by keyboard navigation 105, the quit question 106 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
 | `EP_NO_DIALOGS=1` | no error message boxes (fatal errors, crashes); scripted runs (EP_PAD_SCRIPT) never show them | runtime/src/log.c |
