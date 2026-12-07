@@ -7,7 +7,8 @@ PS2's kernel and hardware. Over time, recompiled functions can be replaced
 with hand-written (decompiled) code.
 
 > This project contains no game code or data. You need your own disc image of
-> the North American release (**SLUS-21779**). Everything derived from it is
+> the North American release (**SLUS-21779**); the fan-made undub of it (Japanese
+> voices, "Undub v1.1a") works too. Everything derived from it is
 > produced on your machine and never committed (`build/`, `generated/`,
 > `dist/` are git-ignored).
 
@@ -90,6 +91,12 @@ That one command takes the executable out of your ISO, recompiles it, builds
 the program, and extracts the game files into `build/Release/data` (2.6 GB);
 from then on the ISO is no longer needed. The executable must be the retail one
 (PCSX2 CRC `2BE55519`).
+
+**Undub:** "Eternal Poison (USA)(Undub v1.1a)" has the same executable; only
+`DATA/SOUND.DAT` and `DATA/MOVIE.DAT` (and their `.HED` indexes) differ: the
+Japanese voices and movie audio. Build from it the same way to play with Japanese
+voices. With several images in `place_game_iso_here` the game takes the first by
+name and logs which; `iso` in game.ini ([General]) chooses.
 
 The steps separately: `tools/extract_disc.py <iso> build/disc --elf-only`,
 `recomp/codegen.py build/disc/SLUS_217.79 generated`, `tools/build.sh`,

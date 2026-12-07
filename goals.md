@@ -40,3 +40,5 @@ partial progress is noted on the item.
 - [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does)
 - [ ] Auto updater?
+- [x] Supports the undubbed version ("Eternal Poison (USA)(Undub v1.1a)": Japanese voices and movie
+      audio; same game executable, only the sound and movie archives differ; tested 2026-12-06)
