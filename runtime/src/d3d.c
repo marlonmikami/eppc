@@ -592,6 +592,13 @@ void d3d_present(void) {
             vw = bw; vh = (bw * 3 + 2) / 4;
         }
         D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
+        {   /* in game.log when it changes: picture size questions (banding, scaling) */
+            static int lw, lh, lfw, lfh, lbw, lbh;
+            if (vw != lw || vh != lh || g_frame_w != lfw || g_frame_h != lfh || bw != lbw || bh != lbh) {
+                lw = vw; lh = vh; lfw = g_frame_w; lfh = g_frame_h; lbw = bw; lbh = bh;
+                ep_log("d3d", "picture: game %dx%d shown at %dx%d in a %dx%d window", g_frame_w, g_frame_h, vw, vh, bw, bh);
+            }
+        }
         /* [Video] shader (shaders.c): the preset draws the picture into the same area */
         /* [Video] shader_area = window: the preset gets the whole window and keeps
          * the shape itself (bezel presets such as Mega Bezel draw the frame around it) */

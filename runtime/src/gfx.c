@@ -530,9 +530,22 @@ static void window_open(void) {
 static void window_show(void) {
     if (g_wnd && test_window_hidden()) { ShowWindow(g_wnd, SW_SHOWMINNOACTIVE); return; }
     if (config_bool("Video", "fullscreen")) fullscreen_set(1);
-    /* in front of everything (the console, the taskbar): after the menu's Restart the
-     * old copy allowed it (AllowSetForegroundWindow); a normal start has it anyway */
+    /* in front of everything (the taskbar): a normal start has the foreground anyway.
+     * After the menu's Restart the old copy has already closed (we wait for it), so
+     * its AllowSetForegroundWindow is gone and Windows refuses: it opened behind the
+     * taskbar (owner, 2026-12-07). Only then: a synthetic Alt press makes this program
+     * the one with the last input, which Windows lets take the foreground. */
     SetForegroundWindow(g_wnd);
+    extern int g_restarted;
+    if (g_restarted && GetForegroundWindow() != g_wnd) {
+        INPUT in[2] = {0};
+        in[0].type = in[1].type = INPUT_KEYBOARD;
+        in[0].ki.wVk = in[1].ki.wVk = VK_MENU;
+        in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+        SendInput(2, in, sizeof(INPUT));
+        SetForegroundWindow(g_wnd);
+        ep_log("gfx", "after restart: window brought to the front (%s)", GetForegroundWindow() == g_wnd ? "ok" : "refused");
+    }
 }
 
 static unsigned g_black_presents, g_presents;

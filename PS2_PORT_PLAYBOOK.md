@@ -534,3 +534,6 @@ is now handled.
 - 2026-12-07 Eternal Poison: ship the exe as a Windows (GUI) program (-mwindows) once the log
   file has everything: no console window. Errors that end the program must then show a message
   box (fatal path and crash filter), suppressed in scripted runs so tests never block.
+- 2026-12-07 Eternal Poison: declare DPI awareness (SetProcessDpiAwarenessContext per-monitor
+  v2) from day one. Without it Windows scaling (150% on 4K) renders the game at a virtual
+  resolution and stretches it: CRT shader scanlines band, integer scaling picks wrong sizes.

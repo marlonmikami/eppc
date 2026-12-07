@@ -318,7 +318,11 @@ committed with the code). Keep this file current: update "Where things stand" an
       white. Checked with EP_HDR=on (forced) and present_shot's HDR decode. Open: real-TV look,
       default levels, the Megatron parameters. Owner 2026-12-07: fine without shaders and with most;
       Mega Bezel oversaturated, settings ignored -> it was taken for an HDR preset (float output);
-      fixed (HDRMode check). CRT scanline bands -> new [Video] scale = integer. Original plan: Owner: like RetroArch's
+      fixed (HDRMode check). CRT scanline bands -> new [Video] scale = integer; still banded
+      on the owner's 4K TV: the real cause was no DPI awareness (Windows scaling 150%: 2560x1440
+      virtual screen stretched to 4K); now per-monitor DPI-aware. Restart still opened behind the
+      taskbar (the old copy's foreground permission ends when it exits): after a restart only, a
+      synthetic Alt press lets the new window take the foreground (log line "after restart"). Original plan: Owner: like RetroArch's
       own HDR setting, applied regardless of the shader. Plan: RetroArch's video drivers do it as a
       final pass after the shader chain (inverse tone map of the SDR picture, Rec.709 -> Rec.2020
       optionally, PQ encode; settings paper white, peak nits, contrast, expand gamut). Ours: an HDR10

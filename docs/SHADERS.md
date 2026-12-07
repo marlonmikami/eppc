@@ -78,6 +78,7 @@ Decisions:
 | --- | --- | --- |
 | seconds of black screen with the menu music playing | compiling on the first presented frame blocks presenting; the game runs on | compile on a thread from start-up (deferred creation), wait before starting the game |
 | bezel presets squeezed into the 4:3 area | they want the whole window and keep the shape themselves | `shader_area = window` |
+| bands and vertical stripes with CRT shaders on a 4K screen, picture smaller than expected | the program was not DPI-aware: with Windows scaling at 150% it got a 2560x1440 virtual screen and Windows stretched the result to 3840x2160, so the shader's scanlines and mask were resampled (RetroArch is DPI-aware) | main.c: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) at start; game.log "picture:" line gives game size, shown size, window size |
 | bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (4:3, height a whole multiple of the game's lines); bezel presets (`shader_area = window`) have their own integer-scale parameters |
 | Mega Bezel oversaturated with HDR on | librashader reports float final passes as HDR (scRGB); Mega Bezel's output is SDR | HDR preset only with HDR10 output or a pass reading `HDRMode` (docs/HDR.md) |
 | screenshots do not show the shader | they come from the GS picture, before presenting | `present_shot_N.png` reads the swap chain |

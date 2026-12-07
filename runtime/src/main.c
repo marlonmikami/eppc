@@ -131,11 +131,23 @@ static void output_dir_init(void) {
     SetCurrentDirectoryA(dir);
 }
 
+int g_restarted;                /* started by the settings menu's Restart (gfx.c window_show) */
+
 int main(int argc, char **argv) {
+    {   /* Windows display scaling (150%/200% on 4K screens) would otherwise give us a
+         * smaller virtual screen and stretch the finished picture: CRT shader scanlines
+         * and masks drawn at the low size came out as bands (owner, 2026-12-07) */
+        HMODULE u32 = GetModuleHandleA("user32.dll");
+        typedef BOOL(WINAPI * SetCtx)(HANDLE);
+        SetCtx set = u32 ? (SetCtx)(void *)GetProcAddress(u32, "SetProcessDpiAwarenessContext") : NULL;
+        if (!set || !set((HANDLE)-4 /* DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 */)) SetProcessDPIAware();
+    }
     {   /* started by the settings menu's Restart: wait until the old copy has closed
          * (game.log, the memory cards, the audio device) */
         const char *pid = getenv("EP_RESTART_WAIT");
         if (pid) {
+            extern int g_restarted;
+            g_restarted = 1;
             HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)strtoul(pid, NULL, 10));
             if (old) { WaitForSingleObject(old, 10000); CloseHandle(old); }
             SetEnvironmentVariableA("EP_RESTART_WAIT", NULL);
