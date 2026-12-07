@@ -174,21 +174,90 @@ static void write_defaults(void) {
     ep_log("config", "wrote %s with the default settings", g_path);
 }
 
-/* options the file does not have yet (added by a newer version) */
-static void append_missing(void) {
-    FILE *f = NULL;
-    const char *section = "";
-    for (int k = 0; k < NOPT; k++) {
-        if (g_value[k]) continue;
-        if (!f && !(f = fopen(g_path, "a"))) return;
-        if (strcmp(section, k_options[k].section)) {
-            section = k_options[k].section;
-            fprintf(f, "\n[%s]\n", section);
-        }
-        write_option(f, &k_options[k]);
-        ep_log("config", "added %s.%s = %s to %s", k_options[k].section, k_options[k].key, k_options[k].def, g_path);
+/* Write `text` (one or more lines) for [section] key into game.ini: lines setting
+ * the key are replaced in every [section] of that name (an older version could
+ * leave the same section twice: a later "key = false" undid the settings menu's
+ * "key = true", owner 2026-12-07); a missing key goes in at the end of the
+ * section's first occurrence, before its blank lines; a missing section is added
+ * at the end. Comments and other lines stay as they are. */
+static void file_put(const char *section, const char *key, const char *text, int replace) {
+    FILE *f = fopen(g_path, "r");
+    char **lines = NULL;
+    int nl = 0, capl = 0;
+    char line[1200];
+    while (f && fgets(line, sizeof line, f)) {
+        if (nl == capl) { capl = capl ? capl * 2 : 256; lines = (char **)realloc(lines, capl * sizeof *lines); }
+        size_t l = strlen(line);
+        if (l == 0 || line[l - 1] != '\n') { line[l] = '\n'; line[l + 1] = 0; }
+        lines[nl++] = _strdup(line);
     }
     if (f) fclose(f);
+    /* where the section is, and where the key is */
+    int in_sec = 0, found = 0, sec_first = -1, insert_at = -1;
+    char *keep = (char *)calloc(nl + 1, 1);       /* 0: drop (replaced) */
+    for (int i = 0; i < nl; i++) {
+        char t[1200];
+        snprintf(t, sizeof t, "%s", lines[i]);
+        trim(t);
+        keep[i] = 1;
+        if (t[0] == '[') {
+            if (in_sec && insert_at < 0) insert_at = i;
+            char *end = strchr(t, ']');
+            if (end) *end = 0;
+            char *nm = t + 1;
+            trim(nm);
+            in_sec = !_stricmp(nm, section);
+            if (in_sec && sec_first < 0) sec_first = i;
+        } else if (in_sec && t[0] && t[0] != ';' && t[0] != '#') {
+            char *eq = strchr(t, '=');
+            if (eq) {
+                *eq = 0;
+                trim(t);
+                if (!_stricmp(t, key)) {
+                    if (replace && !found) lines[i][0] = 0, keep[i] = 2;     /* the new text goes here */
+                    else if (replace) keep[i] = 0;                            /* a duplicate: dropped */
+                    found = 1;
+                }
+            }
+        }
+    }
+    if (in_sec && insert_at < 0) insert_at = nl;
+    if (found && !replace) goto out;                  /* already there */
+    if (!found && insert_at >= 0)                     /* before the section's trailing blank lines */
+        while (insert_at - 1 > sec_first) {
+            char t[1200];
+            snprintf(t, sizeof t, "%s", lines[insert_at - 1]);
+            trim(t);
+            if (t[0]) break;
+            insert_at--;
+        }
+    FILE *w = fopen(g_path, "w");
+    if (!w) { ep_log("config", "cannot write %s", g_path); goto out; }
+    for (int i = 0; i <= nl; i++) {
+        if (!found && i == insert_at) fputs(text, w);
+        if (i == nl) break;
+        if (keep[i] == 2) fputs(text, w);
+        else if (keep[i]) fputs(lines[i], w);
+    }
+    if (!found && insert_at < 0) fprintf(w, "\n[%s]\n%s", section, text);
+    fclose(w);
+out:
+    for (int i = 0; i < nl; i++) free(lines[i]);
+    free(lines);
+    free(keep);
+}
+
+/* options the file does not have yet (added by a newer version): into their section */
+static void append_missing(void) {
+    for (int k = 0; k < NOPT; k++) {
+        if (g_value[k]) continue;
+        const Option *o = &k_options[k];
+        char text[1600];
+        snprintf(text, sizeof text, "\n; %s\n; default: %s\n%s = %s\n", o->help, o->def[0] ? o->def : "(empty)",
+                 o->key, o->def);
+        file_put(o->section, o->key, text, 0);
+        ep_log("config", "added %s.%s = %s to %s", o->section, o->key, o->def, g_path);
+    }
 }
 
 void config_init(void) {
@@ -291,45 +360,8 @@ void config_set(const char *section, const char *key, const char *value) {
     g_generation++;
     free(g_value[k]);
     g_value[k] = _strdup(value);
-    FILE *f = fopen(g_path, "r");
-    char *out = NULL;
-    size_t n = 0, cap = 0;
-    int done = 0, in_sec = 0, sec_seen = 0;
-    char line[1200];
-#define PUT(str) do { size_t l_ = strlen(str); if (n + l_ + 1 > cap) { cap = (n + l_ + 1) * 2; out = (char *)realloc(out, cap); } memcpy(out + n, str, l_); n += l_; out[n] = 0; } while (0)
     char newline[1300];
     snprintf(newline, sizeof newline, "%s = %s\n", k_options[k].key, value);
-    while (f && fgets(line, sizeof line, f)) {
-        char t[1200];
-        snprintf(t, sizeof t, "%s", line);
-        trim(t);
-        if (t[0] == '[') {
-            if (in_sec && !done) { PUT(newline); done = 1; }     /* key missing: end of its section */
-            char *end = strchr(t, ']');
-            if (end) *end = 0;
-            char *nm = t + 1;
-            trim(nm);
-            in_sec = !_stricmp(nm, section);
-            if (in_sec) sec_seen = 1;
-        } else if (in_sec && !done && t[0] && t[0] != ';' && t[0] != '#') {
-            char *eq = strchr(t, '=');
-            if (eq) {
-                *eq = 0;
-                trim(t);
-                if (!_stricmp(t, key)) { PUT(newline); done = 1; continue; }
-            }
-        }
-        PUT(line);
-    }
-    if (f) fclose(f);
-    if (!done) {
-        if (!sec_seen) { char h[128]; snprintf(h, sizeof h, "\n[%s]\n", section); PUT(h); }
-        PUT(newline);
-    }
-#undef PUT
-    FILE *w = fopen(g_path, "w");
-    if (w) { if (out) fputs(out, w); fclose(w); }
-    else ep_log("config", "cannot write %s", g_path);
-    free(out);
+    file_put(k_options[k].section, k_options[k].key, newline, 1);
     ep_log("config", "[%s] %s = %s (settings menu)", section, key, value);
 }
