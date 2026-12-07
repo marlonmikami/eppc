@@ -457,6 +457,7 @@ static void gs_event(int ev) {
 /* ---- the window ----------------------------------------------------------------- */
 static HWND g_wnd;
 static int g_quit;
+static int g_d3d;       /* presenting with Direct3D 11 (else GDI) */
 
 /* Borderless fullscreen: F11 or Alt+Enter toggle it, [Video] fullscreen = true
  * starts in it. The window becomes a frameless popup covering the monitor it
@@ -518,19 +519,26 @@ static void window_open(void) {
     wc.hCursor = LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
     wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));   /* the program icon (assets/icon.ico), if built in */
     wc.lpszClassName = GAME_WINDOW_CLASS;
+    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);     /* never a white window */
     RegisterClassA(&wc);
     RECT r = {0, 0, 1280, 896};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-    /* scripted test runs open minimised and without taking the focus (shown
-     * after Direct3D is set up: window_show); EP_SHOW_WINDOW=1 shows them */
-    DWORD style = WS_OVERLAPPEDWINDOW | (test_window_hidden() ? 0 : WS_VISIBLE);
+    /* created hidden, shown by window_show once Direct3D has presented a black
+     * picture: shown at once, it was white for a moment at start (owner, 2026-12-07).
+     * Scripted test runs open minimised and without taking the focus;
+     * EP_SHOW_WINDOW=1 shows them */
+    DWORD style = WS_OVERLAPPEDWINDOW;
     g_wnd = CreateWindowA(wc.lpszClassName, GAME_TITLE, style, CW_USEDEFAULT,
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
 }
 
 static void window_show(void) {
     if (g_wnd && test_window_hidden()) { ShowWindow(g_wnd, SW_SHOWMINNOACTIVE); return; }
+    if (!g_wnd) return;
     if (config_bool("Video", "fullscreen")) fullscreen_set(1);
+    if (g_d3d) d3d_present_srv(NULL, 0, 0);     /* black (or "Compiling shader...") before it shows */
+    ShowWindow(g_wnd, SW_SHOW);
+    if (g_d3d) d3d_present_srv(NULL, 0, 0);
     /* in front of everything (the taskbar): a normal start has the foreground anyway.
      * After the menu's Restart the old copy has already closed (we wait for it), so
      * its AllowSetForegroundWindow is gone and Windows refuses: it opened behind the
@@ -550,7 +558,6 @@ static void window_show(void) {
 }
 
 static unsigned g_black_presents, g_presents;
-static int g_d3d;       /* presenting with Direct3D 11 (else GDI) */
 static uint64_t g_present_cyc;   /* host cycles presenting since the last vblank */
 /* Before the game starts: wait for the [Video] shader to finish compiling
  * (shaders.c), showing "Compiling shader..." and keeping the window alive.
