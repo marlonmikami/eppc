@@ -69,7 +69,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
 | `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
 | `present_shot_N.png` (with every screenshot) | what the window shows, post-processing shaders included (the swap chain's picture), next to shot_N.png (the GS picture) | runtime/src/d3d.c |
-| pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
+| pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104, a dropdown opened by keyboard navigation 105, the quit question 106 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
 | `EP_SHADER=<preset>` | [Video] shader for one run (absolute path or under shaders/) | runtime/src/shaders.c |
 | `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy, muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
 | `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |

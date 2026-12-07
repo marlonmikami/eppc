@@ -294,7 +294,12 @@ committed with the code). Keep this file current: update "Where things stand" an
       the Mega Bezel presets). Font Segoe UI at window height / 26. Tested with the pad script
       "menu" step (tour of the pages as present_shot_10N.png, then cross -> RB written to game.ini):
       all pages drawn, game resumes. Note: config_set rewrites game.ini with LF line ends.
-      Open: the owner's try with a controller; in-game remap effect is only checked by hand.
+      Owner's first try (2026-12-07): Quit and the dropdowns did nothing, the controller could not
+      enter the page. Cause: SetNextWindowFocus every frame (focusing the window closes popups and
+      pulls navigation out), and the page child window needed ImGuiChildFlags_NavFlattened. Fixed;
+      Quit now posts WM_CLOSE (gfx.c exits outside its locks). The tour checks it with injected
+      keyboard navigation (dropdown open, quit question shown).
+      Open: in-game remap effect is only checked by hand.
 - [ ] **HDR** (goals.md; planned 2026-12-07, after the settings overlay). Owner: like RetroArch's
       own HDR setting, applied regardless of the shader. Plan: RetroArch's video drivers do it as a
       final pass after the shader chain (inverse tone map of the SDR picture, Rec.709 -> Rec.2020

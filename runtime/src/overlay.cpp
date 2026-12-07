@@ -38,6 +38,7 @@ static int g_ready;
 static volatile int g_open;
 static int g_tab, g_tab_request = -1;
 static bool g_restart_note;
+static bool g_focus_once;           /* focus the menu on its first frame only: focusing it every frame closes popups (dropdowns, the quit question) */
 static std::string g_help;          /* help text of the focused setting */
 
 /* remapping: waiting for a button / key */
@@ -140,28 +141,50 @@ extern "C" int overlay_active(void) { return g_open; }
 
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
-    if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; }
+    if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
     g_open = on;
     ep_log("overlay", "settings menu %s", on ? "opened" : "closed");
 }
 
 /* tests: the pages in turn (a few frames each, one captured), then the cross
  * button remapped to RB (controls_set_pad writes game.ini: the test checks it),
- * captured, and the menu closed. */
-static int g_tour = -1, g_tour_frames;
+ * captured; then keyboard navigation: a dropdown opened in the Video page
+ * (shot 5), the quit question (shot 6); the menu closed. */
+static int g_tour = -1, g_tour_frames, g_tour_key;
+/* keyboard navigation for the later stages (as a player would: the menu's
+ * focus must reach the page and popups must stay open) */
+static const ImGuiKey k_tour_keys[][12] = {
+    {ImGuiKey_DownArrow, ImGuiKey_DownArrow, ImGuiKey_Enter},                    /* 5: a dropdown in the Video page */
+    {ImGuiKey_Escape, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow,
+     ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_RightArrow, ImGuiKey_Enter},             /* 6: the quit question */
+};
 extern "C" void overlay_tour_start(void) {
     if (!g_ready) return;
     overlay_set_open(1);
-    g_tour = 0; g_tour_frames = 0; g_tab_request = 0;
+    g_tour = 0; g_tour_frames = 0; g_tour_key = 0; g_tab_request = 0;
 }
 extern "C" int overlay_tour_frame(void) {
     if (g_tour < 0) return -1;
+    if (g_tour == 7) { g_tour = -1; overlay_set_open(0); return -1; }
+    if (g_tour >= 5) {                             /* one key every 3 frames, then the capture */
+        const ImGuiKey *keys = k_tour_keys[g_tour - 5];
+        if (g_tour_key < 12 && keys[g_tour_key] != ImGuiKey_None) {
+            if (++g_tour_frames % 3 == 0) {
+                ImGui::GetIO().AddKeyEvent(keys[g_tour_key], true);
+                ImGui::GetIO().AddKeyEvent(keys[g_tour_key], false);
+                g_tour_key++;
+            }
+            return -1;
+        }
+        g_tour_frames = 0; g_tour_key = 0;
+        return g_tour++;                           /* captured; next stage */
+    }
     if (++g_tour_frames < 4) return -1;
     if (g_tour_frames == 4) return g_tour;        /* this frame is captured */
     g_tour_frames = 0;
     if (++g_tour < 4) g_tab_request = g_tour;
     else if (g_tour == 4) { g_tab_request = 0; controls_set_pad(0, "RB"); }
-    else { g_tour = -1; overlay_set_open(0); }
+    else g_tab_request = 1;                        /* 5: Video page, keys from here */
     return -1;
 }
 
@@ -347,7 +370,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (size.x < fs * 30) size.x = fs * 30 < width ? fs * 30 : (float)width;
     ImGui::SetNextWindowPos(ImVec2((width - size.x) / 2, (height - size.y) / 2), ImGuiCond_Always);
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    ImGui::SetNextWindowFocus();
+    if (g_focus_once) { ImGui::SetNextWindowFocus(); g_focus_once = false; }
     ImGui::Begin("Settings", NULL, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                                        ImGuiWindowFlags_NoSavedSettings);
     /* LB / RB: previous / next page */
@@ -364,7 +387,10 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     note_help("Close the game. Save first: the game's own save points are the only saves.");
     if (ImGui::BeginPopupModal("quit", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted("Quit the game? Unsaved progress is lost.");
-        if (ImGui::Button("Quit")) { ep_log("overlay", "quit from the settings menu"); exit(0); }
+        if (ImGui::Button("Quit")) {   /* as the window's close button: gfx.c's loop exits outside its locks */
+            ep_log("overlay", "quit from the settings menu");
+            PostMessageA((HWND)ImGui::GetMainViewport()->PlatformHandleRaw, WM_CLOSE, 0, 0);
+        }
         ImGui::SameLine();
         if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
@@ -376,7 +402,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
             ImGuiTabItemFlags f = g_tab_request == t ? ImGuiTabItemFlags_SetSelected : 0;
             if (ImGui::BeginTabItem(tabs[t], NULL, f)) {
                 g_tab = t;
-                ImGui::BeginChild("page", ImVec2(0, -fs * 3.2f));
+                ImGui::BeginChild("page", ImVec2(0, -fs * 4.2f), ImGuiChildFlags_NavFlattened);   /* the controller can move into the page */
                 if (t == 0) page_controls();
                 else page_options(tabs[t]);
                 ImGui::EndChild();
