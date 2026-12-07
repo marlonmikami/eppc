@@ -44,10 +44,21 @@ it, here or in the playbook.
   screenshots (script `shot` steps).
 
 **Testing**
-- Test in `build/Release` (and `build/Diag`), on copies of the owner's saves;
-  never write to `dist/saves`.
-- Test runs: volume 5 in the test ini files; scripted runs open minimised and
-  ignore the keyboard.
+- Before testing, look for the tool that answers the question (docs/TOOLS.md,
+  the playbook's tool list) and pick the fastest one that is exact enough: an
+  offline replay of captured data answers in seconds what a game run answers in
+  a minute. If none fits, build it (see "shorten the loop" below).
+- Game runs go through the test runner (`tools/parallel_runs.py`, also for one
+  run): each run in its own folder under `logs/runs/`, its own copy of the test
+  saves (`tests/saves`; never `dist/saves`), muted, minimised, keyboard ignored,
+  the disc named explicitly (`--iso`), the watchdog on (stuck runs end with a
+  report). Batches of 6-12 runs in parallel for anything timing-dependent.
+- **Shorten the loop first.** When a task needs many iterations (an optimisation,
+  a hunt for an intermittent bug), first make one iteration cheap: capture the
+  inputs once and replay them offline, make the slow build incremental, run runs
+  in parallel. On 2026-12-07 a VU1 change took a 10-minute build plus a 40-second
+  game run per try; after an offline check/benchmark and chunked builds it took
+  30 s plus 2 s, and the next four optimisations took an afternoon.
 - Reproduce with the owner's recordings (`dist/recording_N.txt`, docs/INPUT_RECORDING.md)
   instead of hand-written routes; replays at normal speed, 2x at most until scripts
   are timed in game frames.
@@ -82,6 +93,20 @@ it, here or in the playbook.
 - Measure first (EP_FPS, perf lines, hitch lines, EP_PROF windows), with the same
   replay before and after; report numbers, not impressions.
 - Keep exactness checks green (EP_VU1_CHECK, EP_GS_GPU_CHECK).
+- **Profile before choosing an optimisation**: find the hot code first (e.g.
+  `vu1replay -p`: one loop was half the work), then read what the compiler made of
+  it (`-S` with markers around the hot part). Guesses about where time goes were
+  wrong more than once.
+- **Benchmarks: know the noise.** Best of N repetitions on one pinned core;
+  measure the spread before judging a change (+-1.5% here). An unexpected result
+  (a SIMD change that made things *slower*) is a finding to explain (store-to-load
+  forwarding), not noise to ignore.
+- **Pair every exactness check with a speed check**: an exact fallback (the
+  interpreter taking over) passes every exactness check while being much slower.
+- **When a check reports a difference, find out whether it is observable** before
+  anything else. Only change the check (e.g. compare after the commit the next run
+  would do) with a stated reason why nothing can observe the difference, and
+  record it; never loosen a check to make a result pass.
 - **Correctness before speed:** after an optimisation, run the exactness check and
   look at screenshots of the affected scene *before* reporting any speed-up. Any
   difference in a check is a stop signal (revert or fix), not something to
@@ -91,6 +116,13 @@ it, here or in the playbook.
   between runs, and a difference that shows up twice in 560,000 program runs, in 3
   runs of 4, passed a 2-run check once. When a fix closes a bug, ask where else the
   same cause acts (the same reset ran on every pair, not only the one fixed).
+
+**Shell and edit scripts**
+- Write multi-line patch scripts to a file (scratchpad) and run that; heredocs
+  have mangled escape sequences (`\n` in C strings) several times, and a stray
+  command reading stdin (`cat >`) hangs the shell. Patch scripts assert that each
+  text to replace occurs exactly once, so a mismatch changes nothing; check the
+  change landed (grep, build) before building on it.
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).

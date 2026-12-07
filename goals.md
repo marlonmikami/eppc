@@ -36,7 +36,10 @@ partial progress is noted on the item.
       labels (ATK/STR...), outlined digits, vertical "ENTRY" on portraits, gradient text ("Starving"):
       map which come from the font and which from images (GS dumps of those screens: texture per sprite)
 - [ ] Xbox (and Nintendo) button prompts: find the prompt textures (they come from the game's files, which
-      the runtime loads itself, so replacements can be swapped in at load time); the owner provides the images
+      the runtime loads itself, so replacements can be swapped in at load time); the owner provides the images.
+      Found 2026-12-07: STATUS.DAT sysicn.tm2 (the icon sheet) and five menu images with icons baked
+      in (sys027, sys009, sys040, sys021, sys004); see docs/STATUS.md. To do: PNG -> TIM2 converter
+      and loading replacement files from a folder.
 - [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does)
 - [ ] Auto updater?

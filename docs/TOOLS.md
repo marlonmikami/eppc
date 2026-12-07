@@ -56,6 +56,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
+| `vu1replay -p <runs>` | how often each instruction pair runs, per image, hottest first (vu1prof_<image>.txt): the hot code to optimise | docs/VU1_RECOMPILER.md |
 | `vu1replay -c <runs>` / `-b N [-i] <runs>` | captured VU1 runs (files or folders) through the recompiled images vs the interpreter: every part compared / host cycles per pair per image (best of N), interpreter fallbacks counted | docs/VU1_RECOMPILER.md |
 | `EP_VU1_SAVE_RUNS=n` + `EP_VU1_SAVE_FROM=<s>` / `EP_VU1_SAVE_EVERY=<k>` | capture VU1 runs (a sample across a scene) for vu1replay | runtime/src/gs/vu1.c |
 | `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring) | docstring |

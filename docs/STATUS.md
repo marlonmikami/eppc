@@ -303,6 +303,16 @@ committed with the code). Keep this file current: update "Where things stand" an
       (eng_font_ordered.png + README). `kanji.dat`/`kantable.dat` not decoded yet. Putting
       upscaled glyphs back needs higher-resolution text rendering (upscaling, or the runtime
       drawing text glyphs from a replacement texture).
+- [ ] **Button prompts (owner's Xbox icons)** (found 2026-12-07; tools/dat_extract.py lists and
+      extracts the DATA/*.DAT archives, tools/tim2png.py converts their TIM2 textures). All in
+      DATA/STATUS.DAT, 8-bit images with one 256-colour palette:
+      `sysicn.tm2` 128x128, the icon sheet (circle, cross, triangle, square, L/R, L1 R1 L2 R2,
+      d-pad plain and lit, START, SELECT); menu images with icons baked in: `sys027.tm2` (save/load
+      "X OK / O Back / d-pad"), `sys009.tm2` (same row), `sys040.tm2` (main menu), `sys021.tm2`
+      (small icons by SKILL), `sys004.tm2` (an "R1" badge). PNGs and editing rules for the owner:
+      logs/prompts/ (keep size and positions, transparency, <= 256 colours). BATTLE/DMAP hold
+      nested archives not scanned yet. Next: PNG -> TIM2 (same palette size) and the runtime
+      loading replacement files from a folder by name (no change to the disc data).
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

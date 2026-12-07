@@ -376,6 +376,20 @@ per component (the frame profiler) before deciding, and build missing tools firs
 
 ## Lessons log
 
+- 2026-12-07 Eternal Poison: **generation-time constants beat clever runtime code.**
+  The recompiled VU1 code re-checked on every pair things the generator knows for
+  certain (does this pair read Q? can a branch be pending here? does this image read
+  the flags at all?). Passing them as constants let the compiler delete the dead work:
+  -30% per pair, exact by construction. Then **keep vector registers 16 bytes wide in
+  memory traffic**: mixing 4-byte stores with 16-byte loads of the same register stalls
+  x86 store forwarding (a SIMD conversion alone made the code slower until the loads,
+  stores and moves around it were 16-byte too).
+- 2026-12-07 Eternal Poison: **shorten the test loop before optimising.** Capturing
+  real VU1 runs once and replaying them offline (check + benchmark in seconds), plus
+  splitting the generated code into chunks (builds 10 min -> 30 s), turned a day of
+  VU1 work into an afternoon: 24 -> 10.3 host cycles per pair, the heaviest scene at
+  60 fps even on one core.
+
 - 2026-12-07 Eternal Poison: an **exact fallback hides slowness from exactness checks**.
   Splitting the recompiled VU1 code into chunks sent every program that ran off a chunk's
   end into the interpreter: results identical, 40% slower. Only a benchmark on captured runs
