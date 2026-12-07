@@ -279,7 +279,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
-- [ ] **CRT / post-processing shaders** (owner, 2026-12-07: 4:3 first, maybe art in the side bars
+- [x] **CRT / post-processing shaders** (done, owner confirmed 2026-12-07; docs/SHADERS.md) (owner, 2026-12-07: 4:3 first, maybe art in the side bars
       for 16:9 later). runtime/src/shaders.c: RetroArch slang presets (.slangp) through librashader
       0.12.0 (C API headers in runtime/third_party/librashader, MIT; librashader.dll, MPL-2.0,
       official build, loaded at run time only when [Video] shader is set; a missing DLL or a bad
@@ -454,6 +454,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       setup (`dist` = test build); a release script makes the player package. Decisions needed:
       package size (bundled compiler, a few hundred MB), Python (embedded vs recompiler in C),
       launcher look (plain dialog vs styled).
+      The package must include librashader.dll, librashader.txt and the chosen shaders/
+      (docs/SHADERS.md: licences).
       Owner's goals added 2026-12-06 (goals.md, "necessary"): **a single executable**, simple on
       first run (setup unless the game is already built in the given folder), and afterwards it
       just runs the game; **fully portable**: nothing in AppData or other folders outside the

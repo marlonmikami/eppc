@@ -28,6 +28,9 @@ What the port does beyond running the game:
 - **Graphics on its own core**: the PS2's graphics units (VIF1, VU1, GS) work
   beside the game, as on the console; the heaviest 3D scenes hold 60 fps.
   ([performance](docs/PERFORMANCE.md))
+- **CRT and other shaders**: any RetroArch shader preset (CRT effects, bezels)
+  can be applied to the picture, chosen in game.ini; F8 switches it off and on.
+  ([how it works](docs/SHADERS.md))
 - **Movies with sound**: the PS2's MPEG decoder (IPU) is emulated.
   ([how it works](docs/IPU.md))
 - **Quick start**: the company logos are skipped (fast-forwarded behind a black

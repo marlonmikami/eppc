@@ -30,10 +30,10 @@ partial progress is noted on the item.
 - [ ] More than 60 fps (maybe?)
 - [ ] Discord integration?
 - [ ] Look into running on Linux
-- [ ] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature), selectable in the settings
-      2026-12-07: RetroArch slang presets run through librashader (DLL next to the program,
-      loaded only when used): [Video] shader = <preset under shaders/>, F8 on/off. Tested:
-      crt-royale, crt-lottes, zfast-crt. To do: pick a curated set, the settings UI, HDR.
+- [x] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature) (owner, 2026-12-07):
+      any RetroArch slang preset through librashader, [Video] shader / shader_area, F8 on/off,
+      compiled before the game starts (docs/SHADERS.md). Picking presets in a settings UI belongs
+      to the settings interface goal.
 - [ ] Brighter subtitle text in story scenes (grey is hard to read); after the 3D battle animations
 - [ ] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with

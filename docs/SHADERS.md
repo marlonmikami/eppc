@@ -1,0 +1,86 @@
+# Post-processing shaders (CRT, bezels)
+
+The picture the game outputs can go through any RetroArch "slang" shader
+preset (`.slangp`) before it reaches the window: CRT effects (crt-royale,
+crt-guest-advanced, crt-lottes, ...), bezels (Mega Bezel), anything in the
+libretro slang-shaders collection. Game-neutral: nothing here knows about
+Eternal Poison; copy it as is for another port.
+
+## For players
+
+```ini
+[Video]
+shader = crt/crt-royale.slangp     ; a preset inside the shaders folder; empty = none
+shader_area = picture              ; window: for bezel presets (they get the whole window)
+```
+
+- `shaders/` next to the program holds the presets in the layout of the
+  libretro collection (presets refer to files elsewhere in it: keep it whole).
+- `librashader.dll` next to the program runs them.
+- F8 switches the shader off and on while playing.
+- At start the window shows "Compiling shader..." until the preset is ready
+  (0.2 s for light presets, ~1.5 s for Mega Bezel); the game starts after.
+- If the DLL or the preset is missing or broken, the game draws without a
+  shader; `game.log` has a `shader]` line saying why.
+
+## How it works
+
+| Piece | File | What |
+| --- | --- | --- |
+| librashader loader | `runtime/third_party/librashader/` | C API headers 0.12.0 (MIT); `librashader_ld.h` loads the DLL at run time (no link dependency) |
+| Shader module | `runtime/src/shaders.c/.h` | `shaders_start(device)`: compiles the preset on its own thread (librashader's *deferred* creation: GPU set-up recorded on a deferred context); `shaders_draw(...)`: on the first frame after, submits that set-up once, then draws each frame through the chain into a viewport; `shaders_pending()`, `shaders_toggle()` (F8) |
+| Presenter | `runtime/src/d3d.c` | calls `shaders_start` at the end of `d3d_init`; in `d3d_present`: while pending, black + "Compiling shader..." (GDI text in a texture); else `shaders_draw` into the picture's area (or the whole back buffer with `shader_area = window`), falling back to its own blit |
+| Start-up wait | `runtime/src/gfx.c` `gfx_wait_shader`, called in `main.c` after `gfx_init` | keeps the window alive and the message on screen until the shader is ready, before the game is loaded and its clock started (otherwise the title music played behind the message) |
+| Settings | `runtime/src/config.c` | `[Video] shader` (`EP_SHADER`), `[Video] shader_area` (`EP_SHADER_AREA`) |
+| Checking output | `present_shot_N.png` | with every screenshot (script `shot` step, `EP_SHOT`): the swap chain's picture, shader included, next to `shot_N.png` (the GS picture) |
+
+Decisions:
+- **Shader cache off** (`disable_cache`): librashader keeps it in
+  `%LOCALAPPDATA%\librashader`, against the "nothing outside the game folder"
+  goal. Compiling at each start costs 0.2-1.5 s and happens before the game
+  starts.
+- **Runtime loading only when a shader is set**: no DLL needed otherwise;
+  an ABI mismatch is detected by `librashader_ld.h` and logged.
+- The source is the game's whole output picture at its native size
+  (640x448 here); `frames_per_second` 59.94 (NTSC).
+
+## Packaging and licences
+
+- `librashader.dll`: official release build (GitHub releases of
+  SnowflakePowered/librashader; 0.12.0 has prebuilt Windows zips, later tags
+  may not). MPL-2.0: ship it unmodified with a note naming the licence and the
+  source (`dist/librashader.txt` is that note). The headers are MIT.
+- The shader collection (libretro/slang-shaders, ~79 MB without `.git`): every
+  shader has its own licence (many GPL, some MIT / public domain). Ship a
+  chosen set, with their licence headers intact, rather than the whole
+  collection.
+- The release script (STATUS: player package) must copy `librashader.dll`,
+  `librashader.txt` and `shaders/`.
+
+## Reuse in another port
+
+1. Copy `shaders.c/.h` and `runtime/third_party/librashader/`; add
+   `shaders.c` to the build (no extra libraries: the DLL is loaded at run time).
+2. In the presenter (Direct3D 11): `shaders_start(device)` after the swap
+   chain exists; per frame `shaders_draw(dev, ctx, picture_srv, w, h, rtv,
+   x, y, w, h)` and draw yourself only when it returns 0; show something while
+   `shaders_pending()`.
+3. Before the game starts: wait while `shaders_pending()`, presenting and
+   pumping window messages (`gfx_wait_shader`).
+4. Two settings (`shader`, `shader_area`) and a toggle key.
+5. Another graphics API: librashader has Vulkan, OpenGL, D3D12 and Metal
+   runtimes with the same preset handling; only `shaders.c`'s create/frame
+   calls change.
+
+## Pitfalls met
+
+| symptom | cause | fix |
+| --- | --- | --- |
+| seconds of black screen with the menu music playing | compiling on the first presented frame blocks presenting; the game runs on | compile on a thread from start-up (deferred creation), wait before starting the game |
+| bezel presets squeezed into the 4:3 area | they want the whole window and keep the shape themselves | `shader_area = window` |
+| screenshots do not show the shader | they come from the GS picture, before presenting | `present_shot_N.png` reads the swap chain |
+| `"\\"` in C strings broken by a patch script | heredoc + Python raw string | edit C sources with the Edit tool (docs/AGENT_GUIDE_DRAFT.md) |
+
+Open (not needed for the goal): presets tuned for 240-line sources may treat
+448 lines as interlaced; HDR presets with the HDR goal; a preset picker in the
+settings interface.
