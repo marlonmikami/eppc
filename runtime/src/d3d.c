@@ -17,6 +17,8 @@
 #include <string.h>
 #include "runtime.h"
 #include "d3d.h"
+#include "shaders.h"
+#include "png.h"
 
 ID3D11Device *g_dev;
 ID3D11DeviceContext *g_ctx;
@@ -179,6 +181,40 @@ void d3d_present_srv(void *srv, int w, int h) {
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);   /* the GS writes it next */
 }
 
+/* what the window shows (the swap chain's picture, shaders included) as
+ * present_shot_N.png, for checking post-processing without capturing the
+ * screen: requested with each screenshot (gfx.c screenshots(): a script "shot"
+ * step or EP_SHOT) through g_present_shot = N + 1 */
+volatile int g_present_shot;
+static void present_shot(void) {
+    int want = g_present_shot;
+    if (!want) return;
+    g_present_shot = 0;
+    ID3D11Texture2D *bb = NULL, *st = NULL;
+    if (FAILED(IDXGISwapChain1_GetBuffer(g_swap, 0, &IID_ID3D11Texture2D, (void **)&bb))) return;
+    D3D11_TEXTURE2D_DESC d;
+    ID3D11Texture2D_GetDesc(bb, &d);
+    d.Usage = D3D11_USAGE_STAGING; d.BindFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ; d.MiscFlags = 0;
+    if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &st))) {
+        ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)st, (ID3D11Resource *)bb);
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (SUCCEEDED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m))) {
+            uint32_t *px = (uint32_t *)malloc((size_t)d.Width * d.Height * 4);
+            for (UINT y = 0; y < d.Height; y++)
+                for (UINT x = 0; x < d.Width; x++)
+                    px[y * d.Width + x] = ((const uint32_t *)((const uint8_t *)m.pData + y * m.RowPitch))[x] | 0xFF000000u;
+            ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)st, 0);
+            char name[64];
+            snprintf(name, sizeof name, "present_shot_%d.png", want - 1);
+            write_png(name, px, (int)d.Width, (int)d.Height);
+            free(px);
+            ep_log("d3d", "%s (%ux%u)", name, d.Width, d.Height);
+        }
+        ID3D11Texture2D_Release(st);
+    }
+    ID3D11Texture2D_Release(bb);
+}
+
 void d3d_present(void) {
     resize_if_needed();
     if (!g_rtv) return;
@@ -206,6 +242,12 @@ void d3d_present(void) {
             vw = bw; vh = (bw * 3 + 2) / 4;
         }
         D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
+        /* [Video] shader (shaders.c): the preset draws the picture into the same area */
+        if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, g_rtv, (bw - vw) / 2, (bh - vh) / 2, vw, vh)) {
+            present_shot();
+            IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+            return;
+        }
         ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_rtv, NULL);
         ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
         ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -219,5 +261,6 @@ void d3d_present(void) {
     /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
      * would block us when the queue is full (always, when the window is hidden
      * behind others): DO_NOT_WAIT drops the frame instead, the game never waits */
+    present_shot();
     IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
 }

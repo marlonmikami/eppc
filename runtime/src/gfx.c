@@ -493,6 +493,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_DESTROY: PostQuitMessage(0); return 0;
     case WM_KEYDOWN:
         if (w == VK_F11 && !(l & (1 << 30))) { fullscreen_set(!g_fullscreen); return 0; }
+        if (w == VK_F8 && !(l & (1 << 30))) { void shaders_toggle(void); shaders_toggle(); return 0; }
         break;
     case WM_SYSKEYDOWN:                         /* Alt+Enter (bit 29: Alt held) */
         if (w == VK_RETURN && (l & (1 << 29))) { if (!(l & (1 << 30))) fullscreen_set(!g_fullscreen); return 0; }
@@ -656,6 +657,7 @@ static void screenshots(void) {
         gs_display_unlock();
         ep_log("gfx", "screenshot %s (%dx%d)", name, w, h);
     }
+    { extern volatile int g_present_shot; g_present_shot = next + 1; }   /* the window's picture too (d3d.c) */
     next++;
 }
 

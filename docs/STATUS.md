@@ -279,6 +279,16 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
+- [ ] **CRT / post-processing shaders** (owner, 2026-12-07: 4:3 first, maybe art in the side bars
+      for 16:9 later). runtime/src/shaders.c: RetroArch slang presets (.slangp) through librashader
+      0.12.0 (C API headers in runtime/third_party/librashader, MIT; librashader.dll, MPL-2.0,
+      official build, loaded at run time only when [Video] shader is set; a missing DLL or a bad
+      preset logs the reason and draws as before). d3d.c hands it the picture and the 4:3 area of
+      the back buffer. Its shader cache is off (it would go to AppData); compile at start 0.2-0.9 s
+      (zfast-crt, crt-lottes, crt-royale). F8 on/off. Checked with present_shot_N.png on the battle
+      map. Open: the owner picks the presets worth shipping (the collection is 129 MB, mixed
+      licences per shader), a preset list/cycle key or settings UI, 448-line source vs presets
+      that expect 240p (interlace detection), HDR presets with the HDR goal.
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
       2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the

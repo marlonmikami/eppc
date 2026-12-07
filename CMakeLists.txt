@@ -82,6 +82,7 @@ add_executable(eternal-poison
     runtime/src/log.c
     runtime/src/config.c
     runtime/src/d3d.c
+    runtime/src/shaders.c
     runtime/src/ipu.c
     runtime/src/memory.c
     runtime/src/hw.c

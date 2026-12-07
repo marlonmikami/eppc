@@ -9,7 +9,6 @@ partial progress is noted on the item.
 - [x] Being fully portable (nothing goes into AppData or other external folders): settings, saves, caches,
       logs, screenshots and recordings all stay in the game's folder, wherever it is started from (2026-12-07).
       Outside our control: the graphics driver's own shader cache, Windows crash dumps.
-- [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
 - [ ] Settings interface: remap buttons, choose ini options. (a launcher, or an in-game overlay?)
 - [x] Run at 60 fps at least (owner, 2026-12-07: battles, 3D attacks and the battle map hold 60;
@@ -22,6 +21,7 @@ partial progress is noted on the item.
 
 ## Bonus
 
+- [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] Skip logos: done as a fast-forward hack; to do: a real skip in the game's code (the hack misbehaves with vsync on)
 - [ ] 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
 - [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
@@ -31,6 +31,9 @@ partial progress is noted on the item.
 - [ ] Discord integration?
 - [ ] Look into running on Linux
 - [ ] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature), selectable in the settings
+      2026-12-07: RetroArch slang presets run through librashader (DLL next to the program,
+      loaded only when used): [Video] shader = <preset under shaders/>, F8 on/off. Tested:
+      crt-royale, crt-lottes, zfast-crt. To do: pick a curated set, the settings UI, HDR.
 - [ ] Brighter subtitle text in story scenes (grey is hard to read); after the 3D battle animations
 - [ ] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
