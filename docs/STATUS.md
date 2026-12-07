@@ -311,8 +311,22 @@ committed with the code). Keep this file current: update "Where things stand" an
       "X OK / O Back / d-pad"), `sys009.tm2` (same row), `sys040.tm2` (main menu), `sys021.tm2`
       (small icons by SKILL), `sys004.tm2` (an "R1" badge). PNGs and editing rules for the owner:
       logs/prompts/ (keep size and positions, transparency, <= 256 colours). BATTLE/DMAP hold
-      nested archives not scanned yet. Next: PNG -> TIM2 (same palette size) and the runtime
-      loading replacement files from a folder by name (no change to the disc data).
+      nested archives not scanned yet.
+      Done 2026-12-07: tools/png2tim2.py (edited PNG -> TIM2: any whole-number scale, --bg for a
+      flat background, unedited pixels keep their palette entries exactly) and mods/<game path>
+      next to the program, loaded instead of the archive copy (iop_ezmidi.c). The owner's test
+      sheet (B/A/Y/X face buttons) works in game; the game draws prompts from several images, the
+      owner is listing every place that needs changing.
+      **DECIDED route for distributing prompts** (owner, 2026-12-07): never ship edited game
+      images (they contain the game's own art). Ship only our own icon pictures (B, A, Y, X,
+      LB/RB, LT/RT, View/Menu, d-pad, ...; drawn by the owner or from a free-to-use prompt set)
+      plus a layout file: for each game texture (archive path, e.g. /status/sysicn.tm2) which
+      icon goes where (rectangle, scaling, anchor). At setup (the launcher, decided option A) the
+      player's own copy of each texture is taken from their disc, our icons are pasted in, the
+      result converted (png2tim2) into the player's mods/ folder. No game pixels leave the
+      player's machine. Prompt styles (Xbox / Nintendo / PS) = icon sets with the same layout.
+      To build when the owner's list of places is complete: the layout format, the paste step
+      (tools/, reusable for other ports), a style setting (goals.md: button prompt style).
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

@@ -38,8 +38,10 @@ partial progress is noted on the item.
 - [ ] Xbox (and Nintendo) button prompts: find the prompt textures (they come from the game's files, which
       the runtime loads itself, so replacements can be swapped in at load time); the owner provides the images.
       Found 2026-12-07: STATUS.DAT sysicn.tm2 (the icon sheet) and five menu images with icons baked
-      in (sys027, sys009, sys040, sys021, sys004); see docs/STATUS.md. To do: PNG -> TIM2 converter
-      and loading replacement files from a folder.
+      in (sys027, sys009, sys040, sys021, sys004); see docs/STATUS.md. Converter and mods/ folder
+      done; test sheet works in game. Route decided: ship only our own icon pictures + a layout
+      file; the setup pastes them into the player's own textures (no game art distributed).
+      Waiting on the owner's list of every place a prompt appears.
 - [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does)
 - [ ] Auto updater?
