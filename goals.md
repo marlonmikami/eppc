@@ -5,17 +5,15 @@ partial progress is noted on the item.
 
 ## Necessary
 
-- [ ] Single executable: simple on first run (unless found in the specified folder), just runs the game after that
+- [ ] Single executable: simple on first run (iso finder, unless found in the specified folder), just runs the game after that
 - [x] Being fully portable (nothing goes into AppData or other external folders): settings, saves, caches,
       logs, screenshots and recordings all stay in the game's folder, wherever it is started from (2026-12-07).
       Outside our control: the graphics driver's own shader cache, Windows crash dumps.
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
-- [ ] Settings interface: remap buttons, choose video options, etc. (a launcher, or an in-game overlay?)
-- [ ] Run at 60 fps at least
-- [ ] ISO location picker
-- [ ] Button remap
-- [ ] Button prompt style (Xbox, Nintendo or PS; the owner provides the assets)
+- [ ] Settings interface: remap buttons, choose ini options. (a launcher, or an in-game overlay?)
+- [x] Run at 60 fps at least (owner, 2026-12-07: battles, 3D attacks and the battle map hold 60;
+      VU1 recompiler + the doubled battle-map frame fix)
 - [x] Save location: the `saves` folder next to the program, no user choice (owner, 2026-12-07).
       Already how it works: saves\mc0 and saves\mc1 = memory card slots 1 and 2, one subfolder per
       save with the same files as on a real card. Open: drop the game.ini `saves` setting (keep
@@ -24,6 +22,7 @@ partial progress is noted on the item.
 
 ## Bonus
 
+- [ ] Button prompt style (Xbox, Nintendo or PS; the owner provides the assets)
 - [ ] Skip logos: done as a fast-forward hack; to do: a real skip in the game's code (the hack misbehaves with vsync on)
 - [ ] 16:9 widescreen (real widescreen: more of the scene visible, no stretching; 4:3 with black bars is done)
 - [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
