@@ -403,6 +403,8 @@ static void priv_write(uint32_t off, uint64_t v) {
         break;
     case 0x80: p->display1 = v; break;
     case 0x90:
+        { static int tr = -1; if (tr < 0) tr = getenv("EP_TRACE_DISPFB") != NULL;   /* each DISPFB2 write with the vblank count */
+          if (tr) { extern volatile long g_vblank_count; ep_log("dispfb", "DISPFB2 %04x -> %04x at vblank %ld", (unsigned)(p->dispfb2 & 0x1FF), (unsigned)(v & 0x1FF), g_vblank_count); } }
         if (p->dispfb2 != v) { gfx_ordered(flip_cb, NULL); if (p->pmode & 2) { g_game_flips++; WD_EVENT(WD_FLIP, (uint32_t)g_game_flips, 0, 0); } }
         p->dispfb2 = v;
         break;

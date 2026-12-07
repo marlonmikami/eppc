@@ -51,6 +51,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_BREAK_TRACE=1` with `EP_BREAK` (Diag) | one line per entry: caller (ra), guest thread (0 = interrupt), vblank and game-frame counts; who calls a function, from which thread, how often per frame | runtime/src/log.c |
 | `script release` log lines (pad scripts) | each scripted press's length in vblanks and game frames | runtime/src/iop_pad.c |
 | `watchdog_shot.png` | the screen when the watchdog stopped a run | docs/WATCHDOG.md |
+| `EP_TRACE_DISPFB=1` | log each write of the displayed-buffer address (DISPFB2) with the vblank count | runtime/src/gfx.c |
 | `EP_WATCH_WRITES=addr,len` (Diag) | log every guest write into a RAM range with its writer | PS2_PORT_PLAYBOOK.md section 7 |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
 | `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/STATUS.md (method notes) |
