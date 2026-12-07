@@ -51,7 +51,7 @@ committed with the code). Keep this file current: update "Where things stand" an
    up to twice as many per run), so the destination-alpha count was wrong. Fix: vu1_core.h queues flag updates
    (Vu1Time.fq, V1_FLAG_LATENCY 4), committed per pair on the cycle model, drained between
    programs. Verified: shadow matches PCSX2; EP_VU1_CHECK 0 differences in 600,000 runs; the dark
-   halo around enemies in the attack range is gone in a screenshot (user to confirm: it flickered).
+   halo around enemies was NOT this (the doubled battle-map frame, fixed 2026-12-07; see Visual issues).
    Detours worth remembering: the empty list was only the between-frames state; PCSX2's
    vu1MicroMem in a savestate is whatever image is loaded at that moment, not "the" program.
    History of the investigation: no shadow under our units, and dark
@@ -239,8 +239,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       EE waits for in a slow frame) with a per-frame event timeline.
 - [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
-- [ ] **Halo / dark shapes around units in the attack range: FIXED in the test build, owner to
-      confirm in a new dist** (owner, 2026-12-02; it flickers). Not the flag bug.
+- [x] **Halo / dark shapes around units in the attack range: FIXED, owner confirmed in dist
+      (2026-12-07)** (owner, 2026-12-02; it flickers). Not the flag bug.
       ROOT CAUSE (2026-12-07): our DMA never wrote TADR/MADR back after a chain. Each vblank the
       game restarts VIF1 DMA at 001db1f8 (CHCR 0x145) without setting TADR ("continue the chain"),
       then sets TADR to the new list and kicks it (001db244). On hardware/PCSX2 TADR is still on
