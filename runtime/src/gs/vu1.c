@@ -246,10 +246,11 @@ static void check_run(uint32_t addr) {
     /* compare what the next run sees: it starts by committing every pending
      * flag update (vu1_run_begin), so flags still in flight at the end may
      * differ in timing without being observable (skipped updates, fskip) */
-    {
+    {   /* and pending Q/P results due by now: vu1_run_body commits them right
+         * after the run (the recompiled code commits only where Q/P are read) */
         Vu1State save = g_v1;
-        g_v1 = s1; v1_commit_flags(&g_v1.t, 1); s1 = g_v1;
-        g_v1 = save; v1_commit_flags(&g_v1.t, 1);
+        g_v1 = s1; v1_commit_pending(&g_v1.t); v1_commit_flags(&g_v1.t, 1); s1 = g_v1;
+        g_v1 = save; v1_commit_pending(&g_v1.t); v1_commit_flags(&g_v1.t, 1);
     }
     char what[160] = "";
     int nw = 0;

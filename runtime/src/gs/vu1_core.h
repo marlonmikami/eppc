@@ -128,12 +128,12 @@ V1INLINE void v1_p_start(Vu1Time *T, float v, int latency) {
 #if defined(V1_SIMD) && defined(__SSE4_1__)
 V1INLINE void v1_set_mac4(__m128 v, int dest);
 #endif
-V1INLINE void v1_set_mac(const U128 *v, int dest) {
+V1INLINE void v1_set_mac(const U128 *v, int dest, int fu) {
+    if (!fu) return;
 #if defined(V1_SIMD) && defined(__SSE4_1__)
     v1_set_mac4(_mm_loadu_ps(v->f), dest);
     return;
 #endif
-    if (!g_v1.flags_used) return;
     uint32_t mac = 0;
     for (int k = 0; k < 4; k++) {
         if (!(dest & (8 >> k))) continue;
@@ -168,13 +168,38 @@ V1INLINE __m128 v1_fix4(__m128 v) { return v1_in4(v); }
 /* lanes (bit k = component k) <-> the VU's order (bit 3-k) */
 static const uint8_t v1_rev4_[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
 V1INLINE void v1_set_mac4(__m128 v, int dest) {
-    if (!g_v1.flags_used) return;
     int zl = _mm_movemask_ps(_mm_cmpeq_ps(v, _mm_setzero_ps()));
     int sl = _mm_movemask_ps(v);
     uint32_t mac = ((uint32_t)v1_rev4_[zl] & (uint32_t)dest) | (((uint32_t)v1_rev4_[sl] & (uint32_t)dest) << 4);
     g_v1.mac = mac;
     g_v1.status = (g_v1.status & ~3u) | ((mac & 0xF) ? 1 : 0) | ((mac & 0xF0) ? 2 : 0);
     g_v1.status |= (g_v1.status & 3) << 6;    /* sticky */
+}
+#endif
+
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+/* ITOF on 4 lanes: int -> float (as the C cast), times a power of two (exact),
+ * then vu_fix; vu_write's rules: nothing for vf0, only the dest components */
+V1INLINE void v1_itof4(int dest, int ft, int fs, float scale) {
+    if (ft == 0) return;
+    __m128 r = _mm_mul_ps(_mm_cvtepi32_ps(_mm_loadu_si128((const __m128i *)V1R.vf[fs].sw)), _mm_set1_ps(scale));
+    __m128 keep = _mm_castsi128_ps(_mm_set_epi32(dest & 1 ? -1 : 0, dest & 2 ? -1 : 0, dest & 4 ? -1 : 0,
+                                                 dest & 8 ? -1 : 0));
+    _mm_storeu_ps(V1R.vf[ft].f, _mm_blendv_ps(_mm_loadu_ps(V1R.vf[ft].f), v1_fix4(r), keep));
+}
+/* FTOI on 4 lanes, as fpu_cvtw(v * scale): truncation, saturated by sign when
+ * the exponent is above 2^30's (|x| >= 2^31, overflow, x86 Inf/NaN) */
+V1INLINE void v1_ftoi4(int dest, int ft, int fs, float scale) {
+    if (ft == 0) return;
+    __m128 x = _mm_mul_ps(_mm_loadu_ps(V1R.vf[fs].f), _mm_set1_ps(scale));
+    __m128i u = _mm_castps_si128(x);
+    __m128i t = _mm_cvttps_epi32(x);
+    __m128i big = _mm_cmpgt_epi32(_mm_and_si128(u, _mm_set1_epi32(0x7F800000)), _mm_set1_epi32(0x4E800000));
+    __m128i sat = _mm_xor_si128(_mm_set1_epi32(0x7FFFFFFF), _mm_srai_epi32(u, 31));
+    __m128i r = _mm_blendv_epi8(t, sat, big);
+    __m128i keep = _mm_set_epi32(dest & 1 ? -1 : 0, dest & 2 ? -1 : 0, dest & 4 ? -1 : 0, dest & 8 ? -1 : 0);
+    __m128i *out = (__m128i *)V1R.vf[ft].sw;
+    _mm_storeu_si128(out, _mm_blendv_epi8(_mm_loadu_si128(out), r, keep));
 }
 #endif
 
@@ -234,7 +259,7 @@ V1INLINE void v1_arith(int op, int kind, int toacc, int dest, int fd, int fs, in
 }
 
 /* executes the upper op; returns the VF register it writes with FMAC latency (or -1) */
-V1INLINE int v1_upper(uint32_t w) {
+V1INLINE int v1_upper(uint32_t w, int fu) {
     int fn = (int)(w & 63), dest = (int)((w >> 21) & 15);
     int ft = (int)((w >> 16) & 31), fs = (int)((w >> 11) & 31), fd = (int)((w >> 6) & 31), bc = (int)(w & 3);
     if (fn < 0x3C) {
@@ -261,12 +286,12 @@ V1INLINE int v1_upper(uint32_t w) {
         case 0x2B: op = VOP_MAX; break;
         case 0x2C: op = VOP_SUB; break;
         case 0x2D: op = VOP_MSUB; break;
-        case 0x2E: vu_opmsub(&V1R, fd, fs, ft); v1_set_mac(&V1R.vf[fd], 0xE); return fd;
+        case 0x2E: vu_opmsub(&V1R, fd, fs, ft); v1_set_mac(&V1R.vf[fd], 0xE, fu); return fd;
         case 0x2F: op = VOP_MIN; break;
         default: return -1;
         }
         v1_arith(op, kind, 0, dest, fd, fs, ft, bc);
-        if (op != VOP_MAX && op != VOP_MIN) v1_set_mac(&V1R.vf[fd], dest);
+        if (op != VOP_MAX && op != VOP_MIN) v1_set_mac(&V1R.vf[fd], dest, fu);
         return fd;
     }
     int idx = (int)(((w >> 6) & 31) << 2) | (int)(w & 3);
@@ -275,6 +300,16 @@ V1INLINE int v1_upper(uint32_t w) {
         static const int aops[4] = {VOP_ADD, VOP_SUB, VOP_MADD, VOP_MSUB};
         op = aops[idx >> 2]; kind = 1;
     } else switch (idx) {
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+    case 0x10: v1_itof4(dest, ft, fs, 1.0f); return ft;
+    case 0x11: v1_itof4(dest, ft, fs, 1.0f / 16); return ft;
+    case 0x12: v1_itof4(dest, ft, fs, 1.0f / 4096); return ft;
+    case 0x13: v1_itof4(dest, ft, fs, 1.0f / 32768); return ft;
+    case 0x14: v1_ftoi4(dest, ft, fs, 1.0f); return ft;
+    case 0x15: v1_ftoi4(dest, ft, fs, 16.0f); return ft;
+    case 0x16: v1_ftoi4(dest, ft, fs, 4096.0f); return ft;
+    case 0x17: v1_ftoi4(dest, ft, fs, 32768.0f); return ft;
+#else
     case 0x10: vu_itof(&V1R, dest, ft, fs, 1.0f); return ft;
     case 0x11: vu_itof(&V1R, dest, ft, fs, 1.0f / 16); return ft;
     case 0x12: vu_itof(&V1R, dest, ft, fs, 1.0f / 4096); return ft;
@@ -283,6 +318,7 @@ V1INLINE int v1_upper(uint32_t w) {
     case 0x15: vu_ftoi(&V1R, dest, ft, fs, 16.0f); return ft;
     case 0x16: vu_ftoi(&V1R, dest, ft, fs, 4096.0f); return ft;
     case 0x17: vu_ftoi(&V1R, dest, ft, fs, 32768.0f); return ft;
+#endif
     case 0x18: case 0x19: case 0x1A: case 0x1B: op = VOP_MUL; kind = 1; break;
     case 0x1C: op = VOP_MUL; kind = 2; break;
     case 0x1D: vu_abs(&V1R, dest, ft, fs); return ft;
@@ -301,17 +337,37 @@ V1INLINE int v1_upper(uint32_t w) {
     case 0x2A: op = VOP_MUL; break;
     case 0x2C: op = VOP_SUB; break;
     case 0x2D: op = VOP_MSUB; break;
-    case 0x2E: vu_opmula(&V1R, fs, ft); v1_set_mac(&V1R.vacc, 0xE); return -1;
+    case 0x2E: vu_opmula(&V1R, fs, ft); v1_set_mac(&V1R.vacc, 0xE, fu); return -1;
     case 0x2F: return -1;   /* NOP */
     default: return -1;
     }
     v1_arith(op, kind, 1, dest, fd, fs, ft, bc);
-    v1_set_mac(&V1R.vacc, dest);
+    v1_set_mac(&V1R.vacc, dest, fu);
     return -1;
 }
 
 V1INLINE int32_t v1_imm11(uint32_t w) { return (int32_t)(w << 21) >> 21; }
 
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+/* 16-byte register traffic everywhere in SIMD code: a 16-byte load right after
+ * 4-byte stores of the same register cannot be forwarded and stalls the CPU */
+V1INLINE __m128i v1_dest_mask(int dest) {
+    return _mm_set_epi32(dest & 1 ? -1 : 0, dest & 2 ? -1 : 0, dest & 4 ? -1 : 0, dest & 8 ? -1 : 0);
+}
+V1INLINE void v1_store_vf(uint32_t addr, int dest, int fs) {
+    __m128i *p = (__m128i *)DMEM(addr * 16);
+    __m128i v = _mm_loadu_si128((const __m128i *)V1R.vf[fs].uw);
+    if (dest == 15) _mm_storeu_si128(p, v);
+    else _mm_storeu_si128(p, _mm_blendv_epi8(_mm_loadu_si128(p), v, v1_dest_mask(dest)));
+}
+V1INLINE void v1_load_vf(uint32_t addr, int dest, int ft) {
+    if (!ft) return;
+    __m128i v = _mm_loadu_si128((const __m128i *)DMEM(addr * 16));
+    __m128i *r = (__m128i *)V1R.vf[ft].uw;
+    if (dest == 15) _mm_storeu_si128(r, v);
+    else _mm_storeu_si128(r, _mm_blendv_epi8(_mm_loadu_si128(r), v, v1_dest_mask(dest)));
+}
+#else
 V1INLINE void v1_store_vf(uint32_t addr, int dest, int fs) {
     uint8_t *p = DMEM(addr * 16);
     for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(p + 4 * k, &V1R.vf[fs].uw[k], 4);
@@ -321,6 +377,7 @@ V1INLINE void v1_load_vf(uint32_t addr, int dest, int ft) {
     const uint8_t *p = DMEM(addr * 16);
     for (int k = 0; k < 4; k++) if (dest & (8 >> k)) memcpy(&V1R.vf[ft].uw[k], p + 4 * k, 4);
 }
+#endif
 
 typedef struct Vu1Lower {
     int branch;         /* 1: take the branch after the delay slot */
@@ -394,8 +451,19 @@ V1INLINE void v1_lower(Vu1Time *T, uint32_t w, uint32_t pc, Vu1Lower *L, int vi_
         int idx = (int)(((w >> 6) & 31) << 2) | (int)(w & 3);
         int fsf = (int)((w >> 21) & 3), ftf = (int)((w >> 23) & 3);
         switch (idx) {
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+        case 0x30: case 0x31: {                                                            /* MOVE, MR32 */
+            if (it == 0 || dest == 0) break;                                               /* as vu_move/vu_mr32 */
+            __m128i v = _mm_loadu_si128((const __m128i *)V1R.vf[is].uw);
+            if (idx == 0x31) v = _mm_shuffle_epi32(v, _MM_SHUFFLE(0, 3, 2, 1));             /* x <- y, ..., w <- x */
+            __m128i *r = (__m128i *)V1R.vf[it].uw;
+            _mm_storeu_si128(r, _mm_blendv_epi8(_mm_loadu_si128(r), v, v1_dest_mask(dest)));
+            break;
+        }
+#else
         case 0x30: vu_move(&V1R, dest, it, is); break;                                    /* MOVE */
         case 0x31: vu_mr32(&V1R, dest, it, is); break;                                    /* MR32 */
+#endif
         case 0x34: v1_load_vf(VI(is), dest, it); SETVI(is, VI(is) + 1); break;            /* LQI */
         case 0x35: v1_store_vf(VI(it), dest, is); SETVI(it, VI(it) + 1); break;           /* SQI */
         case 0x36: SETVI(is, VI(is) - 1); v1_load_vf(VI(is), dest, it); break;            /* LQD */
@@ -535,7 +603,17 @@ V1INLINE void vu1_run_end(const Vu1Run *st) { g_v1.t = st->t; }
  * in straight-line code most checks and stores are provably no-ops. The
  * interpreter passes V1_TM_ALL. */
 #define V1_TM_ALL 0x1F
-V1INLINE int vu1_step_ft(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip, int tm) {
+/* sm (static mask, recompiled code only, from tools/vu1gen.py): what this
+ * pair can need, known when the code is generated; the interpreter passes
+ * V1_SM_ALL (everything checked, "flags used" read at run time).
+ *   1  the Q/P commit (the pair reads Q or P)
+ *   2  the pending-branch check (the previous pair branches)
+ *   4  the end check (the previous pair has the E bit)
+ *   8  the vf0 reset (the pair can write vf0)
+ *   32 "flags used" is given by bit 16 (the image's FSxx/FMxx use) */
+#define V1_SM_ALL 0x0F
+V1INLINE int vu1_step_ft(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip, int tm, int sm) {
+    const int fu = (sm & 32) ? ((sm & 16) != 0) : g_v1.flags_used;
     /* stalls: wait until the registers this pair reads are ready */
     int a, b, c2, d;
     v1_upper_reads(hi, &a, &b);
@@ -548,7 +626,7 @@ V1INLINE int vu1_step_ft(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int 
     if ((tm & 4) && st->t.vf_ready[c2] > need) need = st->t.vf_ready[c2];
     if ((tm & 8) && st->t.vf_ready[d] > need) need = st->t.vf_ready[d];
     if (need > st->t.cycle) st->t.cycle = need;
-    v1_commit_pending(&st->t);
+    if (sm & 1) v1_commit_pending(&st->t);
     if (hi & 0x80000000u) V1R.vi[VI_I] = lo;       /* I bit: the lower word is I */
     /* the lower op sees VF registers as they were before the upper op (and
      * the upper result wins when both write one) */
@@ -560,13 +638,13 @@ V1INLINE int vu1_step_ft(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int 
      * through the pipeline); what it sets is queued, the lower op and the
      * next pairs see the committed flags until the update is due */
     int fk = v1_upper_flag_kind(hi);
-    int track = fk == 2 || (fk == 1 && g_v1.flags_used);
+    int track = fk == 2 || (fk == 1 && fu);
     uint32_t c_mac = 0, c_status = 0, c_clip = 0;
     if (track) {
         c_mac = g_v1.mac; c_status = g_v1.status; c_clip = V1R.vi[VI_CLIP];
         g_v1.mac = st->t.mac_tail; g_v1.status = st->t.status_tail; V1R.vi[VI_CLIP] = st->t.clip_tail;
     }
-    int written = v1_upper(hi);
+    int written = v1_upper(hi, fu);
     if (track && fskip) {
         st->t.mac_tail = g_v1.mac; st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP];
     } else if (track) {             /* always queued (a skipped update before it relies on that) */
@@ -612,23 +690,25 @@ V1INLINE int vu1_step_ft(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int 
         if (lower_vf) V1R.vf[written] = neu;
         if (tm & 16) st->t.vf_ready[written] = st->t.cycle + 4;
     }
-    V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;
-    V1R.vf[0].f[3] = 1.0f;
+    if (sm & 8) {
+        V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;
+        V1R.vf[0].f[3] = 1.0f;
+    }
     st->vi_hazard = L.vi_written;
     st->vi_hazard_old = L.vi_old;
     st->t.cycle++;
     st->t.steps++;
     uint32_t next = (pc + 1) & 0x7FF;
-    if (st->branch_pending) { next = st->branch_target & 0x7FF; st->branch_pending = 0; }
+    if ((sm & 2) && st->branch_pending) { next = st->branch_target & 0x7FF; st->branch_pending = 0; }
     if (L.branch) { st->branch_pending = 1; st->branch_target = L.target; }
-    if (st->end_after) { g_v1.tpc = next; return -1; }
+    if ((sm & 4) && st->end_after) { g_v1.tpc = next; return -1; }
     if (hi & 0x40000000u) st->end_after = 1;     /* E bit */
     return (int)next;
 }
 
 V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip) {
-    return vu1_step_ft(st, pc, lo, hi, fskip, V1_TM_ALL);
+    return vu1_step_ft(st, pc, lo, hi, fskip, V1_TM_ALL, V1_SM_ALL);
 }
-V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) { return vu1_step_ft(st, pc, lo, hi, 0, V1_TM_ALL); }
+V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) { return vu1_step_ft(st, pc, lo, hi, 0, V1_TM_ALL, V1_SM_ALL); }
 
 #endif

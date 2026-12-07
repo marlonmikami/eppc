@@ -217,12 +217,18 @@ static void restore(void) {
 }
 
 /* as interpret() in vu1.c */
+/* -p: how often each pair runs, per image (the hot code) */
+static uint32_t *s_prof;            /* [image slot][2048] */
+static uint64_t s_prof_hash[32];
+static int s_nprof, s_prof_slot = -1;
+
 static int run_interp(void) {
     Vu1Run st;
     vu1_run_begin(&st);
     uint32_t pc = (S.addr / 8) & 0x7FF;
     for (uint32_t steps = 0; steps < 4000000; steps++) {
         uint32_t lo, hi;
+        if (s_prof_slot >= 0) s_prof[s_prof_slot * 2048 + pc]++;
         memcpy(&lo, g_vu1_code + pc * 8, 4);
         memcpy(&hi, g_vu1_code + pc * 8 + 4, 4);
         int next = vu1_step(&st, pc, lo, hi);
@@ -282,6 +288,42 @@ static int check(const char *path, int *diffs) {
     return 0;
 }
 
+static int profile(const char *path) {
+    if (!load(path)) return 1;
+    if (!s_prof) s_prof = (uint32_t *)calloc(32 * 2048, 4);
+    s_prof_slot = -1;
+    for (int k = 0; k < s_nprof; k++) if (s_prof_hash[k] == S.hash) s_prof_slot = k;
+    if (s_prof_slot < 0 && s_nprof < 32) { s_prof_slot = s_nprof; s_prof_hash[s_nprof++] = S.hash; }
+    restore();
+    run_interp();
+    s_prof_slot = -1;
+    return 0;
+}
+
+/* writes <dir>/vu1prof_<hash>.txt: pair index and count, hottest first, and
+ * the image's code to vu1prof_<hash>.bin (for tools/vudis.py) */
+static void profile_write(void) {
+    for (int k = 0; k < s_nprof; k++) {
+        char name[96];
+        snprintf(name, sizeof name, "vu1prof_%016llx.txt", (unsigned long long)s_prof_hash[k]);
+        FILE *f = fopen(name, "w");
+        if (!f) continue;
+        uint32_t *c = s_prof + k * 2048;
+        uint64_t total = 0;
+        for (int pc = 0; pc < 2048; pc++) total += c[pc];
+        fprintf(f, "image %016llx: %llu pairs run\n", (unsigned long long)s_prof_hash[k], (unsigned long long)total);
+        for (int n = 0; n < 2048; n++) {            /* hottest first (selection: small n) */
+            int best = -1;
+            for (int pc = 0; pc < 2048; pc++) if (c[pc] && (best < 0 || c[pc] > c[best])) best = pc;
+            if (best < 0) break;
+            fprintf(f, "%03x %10u %5.2f%%\n", best, c[best], 100.0 * c[best] / (double)total);
+            c[best] = 0;
+        }
+        fclose(f);
+        printf("%s: %llu pairs\n", name, (unsigned long long)total);
+    }
+}
+
 /* -b N: host cycles per instruction pair, recompiled and interpreted, per image */
 typedef struct { uint64_t hash, pairs, comp_cyc, interp_cyc; int runs; } BenchImg;
 static BenchImg s_bench[32];
@@ -326,7 +368,7 @@ static int bench(const char *path, int reps, int with_interp) {
 static int is_dir(const char *p) { struct stat st; return stat(p, &st) == 0 && (st.st_mode & S_IFDIR); }
 
 int main(int argc, char **argv) {
-    int nfiles = 0, summary = 0, bad = 0, o_check = 0, o_bench = 0, o_interp = 0;
+    int nfiles = 0, summary = 0, bad = 0, o_check = 0, o_bench = 0, o_interp = 0, o_prof = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-k")) o_kicks = 1;
         else if (!strcmp(argv[i], "-v")) o_verbose = o_kicks = 1;
@@ -334,6 +376,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "-s")) summary = 1;
         else if (!strcmp(argv[i], "-c")) o_check = 1;
         else if (!strcmp(argv[i], "-i")) o_interp = 1;
+        else if (!strcmp(argv[i], "-p")) o_prof = 1;
         else if (!strcmp(argv[i], "-b") && i + 1 < argc) { o_bench = atoi(argv[++i]); if (o_bench < 1) o_bench = 1; }
         else nfiles++;
     }
@@ -348,7 +391,7 @@ int main(int argc, char **argv) {
         SetThreadAffinityMask(GetCurrentThread(), 1u << 2);
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     }
-    if (o_check || o_bench) {
+    if (o_check || o_bench || o_prof) {
         int diffs = 0, files = 0;
         for (int i = 1; i < argc; i++) {
             if (argv[i][0] == '-') { if (!strcmp(argv[i], "-b")) i++; continue; }
@@ -367,8 +410,10 @@ int main(int argc, char **argv) {
                 files++;
                 if (o_check) bad |= check(path, &diffs);
                 if (o_bench) bad |= bench(path, o_bench, o_interp);
+                if (o_prof) bad |= profile(path);
             }
         }
+        if (o_prof) profile_write();
         if (o_check) printf("check: %d runs, %d with differences\n", files, diffs);
         if (o_bench) {
             uint64_t tp = 0, tc = 0, ti = 0;

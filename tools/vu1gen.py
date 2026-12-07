@@ -102,6 +102,50 @@ def upper_written(hi: int) -> int:
     return -1
 
 
+Q_UPPER = {0x1C, 0x20, 0x21, 0x24, 0x25}     # upper ops that read Q (v1_upper kind 2), by fn or idx
+
+
+def static_masks(code: bytes, flags_used: bool) -> list:
+    """Per pair, vu1_step_ft's sm (vu1_core.h): what the pair can need, known
+    now. 1 Q/P commit (reads Q: upper kind 2; reads P: MFP), 2 pending-branch
+    check (previous pair branches), 4 end check (previous pair has the E
+    bit), 8 vf0 reset (can write vf0), 32 + 16 the image's "flags used"."""
+    pairs = [struct.unpack_from("<II", code, pc * 8) for pc in range(2048)]
+
+    def lower_op(lo, hi):
+        return None if hi & 0x80000000 else lo >> 25
+
+    masks = []
+    for pc in range(2048):
+        lo, hi = pairs[pc]
+        sm = 32 | (16 if flags_used else 0)
+        fn = hi & 63
+        idx = (((hi >> 6) & 31) << 2) | (hi & 3)
+        reads_q = (fn < 0x3C and fn in Q_UPPER) or (fn >= 0x3C and idx in Q_UPPER)
+        op = lower_op(lo, hi)
+        lidx = (((lo >> 6) & 31) << 2) | (lo & 3)
+        lfn = lo & 63
+        reads_p = op == 0x40 and lfn >= 0x3C and lidx == 0x64          # MFP
+        if reads_q or reads_p:
+            sm |= 1
+        plo, phi = pairs[(pc - 1) & 0x7FF]
+        pop = lower_op(plo, phi)
+        if pc == 0 or (pop is not None and 0x20 <= pop <= 0x2F):
+            sm |= 2
+        if pc == 0 or (phi & 0x40000000):
+            sm |= 4
+        # vf0: ITOF / ABS (vu_write) or OPMSUB with target 0, RNEXT to vf0
+        ft = (hi >> 16) & 31
+        fd = (hi >> 6) & 31
+        writes0 = (fn >= 0x3C and (0x10 <= idx <= 0x13 or idx == 0x1D) and ft == 0) or (fn == 0x2E and fd == 0)
+        if op == 0x40 and lfn >= 0x3C and lidx == 0x40 and ((lo >> 16) & 31) == 0:
+            writes0 = True
+        if writes0:
+            sm |= 8
+        masks.append(sm)
+    return masks
+
+
 def timing_masks(code: bytes, targets: set) -> list:
     """Per pair, which stall checks and ready-time stores vu1_step_ft needs
     (V1_TM_ALL = all). A register read can only stall if one of the previous
@@ -219,6 +263,11 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
     # timing_masks: stall checks / ready-time stores that can matter (1b,
     # 2026-12-06); EP_VU1GEN_NO_TIMING_MASKS=1 generates every one of them
     tms = [TM_ALL] * 2048 if os.environ.get("EP_VU1GEN_NO_TIMING_MASKS") else timing_masks(code, targets)
+    # static masks (1d, 2026-12-07): EP_VU1GEN_NO_STATIC_MASKS=1 checks everything at run time
+    fu = any(not (struct.unpack_from("<II", code, pc * 8)[1] & 0x80000000) and
+             (0x14 <= (struct.unpack_from("<II", code, pc * 8)[0] >> 25) <= 0x18 or
+              (struct.unpack_from("<II", code, pc * 8)[0] >> 25) in (0x1A, 0x1B)) for pc in range(2048))
+    sms = [0x0F] * 2048 if os.environ.get("EP_VU1GEN_NO_STATIC_MASKS") else static_masks(code, fu)
     out = [
         "/* Recompiled VU1 micro memory image (tools/vu1gen.py). Derived from the",
         " * game's code: never commit. */",
@@ -233,7 +282,7 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
     files = {}
     if len(chunks) == 1:          # one function, as before the split (EP_VU1GEN_CHUNK=0)
         out.append(f"int {name}(uint32_t addr) {{")
-        out += chunk_body(code, targets, skips, tms, 0, 2048, single=True)
+        out += chunk_body(code, targets, skips, tms, sms, 0, 2048, single=True)
         files[""] = "\n".join(out)
         return files
     # Chunks: each a function over a range of pairs, compiled separately (in
@@ -280,7 +329,7 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
             "",
             f"int {name}_c{k}(Vu1Run *restrict stp, int n, uint32_t *bp) {{",
         ]
-        body += chunk_body(code, targets, skips, tms, a, b, single=False)
+        body += chunk_body(code, targets, skips, tms, sms, a, b, single=False)
         files[f"_c{k}"] = "\n".join(body)
     return files
 
@@ -329,7 +378,7 @@ def chunk_ranges(code: bytes):
     return out
 
 
-def chunk_body(code, targets, skips, tms, a, b, single):
+def chunk_body(code, targets, skips, tms, sms, a, b, single):
     """The pairs a..b-1 of an image. single: the whole image in one function
     (the run state is a local); else a chunk function (state via st, returns
     the next pair to the dispatcher, -1 ended, -2 step limit, 4096 + pair for
@@ -366,7 +415,7 @@ def chunk_body(code, targets, skips, tms, a, b, single):
         nxt = (pc + 1) & 0x7FF
         lab = f"P{pc:03x}: " if pc in targets else "      "
         fs = 1 if pc in skips else 0
-        out.append(f"{lab}n = vu1_step_ft({s}, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}, 0x{tms[pc]:02x}); if (n != {nxt}) goto J;")
+        out.append(f"{lab}n = vu1_step_ft({s}, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}, 0x{tms[pc]:02x}, 0x{sms[pc]:02x}); if (n != {nxt}) goto J;")
     if single:
         out += [
             "    goto P000;",
