@@ -25,9 +25,12 @@ layout.json (per game, committed):
          (default) = paste over what is there (icons baked into an opaque
          picture: the new icon must cover the old one)
   grow:  optional pixels added on every side (to cover an old icon's outline)
+  inset: optional pixels taken off every side for the new icon only (erase the
+         whole rectangle, paste smaller)
 
 icon set.json (per prompt style; paths relative to the file):
-    {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png", ...},
+    {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png",
+                               "dpad": {"lighter": ["up.png", "down.png"]}, ...},
      "credit": "...", "remove_outline": false}
   remove_outline: make each icon's light outer ring transparent (remove_outline())
   Icons are cropped to their visible part (alpha) before fitting.
@@ -145,12 +148,39 @@ def erase_outline(pic, x, y, w, h, margin=3, solid=64):
         mark -= set(done)
 
 
-def load_icon(path, strip=False):
-    im = Image.open(path).convert("RGBA")
-    if strip:
-        im = remove_outline(im)
+def crop_alpha(im):
     bb = im.getchannel("A").getbbox()
     return im.crop(bb) if bb else im
+
+
+def lighter(pics):
+    """per pixel the lightest of same-sized pictures (more opaque first)"""
+    out = pics[0].copy()
+    op = out.load()
+    for pic in pics[1:]:
+        pic = pic.resize(out.size) if pic.size != out.size else pic
+        pp = pic.load()
+        for y in range(out.height):
+            for x in range(out.width):
+                a, b = op[x, y], pp[x, y]
+                if b[3] > a[3] or (b[3] == a[3] and sum(b[:3]) > sum(a[:3])):
+                    op[x, y] = b
+    return out
+
+
+def load_icon(base, spec, strip=False):
+    """an icon set entry: a picture's path, or {"lighter": [path, path, ...]}: per
+    pixel the lightest of the pictures, each first cleaned (remove_outline) and
+    cropped to what is left, so they line up (e.g. two d-pads, each with one arm
+    pressed and its arrow beside it, give one with every arm in its light state)"""
+    paths = [spec] if isinstance(spec, str) else spec["lighter"]
+    pics = []
+    for q in paths:
+        im = Image.open(os.path.join(base, q)).convert("RGBA")
+        if strip:
+            im = remove_outline(im)
+        pics.append(crop_alpha(im))
+    return lighter(pics) if len(pics) > 1 else pics[0]
 
 
 def fit(icon, w, h):
@@ -174,7 +204,7 @@ def main():
     iset = json.load(open(a.iconset))
     base = os.path.dirname(os.path.abspath(a.iconset))
     strip = bool(iset.get("remove_outline"))
-    icons = {k: load_icon(os.path.join(base, v), strip) for k, v in iset["icons"].items()}
+    icons = {k: load_icon(base, v, strip) for k, v in iset["icons"].items()}
     files = find_files(a.data)
     work = a.work or tempfile.mkdtemp(prefix="prompts_")
     os.makedirs(work, exist_ok=True)
@@ -205,7 +235,7 @@ def main():
             if icon is None:
                 continue                      # this style has no picture for it: keep the game's
             x, y, w, h = p["rect"]
-            g = p.get("grow", 0)
+            g = p.get("grow", 0) - p.get("inset", 0)
             x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
             ic = fit(icon, w, h)
             pic.alpha_composite(ic, (x + (w - ic.width) // 2, y + (h - ic.height) // 2))

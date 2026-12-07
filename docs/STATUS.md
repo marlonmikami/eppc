@@ -529,6 +529,14 @@ committed with the code). Keep this file current: update "Where things stand" an
       all erasing before any pasting (sys021's two icons touch). Used for sys009, sys021,
       sys027, sys040, sys042; the dmap tutorial/gallery pictures have opaque backgrounds and
       keep "none". Checked in game: Twilight's Rest, Load, Lexicon alike.
+      D-pad (owner, 2026-12-07): the sheet has three d-pad cells (plain 0,48; up/down lit
+      0,72; left/right lit 24,72), the menu pictures six plain ones (sys009, sys021, sys027,
+      sys040, sys042, dmap ev161; icon_scan only matched the plain one). Icons "dpad",
+      "dpad_ud", "dpad_lr" from the pack's xboxone_dpad_light set: plain = lighter of light_1
+      and light_3 (icon set entry {"lighter": [...]}: each cleaned and cropped first, the
+      arrows shift the body), ud = light_6, lr = light_5 (pressed arms darker, as the owner
+      asked); remove_outline takes off the white ring and the arrows. Layout "inset" (erase
+      the whole cell, paste 2 px smaller). Checked in game: Move, Select (Load), Type, deploy.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
