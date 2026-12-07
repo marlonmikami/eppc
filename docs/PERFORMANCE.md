@@ -45,6 +45,26 @@ core. `false` puts it back on the game's core (slower in heavy scenes; useful
 if anything ever looks wrong, to compare). Each frame is still finished by the
 next screen refresh, so input delay does not change.
 
+## Fast forward through the attack (2026-12-07)
+
+The attack route without its "fast forward off" step (tests/scripts/route2_ff.txt),
+game frames per second during the attack:
+
+| setting | min / mean game fps | effective speed min / mean |
+| --- | --- | --- |
+| 2x | 70 / 102 | 1.2x / 1.7x |
+| 3x | 63 / 101 | 1.1x / 1.7x |
+| 4x | 58 / 116 | 1.0x / 1.9x |
+| 6x | 34 / 112 | 0.6x / 1.9x (one-second dip: the clock resynchronising) |
+| 8x | 94 / 129 | 1.6x / 2.2x |
+
+In this scene fast forward tops out at about 2x on average and ~1x at the peak,
+whatever the setting: every game frame still runs its VU1 work (~8-10 ms), even
+when only 60 per second are shown. The default (2x) fits. More VU1 speed (1d,
+parallel VU1) raises the ceiling. Idea for later: frames that are never shown
+could skip part of the graphics work (risky: VU1 programs can keep state
+between frames; needs proof first).
+
 ## Measuring
 
 ```

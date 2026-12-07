@@ -188,6 +188,9 @@ committed with the code). Keep this file current: update "Where things stand" an
         full route ok; EP_VU1_CHECK 0 differences in 6 x ~1.15 M runs. **On by default** since
         2026-12-07 (owner): `[Video] graphics_thread = true` (EP_ASYNC_GS=0/1 overrides); default
         build: 12/12 ok, attack min 58-60 fps. Overview of the work: docs/PERFORMANCE.md.
+  - [x] **Fast forward through the attack** (2026-12-07, owner's request): tops out at ~2x mean,
+        ~1x at the peak, for any setting 2x-8x (docs/PERFORMANCE.md); limit: VU1 work per game
+        frame. Idea noted: skip graphics work of frames never shown (needs proof: VU1 state).
   - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
   - [ ] **2a. Split the graphics thread**: VIF1+VU1 on one, GS submission (XGKICK packets,
         PATH3, GPU) on another, as VU1 and the GS run side by side on the console (~2-4 ms at
