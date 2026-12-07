@@ -24,7 +24,8 @@ layout.json (per game, committed):
 
 icon set.json (per prompt style; paths relative to the file):
     {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png", ...},
-     "credit": "..."}
+     "credit": "...", "remove_outline": false}
+  remove_outline: make each icon's light outer ring transparent (remove_outline())
   Icons are cropped to their visible part (alpha) before fitting.
 
 --work DIR keeps the edited PNGs there for checking (default: a temp folder).
@@ -63,8 +64,43 @@ def find_files(data_dir):
     return out
 
 
-def load_icon(path):
+def remove_outline(im, light=200, spread=40):
+    """Make an icon's light outer ring transparent: a flood fill from the transparent
+    outside through light, unsaturated pixels (min channel >= light, max - min <=
+    spread), so it stops at the first darker outline and never reaches light parts
+    inside the button (a white letter). For prompt packs whose bright ring shows
+    every pixel step at the game's small size."""
+    w, h = im.size
+    px = im.load()
+    seen = bytearray(w * h)
+
+    def passable(x, y):
+        r, g, b, a = px[x, y]
+        if a < 128:
+            return True
+        lo, hi = min(r, g, b), max(r, g, b)
+        return lo >= light and hi - lo <= spread
+
+    stack = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    while stack:
+        x, y = stack.pop()
+        if x < 0 or y < 0 or x >= w or y >= h or seen[y * w + x] or not passable(x, y):
+            continue
+        seen[y * w + x] = 1
+        stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    out = im.copy()
+    op = out.load()
+    for y in range(h):
+        for x in range(w):
+            if seen[y * w + x]:
+                op[x, y] = (0, 0, 0, 0)
+    return out
+
+
+def load_icon(path, strip=False):
     im = Image.open(path).convert("RGBA")
+    if strip:
+        im = remove_outline(im)
     bb = im.getchannel("A").getbbox()
     return im.crop(bb) if bb else im
 
@@ -89,7 +125,8 @@ def main():
     layout = json.load(open(a.layout))
     iset = json.load(open(a.iconset))
     base = os.path.dirname(os.path.abspath(a.iconset))
-    icons = {k: load_icon(os.path.join(base, v)) for k, v in iset["icons"].items()}
+    strip = bool(iset.get("remove_outline"))
+    icons = {k: load_icon(os.path.join(base, v), strip) for k, v in iset["icons"].items()}
     files = find_files(a.data)
     work = a.work or tempfile.mkdtemp(prefix="prompts_")
     os.makedirs(work, exist_ok=True)
