@@ -55,7 +55,7 @@ partial progress is noted on the item.
       2026-12-07: every texture with icons found (tools/icon_scan.py: 36 textures), Xbox A/B/X/Y
       pasted by layout (tools/prompt_paste.py), owner checked in game. To do: shoulder buttons,
       START/SELECT, d-pad; look (owner: later); a style setting (Xbox / Nintendo / PS).
-- [ ] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
+- [x] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does). Built 2026-12-07
       (docs/HDR.md): [Video] hdr = auto switches to HDR10 when the display is in HDR mode;
       brightness / peak / saturation in the settings menu, live. Owner 2026-12-07: works without
