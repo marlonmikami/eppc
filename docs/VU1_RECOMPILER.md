@@ -197,6 +197,26 @@ steps, the dest mask as a blend, MAC from `movemask`. The interpreter keeps
 the scalar code, so the check compares two independent implementations.
 Result: 24.0 -> 16.4 host cycles per pair on the 3D attack set, bit-identical.
 
+### Per-pair overhead (1d, 2026-12-07)
+
+`vu1replay -p <runs>` counts how often each pair runs (vu1prof_<image>.txt,
+hottest first); on the 3D attack one 18-pair vertex-transform loop is half of
+the busiest image. Two changes, each verified exact:
+
+- **Static masks** (`vu1_step_ft`'s `sm`, `static_masks` in tools/vu1gen.py):
+  what a pair can need is known when the code is generated: the Q/P commit only
+  where Q or P is read (upper ops with Q, MFP), the pending-branch check only
+  after a branch, the end check only after an E bit, the vf0 reset only where vf0
+  can be written, and the image's "flags used" as a constant (the hot image never
+  reads MAC/status: the whole flag path disappears). 16.4 -> 11.4 cycles/pair.
+  Q may now still be "pending, ready" at a run's end where the interpreter has
+  already committed it: unobservable (vu1_run_body commits after every run, the
+  next reader would commit it), so the checks compare after that commit.
+- **16-byte register traffic**: 4-lane ITOF/FTOI, LQ/SQ (and LQI/SQI/LQD/SQD)
+  and MOVE/MR32 in SIMD code. ITOF/FTOI alone made it *slower* (13.9): a 16-byte
+  load of a register just written by 4-byte stores cannot be forwarded and stalls;
+  with loads, stores and moves also 16-byte: 10.3 cycles/pair.
+
 ## Replaying runs offline (vu1replay)
 
 **Check and benchmark of the recompiled images** (2026-12-07):

@@ -191,7 +191,18 @@ committed with the code). Keep this file current: update "Where things stand" an
   - [x] **Fast forward through the attack** (2026-12-07, owner's request): tops out at ~2x mean,
         ~1x at the peak, for any setting 2x-8x (docs/PERFORMANCE.md); limit: VU1 work per game
         frame. Idea noted: skip graphics work of frames never shown (needs proof: VU1 state).
-  - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
+  - [x] **1d. Per-pair overhead** (2026-12-07; for slower PCs): vu1replay -p found the hot code
+        (one 18-pair vertex-transform loop = half of the busiest image). Static masks (sm): what
+        a pair can need is known at generation time (Q/P commit only where Q/P are read, branch
+        and end checks only after branches / E bits, vf0 reset only where vf0 can be written,
+        the image's "flags used" as a constant): 16.4 -> 11.4 cycles per pair. 4-lane ITOF/FTOI,
+        LQ/SQ and MOVE/MR32 (16-byte register traffic: 4-byte stores followed by a 16-byte load
+        stall the CPU; ITOF/FTOI alone was slower until loads/stores followed): -> 10.3.
+        EP_VU1_CHECK (now commits pending Q/P like the run's end does): 0 differences in 6 x
+        ~1.2 M runs (graphics thread) and 6 x ~0.57 M (one core); 12/12 robust. Attack at 60 fps
+        even on one core (graphics_thread off: min 60, was 56-57). Fast forward through the
+        attack: 8x setting -> 2.9x mean / 2.0x min (was 2.2 / 1.6). In dist. Keeping VU1 registers
+        in host registers was not needed after this; revisit if a profile points there.
   - [ ] **2a. Split the graphics thread**: VIF1+VU1 on one, GS submission (XGKICK packets,
         PATH3, GPU) on another, as VU1 and the GS run side by side on the console (~2-4 ms at
         the peak).

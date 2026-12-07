@@ -31,6 +31,7 @@ another on one core instead of side by side.
 | 1b timing at generation time | only stall checks and ready-time stores that can matter (a read can only stall on a write in the previous 3 pairs) | -> 26-28 |
 | tools | offline VU1 check and benchmark (vu1replay -c/-b), chunked images (builds 10 min -> 30 s), fps summary in the test runner | iterations in seconds |
 | 1c SIMD | the FMAC arithmetic, PS2 float rules and MAC flags as 4-lane SSE code | 24.0 -> 16.4 cycles per pair (benchmark); attack min 53-57 fps |
+| 1d per-pair overhead | generation-time constants for what a pair can need (Q/P commit, branch/end checks, vf0 reset, flags used); 4-lane ITOF/FTOI, loads/stores, MOVE/MR32 (16-byte register traffic avoids store-forwarding stalls) | 16.4 -> 10.3 cycles per pair; attack 60 fps even on one core |
 | graphics thread on by default | `[Video] graphics_thread = true` in game.ini: VIF1/VU1/GS work beside the EE | attack: locked 60 fps (min 58-60, 0 s below 58) |
 
 Every step was verified bit-exact before its speed counted: EP_VU1_CHECK in
@@ -49,6 +50,9 @@ next screen refresh, so input delay does not change.
 
 The attack route without its "fast forward off" step (tests/scripts/route2_ff.txt),
 game frames per second during the attack:
+
+Measured before 1d; with 1d: 2x setting 1.9x mean / 1.4x min, 4x 2.4x / 1.6x,
+8x 2.9x / 2.0x.
 
 | setting | min / mean game fps | effective speed min / mean |
 | --- | --- | --- |
