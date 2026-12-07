@@ -300,6 +300,12 @@ committed with the code). Keep this file current: update "Where things stand" an
       Quit now posts WM_CLOSE (gfx.c exits outside its locks). The tour checks it with injected
       keyboard navigation (dropdown open, quit question shown).
       Open: in-game remap effect is only checked by hand.
+      Owner's additions (2026-12-07): "Shader: on/off" button (shaders_toggle, shown when a
+      preset is loaded: F8 for the controller) and "Restart game" (confirmation; CreateProcessW
+      with the same command line and environment plus EP_RESTART_WAIT=<old pid>: main.c waits up
+      to 10 s for the old copy to close before opening game.log / the memory cards; checked: a
+      10 s wait held the start). [General] skip_logos_speed removed (placeholder until a real
+      logo skip): fixed 32x.
 - [ ] **HDR** (built 2026-12-07, docs/HDR.md; owner to try on the OLED TV). [Video] hdr = auto /
       off / on, hdr_brightness 200, hdr_peak 600, hdr_saturation 1 (live in the menu). HDR10 swap
       chain when the window's display is in HDR mode; picture into an RGBA16F texture, our pass

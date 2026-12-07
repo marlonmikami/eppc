@@ -29,6 +29,7 @@ extern "C" {
 #include "runtime.h"
 #include "controls.h"
 #include "overlay.h"
+#include "shaders.h"
 void audio_set_volume(int percent);
 }
 
@@ -55,7 +56,6 @@ static const Hint k_hints[] = {
     {"General", "data", K_TEXT, NULL, 0, 0, false, "Extracted game files"},
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
-    {"General", "skip_logos_speed", K_INT, NULL, 2, 64, false, "Logo skip speed"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
@@ -190,6 +190,26 @@ extern "C" int overlay_tour_frame(void) {
     else if (g_tour == 4) { g_tab_request = 0; controls_set_pad(0, "RB"); }
     else g_tab_request = 1;                        /* 5: Video page, keys from here */
     return -1;
+}
+
+/* a new copy of the program with the same command line, folder and environment;
+ * this one then closes as with the window's close button */
+static void restart_game(void) {
+    STARTUPINFOW si = {};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi = {};
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    std::wstring cmd = GetCommandLineW();
+    char pid[16];
+    snprintf(pid, sizeof pid, "%lu", (unsigned long)GetCurrentProcessId());
+    SetEnvironmentVariableA("EP_RESTART_WAIT", pid);     /* main.c: the new copy waits for this one to close */
+    if (CreateProcessW(exe, &cmd[0], NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    } else {
+        ep_log("overlay", "restart: could not start the program again (%lu)", (unsigned long)GetLastError());
+    }
 }
 
 /* window messages: keys that open/close it; while open, ImGui gets them */
@@ -384,15 +404,28 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) g_tab_request = (g_tab + ntabs - 1) % ntabs;
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) g_tab_request = (g_tab + 1) % ntabs;
     }
+    g_help.clear();
     if (ImGui::Button("Resume")) overlay_set_open(0);
     note_help("Back to the game (also F1, Esc, or Back + Start).");
+    if (shaders_loaded()) {           /* F8 without a keyboard */
+        ImGui::SameLine();
+        if (ImGui::Button(shaders_enabled() ? "Shader: on" : "Shader: off")) shaders_toggle();
+        note_help("Switch the shader off and on to compare (F8 on the keyboard).");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Restart game")) ImGui::OpenPopup("restart");
+    note_help("Close the game and start it again (settings marked \"after restart\" take effect). "
+              "Save first: the game's own save points are the only saves.");
     ImGui::SameLine();
     if (ImGui::Button("Quit game")) ImGui::OpenPopup("quit");
     note_help("Close the game. Save first: the game's own save points are the only saves.");
-    if (ImGui::BeginPopupModal("quit", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Quit the game? Unsaved progress is lost.");
-        if (ImGui::Button("Quit")) {   /* as the window's close button: gfx.c's loop exits outside its locks */
-            ep_log("overlay", "quit from the settings menu");
+    for (int restart = 1; restart >= 0; restart--) {
+        if (!ImGui::BeginPopupModal(restart ? "restart" : "quit", NULL, ImGuiWindowFlags_AlwaysAutoResize)) continue;
+        ImGui::TextUnformatted(restart ? "Restart the game? Unsaved progress is lost." : "Quit the game? Unsaved progress is lost.");
+        if (ImGui::Button(restart ? "Restart" : "Quit")) {
+            if (restart) restart_game();
+            ep_log("overlay", "%s from the settings menu", restart ? "restart" : "quit");
+            /* as the window's close button: gfx.c's loop exits outside its locks */
             PostMessageA((HWND)ImGui::GetMainViewport()->PlatformHandleRaw, WM_CLOSE, 0, 0);
         }
         ImGui::SameLine();
@@ -400,7 +433,6 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         ImGui::EndPopup();
     }
     ImGui::Separator();
-    g_help.clear();
     if (ImGui::BeginTabBar("pages")) {
         for (int t = 0; t < ntabs; t++) {
             ImGuiTabItemFlags f = g_tab_request == t ? ImGuiTabItemFlags_SetSelected : 0;

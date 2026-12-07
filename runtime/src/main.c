@@ -129,6 +129,16 @@ static void output_dir_init(void) {
 }
 
 int main(int argc, char **argv) {
+    {   /* started by the settings menu's Restart: wait until the old copy has closed
+         * (game.log, the memory cards, the audio device) */
+        const char *pid = getenv("EP_RESTART_WAIT");
+        if (pid) {
+            HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)strtoul(pid, NULL, 10));
+            if (old) { WaitForSingleObject(old, 10000); CloseHandle(old); }
+            SetEnvironmentVariableA("EP_RESTART_WAIT", NULL);
+            _putenv("EP_RESTART_WAIT=");
+        }
+    }
     output_dir_init();          /* before anything is written (game.log) */
     SetUnhandledExceptionFilter(crash_filter);
     const char *elf = argc > 1 ? argv[1] : NULL;     /* default: from the disc image */
@@ -169,11 +179,11 @@ int main(int argc, char **argv) {
     { void gfx_wait_shader(void); gfx_wait_shader(); }   /* [Video] shader compiling: wait, game not started */
     /* after the set-up (the first start compiles the GPU shaders, seconds) */
     {   /* fast boot: run at N x until the title music starts (skip_logos_done).
-         * Settings [General] skip_logos / skip_logos_speed; EP_SKIP_LOGOS
+         * Settings [General] skip_logos (32x); EP_SKIP_LOGOS
          * overrides (0 = off, 1 = on, N = speed) */
         const char *e = getenv("EP_SKIP_LOGOS");
-        double speed = config_bool("General", "skip_logos") ? config_num("General", "skip_logos_speed", 2, 64) : 1.0;
-        if (e) speed = !strcmp(e, "1") ? config_num("General", "skip_logos_speed", 2, 64) : atof(e);
+        double speed = config_bool("General", "skip_logos") ? 32.0 : 1.0;   /* placeholder until a real logo skip */
+        if (e) speed = !strcmp(e, "1") ? 32.0 : atof(e);
         if (speed < 1.0) speed = 1.0;
         if (speed > 1.0) { g_fast_boot = 1; clock_set_speed(speed); ep_log("boot", "fast boot at %gx until the title", speed); }
     }

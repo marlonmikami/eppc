@@ -104,6 +104,8 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
 }
 
 int shaders_pending(void) { return g_state == 0; }
+int shaders_loaded(void) { return g_state > 0; }
+int shaders_enabled(void) { return g_state > 0 && !g_bypass; }
 int shaders_hdr(void) { return g_preset_hdr && g_state > 0 && !g_bypass; }
 
 void shaders_start(void *dev) {

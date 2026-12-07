@@ -1,6 +1,9 @@
 /* Post-processing shaders (RetroArch slang presets through librashader): shaders.c */
 #ifndef EP_SHADERS_H
 #define EP_SHADERS_H
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* draws src (w x h) into dst at the viewport through the [Video] shader preset;
  * 0: no shader (not set, missing, failed, or switched off): draw it yourself.
@@ -13,5 +16,10 @@ int shaders_hdr(void);
 void shaders_toggle(void);      /* F8 */
 int shaders_pending(void);        /* 1 while the [Video] shader is still compiling */
 void shaders_start(void *device); /* start compiling the [Video] shader in the background (d3d_init) */
+int shaders_loaded(void);         /* a [Video] shader is set and compiled (the menu's on/off button) */
+int shaders_enabled(void);        /* ... and not switched off */
 
+#ifdef __cplusplus
+}
+#endif
 #endif

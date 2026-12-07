@@ -42,7 +42,8 @@ What the port does beyond running the game:
 - **No disc image needed after the build**: the game files are extracted once
   into a `data` folder.
 - **Settings menu** (F1, Esc, or Back + Start on a controller): pauses the game;
-  remap the controller and keyboard buttons and change every setting.
+  remap the controller and keyboard buttons, change every setting, switch the
+  shader on and off, restart or quit.
 - **Settings file** (`game.ini`): changed by the settings menu, or edited with the game closed;
   delete it to get the defaults back. Renderer, graphics thread, logo skipping,
   volume, frame skipping, picture size (1x/2x/4x/8x pixel-exact, or stretched to the window
