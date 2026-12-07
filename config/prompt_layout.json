@@ -196,8 +196,8 @@
     {"icon": "square", "rect": [74, 2, 20, 20], "erase": "clear"},
     {"icon": "L1", "rect": [0, 27, 24, 20], "erase": "clear", "inset": 1},
     {"icon": "R1", "rect": [24, 27, 24, 20], "erase": "clear", "inset": 1},
-    {"icon": "start", "rect": [27, 47, 42, 25], "inset": 2, "erase": "clear"},
-    {"icon": "select", "rect": [73, 47, 47, 25], "inset": 2, "erase": "clear"},
+    {"icon": "start", "rect": [27, 47, 42, 25], "inset": 2, "align": "right", "erase": "clear"},
+    {"icon": "select", "rect": [73, 47, 47, 25], "inset": 2, "align": "right", "erase": "clear"},
     {"icon": "dpad", "rect": [0, 48, 24, 24], "erase": "clear", "inset": 2},
     {"icon": "dpad_ud", "rect": [0, 72, 24, 24], "erase": "clear", "inset": 2},
     {"icon": "dpad_lr", "rect": [24, 72, 24, 24], "erase": "clear", "inset": 2}

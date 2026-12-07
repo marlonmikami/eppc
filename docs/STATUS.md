@@ -565,6 +565,9 @@ committed with the code). Keep this file current: update "Where things stand" an
       the symbol too small to read and no other prompt has a word, so the words are dropped:
       start/select are plain icons in the whole block, inset 2 (about the A/B size). Checked
       in game: deploy screen ("MENU Formation"). The caption option stays in the tool.
+      Owner: the button stood far from "Formation" (the old block is ~40 px wide): layout
+      "align": "right" for sysicn START/SELECT puts it at the block's right edge, next to
+      the word like the other prompts. Checked in game: deploy screen.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

@@ -32,6 +32,9 @@ layout.json (per game, committed):
   aspect: optional, how much wider the game draws this texture than its pixels
          (1.25 for a 512-wide picture shown 640 wide): the icon is made that much
          narrower so it is round on screen
+  align: optional "left" / "right": the icon against that side of the rectangle
+         instead of centred (a narrow icon in a wide block the game places a word
+         after, e.g. START: the icon next to the word as the other prompts are)
 
 icon set.json (per prompt style; paths relative to the file):
     {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png",
@@ -376,7 +379,8 @@ def main():
                 draw_label(ic, icon.info["face"], o["label"], o.get("font", "verdanab.ttf"),
                            tuple(o.get("label_colour", (255, 255, 255, 255))),
                            [v["label"] for v in opts.values() if v.get("label")])
-            pic.alpha_composite(ic, (x + (w - ic.width) // 2, y + (h - ic.height) // 2))
+            ax = {"left": 0, "right": w - ic.width}.get(p.get("align"), (w - ic.width) // 2)
+            pic.alpha_composite(ic, (x + ax, y + (h - ic.height) // 2))
             used += 1
         if not used:
             continue
