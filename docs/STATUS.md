@@ -289,6 +289,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       map. Open: the owner picks the presets worth shipping (the collection is 129 MB, mixed
       licences per shader), a preset list/cycle key or settings UI, 448-line source vs presets
       that expect 240p (interlace detection), HDR presets with the HDR goal.
+      [Video] shader_area = window (owner, 2026-12-07): the preset gets the whole window, for
+      bezel presets that keep the shape themselves (Mega Bezel MBZ__5__POTATO checked).
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
       2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the

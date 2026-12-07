@@ -243,7 +243,12 @@ void d3d_present(void) {
         }
         D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
         /* [Video] shader (shaders.c): the preset draws the picture into the same area */
-        if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, g_rtv, (bw - vw) / 2, (bh - vh) / 2, vw, vh)) {
+        /* [Video] shader_area = window: the preset gets the whole window and keeps
+         * the shape itself (bezel presets such as Mega Bezel draw the frame around it) */
+        static int whole = -1;
+        if (whole < 0) whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;
+        if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, g_rtv, whole ? 0 : (bw - vw) / 2,
+                         whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh)) {
             present_shot();
             IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
             return;

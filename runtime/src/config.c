@@ -55,6 +55,9 @@ static const Option k_options[] = {
      "Post-processing shader (CRT effects and others): a RetroArch slang preset (.slangp) inside the shaders folder "
      "next to the program, e.g. crt/crt-royale.slangp. Needs librashader.dll next to the program. Empty: none. "
      "F8 switches it off and on."},
+    {"Video", "shader_area", "picture", "EP_SHADER_AREA",
+     "Where the shader draws: picture = the game's 4:3 area (as the scale setting places it); window = the whole "
+     "window, for presets that keep the shape themselves and draw around it (bezels, e.g. Mega Bezel)."},
     {"Video", "graphics_thread", "true", "EP_ASYNC_GS",
      "Do the graphics work (the PS2's VIF1, VU1 and GS) on its own processor core, beside the game, as the PS2's "
      "own units ran beside its main processor: steadier frame rates in heavy 3D scenes. Each frame is still "
