@@ -297,7 +297,10 @@ committed with the code). Keep this file current: update "Where things stand" an
       on the first frame after); the plain picture shows until then. Mega Bezel POTATO is ready
       ~1.5 s after start, before the title.
       Owner: rather black than the game without its shader: while it compiles the presenter shows
-      a black screen with "Compiling shader..." (GDI text in a texture, d3d.c); the game runs on.
+      a black screen with "Compiling shader..." (GDI text in a texture, d3d.c). Owner: the title
+      music then played behind it: main.c now waits (gfx_wait_shader) before loading and starting
+      the game, window alive, until the preset is ready (Mega Bezel POTATO: 1.2 s); the game clock
+      and the logo skip start after.
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
       2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the

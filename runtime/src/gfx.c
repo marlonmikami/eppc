@@ -533,6 +533,26 @@ static void window_show(void) {
 static unsigned g_black_presents, g_presents;
 static int g_d3d;       /* presenting with Direct3D 11 (else GDI) */
 static uint64_t g_present_cyc;   /* host cycles presenting since the last vblank */
+/* Before the game starts: wait for the [Video] shader to finish compiling
+ * (shaders.c), showing "Compiling shader..." and keeping the window alive.
+ * The game would otherwise reach the title, its music playing, behind that
+ * message (owner, 2026-12-07). The game clock starts after this. */
+void gfx_wait_shader(void) {
+    int shaders_pending(void);
+    if (!g_d3d || !shaders_pending()) return;
+    ULONGLONG t0 = GetTickCount64();
+    while (shaders_pending() && GetTickCount64() - t0 < 120000) {
+        MSG msg;
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
+        if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
+        AcquireSRWLockExclusive(&g_gpu_lock);
+        d3d_present_srv(NULL, 0, 0);
+        ReleaseSRWLockExclusive(&g_gpu_lock);
+        Sleep(16);
+    }
+    ep_log("gfx", "waited %.1f s for the shader before starting the game", (GetTickCount64() - t0) / 1000.0);
+}
+
 static void present_body(void);
 static void present(void) {
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */

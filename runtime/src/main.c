@@ -166,6 +166,7 @@ int main(int argc, char **argv) {
     sif_init();
     gfx_init();
     ipu_init();
+    { void gfx_wait_shader(void); gfx_wait_shader(); }   /* [Video] shader compiling: wait, game not started */
     /* after the set-up (the first start compiles the GPU shaders, seconds) */
     {   /* fast boot: run at N x until the title music starts (skip_logos_done).
          * Settings [General] skip_logos / skip_logos_speed; EP_SKIP_LOGOS
