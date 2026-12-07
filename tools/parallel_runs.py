@@ -132,6 +132,8 @@ def main():
     ap.add_argument('-e', '--env', action='append', default=[], help='KEY=VALUE for every run')
     ap.add_argument('--exe', default=os.path.join(ROOT, 'build', 'Release', 'eternal-poison.exe'))
     ap.add_argument('--script', default=os.path.join(ROOT, 'tests', 'scripts', 'route2_battle.txt'))
+    ap.add_argument('--iso', default=os.environ.get('EP_ISO', ''),
+                    help='disc image (EP_ISO); required when place_game_iso_here holds several')
     ap.add_argument('--saves', default=os.path.join(ROOT, 'tests', 'saves'),
                     help='test saves to copy for each run (never dist/saves)')
     ap.add_argument('--ff', default='8', help='EP_FAST_FORWARD')
@@ -147,15 +149,26 @@ def main():
         sys.exit('refusing to use saves from dist/ (the owner\'s): copy them to a test folder first')
     jobs = a.jobs or max(1, min(a.runs, (os.cpu_count() or 4) // 3))
     batch = os.path.join(ROOT, 'logs', 'runs', '%s-%s' % (a.label, time.strftime('%Y%m%d-%H%M%S')))
-    os.makedirs(batch)
     env = dict(os.environ)
     env.update({'EP_FAST_FORWARD': a.ff, 'EP_EXIT_AFTER': a.exit_after, 'EP_VOLUME': a.volume,
                 'EP_VU1_NO_CAPTURE': '1'})
     if a.script:
         env['EP_PAD_SCRIPT'] = os.path.abspath(a.script)
+    # the disc: explicit, so runs are reproducible (with several images in the
+    # folder the game would take the first by name)
+    iso_dir = os.path.join(ROOT, 'place_game_iso_here')
+    isos = sorted(n for n in os.listdir(iso_dir) if n.lower().endswith('.iso')) if os.path.isdir(iso_dir) else []
+    if a.iso:
+        iso = a.iso if os.path.isabs(a.iso) or os.path.exists(a.iso) else os.path.join(iso_dir, a.iso)
+        if not os.path.exists(iso):
+            sys.exit('no such disc image: %s' % iso)
+        env['EP_ISO'] = os.path.abspath(iso)
+    elif len(isos) > 1:
+        sys.exit('several disc images in place_game_iso_here; choose one with --iso: ' + ', '.join(isos))
     for kv in a.env:
         k, _, v = kv.partition('=')
         env[k] = v
+    os.makedirs(batch)
     print('%d runs, %d at once, in %s' % (a.runs, jobs, batch), flush=True)
     results = {}
     with cf.ThreadPoolExecutor(max_workers=jobs) as ex:

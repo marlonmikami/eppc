@@ -71,6 +71,95 @@ def upper_flag_kind(hi: int) -> int:
 
 
 FLAG_LATENCY = 4    # V1_FLAG_LATENCY in vu1_core.h
+FMAC_LATENCY = 4    # vf_ready = cycle + 4 in vu1_step_ft (vu1_core.h)
+TM_ALL = 0x1F       # V1_TM_ALL
+
+
+def upper_reads(hi: int):
+    """v1_upper_reads (vu1_core.h): fs and ft, whatever the op."""
+    return ((hi >> 11) & 31, (hi >> 16) & 31)
+
+
+def lower_reads(lo: int):
+    """v1_lower_reads: fs and ft for the VF lower ops (0x01, 0x40), else none.
+    Decoded even with the I bit, as the core does."""
+    op = lo >> 25
+    if op in (0x01, 0x40):
+        return ((lo >> 11) & 31, (lo >> 16) & 31)
+    return (0, 0)
+
+
+def upper_written(hi: int) -> int:
+    """The VF register v1_upper returns (written with FMAC latency), or -1."""
+    fn = hi & 63
+    if fn < 0x3C:
+        if fn <= 0x2F:
+            return (hi >> 6) & 31          # fd
+        return -1
+    idx = (((hi >> 6) & 31) << 2) | (hi & 3)
+    if 0x10 <= idx <= 0x17 or idx == 0x1D:
+        return (hi >> 16) & 31             # ITOF / FTOI / ABS: ft
+    return -1
+
+
+def timing_masks(code: bytes, targets: set) -> list:
+    """Per pair, which stall checks and ready-time stores vu1_step_ft needs
+    (V1_TM_ALL = all). A register read can only stall if one of the previous
+    3 pairs wrote it: each pair takes at least a cycle and results are ready
+    4 cycles after the write. Pairs at jump targets, and up to 3 pairs after,
+    have unknown predecessors: they keep the checks for registers not written
+    since. A write's ready time is stored when a read within the next 3 pairs
+    checks it, or control can leave straight-line flow within them (a jump
+    target, a branch or jump, the E bit): code there checks dynamically."""
+    pairs = [struct.unpack_from("<II", code, pc * 8) for pc in range(2048)]
+    written = [upper_written(hi) for _, hi in pairs]
+    reads = [upper_reads(hi) + lower_reads(lo) for lo, hi in pairs]
+
+    def leaves(pc):            # control may not go on to pc + 1 in straight-line order
+        lo, hi = pairs[pc]
+        if hi & 0x40000000:    # E bit
+            return True
+        op = None if hi & 0x80000000 else lo >> 25
+        return op is not None and 0x20 <= op <= 0x2F
+
+    # m[pc]: how many sequential predecessors are certain (0 at a jump target)
+    m = [0] * 2048
+    for pc in range(2048):
+        m[pc] = 0 if (pc in targets or pc == 0) else min(3, m[pc - 1] + 1)
+    # a branch or jump in pair b lets control leave after b + 1 (delay slot):
+    # pairs after b + 1 only run by falling through when it is not taken,
+    # which is straight-line order, so m stays valid
+    masks = [0] * 2048
+    for pc in range(2048):
+        tm = 0
+        for slot, r in enumerate(reads[pc]):
+            if r == 0:
+                continue                         # vf0 is never written
+            hit = any(written[pc - k] == r for k in range(1, m[pc] + 1))
+            if hit or m[pc] < 3:
+                tm |= 1 << slot
+        masks[pc] = tm
+    for pc in range(2048):
+        w = written[pc]
+        if w <= 0:
+            continue
+        store = False
+        for k in range(1, 4):
+            q = pc + k
+            if q >= 2048 or q in targets:
+                store = True
+                break
+            # read of w in q with its check on, before another write of w
+            if any(r == w for r in reads[q]) and masks[q] & sum(1 << s for s, r in enumerate(reads[q]) if r == w):
+                store = True
+                break
+            if written[q] == w:
+                break                            # a newer write decides from here
+        if not store and any(leaves(pc + k) for k in range(0, 4) if pc + k < 2048):
+            store = True
+        if store:
+            masks[pc] |= 16
+    return masks
 
 
 def flag_skips(code: bytes) -> set:
@@ -127,13 +216,18 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
     # first attempt). Verified with EP_VU1_CHECK (interpreter vs generated code,
     # per run). EP_VU1GEN_NO_FLAG_SKIPS=1 generates without.
     skips = set() if os.environ.get("EP_VU1GEN_NO_FLAG_SKIPS") else flag_skips(code)
+    # timing_masks: stall checks / ready-time stores that can matter (1b,
+    # 2026-12-06); EP_VU1GEN_NO_TIMING_MASKS=1 generates every one of them
+    tms = [TM_ALL] * 2048 if os.environ.get("EP_VU1GEN_NO_TIMING_MASKS") else timing_masks(code, targets)
     out = [
         "/* Recompiled VU1 micro memory image (tools/vu1gen.py). Derived from the",
         " * game's code: never commit. */",
         '#include "vu1_core.h"',
         "",
         f"/* {len(targets)} jump targets; other pairs are reached by falling through;",
-        f"   {len(skips)} pairs whose flag update is never seen (vu1_step_f fskip) */",
+        f"   {len(skips)} pairs whose flag update is never seen (vu1_step_f fskip);",
+        f"   stall checks kept: {sum(bin(t & 15).count('1') for t in tms)}, ready-time stores kept: "
+        f"{sum(1 for t in tms if t & 16)} (vu1_step_ft tm) */",
         f"int {name}(uint32_t addr) {{",
         "    static void *const L[2048] = {",
     ]
@@ -153,7 +247,7 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
         nxt = (pc + 1) & 0x7FF
         lab = f"P{pc:03x}: " if pc in targets else "      "
         fs = 1 if pc in skips else 0
-        out.append(f"{lab}n = vu1_step_f(&st, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}); if (n != {nxt}) goto J;")
+        out.append(f"{lab}n = vu1_step_ft(&st, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}, 0x{tms[pc]:02x}); if (n != {nxt}) goto J;")
     out += [
         "    goto P000;",
         "J:  if (n < 0) { vu1_run_end(&st); return 1; }",

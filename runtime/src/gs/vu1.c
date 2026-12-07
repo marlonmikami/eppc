@@ -263,9 +263,13 @@ static void check_run(uint32_t addr) {
     DIFF(memcmp(d1, g_vu1_data, sizeof d1), "VU1 data memory");
     DIFF(n1 != g_nkicks || memcmp(k1, g_kick_log, (size_t)n1 * 8), "XGKICK packets");
 #undef DIFF
-    if (nw && reported++ < 20)
+    if (nw && reported++ < 20) {
         ep_log("vu1", "CHECK: program %04x of image %016llx differs in %s (run %d)", addr,
                (unsigned long long)g_code_hash, what, runs);
+        for (int k = 0; k < 32; k++)          /* which VI/control register, interpreter vs recompiled */
+            if (s1.R.vi[k] != g_v1.R.vi[k])
+                ep_log("vu1", "CHECK:   vi[%d] interpreter %08x recompiled %08x", k, s1.R.vi[k], g_v1.R.vi[k]);
+    }
     if (runs % 20000 == 0) ep_log("vu1", "CHECK: %d runs compared, %d differences", runs, reported);
 }
 

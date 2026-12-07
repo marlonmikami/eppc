@@ -101,7 +101,9 @@ python tools/parallel_runs.py --runs 6 --label async -e EP_ASYNC_GS=1 -e EP_FEED
 # label async | EP_ASYNC_GS=1 EP_FEED_FRAMES=1 | runs 6: STUCK 4, ok 2
 ```
 
-`--expect` is the log text that means the goal was reached (default: the battle
+`--iso <file>` picks the disc image (a name in `place_game_iso_here` or a path;
+EP_ISO); required when that folder holds several images, so runs stay
+reproducible. `--expect` is the log text that means the goal was reached (default: the battle
 BGM of the reference route); without it a run is judged by whether it still
 draws at the end. Passing runs' folders are deleted; failed runs keep game.log.
 Defaults: build/Release exe, `tests/scripts/route2_battle.txt`, saves from `tests/saves`, 8x; a run ends at the script's `exit` step or when the watchdog stops it (EP_EXIT_AFTER 600 as a safety net).

@@ -137,6 +137,26 @@ The check compares the state the next run sees (pending flag updates
 committed, as `vu1_run_begin` does) and lists every differing part. Gain: 30-34
 host cycles per pair in the attack's heavy part (was 38-40).
 
+A second case of the same cause turned up on 2026-12-06 when the check ran on
+a batch of 6 runs instead of 2: the reset also ran on the pairs *after* a
+skipped one (empty queue), losing the skipped CLIP the same way, about twice in
+560,000 runs. The reset now runs only after FCSET/FSSET, the two ops that write
+flags directly; without skips that is the same as before.
+
+### Stall checks and ready-time stores (2026-12-06)
+
+A register read can only stall if one of the previous 3 pairs wrote it: each
+pair takes at least a cycle, and results are ready 4 cycles after the write.
+`timing_masks` in tools/vu1gen.py gives each pair a mask (`vu1_step_ft`'s `tm`):
+which of its four stall checks can matter (registers written in the previous 3
+straight-line pairs; every read in the first 3 pairs after a jump target, whose
+predecessors are unknown), and whether its write's ready time must be stored (a
+checked read within 3 pairs, or a jump target, branch or end within them). About
+10% of the checks and 30% of the stores remain. `EP_VU1GEN_NO_TIMING_MASKS=1`
+generates all of them. Verified with EP_VU1_CHECK (cycle counts included): 0
+differences in 6 x ~540,000 runs. With the flag skips: 26-28 host cycles per
+pair in the attack's heavy part.
+
 ### Where the 3D attack's time goes (2026-12-02, frame profiler)
 
 The heavy part of the 3D attack runs at 43-49 fps. The game's own code is ~1 ms

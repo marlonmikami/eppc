@@ -135,8 +135,15 @@ static void find_iso_folder(char *out, size_t n) {
         WIN32_FIND_DATAA fd;
         HANDLE h = FindFirstFileA(pat, &fd);
         if (h != INVALID_HANDLE_VALUE) {
-            FindClose(h);
             snprintf(out, n, "%s\\place_game_iso_here\\%s", dir, fd.cFileName);
+            /* several images (e.g. the original and an undub): say which one is
+             * used; [General] iso (EP_ISO) chooses */
+            int more = 0;
+            while (FindNextFileA(h, &fd)) {
+                if (!more++) ep_log("iso", "several disc images in place_game_iso_here; using the first by name: %s", out);
+                ep_log("iso", "  also there: %s (choose with [General] iso in game.ini)", fd.cFileName);
+            }
+            FindClose(h);
             return;
         }
     }

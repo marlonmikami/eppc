@@ -455,17 +455,26 @@ V1INLINE void vu1_run_end(const Vu1Run *st) { g_v1.t = st->t; }
  * follows in straight-line code, with no flag test, branch or end within the
  * latency window): keep it only in the newest-value tracking, do not queue it.
  * The interpreter always passes 0. */
-V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip) {
+/* tm (timing mask, recompiled code only, from tools/vu1gen.py): which stall
+ * checks this pair needs (bits 0-3: the upper op's two reads, the lower op's
+ * two) and whether its write's ready time must be stored (bit 4). A register
+ * can only still be pending if one of the previous 3 pairs wrote it (each
+ * pair takes at least a cycle; results are ready 4 cycles after the write), so
+ * in straight-line code most checks and stores are provably no-ops. The
+ * interpreter passes V1_TM_ALL. */
+#define V1_TM_ALL 0x1F
+V1INLINE int vu1_step_ft(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip, int tm) {
     /* stalls: wait until the registers this pair reads are ready */
     int a, b, c2, d;
     v1_upper_reads(hi, &a, &b);
     v1_lower_reads(lo, &c2, &d);
-    uint64_t need = st->t.vf_ready[a];
-    if (st->t.vf_ready[b] > need) need = st->t.vf_ready[b];
+    uint64_t need = 0;
+    if (tm & 1) need = st->t.vf_ready[a];
+    if ((tm & 2) && st->t.vf_ready[b] > need) need = st->t.vf_ready[b];
     /* (with the I bit the lower word is a constant, yet it is decoded for
      * stalls here as the interpreter always did; revisit separately) */
-    if (st->t.vf_ready[c2] > need) need = st->t.vf_ready[c2];
-    if (st->t.vf_ready[d] > need) need = st->t.vf_ready[d];
+    if ((tm & 4) && st->t.vf_ready[c2] > need) need = st->t.vf_ready[c2];
+    if ((tm & 8) && st->t.vf_ready[d] > need) need = st->t.vf_ready[d];
     if (need > st->t.cycle) st->t.cycle = need;
     v1_commit_pending(&st->t);
     if (hi & 0x80000000u) V1R.vi[VI_I] = lo;       /* I bit: the lower word is I */
@@ -513,15 +522,24 @@ V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int f
     Vu1Lower L = {0, 0, -1, 0};
     if (!(hi & 0x80000000u)) {
         v1_lower(&st->t, lo, pc, &L, st->vi_hazard, st->vi_hazard_old);
-        /* FSSET / FCSET write the flags directly: the pipeline's newest
-         * values follow when nothing is pending. Not after a skipped update
-         * (fskip): its values live only in the newest-value tracking, and
-         * this would drop them (the clip history lost an entry: wrong
-         * clipping, stretched triangles; found 2026-12-02). A skipped pair
-         * never has a flag op in its lower half (tools/vu1gen.py). */
-        if (!st->t.fq_n && !(track && fskip)) { st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP]; st->t.mac_tail = g_v1.mac; }
+        /* FCSET / FSSET write the flags directly: the pipeline's newest
+         * values follow when nothing is pending. Only after those two: any
+         * other pair may follow a skipped update (fskip) whose values live
+         * only in the newest-value tracking, and resetting it there drops
+         * them (the clip history lost an entry: wrong clipping, stretched
+         * triangles; found 2026-12-02 on the skipped pair itself, 2026-12-06
+         * on the pairs after it). Without skips this is the same as resetting
+         * on every pair: nothing else makes the two differ. The analysis
+         * never puts FCSET/FSSET in a skip's window (tools/vu1gen.py). */
+        uint32_t lop = lo >> 25;
+        if (!st->t.fq_n && (lop == 0x11 || lop == 0x15)) {
+            st->t.status_tail = g_v1.status; st->t.clip_tail = V1R.vi[VI_CLIP]; st->t.mac_tail = g_v1.mac;
+        }
     }
-    if (written > 0) { if (lower_vf) V1R.vf[written] = neu; st->t.vf_ready[written] = st->t.cycle + 4; }
+    if (written > 0) {
+        if (lower_vf) V1R.vf[written] = neu;
+        if (tm & 16) st->t.vf_ready[written] = st->t.cycle + 4;
+    }
     V1R.vf[0].f[0] = V1R.vf[0].f[1] = V1R.vf[0].f[2] = 0.0f;
     V1R.vf[0].f[3] = 1.0f;
     st->vi_hazard = L.vi_written;
@@ -536,6 +554,9 @@ V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int f
     return (int)next;
 }
 
-V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) { return vu1_step_f(st, pc, lo, hi, 0); }
+V1INLINE int vu1_step_f(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi, int fskip) {
+    return vu1_step_ft(st, pc, lo, hi, fskip, V1_TM_ALL);
+}
+V1INLINE int vu1_step(Vu1Run *st, uint32_t pc, uint32_t lo, uint32_t hi) { return vu1_step_ft(st, pc, lo, hi, 0, V1_TM_ALL); }
 
 #endif

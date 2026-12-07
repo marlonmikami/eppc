@@ -166,8 +166,16 @@ committed with the code). Keep this file current: update "Where things stand" an
         VU1 in the attack's heavy part: 30-34 host cycles per pair without XGKICK (was 38-40);
         slow frames VU1 10.6 ms (was 11.7), VIF1 2.3 (2.8). Drawn fps in the heavy part
         unchanged (44-48): a peak game frame still needs more than a frame of work.
-  - [ ] **1b. Timing model at generation time**: stalls (vf_ready, Q/P waits) computed by
-        tools/vu1gen.py within straight-line blocks instead of on every pair.
+  - [x] **1a fix 2** (2026-12-06): the reset of the newest flag values also ran on the pairs
+        after a skipped one (clip history entry lost, 2 runs in ~560,000, in 3 of 4 runs); now
+        only after FCSET/FSSET (identical without skips). Found by checking a batch, not 2 runs.
+  - [x] **1b. Timing model at generation time** (2026-12-06): tools/vu1gen.py keeps only the stall
+        checks and ready-time stores that can matter (a read can only stall on a write in the
+        previous 3 straight-line pairs; ~10% of checks and ~30% of stores remain;
+        vu1_step_ft's tm mask). EP_VU1_CHECK: 0 differences in 6 x ~540,000 runs through the
+        3D attack. With 1a: 26-28 host cycles per pair in the heavy part (38-40 before 1a),
+        VU1 9.6 ms per slow frame (11.7), slow frames 15% (22%); heavy stretch ~4 s at 45 fps
+        (was ~6 s at 44-48). Still to do for 60 fps there: 1c, 2a.
   - [ ] **1c. SIMD**: each VU op is 4 floats = one SSE/AVX instruction; vectorise the generated
         arithmetic and flag computation with the exact PS2 float rules (clamping, no FMA).
   - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
@@ -262,6 +270,15 @@ committed with the code). Keep this file current: update "Where things stand" an
       (eng_font_ordered.png + README). `kanji.dat`/`kantable.dat` not decoded yet. Putting
       upscaled glyphs back needs higher-resolution text rendering (upscaling, or the runtime
       drawing text glyphs from a replacement texture).
+- [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
+      system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
+      Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
+      and DATA/MOVIE.DAT/.HED (movie audio). The original's extra 1.6 GB is padding. The reference
+      route plays identically on it (2 runs; its own voice clips load). dist reads the extracted
+      dist/data (from the original disc): to play the undub there, extract a data folder from it
+      (tools/extract_disc.py) or remove data/ and set [General] iso. With several images in
+      place_game_iso_here the game takes the first by name (the undub) and now says so in its
+      log; tests pin the disc (tools/parallel_runs.py --iso).
 - [ ] (future) **Player package and launcher: DECIDED 2026-12-06, option A** (owner: "the most
       legally clear, let's go with that; implement later"). The player's PC builds the game: the
       download has a launcher, the recompiler and a C toolchain, never game code or data. First run:
