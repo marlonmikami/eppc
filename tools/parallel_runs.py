@@ -95,6 +95,7 @@ def one_run(i, a, batch, base_env):
         os.makedirs(saves)
     env = dict(base_env)
     env['EP_SAVES'] = saves
+    env['EP_OUTPUT_DIR'] = d          # the game writes into its own folder otherwise
     t0 = time.time()
     try:
         p = subprocess.run([a.exe], cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

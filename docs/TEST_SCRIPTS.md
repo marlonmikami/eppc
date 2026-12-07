@@ -104,6 +104,9 @@ python tools/parallel_runs.py --runs 6 --label async -e EP_ASYNC_GS=1 -e EP_FEED
 `--fps` adds a frame-rate summary per run (minimum, seconds below 58, mean,
 from EP_FPS) and runs one at a time so runs do not compete for the CPU:
 the before/after measure for performance work.
+The game writes into its own folder (fully portable); the runner sets
+`EP_OUTPUT_DIR` to each run's folder. Give paths in EP_ switches as absolute
+paths (relative ones resolve from the game's folder).
 `--iso <file>` picks the disc image (a name in `place_game_iso_here` or a path;
 EP_ISO); required when that folder holds several images, so runs stay
 reproducible. `--expect` is the log text that means the goal was reached (default: the battle

@@ -6,7 +6,9 @@ partial progress is noted on the item.
 ## Necessary
 
 - [ ] Single executable: simple on first run (unless found in the specified folder), just runs the game after that
-- [ ] Being fully portable (nothing goes into AppData or other external folders)
+- [x] Being fully portable (nothing goes into AppData or other external folders): settings, saves, caches,
+      logs, screenshots and recordings all stay in the game's folder, wherever it is started from (2026-12-07).
+      Outside our control: the graphics driver's own shader cache, Windows crash dumps.
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
 - [ ] Settings interface: remap buttons, choose video options, etc. (a launcher, or an in-game overlay?)

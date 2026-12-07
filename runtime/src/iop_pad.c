@@ -67,9 +67,17 @@ static void pad_read_host(PadState *s) {
     XINPUT_STATE x;
     if (XInputGetState(0, &x) == ERROR_SUCCESS) {
         WORD b = x.Gamepad.wButtons;
+        /* L3 / R3 (clicking a stick): fast forward on/off, like Tab; the game
+         * does not use them, so they are not passed on */
+        static int thumbs_down;
+        int thumbs = (b & (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB)) != 0;
+        if (thumbs && !thumbs_down && !getenv("EP_PAD_SCRIPT")) {
+            void fast_forward_toggle(void);
+            fast_forward_toggle();
+        }
+        thumbs_down = thumbs;
         static const struct { WORD x; int ps2; } map[] = {
-            {XINPUT_GAMEPAD_BACK, B_SELECT}, {XINPUT_GAMEPAD_LEFT_THUMB, B_L3},
-            {XINPUT_GAMEPAD_RIGHT_THUMB, B_R3}, {XINPUT_GAMEPAD_START, B_START},
+            {XINPUT_GAMEPAD_BACK, B_SELECT}, {XINPUT_GAMEPAD_START, B_START},
             {XINPUT_GAMEPAD_DPAD_UP, B_UP}, {XINPUT_GAMEPAD_DPAD_RIGHT, B_RIGHT},
             {XINPUT_GAMEPAD_DPAD_DOWN, B_DOWN}, {XINPUT_GAMEPAD_DPAD_LEFT, B_LEFT},
             {XINPUT_GAMEPAD_LEFT_SHOULDER, B_L1}, {XINPUT_GAMEPAD_RIGHT_SHOULDER, B_R1},

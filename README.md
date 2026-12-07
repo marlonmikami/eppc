@@ -40,7 +40,7 @@ What the port does beyond running the game:
   in 4:3), vsync (no tearing, without ever slowing the game), smoothing, paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
-- **Fast forward** (Tab): the whole game runs 2x (adjustable) while music and
+- **Fast forward** (Tab, or click either stick on a controller): the whole game runs 2x (adjustable) while music and
   voices keep their normal speed.
 - **Keyboard and XInput controller** support.
 - **Seamless music loops**, sound effects and voices from the game's own sound

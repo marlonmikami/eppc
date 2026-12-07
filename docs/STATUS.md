@@ -303,6 +303,13 @@ committed with the code). Keep this file current: update "Where things stand" an
       (eng_font_ordered.png + README). `kanji.dat`/`kantable.dat` not decoded yet. Putting
       upscaled glyphs back needs higher-resolution text rendering (upscaling, or the runtime
       drawing text glyphs from a replacement texture).
+- [x] **Fully portable** (2026-12-07, owner's goal): the program switches to its own folder at
+      start (main.c output_dir_init), so game.log, F12 screenshots/dumps, F9 recordings, profiles and
+      watchdog reports land next to the exe however it is started; EP_OUTPUT_DIR overrides (the test
+      runner: per-run folders). Relative paths in EP_ switches now resolve from the game's folder.
+- [x] **Battle map at 60 fps** (owner, 2026-12-07: "runs super fast now", after the VU1 work).
+- [x] **L3 / R3 toggle fast forward** (owner's request, 2026-12-07): clicking either stick acts like
+      Tab; L3/R3 are no longer passed to the game (it does not use them). iop_pad.c.
 - [ ] **Button prompts (owner's Xbox icons)** (found 2026-12-07; tools/dat_extract.py lists and
       extracts the DATA/*.DAT archives, tools/tim2png.py converts their TIM2 textures). All in
       DATA/STATUS.DAT, 8-bit images with one 256-colour palette:

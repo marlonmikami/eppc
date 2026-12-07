@@ -109,7 +109,27 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+/* Everything the program writes by name (game.log, F12 screenshots and dumps,
+ * F9 recordings, profiles, watchdog reports) goes to its own folder, wherever
+ * it was started from (a shortcut's "Start in", a command prompt elsewhere):
+ * the port is fully portable. EP_OUTPUT_DIR overrides it (the test runner
+ * gives each run its own folder). */
+static void output_dir_init(void) {
+    char dir[MAX_PATH];
+    const char *env = getenv("EP_OUTPUT_DIR");
+    if (env && *env) {
+        snprintf(dir, sizeof dir, "%s", env);
+    } else {
+        DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+        char *slash = n && n < sizeof dir ? strrchr(dir, '\\') : NULL;
+        if (!slash) return;
+        *slash = 0;
+    }
+    SetCurrentDirectoryA(dir);
+}
+
 int main(int argc, char **argv) {
+    output_dir_init();          /* before anything is written (game.log) */
     SetUnhandledExceptionFilter(crash_filter);
     const char *elf = argc > 1 ? argv[1] : NULL;     /* default: from the disc image */
     /* the EE flushes denormals to zero */
