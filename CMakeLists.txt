@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(eternal_poison_pc C)
+project(eternal_poison_pc C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -83,6 +83,8 @@ add_executable(eternal-poison
     runtime/src/config.c
     runtime/src/d3d.c
     runtime/src/shaders.c
+    runtime/src/controls.c
+    runtime/src/overlay.cpp
     runtime/src/ipu.c
     runtime/src/memory.c
     runtime/src/hw.c
@@ -105,12 +107,20 @@ add_executable(eternal-poison
     runtime/src/dispatch_rt.c
     $<TARGET_OBJECTS:ep_vu1_images>
     $<TARGET_OBJECTS:ep_game>)
+# Dear ImGui (MIT, runtime/third_party/imgui): the settings menu (overlay.cpp)
+add_library(ep_imgui STATIC
+    runtime/third_party/imgui/imgui.cpp runtime/third_party/imgui/imgui_draw.cpp
+    runtime/third_party/imgui/imgui_tables.cpp runtime/third_party/imgui/imgui_widgets.cpp
+    runtime/third_party/imgui/imgui_impl_dx11.cpp runtime/third_party/imgui/imgui_impl_win32.cpp)
+target_include_directories(ep_imgui PUBLIC runtime/third_party/imgui)
+target_compile_options(ep_imgui PRIVATE -O2 -w -fno-exceptions -fno-rtti)
 target_include_directories(eternal-poison PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
+target_link_libraries(eternal-poison PRIVATE ep_imgui)
 target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-parameter
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
-target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216)
-target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid)
+target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216 -static)   # -static: libc++ (ImGui) inside the exe
+target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid dwmapi)
 
 add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c
     runtime/src/frame_prof.c $<TARGET_OBJECTS:ep_vu1_images>)

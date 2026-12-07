@@ -1,0 +1,408 @@
+/* The settings menu: an in-game overlay (Dear ImGui) over the paused game.
+ *
+ * F1 or Esc, or Back + Start on the controller, open and close it. While it is
+ * open the game is paused (gfx.c gfx_overlay_loop: the game clock stops, the
+ * audio is silent) and the last picture stays on screen under the menu.
+ * Pages: Controls (remap the controller and the keyboard: controls.c),
+ * General, Video, Audio (the game.ini options: config.c). Changes are written
+ * to game.ini at once; the ones marked "after restart" take effect at the next
+ * start. Controller navigation: d-pad / stick, A to choose, B back, LB/RB pages.
+ *
+ * The only C++ file of the runtime (ImGui is C++); everything here is reached
+ * through the C functions in overlay.h. Game-neutral apart from the option hints
+ * below (which settings are lists, sliders, live or after restart).
+ */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <d3d11.h>
+#include <xinput.h>
+#include <stdio.h>
+#include <string.h>
+#include <algorithm>
+#include <string>
+#include <vector>
+#include "imgui.h"
+#include "imgui_impl_dx11.h"
+#include "imgui_impl_win32.h"
+
+extern "C" {
+#include "runtime.h"
+#include "controls.h"
+#include "overlay.h"
+void audio_set_volume(int percent);
+}
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+static int g_ready;
+static volatile int g_open;
+static int g_tab, g_tab_request = -1;
+static bool g_restart_note;
+static std::string g_help;          /* help text of the focused setting */
+
+/* remapping: waiting for a button / key */
+static int g_cap_row = -1, g_cap_pad;   /* row; 1 = controller, 0 = keyboard */
+static ULONGLONG g_cap_t0;
+static int g_cap_armed;                 /* the controller was seen with no button down */
+static volatile int g_cap_vk;           /* key from the window procedure */
+
+/* ---- option hints ---------------------------------------------------------- */
+enum { K_TEXT, K_BOOL, K_LIST, K_INT, K_FLOAT, K_SHADER, K_HIDDEN };
+struct Hint { const char *section, *key; int kind; const char *list; double lo, hi; bool live; const char *label; };
+static const Hint k_hints[] = {
+    {"General", "iso", K_TEXT, NULL, 0, 0, false, "Disc image"},
+    {"General", "data", K_TEXT, NULL, 0, 0, false, "Extracted game files"},
+    {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
+    {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
+    {"General", "skip_logos_speed", K_INT, NULL, 2, 64, false, "Logo skip speed"},
+    {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
+    {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
+    {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
+    {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
+    {"Video", "scale", K_LIST, "stretch\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, false, "Picture size"},
+    {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
+    {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},
+    {"Video", "shader", K_SHADER, NULL, 0, 0, false, "Shader"},
+    {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, false, "Shader area"},
+    {"Video", "graphics_thread", K_BOOL, NULL, 0, 0, false, "Graphics on its own core"},
+    {"Video", "frame_skip", K_BOOL, NULL, 0, 0, false, "Frame skip"},
+};
+static const Hint *hint_of(const char *sec, const char *key) {
+    for (const Hint &h : k_hints) if (!_stricmp(h.section, sec) && !_stricmp(h.key, key)) return &h;
+    return NULL;
+}
+
+/* presets for the shader list: shaders/crt, shaders/hdr, Mega Bezel's presets */
+static std::vector<std::string> g_presets;
+static void scan_dir(const std::string &base, const std::string &rel) {
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((base + rel + "*.slangp").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do g_presets.push_back(rel + fd.cFileName); while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+static void scan_presets(void) {
+    char dir[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+    char *slash = n ? strrchr(dir, '\\') : NULL;
+    if (slash) *slash = 0;
+    std::string base = std::string(dir) + "\\shaders\\";
+    g_presets.clear();
+    g_presets.push_back("");
+    scan_dir(base, "crt\\");
+    scan_dir(base, "hdr\\");
+    scan_dir(base, "bezel\\Mega_Bezel\\Presets\\");
+    for (std::string &p : g_presets)
+        for (char &c : p) if (c == '\\') c = '/';
+}
+
+/* ---- C interface ----------------------------------------------------------- */
+extern "C" int overlay_init(void *hwnd, void *dev, void *ctx) {
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = NULL;                       /* no imgui.ini: nothing to keep */
+    io.LogFilename = NULL;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    char font[MAX_PATH];
+    GetWindowsDirectoryA(font, MAX_PATH);
+    strcat(font, "\\Fonts\\segoeui.ttf");
+    if (GetFileAttributesA(font) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(font);
+    ImGuiStyle &st = ImGui::GetStyle();
+    ImGui::StyleColorsDark();
+    st.WindowRounding = 6; st.FrameRounding = 4; st.TabRounding = 4; st.GrabRounding = 4;
+    st.WindowPadding = ImVec2(18, 14); st.ItemSpacing = ImVec2(12, 8); st.FramePadding = ImVec2(10, 5);
+    ImVec4 *c = st.Colors;
+    c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.05f, 0.05f, 0.94f);
+    c[ImGuiCol_TitleBgActive] = c[ImGuiCol_TitleBg] = ImVec4(0.25f, 0.08f, 0.08f, 1);
+    c[ImGuiCol_Tab] = ImVec4(0.22f, 0.10f, 0.10f, 1);
+    c[ImGuiCol_TabSelected] = ImVec4(0.50f, 0.16f, 0.14f, 1);
+    c[ImGuiCol_TabHovered] = ImVec4(0.62f, 0.22f, 0.18f, 1);
+    c[ImGuiCol_Button] = ImVec4(0.30f, 0.12f, 0.11f, 1);
+    c[ImGuiCol_ButtonHovered] = ImVec4(0.55f, 0.20f, 0.17f, 1);
+    c[ImGuiCol_ButtonActive] = ImVec4(0.70f, 0.26f, 0.20f, 1);
+    c[ImGuiCol_FrameBg] = ImVec4(0.18f, 0.10f, 0.10f, 1);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(0.32f, 0.14f, 0.13f, 1);
+    c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrab] = ImVec4(0.95f, 0.65f, 0.35f, 1);
+    c[ImGuiCol_Header] = ImVec4(0.30f, 0.12f, 0.11f, 1);
+    c[ImGuiCol_HeaderHovered] = ImVec4(0.55f, 0.20f, 0.17f, 1);
+    c[ImGuiCol_NavCursor] = ImVec4(1.0f, 0.75f, 0.40f, 1);
+    if (!ImGui_ImplWin32_Init(hwnd) || !ImGui_ImplDX11_Init((ID3D11Device *)dev, (ID3D11DeviceContext *)ctx)) {
+        ep_log("overlay", "ImGui set-up failed: no settings menu");
+        return 0;
+    }
+    g_ready = 1;
+    ep_log("overlay", "settings menu ready (F1, Esc or Back + Start)");
+    return 1;
+}
+
+extern "C" int overlay_active(void) { return g_open; }
+
+extern "C" void overlay_set_open(int on) {
+    if (!g_ready || on == g_open) return;
+    if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; }
+    g_open = on;
+    ep_log("overlay", "settings menu %s", on ? "opened" : "closed");
+}
+
+/* tests: the pages in turn (a few frames each, one captured), then the cross
+ * button remapped to RB (controls_set_pad writes game.ini: the test checks it),
+ * captured, and the menu closed. */
+static int g_tour = -1, g_tour_frames;
+extern "C" void overlay_tour_start(void) {
+    if (!g_ready) return;
+    overlay_set_open(1);
+    g_tour = 0; g_tour_frames = 0; g_tab_request = 0;
+}
+extern "C" int overlay_tour_frame(void) {
+    if (g_tour < 0) return -1;
+    if (++g_tour_frames < 4) return -1;
+    if (g_tour_frames == 4) return g_tour;        /* this frame is captured */
+    g_tour_frames = 0;
+    if (++g_tour < 4) g_tab_request = g_tour;
+    else if (g_tour == 4) { g_tab_request = 0; controls_set_pad(0, "RB"); }
+    else { g_tour = -1; overlay_set_open(0); }
+    return -1;
+}
+
+/* window messages: keys that open/close it; while open, ImGui gets them */
+extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
+    if (!g_ready) return 0;
+    if (msg == WM_KEYDOWN && !(l & (1 << 30))) {
+        if (g_open && g_cap_row >= 0 && !g_cap_pad) { g_cap_vk = (int)w; return 1; }   /* remapping a key */
+        if (w == VK_F1 || (w == VK_ESCAPE && !(g_open && g_cap_row >= 0))) {
+            if (getenv("EP_PAD_SCRIPT") && !g_open) return 0;   /* tests: never open on their own */
+            overlay_set_open(!g_open);
+            return 1;
+        }
+    }
+    if (!g_open) return 0;
+    if (ImGui_ImplWin32_WndProcHandler((HWND)h, msg, (WPARAM)w, (LPARAM)l)) return 1;
+    /* keys and mouse go to the menu, not the game window's own handling */
+    if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_CHAR) return 1;
+    return 0;
+}
+
+/* Back + Start on controller 0 (pressed together): open / close */
+extern "C" void overlay_poll_pad(void) {
+    if (!g_ready || getenv("EP_PAD_SCRIPT")) return;
+    static int was;
+    XINPUT_STATE x;
+    int now = 0;
+    if (XInputGetState(0, &x) == ERROR_SUCCESS)
+        now = (x.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
+    if (now && !was && !(g_open && g_cap_row >= 0)) overlay_set_open(!g_open);
+    was = now;
+}
+
+/* ---- pages ----------------------------------------------------------------- */
+static void note_help(const char *help) {
+    if (ImGui::IsItemFocused() || ImGui::IsItemHovered()) g_help = help ? help : "";
+}
+
+static void option_row(int k) {
+    const char *sec, *key, *def, *help;
+    config_info(k, &sec, &key, &def, &help);
+    const Hint *h = hint_of(sec, key);
+    if (h && h->kind == K_HIDDEN) return;
+    const char *label = h && h->label ? h->label : key;
+    std::string cur = config_str(sec, key);
+    ImGui::PushID(k);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    if (h && !h->live) { ImGui::SameLine(); ImGui::TextDisabled("(after restart)"); }
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.0f + ImGui::GetFontSize() * 14);
+    ImGui::SetNextItemWidth(-1);
+    bool changed = false;
+    std::string val = cur;
+    int kind = h ? h->kind : K_TEXT;
+    if (kind == K_BOOL) {
+        bool b = !_stricmp(cur.c_str(), "true") || cur == "1" || !_stricmp(cur.c_str(), "on") || !_stricmp(cur.c_str(), "yes");
+        if (ImGui::Checkbox("##v", &b)) { val = b ? "true" : "false"; changed = true; }
+    } else if (kind == K_LIST || kind == K_SHADER) {
+        std::vector<std::string> items;
+        if (kind == K_SHADER) items = g_presets;
+        else for (const char *p = h->list; *p; p += strlen(p) + 1) items.push_back(p);
+        if (std::find(items.begin(), items.end(), cur) == items.end()) items.push_back(cur);
+        if (ImGui::BeginCombo("##v", cur.empty() ? "(none)" : cur.c_str())) {
+            for (const std::string &it : items) {
+                bool sel = it == cur;
+                if (ImGui::Selectable(it.empty() ? "(none)" : it.c_str(), sel)) { val = it; changed = true; }
+                if (sel) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+    } else if (kind == K_INT) {
+        int v = atoi(cur.c_str());
+        if (ImGui::SliderInt("##v", &v, (int)h->lo, (int)h->hi)) { val = std::to_string(v); changed = true; }
+    } else if (kind == K_FLOAT) {
+        float v = (float)atof(cur.c_str());
+        if (ImGui::SliderFloat("##v", &v, (float)h->lo, (float)h->hi, "%.1f")) {
+            char b[32]; snprintf(b, sizeof b, "%.1f", v); val = b; changed = true;
+        }
+    } else {
+        char buf[512];
+        snprintf(buf, sizeof buf, "%s", cur.c_str());
+        if (ImGui::InputText("##v", buf, sizeof buf, ImGuiInputTextFlags_EnterReturnsTrue)) { val = buf; changed = true; }
+    }
+    note_help(help);
+    if (changed && val != cur) {
+        config_set(sec, key, val.c_str());
+        if (!_stricmp(sec, "Audio") && !_stricmp(key, "volume")) audio_set_volume(atoi(val.c_str()));
+        if (!h || !h->live) g_restart_note = true;
+    }
+    ImGui::PopID();
+}
+
+static void page_options(const char *section) {
+    for (int k = 0; k < config_count(); k++) {
+        const char *sec, *key, *def, *help;
+        config_info(k, &sec, &key, &def, &help);
+        if (!_stricmp(sec, section)) option_row(k);
+    }
+}
+
+static void page_controls(void) {
+    ImGui::TextWrapped("Choose a button, then press the controller button or key to use for it. "
+                       "Esc cancels (or wait 5 seconds).");
+    ImGui::Spacing();
+    if (ImGui::BeginTable("controls", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableSetupColumn("PS2 button");
+        ImGui::TableSetupColumn("Controller");
+        ImGui::TableSetupColumn("Keyboard");
+        ImGui::TableHeadersRow();
+        for (int c = 0; c < CTL_COUNT; c++) {
+            ImGui::PushID(c);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(controls_label(c));
+            ImGui::TableNextColumn();
+            const char *pn = controls_pad_name(c);
+            std::string pl = g_cap_row == c && g_cap_pad ? "press a button..." : (*pn ? pn : "-");
+            if (ImGui::Button((pl + "##pad").c_str(), ImVec2(-1, 0))) {
+                g_cap_row = c; g_cap_pad = 1; g_cap_t0 = GetTickCount64(); g_cap_armed = 0;
+            }
+            note_help("The controller button for this PS2 button.");
+            ImGui::TableNextColumn();
+            const char *kn = controls_key(c) ? controls_key_name(controls_key(c)) : "-";
+            std::string kl = g_cap_row == c && !g_cap_pad ? "press a key..." : kn;
+            if (ImGui::Button((kl + "##key").c_str(), ImVec2(-1, 0))) {
+                g_cap_row = c; g_cap_pad = 0; g_cap_t0 = GetTickCount64(); g_cap_vk = 0;
+            }
+            note_help("The keyboard key for this PS2 button.");
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    ImGui::Spacing();
+    if (ImGui::Button("Reset to defaults")) controls_reset();
+    note_help("Back to the original layout (controller: A Cross, B Circle, X Square, Y Triangle; keyboard: Z X A S, "
+              "arrows, Enter, Backspace, Q W 1 2).");
+}
+
+/* the remap capture: a new controller button or key */
+static void capture_update(void) {
+    if (g_cap_row < 0) return;
+    if (GetTickCount64() - g_cap_t0 > 5000) { g_cap_row = -1; return; }
+    if (g_cap_pad) {
+        XINPUT_STATE x;
+        if (XInputGetState(0, &x) != ERROR_SUCCESS) return;
+        const char *p = controls_pad_pressed(x.Gamepad.wButtons, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
+        if (!p) { g_cap_armed = 1; return; }    /* first all buttons up (the A that chose the row) */
+        if (!g_cap_armed) return;
+        controls_set_pad(g_cap_row, p);
+        g_cap_row = -1;
+    } else if (g_cap_vk) {
+        if (g_cap_vk != VK_ESCAPE) {
+            int vk = g_cap_vk;
+            if (vk == VK_LSHIFT || vk == VK_RSHIFT) vk = VK_SHIFT;
+            if (*controls_key_name(vk)) controls_set_key(g_cap_row, vk);
+        }
+        g_cap_vk = 0;
+        g_cap_row = -1;
+    }
+}
+
+/* draws the menu over the current render target (the presenter calls it
+ * before presenting) */
+extern "C" void overlay_draw(void *rtv, int width, int height) {
+    if (!g_ready || !g_open) return;
+    capture_update();
+    ImGuiIO &io = ImGui::GetIO();
+    /* while waiting for a controller button the pad must not move the menu */
+    if (g_cap_row >= 0 && g_cap_pad) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+    else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);   /* the back buffer (a minimized window reports 0) */
+    ImGui::NewFrame();
+    float fs = height / 26.0f;
+    if (fs < 16) fs = 16;
+    if (fs > 44) fs = 44;
+    ImGui::PushFont(NULL, fs);
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)width, (float)height),
+                                                  IM_COL32(0, 0, 0, 120));
+    ImVec2 size(width * 0.72f, height * 0.82f);
+    if (size.x < fs * 30) size.x = fs * 30 < width ? fs * 30 : (float)width;
+    ImGui::SetNextWindowPos(ImVec2((width - size.x) / 2, (height - size.y) / 2), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+    ImGui::SetNextWindowFocus();
+    ImGui::Begin("Settings", NULL, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                                       ImGuiWindowFlags_NoSavedSettings);
+    /* LB / RB: previous / next page */
+    static const char *const tabs[] = {"Controls", "Video", "Audio", "General"};
+    const int ntabs = 4;
+    if (g_cap_row < 0) {
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) g_tab_request = (g_tab + ntabs - 1) % ntabs;
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) g_tab_request = (g_tab + 1) % ntabs;
+    }
+    if (ImGui::Button("Resume")) overlay_set_open(0);
+    note_help("Back to the game (also F1, Esc, or Back + Start).");
+    ImGui::SameLine();
+    if (ImGui::Button("Quit game")) ImGui::OpenPopup("quit");
+    note_help("Close the game. Save first: the game's own save points are the only saves.");
+    if (ImGui::BeginPopupModal("quit", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("Quit the game? Unsaved progress is lost.");
+        if (ImGui::Button("Quit")) { ep_log("overlay", "quit from the settings menu"); exit(0); }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::Separator();
+    g_help.clear();
+    if (ImGui::BeginTabBar("pages")) {
+        for (int t = 0; t < ntabs; t++) {
+            ImGuiTabItemFlags f = g_tab_request == t ? ImGuiTabItemFlags_SetSelected : 0;
+            if (ImGui::BeginTabItem(tabs[t], NULL, f)) {
+                g_tab = t;
+                ImGui::BeginChild("page", ImVec2(0, -fs * 3.2f));
+                if (t == 0) page_controls();
+                else page_options(tabs[t]);
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+        }
+        g_tab_request = -1;
+        ImGui::EndTabBar();
+    }
+    ImGui::Separator();
+    if (g_restart_note) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Some changes take effect at the next start.");
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextDisabled("%s", g_help.c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::End();
+    ImGui::PopFont();
+    ImGui::Render();
+    ID3D11DeviceContext *ctx;
+    ID3D11Device *dev;
+    ID3D11RenderTargetView *r = (ID3D11RenderTargetView *)rtv;
+    r->GetDevice(&dev);
+    dev->GetImmediateContext(&ctx);
+    D3D11_VIEWPORT vp = {0, 0, (float)width, (float)height, 0, 1};
+    ctx->RSSetViewports(1, &vp);
+    ctx->OMSetRenderTargets(1, &r, NULL);
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    ctx->Release();
+    dev->Release();
+}

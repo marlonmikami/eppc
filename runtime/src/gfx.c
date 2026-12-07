@@ -19,6 +19,7 @@
 #include "watchdog.h"
 #include "hw.h"
 #include "gs.h"
+#include "overlay.h"
 #include "gif.h"
 #include "vif.h"
 #include "vu1.h"
@@ -488,6 +489,7 @@ static void fullscreen_set(int on) {
 }
 
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (overlay_wndproc(h, m, w, l)) return 0;     /* the settings menu (F1 / Esc, and its input) */
     switch (m) {
     case WM_CLOSE: g_quit = 1; DestroyWindow(h); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -551,6 +553,39 @@ void gfx_wait_shader(void) {
         Sleep(16);
     }
     ep_log("gfx", "waited %.1f s for the shader before starting the game", (GetTickCount64() - t0) / 1000.0);
+}
+
+/* The settings menu is open: the game stands still here (inside its vblank)
+ * with its clock stopped and the audio silent, while the last picture and the
+ * menu are drawn at about 60 Hz (overlay.cpp). */
+static void gfx_overlay_loop(void) {
+    feed_drain();
+    clock_pause(1);
+    void audio_pause(int on);
+    audio_pause(1);
+    while (overlay_active()) {
+        MSG msg;
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
+        if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
+        overlay_poll_pad();
+        int tour = overlay_tour_frame();
+        if (tour >= 0) { extern volatile int g_present_shot; g_present_shot = 100 + tour + 1; }
+        if (!overlay_active()) break;
+        AcquireSRWLockExclusive(&g_gpu_lock);
+        if (g_gs_backend == 1) {
+            int w, h;
+            void *srv = gs_gpu_display_srv(&w, &h);
+            d3d_present_srv(srv, w, h);
+        } else {
+            d3d_present();
+        }
+        ReleaseSRWLockExclusive(&g_gpu_lock);
+        Sleep(15);
+    }
+    audio_pause(0);
+    clock_pause(0);
+    extern volatile int g_pad_hold_off;
+    g_pad_hold_off = 1;          /* the buttons that closed the menu do not reach the game */
 }
 
 static void present_body(void);
@@ -955,6 +990,9 @@ static void vsync(void) {
         }
     }
     present();
+    overlay_poll_pad();
+    { extern volatile int g_menu_request; if (g_menu_request) { g_menu_request = 0; overlay_tour_start(); } }
+    if (g_d3d && overlay_active()) gfx_overlay_loop();
     fps_counter();
     screenshots();
     static uint64_t frames;
@@ -1047,6 +1085,7 @@ void gfx_init(void) {
         g_d3d = g_wnd && !getenv("EP_GDI") && d3d_init(g_wnd);
         window_show();
         if (!g_d3d) ep_log("gfx", "presenting with GDI");
+        if (g_d3d) { void *dev, *ctx; d3d_device(&dev, &ctx); overlay_init(g_wnd, dev, ctx); }   /* settings menu */
         /* the renderer: [Video] renderer = gpu | software; EP_GS_GPU_CHECK=1 runs
          * both and compares every displayed frame (slow; for testing) */
         const char *ren = config_str("Video", "renderer");

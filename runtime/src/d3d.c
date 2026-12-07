@@ -18,6 +18,7 @@
 #include "runtime.h"
 #include "d3d.h"
 #include "shaders.h"
+#include "overlay.h"
 #include "png.h"
 
 ID3D11Device *g_dev;
@@ -316,6 +317,7 @@ void d3d_present(void) {
         if (whole < 0) whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;
         if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, g_rtv, whole ? 0 : (bw - vw) / 2,
                          whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh)) {
+            overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
             present_shot();
             IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
             return;
@@ -333,6 +335,7 @@ void d3d_present(void) {
     /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
      * would block us when the queue is full (always, when the window is hidden
      * behind others): DO_NOT_WAIT drops the frame instead, the game never waits */
+    overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);
     present_shot();
     IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
 }

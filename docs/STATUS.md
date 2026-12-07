@@ -279,6 +279,32 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] **Battle map below 60 fps** (fixed by the VU1 work, owner 2026-12-07; see the entry below) (owner, 2026-12-02: 48 fps in a screenshot, "feels worse after
       returning from the 3D scene"). Part of it is the flag-pipeline cost being removed now; then
       measure the map before and after a 3D attack (leak? growing lists? VU1 image churn?).
+- [ ] **Settings menu / button remapping** (goals.md, 2026-12-07; owner to try). In-game overlay
+      with Dear ImGui 1.93.1 (runtime/third_party/imgui, MIT; Win32 + DX11 backends, built as the
+      ep_imgui static library; the exe links -static so no C++ runtime DLL). runtime/src/overlay.cpp
+      (the only C++ file; C interface overlay.h): F1, Esc or Back+Start open it; gfx.c
+      gfx_overlay_loop is a modal loop inside vsync(): the game thread stops there, clock_pause
+      freezes host_seconds (not clock speed 0: kernel.c divides by it), audio_pause silences the
+      mixer, the last picture is redrawn under the menu; on close g_pad_hold_off keeps the closing
+      buttons from the game. Pages: Controls (controls.c: 14 PS2 buttons, controller button and key
+      each, [Controls] in game.ini; capture with 5 s timeout, Esc cancels, controller must be
+      released first; L3/R3 fast forward is off when LS/RS is mapped), Video / Audio / General
+      (config_count / config_info / config_set: set in place, comments kept, missing keys added;
+      hint table for lists / sliders / live options; shader list from shaders/crt, shaders/hdr and
+      the Mega Bezel presets). Font Segoe UI at window height / 26. Tested with the pad script
+      "menu" step (tour of the pages as present_shot_10N.png, then cross -> RB written to game.ini):
+      all pages drawn, game resumes. Note: config_set rewrites game.ini with LF line ends.
+      Open: the owner's try with a controller; in-game remap effect is only checked by hand.
+- [ ] **HDR** (goals.md; planned 2026-12-07, after the settings overlay). Owner: like RetroArch's
+      own HDR setting, applied regardless of the shader. Plan: RetroArch's video drivers do it as a
+      final pass after the shader chain (inverse tone map of the SDR picture, Rec.709 -> Rec.2020
+      optionally, PQ encode; settings paper white, peak nits, contrast, expand gamut). Ours: an HDR10
+      swap chain (R10G10B10A2 + DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020) when the display is in
+      HDR mode (IDXGIOutput6 colour space), the shader chain into an SDR texture, then our own final
+      HDR pass; presets that do HDR themselves (shaders/hdr: Sony Megatron, crt-adamant,
+      hdr_inverse_tonemap) get librashader's color_space = HDR10 and skip our pass. RetroArch is
+      GPL: read for the approach and default values, write our own. Estimate 1-2 days + the
+      owner's eyes on an HDR TV.
 - [x] **CRT / post-processing shaders** (done, owner confirmed 2026-12-07; docs/SHADERS.md) (owner, 2026-12-07: 4:3 first, maybe art in the side bars
       for 16:9 later). runtime/src/shaders.c: RetroArch slang presets (.slangp) through librashader
       0.12.0 (C API headers in runtime/third_party/librashader, MIT; librashader.dll, MPL-2.0,
@@ -502,7 +528,7 @@ next two (same script); not disc reads (none logged). Ask the user for game.log 
 ## Settings file
 
 `game.ini` next to the exe (runtime/src/config.c): options table with defaults and
-help text; written with defaults when missing, new options appended to an existing file,
+help text; the settings menu (overlay.cpp) lists the table and changes values in place (config_set); written with defaults when missing, new options appended to an existing file,
 unknown keys and bad values logged and replaced by the default. Environment variables override
 it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches
 stay environment-only. The old ep.ini (`iso =`, written by build_from_iso.sh) is still read as

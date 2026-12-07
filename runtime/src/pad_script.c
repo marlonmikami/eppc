@@ -20,6 +20,8 @@
  *   "+1:ram"              save EE RAM (ram_step_N.bin; the port's gfx.c does it)
  *   "+0:gsdump"           a GS dump of the next frames (gsdump_N.gs, PCSX2 format; the port
  *                         writes it, EP_GS_DUMP_FRAMES vsyncs, default 4)
+ *   "+1:menu"             the settings menu tour (the port's overlay: each page as
+ *                         present_shot_10N.png, then a remap check, then closed)
  *   "+0:ff"               fast forward on/off (pad_script_on_ff; e.g. run a replay at 8x
  *                         with EP_FAST_FORWARD=8 and drop to normal speed where it matters)
  * EP_PAD_SCRIPT is the script itself or the name of a file holding it
@@ -41,6 +43,7 @@ static volatile double g_cur_since = -1;    /* game time the current step became
 volatile int g_shot_request;      /* gfx.c takes a screenshot */
 volatile int g_ram_request;       /* gfx.c saves EE RAM (ram_step_N.bin) */
 volatile int g_gsdump_request;    /* gfx.c writes a GS dump (gsdump_N.gs) */
+volatile int g_menu_request;     /* gfx.c: the settings menu tour (overlay_tour_start) */
 volatile int g_record_shot;       /* gfx.c: F12 was pressed (a "shot" step when recording) */
 
 static SRWLOCK g_anchor_lock = SRWLOCK_INIT;
@@ -114,7 +117,7 @@ static const struct { const char *n; int b; } k_names[] = {
     {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"up", B_UP}, {"down", B_DOWN},
     {"left", B_LEFT}, {"right", B_RIGHT}, {"l1", B_L1}, {"r1", B_R1}, {"l2", B_L2}, {"r2", B_R2},
     {"l3", B_L3}, {"r3", B_R3},
-    {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}, {"gsdump", 104}};
+    {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}, {"gsdump", 104}, {"menu", 105}};
 
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
@@ -208,6 +211,9 @@ uint16_t pad_script_buttons(double now) {
         if (st->ps2 == 100) {
             ep_log("pad", "script step %d: screenshot at %.1f s", cur + 1, now);
             g_shot_request = 1;
+        } else if (st->ps2 == 105) {
+            ep_log("pad", "script step %d: settings menu tour at %.1f s", cur + 1, now);
+            g_menu_request = 1;
         } else if (st->ps2 == 104) {
             ep_log("pad", "script step %d: GS dump at %.1f s", cur + 1, now);
             g_gsdump_request = 1;

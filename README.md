@@ -37,7 +37,9 @@ What the port does beyond running the game:
   screen); the title appears about a second after launch.
 - **No disc image needed after the build**: the game files are extracted once
   into a `data` folder.
-- **Settings file** (`game.ini`): edited with the game closed;
+- **Settings menu** (F1, Esc, or Back + Start on a controller): pauses the game;
+  remap the controller and keyboard buttons and change every setting.
+- **Settings file** (`game.ini`): changed by the settings menu, or edited with the game closed;
   delete it to get the defaults back. Renderer, graphics thread, logo skipping,
   volume, frame skipping, picture size (1x/2x/4x/8x pixel-exact, or stretched to the window
   in 4:3), vsync (no tearing, without ever slowing the game), smoothing, paths.
@@ -50,7 +52,7 @@ What the port does beyond running the game:
   banks.
 
 Planned (see `goals.md` and `docs/ROADMAP.md`): higher rendering resolution
-(upscaling), CRT shaders, 16:9 widescreen, button remapping and
+(upscaling), HDR, 16:9 widescreen,
 button prompt styles, more readable subtitles, and in the long run frame rates
 above 60.
 

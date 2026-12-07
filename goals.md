@@ -10,7 +10,10 @@ partial progress is noted on the item.
       logs, screenshots and recordings all stay in the game's folder, wherever it is started from (2026-12-07).
       Outside our control: the graphics driver's own shader cache, Windows crash dumps.
 - [x] Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
-- [ ] Settings interface: remap buttons, choose ini options. (a launcher, or an in-game overlay?)
+- [ ] Settings interface: remap buttons, choose ini options. In-game overlay (Dear ImGui) built
+      2026-12-07: F1 / Esc / Back+Start pause the game and open it; Controls page remaps the
+      controller and keyboard per PS2 button, Video / Audio / General pages set the game.ini
+      options (written at once; volume live, the rest after restart). Waiting for the owner's try.
 - [x] Run at 60 fps at least (owner, 2026-12-07: battles, 3D attacks and the battle map hold 60;
       VU1 recompiler + the doubled battle-map frame fix)
 - [x] Save location: the `saves` folder next to the program, no user choice (owner, 2026-12-07).

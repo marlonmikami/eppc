@@ -56,6 +56,7 @@ _Noreturn void ep_fatal(const char *fmt, ...) {
  * sees an ordinary PS2 that simply runs faster. */
 static SRWLOCK g_clock_lock = SRWLOCK_INIT;
 static double g_clock_real0, g_clock_game0, g_clock_speed = 1.0;
+static int g_clock_paused;          /* the settings menu is open: game time stands still */
 
 static double real_seconds(void) {
     static LARGE_INTEGER freq, start;
@@ -103,17 +104,27 @@ double host_seconds(void) {
     }
     double r = real_seconds();
     AcquireSRWLockShared(&g_clock_lock);
-    double t = g_clock_game0 + (r - g_clock_real0) * g_clock_speed;
+    double t = g_clock_paused ? g_clock_game0 : g_clock_game0 + (r - g_clock_real0) * g_clock_speed;
     ReleaseSRWLockShared(&g_clock_lock);
     return t;
 }
 
 double clock_speed(void) { return g_clock_speed; }
 
+/* stop / restart the game clock (the settings menu); the speed is kept */
+void clock_pause(int on) {
+    double r = real_seconds();
+    AcquireSRWLockExclusive(&g_clock_lock);
+    if (on && !g_clock_paused) g_clock_game0 += (r - g_clock_real0) * g_clock_speed;
+    g_clock_real0 = r;
+    g_clock_paused = on;
+    ReleaseSRWLockExclusive(&g_clock_lock);
+}
+
 void clock_set_speed(double speed) {
     double r = real_seconds();
     AcquireSRWLockExclusive(&g_clock_lock);
-    g_clock_game0 += (r - g_clock_real0) * g_clock_speed;
+    if (!g_clock_paused) g_clock_game0 += (r - g_clock_real0) * g_clock_speed;
     g_clock_real0 = r;
     g_clock_speed = speed;
     ReleaseSRWLockExclusive(&g_clock_lock);

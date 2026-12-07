@@ -208,7 +208,12 @@ static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t
     }
 }
 
+static volatile int g_audio_paused;  /* the settings menu is open */
+void audio_pause(int on) { g_audio_paused = on; }
+void audio_set_volume(int percent) { g_master = 0.8f * (float)percent / 100.0f; }
+
 static void mix(int16_t *out, int frames) {
+    if (g_audio_paused) { memset(out, 0, (size_t)frames * 4); return; }
     float acc[BUF_FRAMES * 2];
     memset(acc, 0, sizeof acc);
     EnterCriticalSection(&g_lock);

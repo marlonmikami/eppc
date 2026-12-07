@@ -317,6 +317,7 @@ port to another OS or graphics API has to replace.
 | Post-processing shaders (RetroArch slang presets: CRT, bezels) via librashader, compiled before the game starts | `shaders.c`, `third_party/librashader/` (docs/SHADERS.md) | no | Direct3D 11 (librashader has Vulkan/GL/Metal runtimes) |
 | Button prompts: icon scan of the game's textures, layout file, paste into the player's own textures as mods/ files | `tools/icon_scan.py`, `tools/prompt_paste.py`, `tools/png2tim2.py`, `iop_ezmidi.c` (mods/) | the layout and archive reader are | none |
 | Settings file with defaults and comments | `config.c` | the option table is | none |
+| Settings menu over the paused game (Dear ImGui): button remapping, every game.ini option | `overlay.cpp`, `controls.c`, `third_party/imgui/`; pause: `gfx_overlay_loop` (gfx.c), `clock_pause` (log.c), `audio_pause` | the option hints table is | Win32 + Direct3D 11 backends (ImGui has SDL/Vulkan/GL ones) |
 | Pad scripts + input recording (automated tests) | `pad_script.{c,h}` | no (docs/INPUT_RECORDING.md) | Win32 keys |
 | Diagnostics: crash handler, profilers, GS dump replay, VU disassembler, traces | `main.c`, `prof.c`, `tools/` | no | Win32 |
 

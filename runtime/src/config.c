@@ -64,6 +64,62 @@ static const Option k_options[] = {
      "finished by the next screen refresh, so input delay is unchanged. false: all on one core (true/false)."},
     {"Video", "frame_skip", "true", NULL,
      "Skip drawing a frame when the renderer falls behind, so the game keeps full speed (true/false)."},
+    {"Controls", "cross", "A", NULL,
+     "Controller button for the PS2's Cross: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_cross", "Z", NULL,
+     "Keyboard key for the PS2's Cross (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "circle", "B", NULL,
+     "Controller button for the PS2's Circle: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_circle", "X", NULL,
+     "Keyboard key for the PS2's Circle (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "square", "X", NULL,
+     "Controller button for the PS2's Square: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_square", "A", NULL,
+     "Keyboard key for the PS2's Square (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "triangle", "Y", NULL,
+     "Controller button for the PS2's Triangle: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_triangle", "S", NULL,
+     "Keyboard key for the PS2's Triangle (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "l1", "LB", NULL,
+     "Controller button for the PS2's L1: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_l1", "Q", NULL,
+     "Keyboard key for the PS2's L1 (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "r1", "RB", NULL,
+     "Controller button for the PS2's R1: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_r1", "W", NULL,
+     "Keyboard key for the PS2's R1 (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "l2", "LT", NULL,
+     "Controller button for the PS2's L2: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_l2", "1", NULL,
+     "Keyboard key for the PS2's L2 (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "r2", "RT", NULL,
+     "Controller button for the PS2's R2: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_r2", "2", NULL,
+     "Keyboard key for the PS2's R2 (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "start", "Start", NULL,
+     "Controller button for the PS2's Start: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_start", "Enter", NULL,
+     "Keyboard key for the PS2's Start (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "select", "Back", NULL,
+     "Controller button for the PS2's Select: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_select", "Backspace", NULL,
+     "Keyboard key for the PS2's Select (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "up", "Up", NULL,
+     "Controller button for the PS2's D-pad up: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_up", "Up", NULL,
+     "Keyboard key for the PS2's D-pad up (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "down", "Down", NULL,
+     "Controller button for the PS2's D-pad down: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_down", "Down", NULL,
+     "Keyboard key for the PS2's D-pad down (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "left", "Left", NULL,
+     "Controller button for the PS2's D-pad left: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_left", "Left", NULL,
+     "Keyboard key for the PS2's D-pad left (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "right", "Right", NULL,
+     "Controller button for the PS2's D-pad right: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
+    {"Controls", "key_right", "Right", NULL,
+     "Keyboard key for the PS2's D-pad right (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
 };
 #define NOPT (int)(sizeof k_options / sizeof k_options[0])
 
@@ -92,7 +148,7 @@ static void write_option(FILE *f, const Option *o) {
 static void write_defaults(void) {
     FILE *f = fopen(g_path, "w");
     if (!f) { ep_log("config", "cannot write %s", g_path); return; }
-    fprintf(f, "; " GAME_PORT_NAME " settings. Edit with the game closed.\n"
+    fprintf(f, "; " GAME_PORT_NAME " settings: the settings menu (F1) changes them, or edit this file with the game closed.\n"
                "; Delete this file to get the defaults back (it is recreated at the next start).\n\n");
     const char *section = "";
     for (int k = 0; k < NOPT; k++) {
@@ -203,4 +259,61 @@ double config_num(const char *section, const char *key, double lo, double hi) {
         v = atof(def_of(section, key));
     }
     return v;
+}
+
+/* ---- for the settings menu (overlay.cpp) ---------------------------------- */
+int config_count(void) { return NOPT; }
+
+void config_info(int k, const char **section, const char **key, const char **def, const char **help) {
+    *section = k_options[k].section; *key = k_options[k].key; *def = k_options[k].def; *help = k_options[k].help;
+}
+
+/* change a setting and write it into game.ini in place (comments and the
+ * other lines stay as they are; a missing key is added under its section) */
+void config_set(const char *section, const char *key, const char *value) {
+    int k = find(section, key);
+    if (k < 0) return;
+    free(g_value[k]);
+    g_value[k] = _strdup(value);
+    FILE *f = fopen(g_path, "r");
+    char *out = NULL;
+    size_t n = 0, cap = 0;
+    int done = 0, in_sec = 0, sec_seen = 0;
+    char line[1200];
+#define PUT(str) do { size_t l_ = strlen(str); if (n + l_ + 1 > cap) { cap = (n + l_ + 1) * 2; out = (char *)realloc(out, cap); } memcpy(out + n, str, l_); n += l_; out[n] = 0; } while (0)
+    char newline[1300];
+    snprintf(newline, sizeof newline, "%s = %s\n", k_options[k].key, value);
+    while (f && fgets(line, sizeof line, f)) {
+        char t[1200];
+        snprintf(t, sizeof t, "%s", line);
+        trim(t);
+        if (t[0] == '[') {
+            if (in_sec && !done) { PUT(newline); done = 1; }     /* key missing: end of its section */
+            char *end = strchr(t, ']');
+            if (end) *end = 0;
+            char *nm = t + 1;
+            trim(nm);
+            in_sec = !_stricmp(nm, section);
+            if (in_sec) sec_seen = 1;
+        } else if (in_sec && !done && t[0] && t[0] != ';' && t[0] != '#') {
+            char *eq = strchr(t, '=');
+            if (eq) {
+                *eq = 0;
+                trim(t);
+                if (!_stricmp(t, key)) { PUT(newline); done = 1; continue; }
+            }
+        }
+        PUT(line);
+    }
+    if (f) fclose(f);
+    if (!done) {
+        if (!sec_seen) { char h[128]; snprintf(h, sizeof h, "\n[%s]\n", section); PUT(h); }
+        PUT(newline);
+    }
+#undef PUT
+    FILE *w = fopen(g_path, "w");
+    if (w) { if (out) fputs(out, w); fclose(w); }
+    else ep_log("config", "cannot write %s", g_path);
+    free(out);
+    ep_log("config", "[%s] %s = %s (settings menu)", section, key, value);
 }

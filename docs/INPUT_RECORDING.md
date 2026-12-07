@@ -30,6 +30,7 @@ Steps separated by commas (line breaks ignored), each one button press:
 | `@bgm038.ag"+2:cross` | 2 s after the first log line containing `bgm038.ag"` once the previous step is done |
 | `+1:down/0.85` | held 0.85 s (default 0.2); presses may overlap |
 | `+1:shot` | a screenshot instead of a button |
+| `+1:menu` | settings menu tour: each page as present_shot_10N.png, then cross remapped to RB (writes game.ini next to the exe), closed |
 | `+3:exit` | end the program |
 
 Buttons: start select cross circle square triangle up down left right l1 r1 l2 r2 l3 r3.

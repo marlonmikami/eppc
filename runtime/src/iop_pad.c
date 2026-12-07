@@ -22,6 +22,7 @@
 #include "runtime.h"
 #include "sif.h"
 #include "pad_script.h"
+#include "controls.h"
 
 enum { CMD_OPEN = 1, CMD_INFO_ACT = 2, CMD_INFO_COMB = 3, CMD_INFO_MODE = 4, CMD_SET_MMODE = 5,
        CMD_SET_ACTDIR = 6, CMD_SET_ACTALIGN = 7, CMD_GET_BTNMASK = 8, CMD_SET_BTNINFO = 9,
@@ -30,6 +31,7 @@ enum { CMD_OPEN = 1, CMD_INFO_ACT = 2, CMD_INFO_COMB = 3, CMD_INFO_MODE = 4, CMD
 
 static uint32_t g_pad_area[2][4];   /* [port][slot] EE address of the pad area */
 static uint32_t g_frame;
+volatile int g_pad_hold_off;        /* gfx.c: the settings menu just closed */
 
 static uint32_t rd32(const uint8_t *p, uint32_t off) { uint32_t v; memcpy(&v, p + off, 4); return v; }
 
@@ -43,6 +45,8 @@ typedef struct PadState {
 static uint8_t axis(SHORT v) { return (uint8_t)((v + 32768) >> 8); }
 static uint8_t axis_inv(SHORT v) { return (uint8_t)(255 - ((v + 32768) >> 8)); }
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+/* a key for the game: Enter with Alt held is fullscreen (Alt+Enter), not a button */
+static int key_game(int vk) { return key(vk) && !(vk == VK_RETURN && key(VK_MENU)); }
 
 /* script time = game frames / 60 (see frame_clock and pad_script.h) */
 static double frame_clock(void) {
@@ -71,31 +75,22 @@ static void pad_read_host(PadState *s) {
          * does not use them, so they are not passed on */
         static int thumbs_down;
         int thumbs = (b & (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB)) != 0;
+        if (controls_pad_uses("LS") || controls_pad_uses("RS")) thumbs = 0;   /* mapped to a PS2 button */
         if (thumbs && !thumbs_down && !getenv("EP_PAD_SCRIPT")) {
             void fast_forward_toggle(void);
             fast_forward_toggle();
         }
         thumbs_down = thumbs;
-        static const struct { WORD x; int ps2; } map[] = {
-            {XINPUT_GAMEPAD_BACK, B_SELECT}, {XINPUT_GAMEPAD_START, B_START},
-            {XINPUT_GAMEPAD_DPAD_UP, B_UP}, {XINPUT_GAMEPAD_DPAD_RIGHT, B_RIGHT},
-            {XINPUT_GAMEPAD_DPAD_DOWN, B_DOWN}, {XINPUT_GAMEPAD_DPAD_LEFT, B_LEFT},
-            {XINPUT_GAMEPAD_LEFT_SHOULDER, B_L1}, {XINPUT_GAMEPAD_RIGHT_SHOULDER, B_R1},
-            {XINPUT_GAMEPAD_Y, B_TRIANGLE}, {XINPUT_GAMEPAD_B, B_CIRCLE},
-            {XINPUT_GAMEPAD_A, B_CROSS}, {XINPUT_GAMEPAD_X, B_SQUARE},
-        };
-        for (size_t k = 0; k < sizeof map / sizeof map[0]; k++)
-            if (b & map[k].x) s->buttons |= (uint16_t)(1u << map[k].ps2);
-        if (x.Gamepad.bLeftTrigger > 64) s->buttons |= 1u << B_L2;
-        if (x.Gamepad.bRightTrigger > 64) s->buttons |= 1u << B_R2;
+        /* [Controls] in game.ini (controls.c; the settings menu changes it) */
+        s->buttons |= controls_from_pad(b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
         s->lx = axis(x.Gamepad.sThumbLX);
         s->ly = axis_inv(x.Gamepad.sThumbLY);
         s->rx = axis(x.Gamepad.sThumbRX);
         s->ry = axis_inv(x.Gamepad.sThumbRY);
     }
-    /* keyboard: arrows, Z cross, X circle, A square, S triangle, Enter start,
-     * Backspace select, Q/W L1/R1, 1/2 L2/R2 (read only while this program's
-     * console or window has the focus) */
+    /* keyboard: [Controls] key_* (defaults: arrows, Z cross, X circle, A square,
+     * S triangle, Enter start, Backspace select, Q/W L1/R1, 1/2 L2/R2), read only
+     * while this program's console or window has the focus */
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
@@ -103,18 +98,9 @@ static void pad_read_host(PadState *s) {
     /* a scripted run ignores the keyboard: a test window takes the focus when
      * it opens, and keys typed meanwhile must not change the run */
     if (getenv("EP_PAD_SCRIPT")) focused = 0;
-    if (focused) {
-        static const struct { int vk; int ps2; } kmap[] = {
-            {VK_UP, B_UP}, {VK_DOWN, B_DOWN}, {VK_LEFT, B_LEFT}, {VK_RIGHT, B_RIGHT},
-            {'Z', B_CROSS}, {'X', B_CIRCLE}, {'A', B_SQUARE}, {'S', B_TRIANGLE},
-            {VK_RETURN, B_START}, {VK_BACK, B_SELECT}, {'Q', B_L1}, {'W', B_R1},
-            {'1', B_L2}, {'2', B_R2},
-        };
-        for (size_t k = 0; k < sizeof kmap / sizeof kmap[0]; k++) {
-            if (kmap[k].vk == VK_RETURN && key(VK_MENU)) continue;   /* Alt+Enter is fullscreen, not Start */
-            if (key(kmap[k].vk)) s->buttons |= (uint16_t)(1u << kmap[k].ps2);
-        }
-    }
+    if (focused) s->buttons |= controls_from_keys(key_game);
+    /* after the settings menu: nothing until every button is released */
+    if (g_pad_hold_off) { if (s->buttons) s->buttons = 0; else g_pad_hold_off = 0; }
     static int parsed;
     if (!parsed) {
         parsed = 1;

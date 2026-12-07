@@ -19,5 +19,6 @@ NINJA=${NINJA:-$(command -v ninja || ls /c/Users/*/AppData/Local/Microsoft/WinGe
 "$CMAKE" -S . -B build/$CONFIG -G Ninja \
     -DCMAKE_MAKE_PROGRAM="$NINJA" \
     -DCMAKE_BUILD_TYPE=$BUILD_TYPE "${EXTRA[@]}" \
-    -DCMAKE_C_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-clang.exe"
+    -DCMAKE_C_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-clang.exe" \
+    -DCMAKE_CXX_COMPILER="$LLVM_MINGW/bin/x86_64-w64-mingw32-clang++.exe"
 "$CMAKE" --build build/$CONFIG

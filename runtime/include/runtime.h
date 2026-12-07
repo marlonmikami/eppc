@@ -33,11 +33,15 @@ void config_init(void);
 const char *config_str(const char *section, const char *key);
 int config_bool(const char *section, const char *key);
 double config_num(const char *section, const char *key, double lo, double hi);
+void config_set(const char *section, const char *key, const char *value);   /* also writes game.ini */
+int config_count(void);
+void config_info(int k, const char **section, const char **key, const char **def, const char **help);
 
 /* called with every log line (pad scripts wait for log messages) */
 extern void (*ep_log_hook)(const char *chan, const char *line);
 double host_seconds(void);        /* game clock (see clock_set_speed) */
 double clock_speed(void);
+void clock_pause(int on);          /* the settings menu: game time stands still */
 void clock_set_speed(double speed);
 int fast_boot_active(void);        /* the logos are being fast-forwarded (black screen) */
 int fast_forward_active(void);     /* the fast-forward key is on */
