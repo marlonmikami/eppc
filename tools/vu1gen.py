@@ -275,6 +275,7 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
         body = [
             f"/* VU1 image {name}, chunk {k}: pairs {a:03x}-{b - 1:03x} (tools/vu1gen.py). Derived from the",
             " * game's code: never commit. */",
+            "#define V1_SIMD 1          /* 4-lane FMAC code (vu1_core.h); the interpreter stays scalar */",
             '#include "vu1_core.h"',
             "",
             f"int {name}_c{k}(Vu1Run *restrict stp, int n, uint32_t *bp) {{",

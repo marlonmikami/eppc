@@ -185,6 +185,18 @@ end of a chunk went on in the interpreter fallback (exact, so the check passed,
 but at interpreter speed: the benchmark showed 33 instead of 24 cycles per
 pair). `EP_VU1GEN_CHUNK=<pairs>` sets the size (0 = one function).
 
+### SIMD (2026-12-07)
+
+Each FMAC op works on 4 floats; the scalar core applied the PS2 float rules
+per component with branches (`fpu_in` on 8 inputs, `vu_fix` on 4 results) and
+computed MAC per component. With `V1_SIMD` (defined by tools/vu1gen.py in the
+generated chunks) `v1_arith` and `v1_set_mac` use 4-lane SSE instead:
+clamping by masks and blends, `maxps`/`minps` (exactly `s > b ? s : b` /
+`s < b ? s : b` once inputs are clamped), multiply then add as two rounded
+steps, the dest mask as a blend, MAC from `movemask`. The interpreter keeps
+the scalar code, so the check compares two independent implementations.
+Result: 24.0 -> 16.4 host cycles per pair on the 3D attack set, bit-identical.
+
 ## Replaying runs offline (vu1replay)
 
 **Check and benchmark of the recompiled images** (2026-12-07):

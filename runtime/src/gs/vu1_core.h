@@ -25,6 +25,9 @@
 #include "vu1.h"
 
 #define V1INLINE static inline __attribute__((always_inline))
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+#include <immintrin.h>     /* 4-lane FMAC code for the recompiled images (v1_arith) */
+#endif
 
 /* The timing model (FMAC stalls, Q/P latencies). A program run works on its
  * own copy (Vu1Run.t: vu1_run_begin / vu1_run_end), so the compiler can keep
@@ -122,7 +125,14 @@ V1INLINE void v1_p_start(Vu1Time *T, float v, int latency) {
 }
 
 /* MAC flags from the components of a result: bit 3-k zero, 7-k sign */
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+V1INLINE void v1_set_mac4(__m128 v, int dest);
+#endif
 V1INLINE void v1_set_mac(const U128 *v, int dest) {
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+    v1_set_mac4(_mm_loadu_ps(v->f), dest);
+    return;
+#endif
     if (!g_v1.flags_used) return;
     uint32_t mac = 0;
     for (int k = 0; k < 4; k++) {
@@ -135,8 +145,70 @@ V1INLINE void v1_set_mac(const U128 *v, int dest) {
     g_v1.status |= (g_v1.status & 3) << 6;    /* sticky */
 }
 
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+/* SIMD versions (1c, 2026-12-07): the recompiled images only (tools/vu1gen.py
+ * defines V1_SIMD); the interpreter keeps the scalar code below, the
+ * reference EP_VU1_CHECK / vu1replay -c compare against. Bit-identical to
+ * it: clamping is masking, maxps/minps are exactly `s > b ? s : b` /
+ * `s < b ? s : b` (inputs are already clamped: no NaN), multiply and add stay
+ * two rounded steps (no FMA). */
+/* fpu_in on 4 lanes: exponent 0 -> signed 0, exponent 255 -> signed FLT_MAX */
+V1INLINE __m128 v1_in4(__m128 v) {
+    __m128i u = _mm_castps_si128(v);
+    __m128i e = _mm_and_si128(u, _mm_set1_epi32(0x7F800000));
+    __m128i sign = _mm_and_si128(u, _mm_set1_epi32((int)0x80000000u));
+    __m128i z = _mm_cmpeq_epi32(e, _mm_setzero_si128());
+    __m128i m = _mm_cmpeq_epi32(e, _mm_set1_epi32(0x7F800000));
+    u = _mm_blendv_epi8(u, sign, z);
+    u = _mm_blendv_epi8(u, _mm_or_si128(sign, _mm_set1_epi32(0x7F7FFFFF)), m);
+    return _mm_castsi128_ps(u);
+}
+/* fpu_fix / vu_fix on 4 lanes: the same mapping for results */
+V1INLINE __m128 v1_fix4(__m128 v) { return v1_in4(v); }
+/* lanes (bit k = component k) <-> the VU's order (bit 3-k) */
+static const uint8_t v1_rev4_[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
+V1INLINE void v1_set_mac4(__m128 v, int dest) {
+    if (!g_v1.flags_used) return;
+    int zl = _mm_movemask_ps(_mm_cmpeq_ps(v, _mm_setzero_ps()));
+    int sl = _mm_movemask_ps(v);
+    uint32_t mac = ((uint32_t)v1_rev4_[zl] & (uint32_t)dest) | (((uint32_t)v1_rev4_[sl] & (uint32_t)dest) << 4);
+    g_v1.mac = mac;
+    g_v1.status = (g_v1.status & ~3u) | ((mac & 0xF) ? 1 : 0) | ((mac & 0xF0) ? 2 : 0);
+    g_v1.status |= (g_v1.status & 3) << 6;    /* sticky */
+}
+#endif
+
 /* FMAC arithmetic: PS2 float rules, VU1's own flags (set by the caller) */
 V1INLINE void v1_arith(int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
+#if defined(V1_SIMD) && defined(__SSE4_1__)
+    {
+        const float *vs = V1R.vf[fs].f, *vt = V1R.vf[ft].f;
+        __m128 s = v1_in4(_mm_loadu_ps(vs)), b;
+        if (kind == 0) b = v1_in4(_mm_loadu_ps(vt));
+        else if (kind == 1) b = _mm_set1_ps(fpu_in(vt[bc]));
+        else {
+            float bq;
+            memcpy(&bq, &V1R.vi[kind == 2 ? VI_Q : VI_I], 4);
+            b = _mm_set1_ps(fpu_in(bq));
+        }
+        __m128 acc = _mm_loadu_ps(V1R.vacc.f), r;
+        switch (op) {
+        case VOP_ADD: r = _mm_add_ps(s, b); break;
+        case VOP_SUB: r = _mm_sub_ps(s, b); break;
+        case VOP_MUL: r = _mm_mul_ps(s, b); break;
+        case VOP_MADD: r = _mm_add_ps(acc, _mm_mul_ps(s, b)); break;
+        case VOP_MSUB: r = _mm_sub_ps(acc, _mm_mul_ps(s, b)); break;
+        case VOP_MAX: r = _mm_max_ps(s, b); break;
+        default: r = _mm_min_ps(s, b); break;
+        }
+        float *out = toacc ? V1R.vacc.f : (fd ? V1R.vf[fd].f : NULL);
+        if (!out) return;
+        __m128 keep = _mm_castsi128_ps(_mm_set_epi32(dest & 1 ? -1 : 0, dest & 2 ? -1 : 0, dest & 4 ? -1 : 0,
+                                                     dest & 8 ? -1 : 0));   /* lanes w z y x */
+        _mm_storeu_ps(out, _mm_blendv_ps(_mm_loadu_ps(out), v1_fix4(r), keep));
+        return;
+    }
+#endif
     float b[4], s[4], r[4];
     const float *vs = V1R.vf[fs].f, *vt = V1R.vf[ft].f;
     float bq = 0;

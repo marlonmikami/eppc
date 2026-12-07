@@ -176,8 +176,12 @@ committed with the code). Keep this file current: update "Where things stand" an
         3D attack. With 1a: 26-28 host cycles per pair in the heavy part (38-40 before 1a),
         VU1 9.6 ms per slow frame (11.7), slow frames 15% (22%); heavy stretch ~4 s at 45 fps
         (was ~6 s at 44-48). Still to do for 60 fps there: 1c, 2a.
-  - [ ] **1c. SIMD**: each VU op is 4 floats = one SSE/AVX instruction; vectorise the generated
-        arithmetic and flag computation with the exact PS2 float rules (clamping, no FMA).
+  - [x] **1c. SIMD** (2026-12-07): the FMAC arithmetic, the PS2 float rules (input clamping,
+        result fix-up) and the MAC flags as branchless 4-lane SSE code, in the recompiled images
+        only (V1_SIMD); the interpreter stays scalar as the independent reference. Bit-identical:
+        vu1replay -c 0/2800, EP_VU1_CHECK 0 in 6 x ~540,000 runs. 24.0 -> 16.4 host cycles per
+        pair (vu1replay -b). 3D attack: min 53-57 fps (was 44-45), 1 s below 58 (5-6), mean
+        59.3-59.7 (~56). In dist.
   - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
   - [ ] **2a. Split the graphics thread**: VIF1+VU1 on one, GS submission (XGKICK packets,
         PATH3, GPU) on another, as VU1 and the GS run side by side on the console (~2-4 ms at
