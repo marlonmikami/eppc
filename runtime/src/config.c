@@ -51,6 +51,10 @@ static const Option k_options[] = {
      "false: slightly less delay, with tearing (true/false)."},
     {"Video", "smooth", "false", NULL,
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
+    {"Video", "graphics_thread", "true", "EP_ASYNC_GS",
+     "Do the graphics work (the PS2's VIF1, VU1 and GS) on its own processor core, beside the game, as the PS2's "
+     "own units ran beside its main processor: steadier frame rates in heavy 3D scenes. Each frame is still "
+     "finished by the next screen refresh, so input delay is unchanged. false: all on one core (true/false)."},
     {"Video", "frame_skip", "true", NULL,
      "Skip drawing a frame when the renderer falls behind, so the game keeps full speed (true/false)."},
 };

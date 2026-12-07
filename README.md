@@ -23,8 +23,11 @@ What the port does beyond running the game:
   Verified pixel-identical with the software renderer on thousands of frames.
   ([how it works](docs/GPU_RENDERER.md))
 - **Recompiled vector unit**: the PS2's VU1 microcode (3D transforms) is turned
-  into native code too, about 3x faster than interpreting it.
-  ([how it works](docs/VU1_RECOMPILER.md))
+  into native code too, with 4-wide SIMD arithmetic, about 4x faster than
+  interpreting it. ([how it works](docs/VU1_RECOMPILER.md))
+- **Graphics on its own core**: the PS2's graphics units (VIF1, VU1, GS) work
+  beside the game, as on the console; the heaviest 3D scenes hold 60 fps.
+  ([performance](docs/PERFORMANCE.md))
 - **Movies with sound**: the PS2's MPEG decoder (IPU) is emulated.
   ([how it works](docs/IPU.md))
 - **Quick start**: the company logos are skipped (fast-forwarded behind a black
@@ -32,8 +35,8 @@ What the port does beyond running the game:
 - **No disc image needed after the build**: the game files are extracted once
   into a `data` folder.
 - **Settings file** (`game.ini`): edited with the game closed;
-  delete it to get the defaults back. Renderer, logo skipping, volume, frame
-  skipping, picture size (1x/2x/4x/8x pixel-exact, or stretched to the window
+  delete it to get the defaults back. Renderer, graphics thread, logo skipping,
+  volume, frame skipping, picture size (1x/2x/4x/8x pixel-exact, or stretched to the window
   in 4:3), vsync (no tearing, without ever slowing the game), smoothing, paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.

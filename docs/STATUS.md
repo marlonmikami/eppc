@@ -185,8 +185,9 @@ committed with the code). Keep this file current: update "Where things stand" an
   - [x] **Graphics thread after 1a-1c** (2026-12-07): with VU1 cheaper, EP_ASYNC_GS=1 (graphics
         work beside the EE, done by each vblank) holds the 3D attack at a locked 60 fps: min 60,
         0 s below 58, in 3 of 3 runs (without it: min 56-57, 1 s below 58). 12/12 runs of the
-        full route ok; EP_VU1_CHECK 0 differences in 6 x ~1.15 M runs. Still opt-in (env only):
-        making it the default (a game.ini setting) is the owner's decision.
+        full route ok; EP_VU1_CHECK 0 differences in 6 x ~1.15 M runs. **On by default** since
+        2026-12-07 (owner): `[Video] graphics_thread = true` (EP_ASYNC_GS=0/1 overrides); default
+        build: 12/12 ok, attack min 58-60 fps. Overview of the work: docs/PERFORMANCE.md.
   - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
   - [ ] **2a. Split the graphics thread**: VIF1+VU1 on one, GS submission (XGKICK packets,
         PATH3, GPU) on another, as VU1 and the GS run side by side on the console (~2-4 ms at

@@ -1021,11 +1021,11 @@ void gfx_init(void) {
             ep_log("gfx", "software GS");
         }
     }
-    /* EP_ASYNC_GS=1: the feed thread. Off by default for now: VU1 is the
-     * bottleneck in battles either way, and a full ring lets the game run
-     * frames ahead of the picture (input lag). Use again once VU1 is faster,
-     * with a ring of a frame or two. */
-    if (getenv("EP_ASYNC_GS")) {
+    /* The feed thread: on by default since 2026-12-07 ([Video] graphics_thread;
+     * EP_ASYNC_GS=0/1 overrides for tests). With the VU1 speedups it holds the
+     * 3D attack at 60 fps; each frame's work is done by the next vblank
+     * (vblank_sync_hook), so there is no extra input lag. */
+    if (config_bool("Video", "graphics_thread")) {
         g_feed = (uint8_t *)malloc(FEED_SIZE);
         g_feed_check = getenv("EP_FEED_CHECK") != NULL;
         g_feed_serial = getenv("EP_FEED_SERIAL") != NULL;

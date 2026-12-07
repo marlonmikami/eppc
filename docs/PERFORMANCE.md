@@ -1,0 +1,60 @@
+# Performance: what made the game slow, and what fixed it
+
+The heaviest scene found so far is the 3D battle attack (battle animations on):
+it dropped to 43-49 fps for about 7 seconds. Since 2026-12-07 it holds 60 fps.
+This page is the overview; details are in the linked documents.
+
+## Why it was slow (measured, not guessed)
+
+The frame profiler (docs/FRAME_PROFILER.md) split each frame by component. In
+the attack's slow frames:
+
+| part | ms per frame |
+| --- | --- |
+| VU1 (the PS2's vector unit: models to triangles) | 11.7 |
+| waiting for the next vblank after missing one | 10 |
+| VIF1 (feeds VU1) | 2.8 |
+| GS submission (XGKICK packets to the renderer) | 1.5 |
+| the game's own code (EE) | 0.5 |
+
+The game's code is cheap. The cost is the PS2's specialised parallel hardware:
+VU1 ran ~70 million instruction pairs per second there, each a cycle in
+silicon, ~40 host cycles in software; and VIF1, VU1 and the GS ran one after
+another on one core instead of side by side.
+
+## What changed, in order
+
+| step | what | effect |
+| --- | --- | --- |
+| graphics thread fix | the graphics thread hung (half-built DMA chains): the game relies on each frame's graphics work being done by the next vblank, as on the console; the EE now waits for the graphics thread at each vblank | correct (0/10 runs ok before, 18/18 after); no gain yet: the work alone was ~23 ms at the peak |
+| 1a flag skips | MAC/status/clip updates no instruction can see skip the flag pipeline (generation-time analysis; two core bugs fixed on the way) | 38-40 -> 30-34 host cycles per VU1 pair |
+| 1b timing at generation time | only stall checks and ready-time stores that can matter (a read can only stall on a write in the previous 3 pairs) | -> 26-28 |
+| tools | offline VU1 check and benchmark (vu1replay -c/-b), chunked images (builds 10 min -> 30 s), fps summary in the test runner | iterations in seconds |
+| 1c SIMD | the FMAC arithmetic, PS2 float rules and MAC flags as 4-lane SSE code | 24.0 -> 16.4 cycles per pair (benchmark); attack min 53-57 fps |
+| graphics thread on by default | `[Video] graphics_thread = true` in game.ini: VIF1/VU1/GS work beside the EE | attack: locked 60 fps (min 58-60, 0 s below 58) |
+
+Every step was verified bit-exact before its speed counted: EP_VU1_CHECK in
+batches of parallel runs (millions of VU1 programs compared with the
+interpreter, which stays the independent reference), vu1replay -c offline, and
+12-run robustness batches (tools/parallel_runs.py, the watchdog).
+
+## The setting
+
+`[Video] graphics_thread` (default `true`): the graphics work runs on its own
+core. `false` puts it back on the game's core (slower in heavy scenes; useful
+if anything ever looks wrong, to compare). Each frame is still finished by the
+next screen refresh, so input delay does not change.
+
+## Measuring
+
+```
+python tools/parallel_runs.py --runs 3 --fps --iso "<disc>.iso" --script tests/scripts/route2_measure.txt
+build/Release/vu1replay.exe -b 7 logs/vu1bench        # VU1 cost per pair (captured attack runs)
+EP_FRAME_PROFILE=0,1e9 ...                            # per-component ms per frame
+```
+
+## Next (docs/STATUS.md, "Performance plan")
+
+1d (VU1 registers in host registers) for slower PCs; then more threads
+(VU1 runs in parallel when independent), result caching, and later VU1 on the
+GPU.
