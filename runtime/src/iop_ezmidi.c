@@ -17,6 +17,7 @@
  */
 #include <ctype.h>
 #include <stdlib.h>
+#include <windows.h>
 #include "runtime.h"
 #include "sif.h"
 #include "iso.h"
@@ -44,6 +45,38 @@ static int archive_for(const char *path, IsoFile *out) {
 }
 
 
+/* Replacement files: a file at mods/<path> next to the program (the game's own
+ * path, e.g. mods/status/sysicn.tm2 for "/status/sysicn.tm2") is loaded instead
+ * of the archive's copy. The disc data is never changed; deleting the file
+ * brings the original back. Same size as the original (the game reads it into
+ * a buffer of that size): a shorter file is refused with a log line.
+ * Returns 1 when it filled buf. */
+static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
+    static char dir[MAX_PATH] = "";
+    static int have = -1;
+    if (have < 0) {
+        DWORD len = GetModuleFileNameA(NULL, dir, sizeof dir);
+        char *slash = len ? strrchr(dir, '\\') : NULL;
+        if (slash) strcpy(slash, "\\mods"); else strcpy(dir, "mods");
+        DWORD attr = GetFileAttributesA(dir);
+        have = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+        if (have) ep_log("mods", "replacement files from %s", dir);
+    }
+    if (!have) return 0;
+    char host[MAX_PATH + 300];
+    snprintf(host, sizeof host, "%s%s%s", dir, path[0] == '/' ? "" : "\\", path);
+    for (char *p = host + strlen(dir); *p; p++) if (*p == '/') *p = '\\';
+    FILE *f = fopen(host, "rb");
+    if (!f) return 0;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    int ok = size >= (long)(pos + n) && fseek(f, (long)pos, SEEK_SET) == 0 && fread(buf, 1, n, f) == n;
+    fclose(f);
+    if (!ok) ep_log("mods", "%s: %ld bytes, the game reads %u at %u: too short, using the original", host, size, n, pos);
+    else ep_log("mods", "\"%s\" replaced (%u bytes from %s)", path, n, host);
+    return ok;
+}
+
 static void file_request(SifRpcCall *c) {
     const uint8_t *r = c->in;
     uint16_t kind; memcpy(&kind, r + 4, 2);
@@ -59,7 +92,8 @@ static void file_request(SifRpcCall *c) {
         /* into EE memory */
         uint32_t n = dest_size && dest_size < size ? dest_size : size;
         uint8_t *buf = (uint8_t *)malloc(n ? n : 1);
-        if (n && iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf))   /* +0x0c: byte position (chunked loads) */
+        if (n && (mod_read(path, rd32(r, 0x0c), n, buf) ||
+                  iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf)))   /* +0x0c: byte position (chunked loads) */
             for (uint32_t k = 0; k < n; k++) st8(dest + k, buf[k]);
         else if (n)
             ep_log("ezmidi", "load \"%s\": read failed", path);

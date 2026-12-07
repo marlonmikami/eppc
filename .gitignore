@@ -53,3 +53,6 @@ vu1_*.bin
 !/place_game_iso_here/README.txt
 eeprof.txt
 vu1_images/
+
+# replacement files (mods/): derived from game assets
+mods/
