@@ -21,12 +21,17 @@ layout.json (per game, committed):
          transparent background); "outline" = remove the old icon with its
          outline (opaque pixels reaching up to 3 px outside the rectangle) and
          fill it from the faint background around it (menu pictures whose
-         background is transparent or a soft glow; erase_outline()); "none"
+         background is transparent or a soft glow; erase_outline()); "fill" =
+         fill the rectangle from the pixels around it (icons with an outline
+         baked into an opaque picture; erase_fill()); "none"
          (default) = paste over what is there (icons baked into an opaque
          picture: the new icon must cover the old one)
   grow:  optional pixels added on every side (to cover an old icon's outline)
   inset: optional pixels taken off every side for the new icon only (erase the
          whole rectangle, paste smaller)
+  aspect: optional, how much wider the game draws this texture than its pixels
+         (1.25 for a 512-wide picture shown 640 wide): the icon is made that much
+         narrower so it is round on screen
 
 icon set.json (per prompt style; paths relative to the file):
     {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png",
@@ -121,6 +126,23 @@ def erase_outline(pic, x, y, w, h, margin=3, solid=64):
             continue
         mark.add((i, j))
         stack += [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)]
+    inpaint(pic, mark)
+
+
+def erase_fill(pic, rects):
+    """Remove icons baked into an opaque picture, outlines included: the rectangles
+    are filled from the pixels around them (a soft patch of the background's
+    colours; the new icon covers most of it). All at once, so two touching icons
+    (L1 R1) are not filled from each other."""
+    W, H = pic.size
+    inpaint(pic, {(i, j) for x, y, w, h in rects
+                  for i in range(max(0, x), min(W, x + w)) for j in range(max(0, y), min(H, y + h))})
+
+
+def inpaint(pic, mark):
+    """fill the marked pixels from their unmarked surroundings"""
+    W, H = pic.size
+    px = pic.load()
     # fill from the outside in: each round, marked pixels next to known ones take
     # their average (premultiplied, so transparent neighbours do not darken)
     known = {}
@@ -183,9 +205,12 @@ def load_icon(base, spec, strip=False):
     return lighter(pics) if len(pics) > 1 else pics[0]
 
 
-def fit(icon, w, h):
-    s = min(w / icon.width, h / icon.height)
-    nw, nh = max(1, round(icon.width * s)), max(1, round(icon.height * s))
+def fit(icon, w, h, aspect=1.0):
+    """scale to fit w x h keeping the proportions on screen; aspect = how much wider
+    the game draws the texture than it is (1.25: a 512-wide picture over a 640-wide
+    screen), so the icon is made narrower by that much and looks round in the game"""
+    s = min(w * aspect / icon.width, h / icon.height)
+    nw, nh = max(1, round(icon.width * s / aspect)), max(1, round(icon.height * s))
     # premultiplied while scaling, so transparent pixels' colour does not bleed in;
     # BOX (area average): Lanczos' ringing left faint pixels around the icon (alpha
     # 2-6 at the corners of its square) and a harder edge
@@ -220,6 +245,7 @@ def main():
         pic = decode(orig)[0].convert("RGBA")
         used = 0
         # all erasing first, then pasting: neighbouring icons' areas may touch
+        fills = []
         for p in places:
             if icons.get(p["icon"]) is None:
                 continue
@@ -230,6 +256,10 @@ def main():
                 pic.paste((0, 0, 0, 0), (x, y, x + w, y + h))
             elif p.get("erase", "none") == "outline":
                 erase_outline(pic, x, y, w, h)
+            elif p.get("erase", "none") == "fill":
+                fills.append((x, y, w, h))
+        if fills:
+            erase_fill(pic, fills)
         for p in places:
             icon = icons.get(p["icon"])
             if icon is None:
@@ -237,7 +267,7 @@ def main():
             x, y, w, h = p["rect"]
             g = p.get("grow", 0) - p.get("inset", 0)
             x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
-            ic = fit(icon, w, h)
+            ic = fit(icon, w, h, p.get("aspect", 1.0))
             pic.alpha_composite(ic, (x + (w - ic.width) // 2, y + (h - ic.height) // 2))
             used += 1
         if not used:

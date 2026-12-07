@@ -495,7 +495,7 @@ committed with the code). Keep this file current: update "Where things stand" an
       sys021, sys027, sys040, sys042 (screen position menu); DMAP gallery/gathum01-09 (OK, Back,
       L1 R1); DMAP ev/ev136-161 (tutorial and help screens, some Japanese leftovers). BATTLE:
       none. Baked-in pictures only use circle and cross (plus d-pad, START, L1/R1); triangle and
-      square only appear in the sheet. config/prompt_layout.json = 36 textures, 64 face-button
+      square only appear in the sheet. config/prompt_layout.json = 36 textures (38 later, see below), 64 face-button
       places; tools/prompt_paste.py builds mods/ from it. Owner's test (Arks' Xbox pack, first
       variant of A/B/X/Y; mapping cross A, circle B, square X, triangle Y) written to dist/mods;
       the game loads them (mods log lines). The owner's earlier sysicn test is kept in
@@ -537,6 +537,18 @@ committed with the code). Keep this file current: update "Where things stand" an
       arrows shift the body), ud = light_6, lr = light_5 (pressed arms darker, as the owner
       asked); remove_outline takes off the white ring and the arrows. Layout "inset" (erase
       the whole cell, paste 2 px smaller). Checked in game: Move, Select (Load), Type, deploy.
+      Owner (2026-12-07): gallery d-pad and the whole New Game story select ("Character Select",
+      Details page) unchanged; L1/R1 wanted (pack's bumper_dark_1 = LB, dark_2 = RB, ring
+      removed, the game's red border dropped). Story select icons live in
+      /status/chr_cel/csl_bg1.tm2 (512 wide, drawn 640 wide: icons 18x22 in the texture);
+      layout "aspect": 1.25 pastes them that much narrower, round on screen. L1/R1 places:
+      gathum01-09, ev158-161 (bottom row on black, ev159's arrows with a red box, ev161's
+      list), sys004 (R1, red glow: erase outline), sysicn cells 0,26 / 24,26. Opaque
+      pictures with a red ring around the old icon: new erase mode "fill" (the rectangle
+      inpainted from the pixels around it, all fill rectangles of a texture at once so L1 and
+      R1, which touch, are not filled from each other); the gallery's cross/circle moved to it
+      too (their red ring is gone as well). 38 textures. Checked in game: story select +
+      Details, gallery. The pack's dark bumpers are dark on dark rows, their LB/RB label small.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
