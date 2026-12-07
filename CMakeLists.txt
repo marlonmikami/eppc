@@ -122,6 +122,15 @@ target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-paramete
 # -static: libc++ (ImGui) inside the exe; -mwindows: a Windows program, no console
 # window (game.log has everything; errors that end it show a message box)
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216 -static -mwindows)
+# The program players see: "Eternal Poison Recomp.exe", with assets/icon.ico as its icon
+# when that file is there (it is made from game art, so it is not in the repository).
+set_target_properties(eternal-poison PROPERTIES OUTPUT_NAME "Eternal Poison Recomp")
+set(EP_ICON "${CMAKE_SOURCE_DIR}/assets/icon.ico")
+if(EXISTS "${EP_ICON}")
+    enable_language(RC)
+    file(WRITE "${CMAKE_BINARY_DIR}/icon.rc" "1 ICON \"${EP_ICON}\"\n")
+    target_sources(eternal-poison PRIVATE "${CMAKE_BINARY_DIR}/icon.rc")
+endif()
 target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid dwmapi)
 
 add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c

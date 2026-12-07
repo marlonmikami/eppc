@@ -22,7 +22,7 @@ Files: `runtime/src/gs/gfxrec.c/.h` (recorder + digest), `tools/gfxreplay.c`.
 ## Recording
 
 ```
-EP_GFX_RECORD=gfx.bin eternal-poison.exe        # from boot to exit
+EP_GFX_RECORD=gfx.bin "Eternal Poison Recomp.exe"        # from boot to exit
 EP_GFX_RECORD_MEM=1                             # also hash VU1 data memory per item (slower)
 ```
 

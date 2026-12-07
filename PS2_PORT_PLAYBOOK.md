@@ -72,9 +72,9 @@ python tools/extract_disc.py "<game>.iso" build/disc        # disc -> build/disc
 python recomp/analyze.py build/disc/SLUS_217.79              # opcode stats, rough function list
 python recomp/program.py build/disc/SLUS_217.79              # function/jump-table report
 python recomp/codegen.py build/disc/SLUS_217.79 generated    # C into generated/
-tools/build.sh                                                # -> build/Release/eternal-poison.exe
-./build/Release/eternal-poison.exe                            # log also in game.log
-EP_TRACE=1 ./build/Release/eternal-poison.exe                 # log every syscall
+tools/build.sh                                                # -> build/Release/Eternal Poison Recomp.exe
+"./build/Release/Eternal Poison Recomp.exe"                            # log also in game.log
+EP_TRACE=1 "./build/Release/Eternal Poison Recomp.exe"                 # log every syscall
 python tools/mcd.py Mcd001.ps2 [--extract dir]                # list/extract memory card saves
 ```
 
@@ -211,7 +211,7 @@ busy-waits let interrupts in.
   entry count at exit; `EP_BREAK_SKIP=N` logs entries N+1..N+3 instead (late,
   in-scene calls). Functions never entered are the interesting ones.
   `EP_WATCH_WRITES=addr,len` logs every guest write into a RAM range with the
-  value and the writer (host address: `llvm-addr2line -f -e eternal-poison.exe`
+  value and the writer (host address: `llvm-addr2line -f -e "Eternal Poison Recomp.exe"`
   gives the `f_<guest address>` function). Find callers of a function, including
   `j` tail calls, with the recompiler's decoder (`recomp/program.py`); function
   pointers are in C++ method tables, whose RTTI names the class (`25tracking_arrow_straight_t`).

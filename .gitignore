@@ -56,3 +56,6 @@ vu1_images/
 
 # replacement files (mods/): derived from game assets
 mods/
+
+# the program icon (made from game art; tools: see README)
+/assets/

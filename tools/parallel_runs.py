@@ -136,7 +136,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=0, help='runs at once (default: min(runs, cores/3))')
     ap.add_argument('--label', default='batch')
     ap.add_argument('-e', '--env', action='append', default=[], help='KEY=VALUE for every run')
-    ap.add_argument('--exe', default=os.path.join(ROOT, 'build', 'Release', 'eternal-poison.exe'))
+    ap.add_argument('--exe', default=os.path.join(ROOT, 'build', 'Release', 'Eternal Poison Recomp.exe'))
     ap.add_argument('--script', default=os.path.join(ROOT, 'tests', 'scripts', 'route2_battle.txt'))
     ap.add_argument('--iso', default=os.environ.get('EP_ISO', ''),
                     help='disc image (EP_ISO); required when place_game_iso_here holds several')

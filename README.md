@@ -80,7 +80,7 @@ Details: `docs/STATUS.md`.
 
 ## Running
 
-After building (below), run `eternal-poison.exe`. It reads the game files from
+After building (below), run `Eternal Poison Recomp.exe`. It reads the game files from
 the `data` folder next to it (or, without one, the disc image in
 `place_game_iso_here/`). Settings are in `game.ini`, created on the
 first start. The first start after an update takes a few seconds longer while
@@ -104,6 +104,10 @@ unpacked into `tools/toolchain/`.
 ```sh
 tools/build_from_iso.sh "path/to/Eternal Poison (USA).iso"   # -> build/Release/
 ```
+
+The program icon comes from `assets/icon.ico` when that file exists (it is
+not in the repository: it is made from the game's art); without it the program
+builds with the default icon.
 
 That one command takes the executable out of your ISO, recompiles it, builds
 the program, and extracts the game files into `build/Release/data` (2.6 GB);

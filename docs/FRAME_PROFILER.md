@@ -10,7 +10,7 @@ reusable in other ports).
 ## Using it
 
 ```
-EP_FRAME_PROFILE=from,to eternal-poison.exe      # game seconds; 0,1e9 = the whole run
+EP_FRAME_PROFILE=from,to "Eternal Poison Recomp.exe"      # game seconds; 0,1e9 = the whole run
 ```
 
 - `frameprof.csv` (written at the end): one line per frame (vblank to vblank):

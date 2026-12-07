@@ -26,7 +26,7 @@ tools/build.sh "$CONFIG"
 ISO_ABS=$(cd "$(dirname "$ISO")" && pwd -W 2>/dev/null || pwd)/$(basename "$ISO")
 if [ -z "${EP_NO_EXTRACT:-}" ]; then
     MSYS_NO_PATHCONV=1 "$PY" -I tools/extract_iso.py "$ISO" "build/$CONFIG/data"
-    echo "Built build/$CONFIG/eternal-poison.exe with the game files in build/$CONFIG/data (the image is no longer needed)"
+    echo "Built build/$CONFIG/Eternal Poison Recomp.exe with the game files in build/$CONFIG/data (the image is no longer needed)"
 else
-    echo "Built build/$CONFIG/eternal-poison.exe (game data read from $ISO_ABS)"
+    echo "Built build/$CONFIG/Eternal Poison Recomp.exe (game data read from $ISO_ABS)"
 fi

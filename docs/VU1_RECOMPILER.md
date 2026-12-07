@@ -236,7 +236,7 @@ core: seconds instead of a game run, no run-to-run noise.
 When VU1 output looks wrong, capture the runs and replay them outside the game:
 
 ```
-EP_VU1_SAVE_RUNS=40 EP_VU1_SAVE_HASH=<image> [EP_VU1_SAVE_ADDR=<entry>] [EP_VU1_SAVE_DEBUG=1] eternal-poison.exe
+EP_VU1_SAVE_RUNS=40 EP_VU1_SAVE_HASH=<image> [EP_VU1_SAVE_ADDR=<entry>] [EP_VU1_SAVE_DEBUG=1] "Eternal Poison Recomp.exe"
 build/Release/vu1replay.exe vu1run_*.bin            # one line per run: pairs, XGKICKs, primitives
 build/Release/vu1replay.exe -k vu1run_3.bin         # each kick: GIF tags (prim, loops, registers)
 build/Release/vu1replay.exe -v vu1run_3.bin         # ... and every vertex, colour and A+D write

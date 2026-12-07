@@ -14,7 +14,7 @@ play the route, press **F9** again (or close the window). The result is
 `recording_N.txt` next to the exe. **F12** during a recording adds a screenshot step.
 Fast forward during recording is fine: steps are timed in game time.
 
-**Replay**: `EP_PAD_SCRIPT=recording_0.txt eternal-poison.exe`. Use a **copy of the same
+**Replay**: `EP_PAD_SCRIPT=recording_0.txt "Eternal Poison Recomp.exe"`. Use a **copy of the same
 saves** the recording was made with (menus like the load list depend on them).
 Add a last line `+2:exit` to close the game when the route is done (the thread
 states are logged first), and `EP_FAST_FORWARD=1` to run it 2x.

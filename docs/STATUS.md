@@ -407,7 +407,7 @@ committed with the code). Keep this file current: update "Where things stand" an
   - [x] log file `ep.log` -> `game.log` (code, docs, .gitignore; the comment in runtime.h with the
         next change to that header);
   - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);
-  - keep game-named: `eternal-poison.exe`, repository, README (what players see).
+  - keep game-named: the exe (now `Eternal Poison Recomp.exe`, owner 2026-12-07), repository, README (what players see).
 - [ ] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; becomes CLAUDE.md when agreed.
 - [ ] Fonts (2026-12-02, for sharper text): the English font is `/system/eng.dat` in DATA/SYSTEM.DAT
       (sector 0x1e8, 36864 bytes): a 256x288 4-bit image holding two 2-bit fonts (low 2 bits =
@@ -690,7 +690,7 @@ flicker. Fixed so far: present captures the display asynchronously in GS queue o
 (`gs_display_request`), uploads/CLUT loads/hazards are queue jobs, bulk IMAGE path, 1 ms
 timer resolution for idle waits. Logos: 0 black frames, 60 fps.
 Profiling the EE (`EP_PROF=1` + `EP_EXIT_AFTER=s`, then `tools/profres.py
-build/Release/eternal-poison.exe eeprof.txt`) showed VU1 is cheap (~2%); the GS workers are the
+"build/Release/Eternal Poison Recomp.exe" eeprof.txt`) showed VU1 is cheap (~2%); the GS workers are the
 bottleneck (title ~15 ms/frame, battle ~17-22 ms with 8 workers). Frame skipping now drops
 primitives for a vblank interval when the GS is a frame behind (`EP_NO_FRAMESKIP=1` disables);
 the window never shows a half-drawn frame. Result: 60 fps, no black frames on the title, ~20%
