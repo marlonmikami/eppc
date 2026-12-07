@@ -561,8 +561,10 @@ committed with the code). Keep this file current: update "Where things stand" an
       the pictures. Icon set "caption": the symbol replaced by the Xbox button, the word
       redrawn under it as MENU / VIEW (white, dark 1 px outline, unsmoothed, one size for
       both). Places: sysicn START 27,47 / SELECT 73,47 (clear), ev158-161 bottom START,
-      ev161 list START, sys042 START (fill). Checked as edited textures; not yet seen in game
-      (the tutorial pages and the screen position menu were not reached in a test run).
+      ev161 list START, sys042 START (fill). Owner (2026-12-07, deploy screen, recording_7):
+      the symbol too small to read and no other prompt has a word, so the words are dropped:
+      start/select are plain icons in the whole block, inset 2 (about the A/B size). Checked
+      in game: deploy screen ("MENU Formation"). The caption option stays in the tool.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

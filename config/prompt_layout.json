@@ -60,12 +60,12 @@
     {"icon": "circle", "rect": [459, 332, 20, 20], "grow": 1}
   ],
   "/dmap/ev/ev158.tm2": [
-    {"icon": "start", "rect": [213, 407, 38, 24], "caption_h": 10, "erase": "fill"},
+    {"icon": "start", "rect": [213, 407, 38, 24], "inset": 2, "erase": "fill"},
     {"icon": "R1", "rect": [49, 412, 21, 15], "grow": 1, "erase": "fill"},
     {"icon": "circle", "rect": [434, 410, 20, 20], "grow": 1}
   ],
   "/dmap/ev/ev159.tm2": [
-    {"icon": "start", "rect": [213, 407, 38, 24], "caption_h": 10, "erase": "fill"},
+    {"icon": "start", "rect": [213, 407, 38, 24], "inset": 2, "erase": "fill"},
     {"icon": "R1", "rect": [403, 318, 24, 18], "erase": "fill"},
     {"icon": "L1", "rect": [404, 364, 24, 18], "erase": "fill"},
     {"icon": "L1", "rect": [25, 412, 21, 15], "grow": 1, "erase": "fill"},
@@ -73,13 +73,13 @@
     {"icon": "circle", "rect": [434, 410, 20, 20], "grow": 1}
   ],
   "/dmap/ev/ev160.tm2": [
-    {"icon": "start", "rect": [213, 407, 38, 24], "caption_h": 10, "erase": "fill"},
+    {"icon": "start", "rect": [213, 407, 38, 24], "inset": 2, "erase": "fill"},
     {"icon": "L1", "rect": [25, 412, 21, 15], "grow": 1, "erase": "fill"},
     {"icon": "R1", "rect": [49, 412, 21, 15], "grow": 1, "erase": "fill"},
     {"icon": "circle", "rect": [434, 410, 20, 20], "grow": 1}
   ],
   "/dmap/ev/ev161.tm2": [
-    {"icon": "start", "rect": [213, 407, 38, 24], "caption_h": 10, "erase": "fill"},
+    {"icon": "start", "rect": [213, 407, 38, 24], "inset": 2, "erase": "fill"},
     {"icon": "L1", "rect": [49, 412, 21, 15], "grow": 1, "erase": "fill"},
     {"icon": "cross", "rect": [95, 173, 20, 20], "grow": 1},
     {"icon": "circle", "rect": [95, 197, 20, 20], "grow": 1},
@@ -87,7 +87,7 @@
     {"icon": "dpad", "rect": [95, 221, 20, 20], "grow": 1},
     {"icon": "R1", "rect": [94, 271, 21, 15], "grow": 1, "erase": "fill"},
     {"icon": "L1", "rect": [94, 295, 21, 15], "grow": 1, "erase": "fill"},
-    {"icon": "start", "rect": [85, 242, 40, 24], "caption_h": 10, "erase": "fill"}
+    {"icon": "start", "rect": [85, 242, 40, 24], "inset": 2, "erase": "fill"}
   ],
   "/dmap/gallery/gathum01.tm2": [
     {"icon": "cross", "rect": [74, 411, 20, 20], "grow": 2, "inset": 1, "erase": "fill"},
@@ -184,7 +184,7 @@
     {"icon": "dpad", "rect": [227, 115, 20, 20], "grow": 1, "erase": "outline"}
   ],
   "/status/sys042.tm2": [
-    {"icon": "start", "rect": [47, 159, 42, 25], "caption_h": 10, "erase": "fill"},
+    {"icon": "start", "rect": [47, 159, 42, 25], "inset": 2, "erase": "fill"},
     {"icon": "cross", "rect": [58, 106, 20, 20], "grow": 1, "erase": "outline"},
     {"icon": "circle", "rect": [58, 134, 20, 20], "grow": 1, "erase": "outline"},
     {"icon": "dpad", "rect": [58, 78, 20, 20], "grow": 1, "erase": "outline"}
@@ -196,8 +196,8 @@
     {"icon": "square", "rect": [74, 2, 20, 20], "erase": "clear"},
     {"icon": "L1", "rect": [0, 27, 24, 20], "erase": "clear", "inset": 1},
     {"icon": "R1", "rect": [24, 27, 24, 20], "erase": "clear", "inset": 1},
-    {"icon": "start", "rect": [27, 47, 42, 25], "caption_h": 11, "erase": "clear"},
-    {"icon": "select", "rect": [73, 47, 47, 25], "caption_h": 11, "erase": "clear"},
+    {"icon": "start", "rect": [27, 47, 42, 25], "inset": 2, "erase": "clear"},
+    {"icon": "select", "rect": [73, 47, 47, 25], "inset": 2, "erase": "clear"},
     {"icon": "dpad", "rect": [0, 48, 24, 24], "erase": "clear", "inset": 2},
     {"icon": "dpad_ud", "rect": [0, 72, 24, 24], "erase": "clear", "inset": 2},
     {"icon": "dpad_lr", "rect": [24, 72, 24, 24], "erase": "clear", "inset": 2}
