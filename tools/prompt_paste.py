@@ -72,8 +72,10 @@ def load_icon(path):
 def fit(icon, w, h):
     s = min(w / icon.width, h / icon.height)
     nw, nh = max(1, round(icon.width * s)), max(1, round(icon.height * s))
-    # premultiplied while scaling, so transparent pixels' colour does not bleed in
-    return icon.convert("RGBa").resize((nw, nh), Image.LANCZOS).convert("RGBA")
+    # premultiplied while scaling, so transparent pixels' colour does not bleed in;
+    # BOX (area average): Lanczos' ringing left faint pixels around the icon (alpha
+    # 2-6 at the corners of its square) and a harder edge
+    return icon.convert("RGBa").resize((nw, nh), Image.BOX).convert("RGBA")
 
 
 def main():

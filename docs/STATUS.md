@@ -370,6 +370,7 @@ committed with the code). Keep this file current: update "Where things stand" an
       widescreen patch's three text box words (a workaround: box lowered) dropped. Checked:
       the dialog in 4:3 and 16:9, ws_town / ws_battle (conversations, menus, battle box).
       codegen: a code patch on a jump now replaces the jump with its delay slot.
+      Owner confirmed in game (2026-12-07): fixed.
 - [x] **16:9 widescreen** (2026-12-07, owner asked; docs/WIDESCREEN.md). The owner's PCSX2 pnach
       (Arapapa): 6 data words + 5 code hooks; the hooks jump to added code, useless for a
       recompiled game, so each became a compiled-in alternative instruction (codegen --patches,
@@ -508,6 +509,13 @@ committed with the code). Keep this file current: update "Where things stand" an
       Fixed in png2tim2: merge the closest existing colours to free up to 32 entries (unedited
       pixels move <= 14 levels); all 36 textures regenerated, icons within ~2 levels of the
       intended picture.
+      Owner (2026-12-07): A/B look square-edged. Cause: the icons are 20 px on the 640x448
+      picture and the owner plays with [Video] smooth = false (sharp ~4x): every small circle is
+      blocky (the PS icons too; the Xbox icons' bright 1 px ring shows it more). Fixed what is
+      ours: prompt_paste.py resized with Lanczos, whose ringing left faint pixels (alpha 2-6) at
+      the corners of each icon's square; now BOX (area average). Real smoothness needs a higher
+      internal resolution (after v1.0; sysicn is sampled with normalized STQ, so a 2x sheet
+      would then just work) or smooth = true.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)
