@@ -16,7 +16,10 @@ partial progress is noted on the item.
 - [ ] ISO location picker
 - [ ] Button remap
 - [ ] Button prompt style (Xbox, Nintendo or PS; the owner provides the assets)
-- [ ] Save location (same folder? somewhere in AppData? let the user choose)
+- [x] Save location: the `saves` folder next to the program, no user choice (owner, 2026-12-07).
+      Already how it works: saves\mc0 and saves\mc1 = memory card slots 1 and 2, one subfolder per
+      save with the same files as on a real card. Open: drop the game.ini `saves` setting (keep
+      EP_SAVES for the test runner); PCSX2 interchange (see STATUS: import exists, export not yet).
 - [ ] Renderer? (Vulkan? DirectX?)
 
 ## Bonus
