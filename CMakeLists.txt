@@ -119,7 +119,9 @@ target_link_libraries(eternal-poison PRIVATE ep_imgui)
 target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-parameter
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # fibers need a big reserve on the main thread too
-target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216 -static)   # -static: libc++ (ImGui) inside the exe
+# -static: libc++ (ImGui) inside the exe; -mwindows: a Windows program, no console
+# window (game.log has everything; errors that end it show a message box)
+target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216 -static -mwindows)
 target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid dwmapi)
 
 add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c

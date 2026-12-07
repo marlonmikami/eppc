@@ -308,7 +308,9 @@ committed with the code). Keep this file current: update "Where things stand" an
       logo skip): fixed 32x.
       Restart opened behind the console and taskbar (owner): the old copy now starts the new one
       suspended, AllowSetForegroundWindow(its pid), resumes it; window_show calls
-      SetForegroundWindow. Owner's note: the exe is a console program (a terminal opens with it).
+      SetForegroundWindow. No console any more (owner, 2026-12-07): linked -mwindows (GUI
+      subsystem); game.log has everything; ep_fatal and the crash filter show a message box
+      (ep_error_box; never in scripted runs or with EP_NO_DIALOGS).
 - [ ] **HDR** (built 2026-12-07, docs/HDR.md; owner to try on the OLED TV). [Video] hdr = auto /
       off / on, hdr_brightness 200, hdr_peak 600, hdr_saturation 1 (live in the menu). HDR10 swap
       chain when the window's display is in HDR mode; picture into an RGBA16F texture, our pass

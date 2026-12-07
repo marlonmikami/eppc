@@ -24,6 +24,7 @@ GuestFn lookup_function(uint32_t addr);
 /* logging: EP_LOG goes to stderr and ep.log */
 void ep_log(const char *chan, const char *fmt, ...);
 _Noreturn void ep_fatal(const char *fmt, ...);
+void ep_error_box(const char *text);   /* a message box (not in scripted runs): there is no console */
 void ep_log_stack(Cpu *c);   /* the guest call stack, in EP_DEBUG_STACK builds */
 extern int g_log_io;          /* log unhandled hardware register access */
 

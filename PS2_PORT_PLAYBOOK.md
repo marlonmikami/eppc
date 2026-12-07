@@ -531,3 +531,6 @@ is now handled.
   back buffer (a minimized test window reports 0 and nothing draws). Test it with a pad-script
   step that tours the pages and injects keyboard navigation (io.AddKeyEvent), capturing the
   swap chain. Link -static with llvm-mingw so the C++ runtime needs no DLL.
+- 2026-12-07 Eternal Poison: ship the exe as a Windows (GUI) program (-mwindows) once the log
+  file has everything: no console window. Errors that end the program must then show a message
+  box (fatal path and crash filter), suppressed in scripted runs so tests never block.

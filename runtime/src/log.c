@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <windows.h>
 #include "runtime.h"
+#include "game_info.h"
 
 static FILE *g_logfile;
 int g_log_io = 1;
@@ -30,6 +31,13 @@ void ep_log(const char *chan, const char *fmt, ...) {
     }
 }
 
+/* The program has no console (a Windows program, not a console one): errors that end
+ * it are shown in a message box, except in scripted test runs (nobody to click). */
+void ep_error_box(const char *text) {
+    if (getenv("EP_PAD_SCRIPT") || getenv("EP_NO_DIALOGS")) return;
+    MessageBoxA(NULL, text, GAME_PORT_NAME, MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+}
+
 _Noreturn void ep_fatal(const char *fmt, ...) {
     char buf[1024];
     va_list ap;
@@ -47,6 +55,11 @@ _Noreturn void ep_fatal(const char *fmt, ...) {
     }
     if (c) ep_log_stack(c);
     if (g_logfile) fclose(g_logfile);
+    {
+        char box[1200];
+        snprintf(box, sizeof box, "The game stopped:\n\n%s\n\nDetails are in game.log.", buf);
+        ep_error_box(box);
+    }
     exit(1);
 }
 

@@ -89,6 +89,11 @@ the GPU shaders are prepared.
 Keyboard: arrows, Enter = Start, Backspace = Select, Z/X/A/S =
 Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. Tab = fast forward
 on/off. F11 or Alt+Enter = borderless fullscreen on/off. F12 saves a screenshot and a memory snapshot for bug reports.
+F1 or Esc (Back + Start on a controller) = settings menu.
+
+No console window opens; everything the game reports goes to `game.log` next to
+the program. If the game has to stop (a missing disc image, a crash) a message
+box says so; keep `game.log` for a bug report.
 
 ## Building
 

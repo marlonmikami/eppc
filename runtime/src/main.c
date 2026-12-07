@@ -106,6 +106,9 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
         ep_log("crash", "called from exe address %llx", (unsigned long long)(ret - base + 0x140000000ull));
     }
     { void wd_crash_report(void); wd_crash_report(); }
+    static volatile LONG shown;
+    if (!InterlockedExchange(&shown, 1))
+        ep_error_box("The game crashed. Details are in game.log (please keep it for a bug report).");
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
