@@ -182,6 +182,11 @@ committed with the code). Keep this file current: update "Where things stand" an
         vu1replay -c 0/2800, EP_VU1_CHECK 0 in 6 x ~540,000 runs. 24.0 -> 16.4 host cycles per
         pair (vu1replay -b). 3D attack: min 53-57 fps (was 44-45), 1 s below 58 (5-6), mean
         59.3-59.7 (~56). In dist.
+  - [x] **Graphics thread after 1a-1c** (2026-12-07): with VU1 cheaper, EP_ASYNC_GS=1 (graphics
+        work beside the EE, done by each vblank) holds the 3D attack at a locked 60 fps: min 60,
+        0 s below 58, in 3 of 3 runs (without it: min 56-57, 1 s below 58). 12/12 runs of the
+        full route ok; EP_VU1_CHECK 0 differences in 6 x ~1.15 M runs. Still opt-in (env only):
+        making it the default (a game.ini setting) is the owner's decision.
   - [ ] **1d. VU1 registers in host registers** within a block (fewer loads/stores per pair).
   - [ ] **2a. Split the graphics thread**: VIF1+VU1 on one, GS submission (XGKICK packets,
         PATH3, GPU) on another, as VU1 and the GS run side by side on the console (~2-4 ms at
