@@ -676,9 +676,12 @@ history):
       environment (PATH = System32 only): setup 46 s on 12 threads (compile and the 2.6 GB copy
       side by side); the built program ran the battle route with the 3D attack from its own data
       folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
-      Open for the package: the icon (made from game art: not shippable; the setup could make
-      it from the disc), the player README, the shader selection, the button prompts
-      (tools/prompt_paste.py needs Pillow, which the toolchain's Python lacks), zip size.
+      Icon done (2026-12-07, owner: "looks great", no game-art icon needed later): our own
+      gothic "EP" in the style of the game's logo (assets/ep_icon.ico, tools/make_icon.py,
+      font Pirata One, OFL); the package carries it as setup/lib/icon.o.
+      Open for the package (owner working on the first three): the player README, the shader
+      selection, the button prompt list (tools/prompt_paste.py needs Pillow, which the
+      toolchain's Python lacks); zip size.
       Plan: 1. VU1 programs from the disc; 2. setup pipeline from a clean folder with only
       bundled tools (embedded Python, trimmed llvm-mingw); 3. launcher dialog; 4. release
       script; 5. test on a clean folder / clean Windows.
