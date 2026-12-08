@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Recompile the VU1 micro memory images the game has saved, then rebuild.
+# Recompile the VU1 programs on the disc and the micro memory images the game
+# has saved (only needed when the log says "no recompiled program holds
+# pair ..."), then rebuild.
 #
 #   tools/vu1_update.sh [Release|Debug|Diag]
 #
@@ -19,5 +21,6 @@ for d in build/*/vu1_images dist/vu1_images; do
     done
 done
 for t in build/vu1_images/*.targets; do [ -f "$t" ] && sort -u -o "$t" "$t"; done
-python -I tools/vu1gen.py build/vu1_images generated/vu1
+ELF=$(python -I tools/game_info.py GAME_ELF)
+python -I tools/vu1gen.py --elf "build/disc/$ELF" --images build/vu1_images generated/vu1
 tools/build.sh "$CONFIG"

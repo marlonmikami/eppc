@@ -657,6 +657,12 @@ history):
       prompts: the README links the icon pack, the player supplies it (setup pastes if present).
       Compile time is unavoidable under option A (only the game-derived code; the runtime can
       ship prebuilt as our own library).
+      Step 1 done (2026-12-07): the VU1 programs are in the executable's .vutext section
+      (17 programs as MPG upload chains); tools/vu1gen.py --elf compiles them all, the runtime
+      matches programs instead of whole images (leftovers beyond a program do not matter),
+      jump targets found statically (docs/VU1_RECOMPILER.md "Programs from the disc").
+      Checked with no saved images: battle route + 3D attack, EP_VU1_CHECK 860,000 runs 0
+      differences, nothing interpreted, 60 fps. build_from_iso.sh uses it.
       Plan: 1. VU1 programs from the disc; 2. setup pipeline from a clean folder with only
       bundled tools (embedded Python, trimmed llvm-mingw); 3. launcher dialog; 4. release
       script; 5. test on a clean folder / clean Windows.

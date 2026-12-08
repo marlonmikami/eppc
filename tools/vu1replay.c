@@ -239,17 +239,20 @@ static int run_interp(void) {
     return 0;
 }
 
-static Vu1CompiledFn find_fn(uint64_t hash) {
-    for (int k = 0; k < g_vu1_ncompiled; k++)
-        if (g_vu1_compiled[k].hash == hash) return g_vu1_compiled[k].run;
-    return NULL;
+/* the recompiled program for the loaded run (as code_pick in vu1.c) */
+static Vu1CompiledFn find_fn(void) {
+    const Vu1Compiled *m[8];
+    uint64_t full;
+    int n = vu1_compiled_match(S.code, m, 8, &full);
+    const Vu1Compiled *e = vu1_compiled_pick(m, n, (S.addr / 8) & 0x7FF);
+    return e ? e->run : NULL;
 }
 
 /* -c: both from the same snapshot, compare what the next run sees (pending
  * flag updates committed), every part (as EP_VU1_CHECK, runtime/src/gs/vu1.c) */
 static int check(const char *path, int *diffs) {
     if (!load(path)) return 1;
-    Vu1CompiledFn fn = find_fn(S.hash);
+    Vu1CompiledFn fn = find_fn();
     if (!fn) return 0;                              /* no recompiled image: nothing to compare */
     static Vu1State s1;
     static uint8_t d1[0x4000];
@@ -325,17 +328,18 @@ static void profile_write(void) {
 }
 
 /* -b N: host cycles per instruction pair, recompiled and interpreted, per image */
-typedef struct { uint64_t hash, pairs, comp_cyc, interp_cyc; int runs; } BenchImg;
+typedef struct { uint64_t hash, pairs, comp_cyc, interp_cyc; int runs, compiled; } BenchImg;
 static BenchImg s_bench[32];
 static int s_nbench;
 
 static int bench(const char *path, int reps, int with_interp) {
     if (!load(path)) return 1;
-    Vu1CompiledFn fn = find_fn(S.hash);
+    Vu1CompiledFn fn = find_fn();
     BenchImg *b = NULL;
     for (int k = 0; k < s_nbench; k++) if (s_bench[k].hash == S.hash) b = &s_bench[k];
     if (!b && s_nbench < 32) { b = &s_bench[s_nbench++]; memset(b, 0, sizeof *b); b->hash = S.hash; }
     if (!b) return 0;
+    if (fn) b->compiled = 1;
     /* the fastest of the repetitions: clock changes and interruptions only
      * ever add time, so the minimum is the stable measure */
     uint64_t steps0 = S.v1.t.steps, pairs = 0, best = ~0ull, best_i = ~0ull;
@@ -421,7 +425,7 @@ int main(int argc, char **argv) {
                 BenchImg *b = &s_bench[k];
                 printf("image %016llx: %4d runs, %10llu pairs: %6.2f host cycles per pair recompiled%s",
                        (unsigned long long)b->hash, b->runs, (unsigned long long)b->pairs,
-                       b->pairs ? (double)b->comp_cyc / (double)b->pairs : 0.0, find_fn(b->hash) ? "" : " (no image: interpreted)");
+                       b->pairs ? (double)b->comp_cyc / (double)b->pairs : 0.0, b->compiled ? "" : " (no image: interpreted)");
                 if (o_interp) printf(", %6.2f interpreted", b->pairs ? (double)b->interp_cyc / (double)b->pairs : 0.0);
                 printf("\n");
                 tp += b->pairs; tc += b->comp_cyc; ti += b->interp_cyc;

@@ -33,7 +33,8 @@ extraction and dead branch away. The generated code therefore behaves
 *exactly* like the interpreter, including its timing model, which matters
 because microcode depends on Q/P latencies and FMAC stalls.
 
-Generated code (`tools/vu1gen.py`), one C function per micro memory image:
+Generated code (`tools/vu1gen.py`), one C function per program (or saved
+micro memory image; see "Programs from the disc" below):
 
 ```c
 int vu1x_<hash>(uint32_t addr) {
@@ -66,33 +67,61 @@ called) goes to `X:`, which calls `vu1_continue(&st, pc, budget)`: the
 interpreter runs the rest of the program from there with the same run state
 (exact), and the pair is appended to `<hash>.targets`. `tools/vu1_update.sh`
 merges those files; the next generation labels them. Eternal Poison's images
-have 42-64 labels instead of 2048.
+have 42-64 labels instead of 2048. For programs from the disc the computed
+targets are found statically (below): no run-time recording is needed.
 
 **The timing model is per run** (`Vu1Run.t`, `vu1_run_begin` / `vu1_run_end`):
 cycle, FMAC ready times, pending Q/P live in the run's local state instead of
 the global `g_v1`, so nothing outside the run can alias them.
 
-## Images, not programs
+## Programs from the disc (2026-12-07)
 
-Micro memory (16 KB, 2048 pairs) is filled by VIF `MPG` commands. Instead of
-finding program boundaries, the unit of compilation is the **whole image**:
+Micro memory (16 KB, 2048 pairs) is filled by VIF `MPG` commands. The game
+executable keeps all of its microcode in the **`.vutext`** section as
+ready-made VIF packets: `MPG` (code 0x4A, NUM pairs, load address) + the
+pairs, a few VIF/DMA words, the next `MPG` continuing at the next address.
+`tools/vu1gen.py --elf <executable>` scans that section and takes each chain
+of uploads as one program (Eternal Poison: 17 programs, 95-1408 pairs, all
+loaded at pair 0). So the setup recompiles every program from the player's
+own disc before the game first runs: no play-through, no slow first battles.
 
-- After any MPG write, the runtime hashes the 16 KB (FNV-1a 64) at the next
-  program start (`code_update` in `vu1.c`).
-- The registry `g_vu1_compiled[]` maps hash -> function. Found: run it. Not
-  found: interpret, and save the image as `<hash>.bin` in `vu1_images` next to
-  the executable (once).
-- `tools/vu1_update.sh` collects saved images, runs `tools/vu1gen.py` and
-  rebuilds. `tools/build_from_iso.sh` regenerates from `build/vu1_images`.
+Each program is compiled over **its own pairs only** (start..start+length);
+the rest of the image is a placeholder (NOP + E bit, which keeps the
+analyses conservative there). What the memory holds beyond a program is
+whatever earlier uploads left (seen: a 95-pair program over the tail of a
+1408-pair one), so the generated code hands any pair outside the program to
+the interpreter (`X:` / `vu1_continue`, logged), which reads the real
+memory: exact in every case.
 
-Eternal Poison uploads whole images: only **4** distinct images from boot to
-battle (one does 95% of the work). A game that uploads many small programs at
-different addresses could produce many combinations; then compile per
-program region instead (hash the pairs reachable from the entry point) — the
-step function is the same.
+Jump targets, statically (`jump_targets`, `entry_targets`, `table_targets`):
+pair 0 / the start, pc-relative branch targets, return addresses, the pair
+after each program end (E bit + delay slot: the entry points the EE starts
+with `MSCAL`), and `IADDIU vi, vi0, imm` constants inside the program that
+are jumped through (`JR`/`JALR`) or stored (`ISW`/`ISWR`: jump tables read
+back with `ILW`) before the register is written again. This covers every
+target the runtime had recorded in Eternal Poison.
 
-Images are the game's code: generated C and saved images stay in
-`generated/` and `vu1_images/` (git-ignored), produced on the user's machine.
+Matching (`vu1_compiled.h`): the registry lists (hash of the program's pairs,
+start, length, "reads flags", function), sorted by start and length. After an
+MPG write, `code_update` hashes the memory once (FNV-1a 64) from each start,
+checking each program's hash where it ends (the hash of a longer program
+continues the shorter ones'); the same pass gives the whole-image hash for
+logs and saved images. Each run picks the longest matched program that holds
+its entry pair (`code_pick`); with none it is interpreted, logged, and the
+whole image is saved to `vu1_images` (as before). A program's "flags used"
+is its own (the generated code was made with it).
+
+Saved images still work (`--images <dir>` / the old form `vu1gen.py <dir>`):
+a whole image is an entry with start 0 and length 2048, and wins over a
+program because it is longer. `tools/vu1_update.sh` does both.
+
+Verified 2026-12-07 (disc programs only, no saved images): the battle route
+through the 3D attack, `EP_VU1_CHECK=1`: 860,000 runs, 0 differences; no run
+interpreted, no unlabelled jump; 60 fps as before.
+
+Programs and images are the game's code: generated C and saved images stay
+in `generated/` and `vu1_images/` (git-ignored), produced on the user's
+machine.
 
 ## Verification
 
@@ -265,9 +294,13 @@ that saved them (the tool checks the state size).
    the interpreter: `-ffp-contract=off`, no fast-math).
 2. Get the interpreter right first (see `PS2_PORT_PLAYBOOK.md`: VU pitfalls —
    flag ops vs VI branch delay, OPMSUB products, vf0 = (0,0,0,1)).
-3. Play through content with the interpreter; images are saved automatically.
+3. `tools/vu1gen.py --elf <executable>`: does the executable have `.vutext`
+   (most games built with the Sony toolchain do)? Then every program is
+   compiled up front. Programs uploaded from data files, or built at run
+   time, are not there: play through content, images are saved
+   automatically ("no recompiled program holds pair ..." in the log).
 4. `tools/vu1_update.sh`, then run with `EP_VU1_CHECK=1` through the same
-   content; expect 0 differences.
+   content; expect 0 differences, and no "interpreted" lines in the log.
 5. Measure (`perf] VU1` log line: pairs and host cycles per pair).
 
 VU0 microprograms (`vcallms`) can use the same scheme with a VU0 state and

@@ -20,8 +20,9 @@ PY=${PYTHON:-python}
 ELF=$("$PY" -I tools/game_info.py GAME_ELF)      # runtime/src/game_info.h
 MSYS_NO_PATHCONV=1 "$PY" -I tools/extract_disc.py "$ISO" build/disc --elf-only
 "$PY" -I recomp/codegen.py "build/disc/$ELF" generated --patches config/code_patches.txt
-# VU1 microprograms recompiled earlier (images the game saved; see tools/vu1_update.sh)
-[ -d build/vu1_images ] && "$PY" -I tools/vu1gen.py build/vu1_images generated/vu1
+# VU1 microprograms: every program in the executable (.vutext), and images the
+# game saved earlier if any (build/vu1_images; see tools/vu1_update.sh)
+"$PY" -I tools/vu1gen.py --elf "build/disc/$ELF" --images build/vu1_images generated/vu1
 tools/build.sh "$CONFIG"
 ISO_ABS=$(cd "$(dirname "$ISO")" && pwd -W 2>/dev/null || pwd)/$(basename "$ISO")
 if [ -z "${EP_NO_EXTRACT:-}" ]; then

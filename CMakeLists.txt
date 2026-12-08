@@ -60,7 +60,7 @@ set(EP_VU1_DIR ${EP_GENERATED_DIR}/vu1)
 if(NOT EXISTS ${EP_VU1_DIR}/vu1_registry.c)
     file(WRITE ${EP_VU1_DIR}/vu1_registry.c
         "#include \"vu1_compiled.h\"
-const Vu1Compiled g_vu1_compiled[] = {{0, 0}};
+const Vu1Compiled g_vu1_compiled[] = {{0, 0, 0, 0, 0}};
 const int g_vu1_ncompiled = 0;
 ")
 endif()

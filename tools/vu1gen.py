@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
-"""Recompile VU1 micro memory images to C.
+"""Recompile VU1 microprograms to C.
 
+    python tools/vu1gen.py --elf <game executable> [--images <dir>] [generated/vu1]
     python tools/vu1gen.py <images dir> [generated/vu1]
 
-The game saves every micro memory image it runs that has no recompiled
-version (16 KB, named <hash>.bin, in vu1_images next to the program, or
-EP_VU1_CAPTURE). For each image this writes generated/vu1/vu1_<hash>.c:
+--elf: the programs on the disc. The game's executable holds all of its VU1
+microcode in the .vutext section as VIF MPG uploads; each chain of uploads
+to consecutive addresses is one program, recompiled over its own pairs (the
+runtime matches it whatever earlier uploads left beyond it; pairs outside it
+go to the interpreter). Its jump targets are found statically: branch
+targets, return addresses, the pair after each program end (the entry points
+the EE starts with MSCAL) and IADDIU constants that are jumped through or
+stored as a jump table (computed JR targets).
+
+--images / <images dir>: whole micro memory images the game saved at run
+time because no recompiled program held them (16 KB, named <hash>.bin, in
+vu1_images next to the program, or EP_VU1_CAPTURE), with the jump targets
+the runtime recorded for them (<hash>.targets). For each this writes
+generated/vu1/vu1_<hash>.c:
 one function that calls vu1_step() (runtime/src/gs/vu1_core.h) for each of
 the 2048 instruction pairs with the pair's words as constants. The compiler
 folds the decoding away; the semantics are the interpreter's by
@@ -15,9 +27,11 @@ JR targets, entry points); a jump anywhere else continues in the interpreter
 (vu1_continue) and is recorded, so the next generation labels it. Few labels
 let the compiler keep the VU1 state in registers between them.
 
-It also writes vu1_registry.c, the list the runtime looks images up in.
-The output is derived from the game's code: it stays in generated/, which
-is never committed. Rebuild afterwards (tools/build.sh).
+It also writes vu1_registry.c, the list the runtime matches the micro
+memory against (runtime/src/gs/vu1_compiled.h), and removes files of
+programs no longer generated. The output is derived from the game's code: it
+stays in generated/, which is never committed. Rebuild afterwards
+(tools/build.sh).
 """
 import os
 import struct
@@ -49,6 +63,132 @@ def jump_targets(code: bytes, extra=()) -> set:
             t.add((pc + 2) & 0x7FF)
     t.update(p & 0x7FF for p in extra)
     return t
+
+
+def entry_targets(code: bytes, a: int, b: int) -> set:
+    """The pair after each program end (E bit, then its delay slot) in a..b-1:
+    where the EE starts the next program of the same upload (MSCAL)."""
+    return {pc + 2 for pc in range(a, b)
+            if struct.unpack_from("<I", code, pc * 8 + 4)[0] & 0x40000000 and pc + 2 < b}
+
+
+def table_targets(code: bytes, a: int, b: int) -> set:
+    """Computed jump targets: IADDIU vi, vi0, imm with imm in a..b-1 whose value
+    is jumped through (JR/JALR) or stored (ISW/ISWR: a jump table loaded later
+    with ILW) before the register is written again, within the next 64 pairs.
+    Covers every target the runtime recorded in this game (2026-12-07)."""
+    t = set()
+    for p in range(a, b):
+        lo, hi = struct.unpack_from("<II", code, p * 8)
+        if hi & 0x80000000 or lo >> 25 != 0x08 or (lo >> 11) & 31:
+            continue
+        d = (lo >> 16) & 31
+        imm = ((lo >> 10) & 0x7800) | (lo & 0x7FF)
+        if d == 0 or not a <= imm < b:
+            continue
+        for q in range(p + 1, min(p + 64, b)):
+            lo2, hi2 = struct.unpack_from("<II", code, q * 8)
+            if hi2 & 0x80000000:
+                continue
+            op = lo2 >> 25
+            it, is_ = (lo2 >> 16) & 31, (lo2 >> 11) & 31
+            o = (lo2 & 3) | (((lo2 >> 6) & 31) << 2)
+            special2 = op == 0x40 and (lo2 & 0x3F) >= 0x3C
+            if (op in (0x24, 0x25) and is_ == d) or (op == 0x05 and it == d) or (special2 and o == 0x3F and it == d):
+                t.add(imm)
+                break
+            dst = None                            # written again?
+            if op in (0x04, 0x08, 0x09):          # ILW, IADDIU, ISUBIU
+                dst = it
+            elif op == 0x40 and not special2:
+                o6 = lo2 & 0x3F
+                if o6 in (0x30, 0x31, 0x34, 0x35):  # IADD, ISUB, IAND, IOR
+                    dst = (lo2 >> 6) & 31
+                elif o6 == 0x32:                    # IADDI
+                    dst = it
+            elif special2 and o in (0x3C, 0x3E, 0x68, 0x69):  # MTIR, ILWR, XTOP, XITOP
+                dst = it
+            if dst == d:
+                break
+    return t
+
+
+PAD = struct.pack("<II", 0x8000033C, 0x400002FF)   # NOP / NOP with the E bit: outside a program
+
+
+def disc_programs(elf: bytes):
+    """The VU1 programs in the executable's .vutext section: chains of VIF MPG
+    uploads (code 0x4A, NUM pairs, load address), each continuing where the
+    previous one ended, a few VIF/DMA words apart. Returns (start, length,
+    16 KB image with the program in place and PAD elsewhere)."""
+    shoff = struct.unpack_from("<I", elf, 0x20)[0]
+    shnum, shstr = struct.unpack_from("<HH", elf, 0x30)
+    sh = [struct.unpack_from("<10I", elf, shoff + i * 40) for i in range(shnum)]
+    names = sh[shstr][4]
+    sec = None
+    for s in sh:
+        if elf[names + s[0]:elf.index(b"\0", names + s[0])] == b".vutext":
+            sec = (s[4], s[4] + s[5])
+    if sec is None:
+        return []
+
+    def mpg(off):
+        if off + 4 > sec[1]:
+            return None
+        w = struct.unpack_from("<I", elf, off)[0]
+        if (w >> 24) & 0x7F != 0x4A:
+            return None
+        num = (w >> 16) & 0xFF or 256
+        addr = w & 0xFFFF
+        d = (off + 4 + 7) & ~7
+        if addr + num > 2048 or d + num * 8 > sec[1]:
+            return None
+        return addr, num, d
+
+    progs, off = [], sec[0]
+    while off < sec[1]:
+        m = mpg(off)
+        if not m:
+            off += 4
+            continue
+        start, pieces = m[0], []
+        while m:
+            addr, num, d = m
+            pieces.append((addr, elf[d:d + num * 8]))
+            end = d + num * 8
+            m = None
+            for k in range(0, 24, 4):             # the next MPG of the chain
+                n = mpg(end + k)
+                if n:
+                    if n[0] == addr + num:
+                        m = n
+                    break
+            off = end
+        length = sum(len(p) for _, p in pieces) // 8
+        if length < 16:                           # not a program (data that looks like MPG)
+            continue
+        img = bytearray(PAD * 2048)
+        for addr, p in pieces:
+            img[addr * 8:addr * 8 + len(p)] = p
+        progs.append((start, length, bytes(img)))
+    return progs
+
+
+def fnv(data: bytes) -> int:
+    h = 1469598103934665603
+    for c in data:
+        h = ((h ^ c) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def reads_flags(code: bytes, a: int, b: int) -> bool:
+    """FSxx / FMxx in a..b-1 (as code_update in runtime/src/gs/vu1.c)"""
+    for pc in range(a, b):
+        lo, hi = struct.unpack_from("<II", code, pc * 8)
+        op = lo >> 25
+        if not hi & 0x80000000 and (0x14 <= op <= 0x18 or op in (0x1A, 0x1B)):
+            return True
+    return False
 
 
 def upper_flag_kind(hi: int) -> int:
@@ -252,8 +392,13 @@ def flag_skips(code: bytes) -> set:
     return skips
 
 
-def gen_image(code: bytes, name: str, extra=()) -> str:
-    targets = jump_targets(code, extra)
+def gen_image(code: bytes, name: str, extra=(), start=0, length=2048) -> str:
+    """start/length: the pairs that are this program (a disc program); the
+    rest of code is PAD, and the generated code hands those pairs to the
+    interpreter (no labels: vu1_continue)."""
+    end = start + length
+    targets = jump_targets(code, extra) | entry_targets(code, start, end) | table_targets(code, start, end)
+    targets = {t for t in targets if start <= t < end} | {start}
     # flag_skips(code): on again (2026-12-02) after fixing the core, not the
     # analysis: vu1_step_f dropped a skipped update's values when no update was
     # pending (the clip history lost an entry: the stretched triangles of the
@@ -278,11 +423,11 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
         f"   stall checks kept: {sum(bin(t & 15).count('1') for t in tms)}, ready-time stores kept: "
         f"{sum(1 for t in tms if t & 16)} (vu1_step_ft tm) */",
     ]
-    chunks = chunk_ranges(code)
+    chunks = chunk_ranges(code, start, end)
     files = {}
     if len(chunks) == 1:          # one function, as before the split (EP_VU1GEN_CHUNK=0)
         out.append(f"int {name}(uint32_t addr) {{")
-        out += chunk_body(code, targets, skips, tms, sms, 0, 2048, single=True)
+        out += chunk_body(code, targets, skips, tms, sms, start, end, single=True)
         files[""] = "\n".join(out)
         return files
     # Chunks: each a function over a range of pairs, compiled separately (in
@@ -334,13 +479,13 @@ def gen_image(code: bytes, name: str, extra=()) -> str:
     return files
 
 
-def chunk_ranges(code: bytes):
+def chunk_ranges(code: bytes, start=0, end=2048):
     """Pair ranges for the chunk functions: about EP_VU1GEN_CHUNK pairs each
     (default 256; 0 = one function), cut where a program ends (after the delay
     slot of an E-bit pair) so that jumps rarely cross chunks."""
     size = int(os.environ.get("EP_VU1GEN_CHUNK", "256"))
-    if size <= 0 or size >= 2048:
-        return [(0, 2048)]
+    if size <= 0 or size >= end - start:
+        return [(start, end)]
     # Where to cut: a jump across a cut costs a return to the dispatcher, so
     # cut where few branches span the cut, loops (backward branches) above all:
     # a loop across a cut pays on every iteration. Cost of a cut before pair
@@ -363,15 +508,15 @@ def chunk_ranges(code: bytes):
     for lo_, hi_, w in spans:          # cutting before p splits lo_ < p <= hi_
         for p in range(lo_ + 1, hi_ + 1):
             cost[p] += w
-    out, a = [], 0
-    while a < 2048:
-        if a + size >= 2048:
-            out.append((a, 2048))
+    out, a = [], start
+    while a < end:
+        if a + size >= end:
+            out.append((a, end))
             break
-        cands = range(a + size // 2, min(a + 2 * size, 2048) + 1)
+        cands = range(a + size // 2, min(a + 2 * size, end) + 1)
         b = min(cands, key=lambda p: (cost[p], abs(p - (a + size))))
-        if b >= 2048:
-            out.append((a, 2048))
+        if b >= end:
+            out.append((a, end))
             break
         out.append((a, b))
         a = b
@@ -418,7 +563,7 @@ def chunk_body(code, targets, skips, tms, sms, a, b, single):
         out.append(f"{lab}n = vu1_step_ft({s}, {pc}u, 0x{lo:08x}u, 0x{hi:08x}u, {fs}, 0x{tms[pc]:02x}, 0x{sms[pc]:02x}); if (n != {nxt}) goto J;")
     if single:
         out += [
-            "    goto P000;",
+            "    goto P000;" if b == 2048 else f"    n = {b & 0x7FF}; goto X;           /* runs off the program */",
             "J:  if (n < 0) { vu1_run_end(&st); return 1; }",
             "    if (--budget == 0) { vu1_run_end(&st); return 0; }",
             "    goto *L[n];",
@@ -440,53 +585,79 @@ def chunk_body(code, targets, skips, tms, sms, a, b, single):
     return out
 
 
+def write_files(dst, h, files, wanted):
+    """write only when the content changes (a generator change reaches every
+    program; unchanged files keep their time stamp: no rebuild)"""
+    for suffix, text in files.items():
+        path = os.path.join(dst, f"vu1_{h}{suffix}.c")
+        wanted.add(os.path.basename(path))
+        if not os.path.exists(path) or open(path).read() != text:
+            with open(path, "w") as f:
+                f.write(text)
+
+
 def main(argv):
-    src = argv[1]
-    dst = argv[2] if len(argv) > 2 else os.path.join("generated", "vu1")
+    args, elf, src = [], None, None
+    i = 1
+    while i < len(argv):
+        if argv[i] == "--elf":
+            elf = argv[i + 1]; i += 2
+        elif argv[i] == "--images":
+            src = argv[i + 1]; i += 2
+        else:
+            args.append(argv[i]); i += 1
+    if elf is None:                     # old form: <images dir> [dst]
+        if not args:
+            sys.exit(__doc__)
+        src = args.pop(0)
+    dst = args[0] if args else os.path.join("generated", "vu1")
     os.makedirs(dst, exist_ok=True)
-    images = []
-    for fn in sorted(os.listdir(src)):
-        if not fn.endswith(".bin"):
-            continue
-        code = open(os.path.join(src, fn), "rb").read()
-        if len(code) != 0x4000:
-            continue
-        h = fn[:-4].lower()
-        name = f"vu1x_{h}"
-        extra = []
-        tpath = os.path.join(src, f"{h}.targets")
-        if os.path.exists(tpath):
-            extra = [int(x, 16) for x in open(tpath).read().split() if x]
-        files = gen_image(code, name, extra)
-        # rewrite only when the content changes (a generator change reaches
-        # every image; unchanged files keep their time stamp: no rebuild)
-        wanted = set()
-        for suffix, text in files.items():
-            path = os.path.join(dst, f"vu1_{h}{suffix}.c")
-            wanted.add(os.path.basename(path))
-            if not os.path.exists(path) or open(path).read() != text:
-                with open(path, "w") as f:
-                    f.write(text)
-        # chunk files of this image from an earlier split that is no longer made
-        for old in os.listdir(dst):
-            if old.startswith(f"vu1_{h}_c") and old.endswith(".c") and old not in wanted:
-                os.remove(os.path.join(dst, old))
-        images.append((h, name))
-    reg = ["/* Recompiled VU1 images (tools/vu1gen.py). Generated: never commit. */",
+    entries, wanted, seen = [], set(), set()   # (start, length, hash, flags_used, name)
+    if elf:
+        for start, length, code in disc_programs(open(elf, "rb").read()):
+            h = fnv(code[start * 8:(start + length) * 8])
+            if (h, start, length) in seen:
+                continue
+            seen.add((h, start, length))
+            name = f"vu1p_{h:016x}"
+            write_files(dst, f"p{h:016x}", gen_image(code, name, (), start, length), wanted)
+            entries.append((start, length, h, reads_flags(code, start, start + length), name))
+    if src and os.path.isdir(src):
+        for fn in sorted(os.listdir(src)):
+            if not fn.endswith(".bin"):
+                continue
+            code = open(os.path.join(src, fn), "rb").read()
+            if len(code) != 0x4000:
+                continue
+            h = fn[:-4].lower()
+            name = f"vu1x_{h}"
+            extra = []
+            tpath = os.path.join(src, f"{h}.targets")
+            if os.path.exists(tpath):
+                extra = [int(x, 16) for x in open(tpath).read().split() if x]
+            write_files(dst, h, gen_image(code, name, extra), wanted)
+            entries.append((0, 2048, int(h, 16), reads_flags(code, 0, 2048), name))
+    # files of programs / images (or chunk splits) no longer generated
+    for old in os.listdir(dst):
+        if old.startswith("vu1_") and old.endswith(".c") and old != "vu1_registry.c" and old not in wanted:
+            os.remove(os.path.join(dst, old))
+    entries.sort()
+    reg = ["/* Recompiled VU1 programs (tools/vu1gen.py). Generated: never commit. */",
            '#include "vu1_compiled.h"', ""]
-    for h, name in images:
-        reg.append(f"int {name}(uint32_t addr);")
+    for e in entries:
+        reg.append(f"int {e[4]}(uint32_t addr);")
     reg.append("")
     reg.append("const Vu1Compiled g_vu1_compiled[] = {")
-    for h, name in images:
-        reg.append(f"    {{0x{h}ull, {name}}},")
-    if not images:
-        reg.append("    {0, 0},")
+    for start, length, h, fu, name in entries:
+        reg.append(f"    {{0x{h:016x}ull, {start}, {length}, {int(fu)}, {name}}},")
+    if not entries:
+        reg.append("    {0, 0, 0, 0, 0},")
     reg.append("};")
-    reg.append(f"const int g_vu1_ncompiled = {len(images)};")
+    reg.append(f"const int g_vu1_ncompiled = {len(entries)};")
     with open(os.path.join(dst, "vu1_registry.c"), "w") as f:
         f.write("\n".join(reg) + "\n")
-    print(f"{len(images)} VU1 image(s) in {dst}")
+    np = sum(1 for e in entries if e[4].startswith("vu1p_"))
+    print(f"{np} VU1 program(s) from the disc, {len(entries) - np} saved image(s) in {dst}")
 
 
 if __name__ == "__main__":

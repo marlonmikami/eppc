@@ -37,7 +37,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_VU1_CHECK=1` | runs every program in the interpreter and the recompiled code, compares everything | docs/VU1_RECOMPILER.md |
 | `EP_VU1_TRACE=<entry>` (+ `_HASH`, `_COUNT`) | pair-by-pair trace in a debug frame (interpreter) | src/gs/vu1.c |
 | `EP_TRACE_MPG=from,to` (or `0,0` = debug frames) | microcode uploads, image changes, every program start with its image | src/gs/vu1.c |
-| `tools/vu1_update.sh` | recompiles VU1 images the game saved (and recorded jump targets) | docs/VU1_RECOMPILER.md |
+| `tools/vu1_update.sh` | recompiles the VU1 programs on the disc (`vu1gen.py --elf`) plus any images the game saved | docs/VU1_RECOMPILER.md |
 | `tools/vudis.py image.bin` | VU disassembler | |
 | VU quirks checklist | what to check first when VU output is wrong | PS2_PORT_PLAYBOOK.md lessons log |
 

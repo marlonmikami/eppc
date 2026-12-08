@@ -1,10 +1,12 @@
 /* VU1: runs microprograms, recompiled when available, else interpreted.
  *
- * The semantics live in vu1_core.h (vu1_step). The micro memory is hashed
- * whenever MPG has changed it; if generated/vu1 holds a recompiled version
- * of that image (tools/vu1gen.py), programs run there, else here, and the
- * image is saved for the generator (EP_VU1_CAPTURE, default vu1_images next
- * to the program; game code: never commit it).
+ * The semantics live in vu1_core.h (vu1_step). Whenever MPG has changed the
+ * micro memory, it is matched against the recompiled programs (generated/vu1,
+ * tools/vu1gen.py: the programs on the disc, and any images saved earlier;
+ * vu1_compiled.h). A run uses the longest matched program that holds its
+ * start; with none it is interpreted and the image is saved for the generator
+ * (EP_VU1_CAPTURE, default vu1_images next to the program; game code: never
+ * commit it).
  *
  * Switches: EP_VU1_INTERP=1 always interpret; EP_VU1_CHECK=1 run both on
  * the same state and report any difference (registers, VU memory, kicks);
@@ -30,8 +32,11 @@ uint64_t vu1_steps(void) { return g_v1.t.steps; }
 
 /* ---- the code image ---------------------------------------------------------- */
 static int g_code_dirty = 1;
-static uint64_t g_code_hash;
-static Vu1CompiledFn g_code_fn;
+static uint64_t g_code_hash;            /* of the whole 16 KB (names saved images) */
+static Vu1CompiledFn g_code_fn;         /* the program picked for the current run */
+static const Vu1Compiled *g_match[8];   /* recompiled programs the memory holds */
+static int g_nmatch;
+static int g_flags_used_all;            /* the whole memory reads MAC/status flags */
 
 void vu1_code_changed(uint32_t byte_addr, uint32_t bytes) {
     (void)byte_addr; (void)bytes;
@@ -82,14 +87,14 @@ static void record_target(uint32_t pc) {
     g_targets[k].hash = g_code_hash;
     if (g_targets[k].seen[pc & 0x7FF]) return;
     g_targets[k].seen[pc & 0x7FF] = 1;
+    ep_log("vu1", "image %016llx: jump to pair %03x without a label (or outside the program), interpreted",
+           (unsigned long long)g_code_hash, pc & 0x7FF);
     if (getenv("EP_VU1_NO_CAPTURE")) return;
     char dir[MAX_PATH], path[MAX_PATH + 40];
     image_dir(dir, sizeof dir);
     snprintf(path, sizeof path, "%s\\%016llx.targets", dir, (unsigned long long)g_code_hash);
     FILE *f = fopen(path, "a");
     if (f) { fprintf(f, "%03x\n", pc & 0x7FF); fclose(f); }
-    ep_log("vu1", "image %016llx: jump to pair %03x without a label, interpreted (recorded for tools/vu1gen.py)",
-           (unsigned long long)g_code_hash, pc & 0x7FF);
 }
 
 int vu1_continue(Vu1Run *st, uint32_t pc, uint32_t budget) {
@@ -108,22 +113,32 @@ int vu1_continue(Vu1Run *st, uint32_t pc, uint32_t budget) {
 
 static void code_update(void) {
     g_code_dirty = 0;
-    uint64_t h = 1469598103934665603ull;          /* FNV-1a 64 */
-    for (int k = 0; k < 0x4000; k++) { h ^= g_vu1_code[k]; h *= 1099511628211ull; }
-    g_code_hash = h;
-    g_code_fn = NULL;
-    for (int k = 0; k < g_vu1_ncompiled; k++)
-        if (g_vu1_compiled[k].hash == h) { g_code_fn = g_vu1_compiled[k].run; break; }
+    g_nmatch = vu1_compiled_match(g_vu1_code, g_match, 8, &g_code_hash);
     /* flags are only computed when some code can read them (FSxx / FMxx) */
-    g_v1.flags_used = 0;
-    for (uint32_t pc = 0; pc < 2048 && !g_v1.flags_used; pc++) {
+    g_flags_used_all = 0;
+    for (uint32_t pc = 0; pc < 2048 && !g_flags_used_all; pc++) {
         uint32_t lo, hi;
         memcpy(&lo, g_vu1_code + pc * 8, 4);
         memcpy(&hi, g_vu1_code + pc * 8 + 4, 4);
         uint32_t op = lo >> 25;
-        if (!(hi & 0x80000000u) && ((op >= 0x14 && op <= 0x18) || op == 0x1A || op == 0x1B)) g_v1.flags_used = 1;
+        if (!(hi & 0x80000000u) && ((op >= 0x14 && op <= 0x18) || op == 0x1A || op == 0x1B)) g_flags_used_all = 1;
     }
-    if (!g_code_fn) capture_image(h);
+}
+
+/* the program for a run from byte address addr: the recompiled one (its own
+ * "flags used", as its code was generated with), else the interpreter (the
+ * whole memory's) and the image is saved once */
+static void code_pick(uint32_t addr) {
+    static uint64_t captured;
+    const Vu1Compiled *e = vu1_compiled_pick(g_match, g_nmatch, (addr / 8) & 0x7FF);
+    g_code_fn = e ? e->run : NULL;
+    g_v1.flags_used = e ? e->flags_used : g_flags_used_all;
+    if (!e && captured != g_code_hash) {
+        captured = g_code_hash;
+        ep_log("vu1", "image %016llx: no recompiled program holds pair %03x, interpreted",
+               (unsigned long long)g_code_hash, (addr / 8) & 0x7FF);
+        capture_image(g_code_hash);
+    }
 }
 
 /* ---- XGKICK ------------------------------------------------------------------- */
@@ -357,6 +372,7 @@ static void vu1_run_body(uint32_t addr) {
         code_update();
         if (vu1_trace_mpg()) ep_log("mpg", "image now %016llx", (unsigned long long)g_code_hash);
     }
+    code_pick(addr);
     if (vu1_trace_mpg()) ep_log("mpg", "program %04x (image %016llx)", addr, (unsigned long long)g_code_hash);
     vu1_save_run(addr);
     int tracing = g_gs_debug && getenv("EP_VU1_TRACE");
