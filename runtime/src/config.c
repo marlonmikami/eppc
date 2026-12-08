@@ -50,12 +50,10 @@ static const Option k_options[] = {
     {"Video", "fullscreen", "false", NULL,
      "Start in borderless fullscreen (true/false). F11 or Alt+Enter switch between window and fullscreen."},
     {"Video", "scale", "stretch", NULL,
-     "Picture size in the window: 1x, 2x, 4x or 8x show the game's picture at that whole multiple of its size, "
-     "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "
-     "fills the window keeping the 4:3 shape (black bars); integer: the largest whole multiple that fits, in "
-     "width and height (CRT shaders: even scanlines and an even mask, no bands; the picture is a little wider "
-     "than 4:3); integer_height: 4:3 at the largest whole multiple of the game's height (even scanlines, the "
-     "width not a whole multiple)."},
+     "Picture size in the window: stretch = as large as fits in the TV's 4:3 shape (16:9 with widescreen); "
+     "stretch_aspect = as large as fits with square game pixels (640:448, a little wider than 4:3); integer = "
+     "the largest whole multiple of the game's picture that fits, in width and height (CRT shaders: even "
+     "scanlines and mask, no bands). Older values (1x-8x, integer_height) count as integer."},
     {"Video", "flicker_filter", "true", "EP_FLICKER_FILTER",
      "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
      "with the one below, made for interlaced TVs. Off: a sharper picture."},

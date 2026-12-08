@@ -69,8 +69,8 @@ widescreen | code | 002d9360 e6140090 | st32(c->r[16].uw[0] + 144u, 0x3f400000u)
   `picture_wide()` for the presenter (16:9, not during movies: `ipu.c`
   `ipu_movie_playing`, IPU commands in 10 vblanks in a row).
 - `runtime/src/d3d.c`: the picture's shape is 16:9 when `picture_wide()`; scale
-  modes work as before (1x-8x: the width x 4/3; integer: like 1x-8x, the largest that
-  fits; integer_height: whole multiples of the height at 16:9).
+  modes: stretch 16:9; stretch_aspect and integer use the width x 4/3 (square
+  pixels of a 16:9 picture); integer the largest whole multiple that fits.
 
 For another game: take its pnach, sort the lines into data (addresses in `.data`,
 `.sdata`, `.bss`) and code (in `.text`), and for each code part read the added

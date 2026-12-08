@@ -65,7 +65,7 @@ static const Hint k_hints[] = {
     {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
-    {"Video", "scale", K_LIST, "stretch\0" "integer\0" "integer_height\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, true, "Picture size"},
+    {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
     {"Video", "button_prompts", K_BOOL, NULL, 0, 0, true, "Xbox button prompts"},
     {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker filter (softer)"},
@@ -361,14 +361,21 @@ static void option_row(int k) {
         bool b = !_stricmp(cur.c_str(), "true") || cur == "1" || !_stricmp(cur.c_str(), "on") || !_stricmp(cur.c_str(), "yes");
         if (ImGui::Checkbox("##v", &b)) { val = b ? "true" : "false"; changed = true; }
     } else if (kind == K_LIST || kind == K_SHADER) {
-        std::vector<std::string> items;
+        /* list entries "value" or "value=Label" (the label is what the menu shows) */
+        std::vector<std::string> items, labels;
         if (kind == K_SHADER) items = g_presets;
         else for (const char *p = h->list; *p; p += strlen(p) + 1) items.push_back(p);
-        if (std::find(items.begin(), items.end(), cur) == items.end()) items.push_back(cur);
-        if (ImGui::BeginCombo("##v", cur.empty() ? "(none)" : cur.c_str())) {
-            for (const std::string &it : items) {
-                bool sel = it == cur;
-                if (ImGui::Selectable(it.empty() ? "(none)" : it.c_str(), sel)) { val = it; changed = true; }
+        for (std::string &it : items) {
+            size_t eq = it.find('=');
+            labels.push_back(eq == std::string::npos ? it : it.substr(eq + 1));
+            if (eq != std::string::npos) it.resize(eq);
+        }
+        if (std::find(items.begin(), items.end(), cur) == items.end()) { items.push_back(cur); labels.push_back(cur); }
+        size_t ci = std::find(items.begin(), items.end(), cur) - items.begin();
+        if (ImGui::BeginCombo("##v", cur.empty() ? "(none)" : labels[ci].c_str())) {
+            for (size_t i = 0; i < items.size(); i++) {
+                bool sel = items[i] == cur;
+                if (ImGui::Selectable(items[i].empty() ? "(none)" : labels[i].c_str(), sel)) { val = items[i]; changed = true; }
                 if (sel) ImGui::SetItemDefaultFocus();
             }
             ImGui::EndCombo();

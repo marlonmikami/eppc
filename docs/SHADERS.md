@@ -83,9 +83,11 @@ picture as 224 lines (4 pixels per scanline at 896):
   the old integer, height only), not at 4x: the mask's RGB stripes repeat every 3
   screen pixels, and with 2.25 screen pixels per game pixel (1440/640 at 1080p
   stretch) the columns are 2,2,2,3 pixels wide and beat against them. A whole
-  multiple in width (2x, 4x, and now integer) or no mask avoids it. `integer`
-  now makes the width a whole multiple too (1280x896 at 1080p, a little wider
-  than 4:3); the old behaviour is `integer_height`.
+  multiple in width (integer) or no mask avoids it. `integer` makes the width a
+  whole multiple too (1280x896 at 1080p, a little wider than 4:3). Picture size
+  now has three modes (owner: the ones that matter for shaders): Stretch (4:3)
+  1440x1080 at 1080p, Stretch (keep aspect ratio, square pixels) 1543x1080,
+  Integer Scaling 1280x896.
 
 Compared on the title and Status screens (present shots, scale integer, no
 other change): at 448 lines crt-easymode and crt-guest-advanced show mostly the
@@ -151,7 +153,7 @@ Decisions:
 | seconds of black screen with the menu music playing | compiling on the first presented frame blocks presenting; the game runs on | compile on a thread from start-up (deferred creation), wait before starting the game |
 | bezel presets squeezed into the 4:3 area | they want the whole window and keep the shape themselves | `shader_area = window` |
 | bands and vertical stripes with CRT shaders on a 4K screen, picture smaller than expected | the program was not DPI-aware: with Windows scaling at 150% it got a 2560x1440 virtual screen and Windows stretched the result to 3840x2160, so the shader's scanlines and mask were resampled (RetroArch is DPI-aware) | main.c: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) at start; game.log "picture:" line gives game size, shown size, window size |
-| bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (width and height whole multiples; `integer_height`: the height only, 4:3); bezel presets (`shader_area = window`) have their own integer-scale parameters |
+| bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (width and height whole multiples); bezel presets (`shader_area = window`) have their own integer-scale parameters |
 | Mega Bezel oversaturated with HDR on | librashader reports float final passes as HDR (scRGB); Mega Bezel's output is SDR | HDR preset only with HDR10 output or a pass reading `HDRMode` (docs/HDR.md) |
 | screenshots do not show the shader | they come from the GS picture, before presenting | `present_shot_N.png` reads the swap chain |
 | `"\\"` in C strings broken by a patch script | heredoc + Python raw string | edit C sources with the Edit tool (docs/AGENT_GUIDE_DRAFT.md) |

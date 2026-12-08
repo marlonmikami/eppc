@@ -682,41 +682,35 @@ void d3d_present(void) {
         return;
     }
     if (g_frame_srv) {
-        /* [Video] scale: 1x/2x/4x/8x show the game's picture at that whole
-         * multiple of its size, centred (every game pixel the same size; the
-         * largest multiple that fits when the window is smaller); stretch fills
-         * the window keeping the 4:3 shape (black bars); integer: 4:3 with the
-         * height the largest whole multiple of the game's lines that fits (CRT
-         * shaders: every scanline the same thickness, no bands) */
-        int mult;                           /* read each frame: the settings menu changes it live */
+        /* [Video] scale (owner, 2026-12-08: the three that matter for shaders):
+         * stretch: as large as fits, 4:3 (16:9 with widescreen): the TV's shape;
+         * stretch_aspect: as large as fits with square game pixels (640:448, a
+         * little wider than 4:3; widescreen: the width x 4/3);
+         * integer: the largest whole multiple that fits, width and height (CRT
+         * shaders: even scanlines and an even mask; with the height alone a whole
+         * multiple the mask beat against uneven columns: vertical bands).
+         * Older values (1x-8x, integer_height) count as integer. Read each frame:
+         * the settings menu changes it live. */
+        int mode;                           /* 0 stretch, 1 stretch_aspect, 2 integer */
         {
             const char *s = config_str("Video", "scale");
-            /* integer: the largest whole multiple that fits, width and height (owner,
-             * 2026-12-08: with the height alone a whole multiple, a CRT mask beat
-             * against the uneven columns: vertical bands); integer_height: as before */
-            mult = !_stricmp(s, "integer") ? 64 : !_stricmp(s, "integer_height") ? -2 : atoi(s);
-            if (mult != -2 && mult != 64 && mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
+            mode = !_stricmp(s, "stretch_aspect") ? 1
+                 : (!_stricmp(s, "integer") || !_stricmp(s, "integer_height") || atoi(s) > 0) ? 2 : 0;
         }
         int bw = (int)g_bb_w, bh = (int)g_bb_h, vw, vh;
         /* the picture's shape: 4:3, or 16:9 with [Video] widescreen (not during movies) */
         int ax = picture_wide() ? 16 : 4, ay = picture_wide() ? 9 : 3;
-        int im = 0;                         /* integer: the multiple */
-        if (mult == -2 && g_frame_h > 0) {
-            im = bh / g_frame_h;
-            while (im > 0 && (g_frame_h * im * ax + ay / 2) / ay > bw) im--;
-        }
-        if (im > 0) {
-            vh = g_frame_h * im; vw = (vh * ax + ay / 2) / ay;
-        } else if (mult > 0 && g_frame_w > 0 && g_frame_h > 0) {
-            int m = mult;
-            /* widescreen: the same height, the width x 4/3 (16:9 is 4:3 widened by 4/3) */
-            int fw = ax == 16 ? (g_frame_w * 4 + 1) / 3 : g_frame_w;
-            while (m > 1 && (fw * m > bw || g_frame_h * m > bh)) m--;
-            vw = fw * m; vh = g_frame_h * m;
-        } else if (bw * ay > bh * ax) {
-            vh = bh; vw = (bh * ax + ay / 2) / ay;
+        /* square game pixels: the frame's size (widescreen: the same height, the width
+         * x 4/3, as 16:9 is 4:3 widened by 4/3) */
+        int fw = g_frame_w > 0 ? (ax == 16 ? (g_frame_w * 4 + 1) / 3 : g_frame_w) : 0, fh = g_frame_h;
+        if (mode == 2 && fw > 0 && fh > 0) {
+            int m = 64;
+            while (m > 1 && (fw * m > bw || fh * m > bh)) m--;
+            vw = fw * m; vh = fh * m;
         } else {
-            vw = bw; vh = (bw * ay + ax / 2) / ax;
+            if (mode == 1 && fw > 0 && fh > 0) { ax = fw; ay = fh; }
+            if ((long long)bw * ay > (long long)bh * ax) { vh = bh; vw = (int)(((long long)bh * ax + ay / 2) / ay); }
+            else { vw = bw; vh = (int)(((long long)bw * ay + ax / 2) / ax); }
         }
         D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
         g_pic_x = (bw - vw) / 2; g_pic_y = (bh - vh) / 2; g_pic_w = vw; g_pic_h = vh;
