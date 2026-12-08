@@ -31,8 +31,7 @@ Current (2026-12-07):
   "Fonts" below), widescreen for the menus the patch leaves stretched, CRT shaders vs aspect,
   icon tooltips, single executable / launcher (option A decided) / updater, Linux, renderer
   choice, more than 60 fps.
-- Small open items: DMA register
-  gaps, snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
+- Small open items: snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
   the template repository (later); optional performance steps 2a-4.
 
 Earlier resume notes (2026-12-01; items 1-4 are done: performance, shadows, halos; kept as
@@ -412,7 +411,8 @@ history):
       Direct3D drew, with no background brush. Now a black class brush, created hidden, shown in
       window_show after a black frame is presented (and fullscreen applied).
 - [ ] **DMA register state after a transfer: remaining gaps** (from the doubled-frame fix,
-      2026-12-07; no known symptom in EP, matters for other games). VIF1/GIF (vif.c) and SPR
+      2026-12-07; no known symptom in EP, matters for other games; owner 2026-12-07: do it only
+      with a game that reads these registers, so it can be tested). VIF1/GIF (vif.c) and SPR
       (hw.c) now leave MADR/TADR/QWC as the DMAC does. Still missing: CHCR bits 16-31 (TAG, the
       last tag's upper 16 bits; some games read the tag ID there to see how a chain ended); IPU
       chain refe should leave TADR past the tag (ipu.c keeps it on the tag); channels "completing
