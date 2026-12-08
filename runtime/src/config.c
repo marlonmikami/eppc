@@ -32,6 +32,9 @@ static const Option k_options[] = {
      "Folder for the memory cards (mc0, mc1). Empty: the saves folder next to the program."},
     {"General", "skip_logos", "true", NULL,
      "Skip the company logos at startup: the title comes right after the start-up loading (true/false)."},
+    {"General", "fast_memory_card", "true", "EP_FAST_MC",
+     "Short memory card screens (true/false): the card answers at once here, so the \"Checking\" / "
+     "\"Loading\" / saving messages only show briefly instead of the PS2's minimum time."},
     {"General", "fast_forward_speed", "2", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"Audio", "volume", "100", "EP_VOLUME",

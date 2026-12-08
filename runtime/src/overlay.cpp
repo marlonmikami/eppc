@@ -56,6 +56,7 @@ static const Hint k_hints[] = {
     {"General", "data", K_TEXT, NULL, 0, 0, false, "Extracted game files"},
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
+    {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},

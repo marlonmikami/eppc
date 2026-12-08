@@ -56,6 +56,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_WATCH_VALUE=hex` (Diag, with EP_WATCH_WRITES) | only writes of that 32-bit value, with the guest call stack: who builds a given packet (e.g. a VIF code like DIRECT 196 = 500000c4) | runtime/src/dispatch_rt.c |
 | `EP_DIALOG_FIX=0/1` | [Video] dialog_text_fix for one run | config/code_patches.txt |
 | `EP_PROMPTS=0/1` | [Video] button_prompts for one run (mods/prompts) | runtime/src/iop_ezmidi.c |
+| `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
 | `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/STATUS.md (method notes) |

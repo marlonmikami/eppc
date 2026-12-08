@@ -20,6 +20,8 @@ void widescreen_vblank(void) {
         static int fix = -1;
         int f = config_bool("Video", "dialog_text_fix");
         if (f != fix) { code_patch_set("dialog_text", f); fix = f; }
+        static int fmc = -1; int m = config_bool("General", "fast_memory_card");
+        if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }
         int on = g_test >= 0 ? g_test : config_bool("Video", "widescreen");
         if (on != g_wide) {
             if (!code_patch_set("widescreen", on) && on)

@@ -586,15 +586,25 @@ committed with the code). Keep this file current: update "Where things stand" an
       deleted with a save, so a card copied back from PCSX2 works too. PCSX2 filters folder
       cards by serial: SLUS-21779 is in BASLUS-21779. Not yet tried in PCSX2 (owner).
       tools/mcd.py still reads .ps2 image cards (the other direction).
-- [ ] **Memory card screens** (owner asked, 2026-12-07: shorter?). Measured (Load, game time):
+- [x] **Memory card screens** (owner asked, 2026-12-07: shorter?). Measured (Load, game time):
       "Checking the memory card" ~1.4 s, "Loading from the memory card" ~1 s for one 40 KB file.
       The card itself answers at once; the time is the game's: the Load menu shows the message
       through f_0020b0f8(ctx, message) and waits until it reports the box done (~56 frames)
       before it issues the next card job (request word 0x004b5fd8: 0x100 check, 0x300 list,
       0x600 ...; card task f_00207fb8, polled every 2 frames, getinfo = 0x0032f678, sync =
       0x0032f558); then the list job does one step per frame (open, read, close, next: 4
-      frames per save, 11 files ~0.7 s). Shortening means a code patch on that wait (show the
-      box, go on at once) and/or on the per-frame steps. Not done yet: the owner decides.
+      frames per save, 11 files ~0.7 s).
+      Done (owner said yes): code patch set fast_memory_card, setting [General] fast_memory_card
+      (default on, live; EP_FAST_MC). The wait is the message box f_002f0cd0 (the card menus'
+      callback at 0x004cabb8 -> 0x002f0360): a new message starts a 60-frame timer and counts as
+      shown only at 0 (messages 28 and 33: under 50); now 10 frames. The card task's three
+      callers (0x002095cc, 0x00209fbc, 0x0020a7b4) run it until its job word is 0 (at most 64
+      steps); that helps less than hoped, as the menus take every other step of a job (states
+      303/305 are written by the menu, one per frame): 3 frames per save instead of 4.
+      Checked (shots every 0.2 s): "Checking" ~1.6 s -> ~0.6 s, "Loading" ~1 s -> ~0.2 s, the
+      save loads (deploy screen); saving from the deploy menu: overwrite question, "Creating
+      save data" ~0.2 s, "Save successful." waits for a button as before, both files written.
+      Further: the menus' per-frame steps would need the menu loop itself run several times.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

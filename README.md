@@ -37,6 +37,8 @@ What the port does beyond running the game:
   brightness, highlights up to the TV's peak), adjustable live in the settings
   menu; HDR shader presets (Sony Megatron) write HDR themselves.
   ([how it works](docs/HDR.md))
+- **Short memory card screens**: the card answers at once here, so "Checking" / "Loading" /
+  saving messages only flash by (can be turned off).
 - **Saves work in PCSX2 too**: the saves folder's `mc0` is also a PCSX2 folder memory card
   (copy it into PCSX2's memcards folder, e.g. as `Mcd001.ps2`, and pick it as a folder card).
 - **Readable conversation text**: the game draws the message box over its own text

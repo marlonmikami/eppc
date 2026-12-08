@@ -36,3 +36,19 @@ widescreen | code | 0023cdd8 c4400008 | c->f[0].u = ld32(c->r[2].uw[0] + 8u); c-
 # EP_BREAK_TRACE on both functions, Diag build.)
 dialog_text | code | 00269084 0c08618e | c->r[31].ud[0] = 0x002690b0u; c->r[4].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[16].uw[0] + 10568u))); f_00267880(c); c->r[31].ud[0] = 0x0026908cu; f_00218638(c); | message box, then the event script (and its text)
 dialog_text | code | 002690a8 0c099e20 | c->r[17].ud[0] = SE32(0x550000u); | the box is already queued (the delay slot's s1 kept)
+
+# fast_memory_card: the memory card screens ("Checking the memory card", "Loading from
+# the memory card", saving) last as long as on a PS2 although the card answers at once.
+# 1. The message box (f_002f0cd0, the card menus' message callback) reports a new message
+#    done only after a 60-frame timer (messages 28 and 33: after 10); the menus wait for
+#    that before each card job. 10 frames here: the message still shows.
+# 2. The card task f_00207fb8 (state at 0x004b5fd0, job word 0x004b5fd8: 0x100 check,
+#    0x300 list the saves, ...) does one step per call (issue a card call, or collect its
+#    result) and the menus call it once per frame: 4 frames per save file. Here each of
+#    its three callers runs it until the job is done (job word 0, at most 64 steps).
+# Each call site's delay slot comes first (a patch on a jal replaces it and its slot).
+# Setting [General] fast_memory_card (EP_FAST_MC).
+fast_memory_card | code | 002f0cf8 240f003c | c->r[15].ud[0] = 10; | message box minimum time 60 -> 10 frames
+fast_memory_card | code | 002095cc 0c081fee | c->r[16].ud[0] = 6; { int k = 0; do { c->r[31].ud[0] = 0x002095d4u; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done (save menu?)
+fast_memory_card | code | 00209fbc 0c081fee | c->r[17].ud[0] = c->r[4].ud[0]; { int k = 0; do { c->r[31].ud[0] = 0x00209fc4u; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done
+fast_memory_card | code | 0020a7b4 0c081fee | c->r[19].ud[0] = c->r[4].ud[0]; { int k = 0; do { c->r[31].ud[0] = 0x0020a7bcu; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done (Load menu)
