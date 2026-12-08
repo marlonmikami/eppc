@@ -72,8 +72,8 @@ static const Hint k_hints[] = {
     {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},
-    {"Video", "shader", K_SHADER, NULL, 0, 0, false, "Shader"},
-    {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, false, "Shader area"},
+    {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
+    {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, true, "Shader area"},
     {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
     {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)"},
     {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)"},
@@ -383,9 +383,15 @@ static void option_row(int k) {
         if (ImGui::InputText("##v", buf, sizeof buf, ImGuiInputTextFlags_EnterReturnsTrue)) { val = buf; changed = true; }
     }
     note_help(help);
+    if (kind == K_SHADER) {     /* a switch compiles in the background; the old shader draws meanwhile */
+        if (shaders_compiling()) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Compiling shader...");
+        else if (shaders_failed() && !cur.empty())
+            ImGui::TextColored(ImVec4(1, 0.45f, 0.4f, 1), "This shader did not load (game.log says why).");
+    }
     if (changed && val != cur) {
         config_set(sec, key, val.c_str());
         if (!_stricmp(sec, "Audio") && !_stricmp(key, "volume")) audio_set_volume(atoi(val.c_str()));
+        if (!_stricmp(sec, "Video") && !_stricmp(key, "shader")) shaders_reload();
         if (!h || !h->live) g_restart_note = true;
     }
     ImGui::PopID();

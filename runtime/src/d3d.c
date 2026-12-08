@@ -725,8 +725,7 @@ void d3d_present(void) {
         /* [Video] shader (shaders.c): the preset draws the picture into the same area */
         /* [Video] shader_area = window: the preset gets the whole window and keeps
          * the shape itself (bezel presets such as Mega Bezel draw the frame around it) */
-        static int whole = -1;
-        if (whole < 0) whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;
+        int whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;   /* live (settings menu) */
         if (whole && shaders_loaded() && shaders_enabled()) { g_pic_x = g_pic_y = 0; g_pic_w = bw; g_pic_h = bh; }
         int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
         if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,

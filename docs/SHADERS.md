@@ -25,6 +25,12 @@ presets it finds (shaders/crt, shaders/hdr, the Mega Bezel presets) and has a
 - F8 switches the shader off and on while playing.
 - At start the window shows "Compiling shader..." until the preset is ready
   (0.2 s for light presets, ~1.5 s for Mega Bezel); the game starts after.
+- Shader and shader area change **while playing** (2026-12-08, owner): a new
+  preset compiles in the background, the old one keeps drawing until it is
+  ready, then they swap (the menu shows "Compiling shader..." under the row).
+  A preset that fails leaves no shader, and the menu says so. Checked with a
+  scripted run: none -> crt-geom -> none -> fsr -> a missing preset -> crt-lottes-fast,
+  each compiled in 0.1-0.9 s, every picture as expected.
 - If the DLL or the preset is missing or broken, the game draws without a
   shader; `game.log` has a `shader]` line saying why.
 
@@ -46,7 +52,7 @@ would be a new preset listing the passes of each).
 | Piece | File | What |
 | --- | --- | --- |
 | librashader loader | `runtime/third_party/librashader/` | C API headers 0.12.0 (MIT); `librashader_ld.h` loads the DLL at run time (no link dependency) |
-| Shader module | `runtime/src/shaders.c/.h` | `shaders_start(device)`: compiles the preset on its own thread (librashader's *deferred* creation: GPU set-up recorded on a deferred context); `shaders_draw(...)`: on the first frame after, submits that set-up once, then draws each frame through the chain into a viewport; `shaders_pending()`, `shaders_toggle()` (F8) |
+| Shader module | `runtime/src/shaders.c/.h` | `shaders_start(device)` / `shaders_reload()` (settings menu): compiles the preset on its own thread (librashader's *deferred* creation: GPU set-up recorded on a deferred context; requests numbered, a stale result is freed); `shaders_draw(...)`: swaps in a finished chain (frees the old one, submits the set-up once), then draws each frame through the chain into a viewport; `shaders_pending()` (only the start-up compile), `shaders_compiling()`, `shaders_failed()`, `shaders_toggle()` (F8) |
 | Presenter | `runtime/src/d3d.c` | calls `shaders_start` at the end of `d3d_init`; in `d3d_present`: while pending, black + "Compiling shader..." (GDI text in a texture); else `shaders_draw` into the picture's area (or the whole back buffer with `shader_area = window`), falling back to its own blit |
 | Start-up wait | `runtime/src/gfx.c` `gfx_wait_shader`, called in `main.c` after `gfx_init` | keeps the window alive and the message on screen until the shader is ready, before the game is loaded and its clock started (otherwise the title music played behind the message) |
 | Settings | `runtime/src/config.c` | `[Video] shader` (`EP_SHADER`), `[Video] shader_area` (`EP_SHADER_AREA`) |

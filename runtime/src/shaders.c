@@ -10,7 +10,8 @@
  * sits next to the program and is loaded only when a shader is set; without it,
  * or when the preset fails to load, the picture is drawn as before and the
  * reason goes to game.log. Its shader cache is off: it would live in AppData
- * (goals.md: nothing outside the game's folder); presets compile at start.
+ * (goals.md: nothing outside the game's folder); presets compile in the
+ * background, at start and when the settings menu switches them.
  */
 #define COBJMACROS
 #define WIN32_LEAN_AND_MEAN
@@ -27,10 +28,9 @@
 
 static libra_instance_t g_lib;
 static libra_d3d11_filter_chain_t g_chain;
-/* 0 compiling (or not started), 2 compiled (its GPU set-up waits in g_setup),
- * 1 ready, -1 off (no shader or it failed) */
+/* 0 compiling the shader chosen at start, 1 a chain installed (g_chain), -1 none
+ * (no shader or it failed); set by the presenting thread (install) */
 static volatile LONG g_state;
-static ID3D11CommandList *g_setup;
 static volatile int g_bypass;       /* F8 */
 static size_t g_frames;
 static int g_preset_hdr;            /* the preset's final pass can write HDR (libra_preset_color_space) */
@@ -133,12 +133,70 @@ static int preset_reads_hdrmode(const char *path) {
 
 /* Compiling a heavy preset (bezels: several seconds) on the presenting thread
  * showed nothing while the game ran on (menu music over a black screen, owner
- * 2026-12-07). It runs on its own thread from start-up instead, recording its
- * GPU set-up (lookup textures) on a deferred context; the picture is drawn
- * without the shader until it is ready, then the set-up is submitted once. */
+ * 2026-12-07). It runs on its own thread instead, recording its GPU set-up
+ * (lookup textures) on a deferred context. The finished chain waits in g_next;
+ * the presenting thread swaps it in (shaders_draw), frees the old one and
+ * submits the set-up once.
+ *
+ * Switching in the settings menu (owner, 2026-12-08: not "after restart"):
+ * shaders_reload compiles the new preset the same way while the old one keeps
+ * drawing; requests are numbered, a compile finished after a newer request is
+ * thrown away. Only the shader chosen at start shows "Compiling shader..." on
+ * a black screen (gfx_wait_shader); later ones swap in when ready. */
+typedef struct {
+    libra_d3d11_filter_chain_t chain;   /* NULL: no shader (none chosen, or it failed) */
+    ID3D11CommandList *setup;
+    int hdr, failed;
+    LONG gen;
+} Built;
+static SRWLOCK g_next_lock = SRWLOCK_INIT;
+static Built g_next;
+static volatile LONG g_next_set;        /* g_next waits for the presenting thread */
+static volatile LONG g_gen;             /* the newest request */
+static volatile LONG g_compiling;       /* compile threads running */
+static volatile LONG g_failed;          /* the current choice failed to load (the menu says so) */
+static ID3D11Device *g_device;
+static SRWLOCK g_lib_lock = SRWLOCK_INIT;
+static int g_lib_tried;
+
+static void built_free(Built *b) {
+    if (b->setup) { ID3D11CommandList_Release(b->setup); b->setup = NULL; }
+    if (b->chain) { g_lib.d3d11_filter_chain_free(&b->chain); b->chain = NULL; }
+}
+
+/* hand a result to the presenting thread, unless a newer request was made */
+static void publish(Built *b) {
+    AcquireSRWLockExclusive(&g_next_lock);
+    if (b->gen == g_gen) {
+        if (g_next_set) built_free(&g_next);
+        g_next = *b;
+        InterlockedExchange(&g_next_set, 1);
+    } else {
+        built_free(b);
+    }
+    ReleaseSRWLockExclusive(&g_next_lock);
+}
+
+static int lib_loaded(void) {
+    AcquireSRWLockExclusive(&g_lib_lock);
+    if (!g_lib_tried) {
+        g_lib_tried = 1;
+        g_lib = librashader_load_instance();
+        if (!g_lib.instance_loaded)
+            ep_log("shader", "librashader.dll not found next to the program (or a different version): no shader");
+    }
+    ReleaseSRWLockExclusive(&g_lib_lock);
+    return g_lib.instance_loaded;
+}
+
+typedef struct { LONG gen; char name[MAX_PATH * 2]; } Request;
+
 static DWORD WINAPI compile_thread(LPVOID arg) {
-    ID3D11Device *dev = (ID3D11Device *)arg;
-    const char *name = config_str("Video", "shader");
+    Request *rq = (Request *)arg;
+    Built b = {0};
+    b.gen = rq->gen;
+    b.failed = 1;
+    const char *name = rq->name;
     char path[MAX_PATH * 2];
     if (name[0] == '\\' || name[0] == '/' || (name[0] && name[1] == ':')) {
         snprintf(path, sizeof path, "%s", name);
@@ -149,62 +207,88 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
         if (slash) *slash = 0; else strcpy(dir, ".");
         snprintf(path, sizeof path, "%s\\shaders\\%s", dir, name);
     }
-    g_lib = librashader_load_instance();
-    if (!g_lib.instance_loaded) {
-        ep_log("shader", "librashader.dll not found next to the program (or a different version): no shader");
-        InterlockedExchange(&g_state, -1);
-        return 0;
-    }
     ULONGLONG t0 = GetTickCount64();
     libra_shader_preset_t preset = NULL;
-    libra_error_t err = g_lib.preset_create(path, &preset);
-    if (err) { log_error(path, err); InterlockedExchange(&g_state, -1); return 0; }
+    ID3D11DeviceContext *dc = NULL;
+    libra_error_t err;
+    if (!lib_loaded()) goto done;
+    err = g_lib.preset_create(path, &preset);
+    if (err) { log_error(path, err); goto done; }
     LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
     if (g_lib.preset_color_space(&preset, &cs) == NULL && cs != LIBRA_COLOR_SPACE_SDR) {
         /* HDR10 output (10-bit final pass: Megatron v1 HDR presets) is meant as HDR;
          * float output only when a pass reads HDRMode (Megatron v2; not Mega Bezel) */
         if (cs == LIBRA_COLOR_SPACE_HDR10 || preset_reads_hdrmode(path)) {
-            g_preset_hdr = 1;
+            b.hdr = 1;
             ep_log("shader", "the preset has its own HDR output (used on HDR displays)");
         } else {
             ep_log("shader", "the preset has float output but no HDR mode: treated as SDR (our HDR pass)");
         }
     }
-    ID3D11DeviceContext *dc = NULL;
-    if (FAILED(ID3D11Device_CreateDeferredContext(dev, 0, &dc))) {
+    if (FAILED(ID3D11Device_CreateDeferredContext(g_device, 0, &dc))) {
         ep_log("shader", "no deferred context");
-        g_lib.preset_free(&preset);
-        InterlockedExchange(&g_state, -1);
-        return 0;
+        goto done;
     }
     filter_chain_d3d11_opt_t opt = {0};
     opt.version = LIBRASHADER_CURRENT_VERSION;
     opt.disable_cache = true;       /* the cache would go to AppData */
-    err = g_lib.d3d11_filter_chain_create_deferred(&preset, dev, dc, &opt, &g_chain);
-    if (preset) g_lib.preset_free(&preset);
-    if (err) {
-        log_error("compiling the shader", err);
-        ID3D11DeviceContext_Release(dc);
-        InterlockedExchange(&g_state, -1);
-        return 0;
-    }
-    ID3D11DeviceContext_FinishCommandList(dc, FALSE, &g_setup);
-    ID3D11DeviceContext_Release(dc);
+    err = g_lib.d3d11_filter_chain_create_deferred(&preset, g_device, dc, &opt, &b.chain);
+    if (err) { log_error("compiling the shader", err); b.chain = NULL; goto done; }
+    ID3D11DeviceContext_FinishCommandList(dc, FALSE, &b.setup);
+    b.failed = 0;
     ep_log("shader", "%s ready (%.1f s to compile, in the background)", path, (GetTickCount64() - t0) / 1000.0);
-    InterlockedExchange(&g_state, 2);
+done:
+    if (preset) g_lib.preset_free(&preset);
+    if (dc) ID3D11DeviceContext_Release(dc);
+    publish(&b);
+    free(rq);
+    InterlockedDecrement(&g_compiling);
     return 0;
 }
 
-int shaders_pending(void) { return g_state == 0; }
+/* 0 compiling the shader chosen at start, 1 a chain installed, -1 none */
+
+int shaders_pending(void) { return g_state == 0 && !g_next_set; }
 int shaders_loaded(void) { return g_state > 0; }
 int shaders_enabled(void) { return g_state > 0 && !g_bypass; }
 int shaders_hdr(void) { return g_preset_hdr && g_state > 0 && !g_bypass; }
+int shaders_compiling(void) { return g_compiling > 0; }
+int shaders_failed(void) { return g_failed; }
+
+static void request(const char *name) {
+    LONG gen = InterlockedIncrement(&g_gen);
+    if (!name || !*name || !g_device) {         /* none: off at the next frame */
+        Built b = {0};
+        b.gen = gen;
+        publish(&b);
+        return;
+    }
+    Request *rq = (Request *)calloc(1, sizeof *rq);
+    if (!rq) return;
+    rq->gen = gen;
+    snprintf(rq->name, sizeof rq->name, "%s", name);
+    InterlockedIncrement(&g_compiling);
+    HANDLE t = CreateThread(NULL, 0, compile_thread, rq, 0, NULL);
+    if (t) { CloseHandle(t); return; }
+    InterlockedDecrement(&g_compiling);
+    free(rq);
+    Built b = {0};
+    b.gen = gen;
+    b.failed = 1;
+    publish(&b);
+}
 
 void shaders_start(void *dev) {
+    g_device = (ID3D11Device *)dev;
     const char *name = config_str("Video", "shader");
     if (!name || !*name || !dev) { g_state = -1; return; }
-    HANDLE t = CreateThread(NULL, 0, compile_thread, dev, 0, NULL);
-    if (t) CloseHandle(t); else g_state = -1;
+    request(name);
+}
+
+void shaders_reload(void) {
+    if (!g_device) return;
+    ep_log("shader", "switching to \"%s\"", config_str("Video", "shader"));
+    request(config_str("Video", "shader"));
 }
 
 void shaders_toggle(void) {
@@ -212,13 +296,27 @@ void shaders_toggle(void) {
     ep_log("shader", "%s", g_bypass ? "off (F8)" : "on (F8)");
 }
 
+/* on the presenting thread: swap in a finished compile */
+static void install(ID3D11DeviceContext *ctx) {
+    AcquireSRWLockExclusive(&g_next_lock);
+    Built b = g_next;
+    memset(&g_next, 0, sizeof g_next);
+    InterlockedExchange(&g_next_set, 0);
+    ReleaseSRWLockExclusive(&g_next_lock);
+    if (g_state > 0 && g_chain) g_lib.d3d11_filter_chain_free(&g_chain);
+    g_chain = b.chain;
+    g_failed = b.failed;
+    if (b.setup) { ID3D11DeviceContext_ExecuteCommandList(ctx, b.setup, FALSE); ID3D11CommandList_Release(b.setup); }
+    g_preset_hdr = b.hdr;
+    g_preset_hdr = b.hdr;
+    g_frames = 0;
+    g_state = b.chain ? 1 : -1;
+}
+
 int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void *dst_rtv, int x, int y, int w,
                  int h, int hdr10, float paper_white_nits) {
-    if (g_state == 2) {             /* compiled: its GPU set-up first, once */
-        if (g_setup) { ID3D11DeviceContext_ExecuteCommandList((ID3D11DeviceContext *)ctx, g_setup, FALSE);
-                       ID3D11CommandList_Release(g_setup); g_setup = NULL; }
-        g_state = 1;
-    }
+    (void)dev;
+    if (g_next_set) install((ID3D11DeviceContext *)ctx);
     if (g_state != 1 || g_bypass || !src_srv || w <= 0 || h <= 0) return 0;
     (void)src_w; (void)src_h;
     libra_viewport_t vp = {(float)x, (float)y, (uint32_t)w, (uint32_t)h};
@@ -227,7 +325,7 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
     fo.total_subframes = 1;
     fo.current_subframe = 1;
     fo.frames_per_second = 59.94f;
-    if (hdr10 && g_preset_hdr) {    /* the preset's HDRMode uniform: it writes HDR10 itself */
+    if (hdr10 && g_preset_hdr) { /* the preset's HDRMode uniform: it writes HDR10 itself */
         fo.color_space = LIBRA_COLOR_SPACE_HDR10;
         fo.brightness_nits = paper_white_nits;
     }
@@ -236,6 +334,9 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
                                                        (ID3D11RenderTargetView *)dst_rtv, &vp, NULL, &fo);
     if (err) {
         log_error("drawing with the shader (turned off)", err);
+        g_lib.d3d11_filter_chain_free(&g_chain);
+        g_chain = NULL;
+        g_failed = 1;
         g_state = -1;
         return 0;
     }

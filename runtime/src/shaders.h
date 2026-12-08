@@ -18,6 +18,10 @@ int shaders_pending(void);        /* 1 while the [Video] shader is still compili
 void shaders_start(void *device); /* start compiling the [Video] shader in the background (d3d_init) */
 int shaders_loaded(void);         /* a [Video] shader is set and compiled (the menu's on/off button) */
 int shaders_enabled(void);        /* ... and not switched off */
+void shaders_reload(void);        /* [Video] shader changed (settings menu): compile it in the background,
+                                   * the old one draws until the new one is ready */
+int shaders_compiling(void);      /* a compile is running (the menu says so) */
+int shaders_failed(void);         /* the chosen preset did not load (reason in game.log) */
 
 #ifdef __cplusplus
 }
