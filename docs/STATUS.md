@@ -650,6 +650,16 @@ history):
       (B) or an exe encrypted with a key from the player's ISO (C): both distribute code derived
       from the game. Size idea for later: a recompiler that emits machine code directly would
       drop the C toolchain from the download (large project).
+      Owner's decisions 2026-12-07: launcher = a plain Windows dialog (ISO found: just a progress
+      bar; not found: ask for the file); extract the data (the ISO can be deleted afterwards,
+      faster loads); a 200-300 MB download (bundled compiler) is fine; VU1 programs: find them on
+      the disc at setup and compile them in the same build (no slow first battles); button
+      prompts: the README links the icon pack, the player supplies it (setup pastes if present).
+      Compile time is unavoidable under option A (only the game-derived code; the runtime can
+      ship prebuilt as our own library).
+      Plan: 1. VU1 programs from the disc; 2. setup pipeline from a clean folder with only
+      bundled tools (embedded Python, trimmed llvm-mingw); 3. launcher dialog; 4. release
+      script; 5. test on a clean folder / clean Windows.
       Earlier notes:
       The game's code
       cannot be shipped (it is derived from the game), so players build it from their own disc.
