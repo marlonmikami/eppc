@@ -50,7 +50,8 @@ it, here or in the playbook.
   a minute. If none fits, build it (see "shorten the loop" below).
 - Game runs go through the test runner (`tools/parallel_runs.py`, also for one
   run): each run in its own folder under `logs/runs/`, its own copy of the test
-  saves (`tests/saves`; never `dist/saves`), muted, minimised, keyboard ignored,
+  saves (the saves the recording started from, `<script>_saves/`, else
+  `tests/saves`; never `dist/saves`), muted, minimised, keyboard ignored,
   the disc named explicitly (`--iso`), the watchdog on (stuck runs end with a
   report). Batches of 6-12 runs in parallel for anything timing-dependent.
 - **Shorten the loop first.** When a task needs many iterations (an optimisation,
@@ -62,6 +63,11 @@ it, here or in the playbook.
 - Reproduce with the owner's recordings (`dist/recording_N.txt`, docs/INPUT_RECORDING.md)
   instead of hand-written routes; replays at normal speed, 2x at most until scripts
   are timed in game frames.
+- **A recording is its inputs plus the state it started from.** Menus depend on
+  the saves (the default slot moves when a new save exists), and the owner keeps
+  playing. Copy the starting state when recording starts, not later: the owner
+  raised this (2026-12-08) before any replay broke; it should have been part of
+  the recorder from the start.
 - Builds: show progress (ninja's [n/m]); prefer changes that do not trigger a full
   rebuild of the generated code; say so when one will take minutes.
 - Declare new functions in narrow headers (or locally): a change to a header the

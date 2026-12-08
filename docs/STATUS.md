@@ -574,6 +574,8 @@ history):
       arrows shift the body), ud = light_6, lr = light_5 (pressed arms darker, as the owner
       asked); remove_outline takes off the white ring and the arrows. Layout "inset" (erase
       the whole cell, paste 2 px smaller). Checked in game: Move, Select (Load), Type, deploy.
+      (2026-12-08, owner: every d-pad prompt is now the plain one, see the d-pad list below;
+      "dpad_ud" / "dpad_lr" stay in the icon set, unused.)
       Owner (2026-12-07): gallery d-pad and the whole New Game story select ("Character Select",
       Details page) unchanged; L1/R1 wanted (pack's bumper_dark_1 = LB, dark_2 = RB, ring
       removed, the game's red border dropped). Story select icons live in
@@ -737,7 +739,16 @@ history):
       (the map slowed the game thread, the game drew fewer frames, timed holds walked further);
       the map's work now runs on a worker thread and all 18 shots equal a run without it.
       Owner's question: make scripted runs independent of host timing: studied,
-      docs/DETERMINISTIC_RUNS.md (a virtual clock for test runs, EP_LOCKSTEP; not built yet).)
+      docs/DETERMINISTIC_RUNS.md (a virtual clock for test runs, EP_LOCKSTEP; not built yet).
+      Later the same day: owner recordings ws_traviata (Traviata House and its sub-menus),
+      ws_rest (every Twilight's Rest sub-page, Save) and ws_newgame (title, Character Select)
+      added: 17 pages, 413 sprites; every screen with a d-pad prompt is mapped; not yet:
+      battle, the gallery, tutorials. ws_newgame hung the game at the shot after the movie:
+      the map's upload search, anchored on a dark row's first byte, never finished (fixed:
+      anchored on the first differing byte; the worker is in hang reports as "texture map").
+      Owner's point: new saves move the load list's default slot and would break replays;
+      F9 now copies the saves to recording_N_saves/, the runner uses <script>_saves/
+      (docs/INPUT_RECORDING.md). The older ws_* scripts use tests/saves_ws (pass --saves).)
       (2026-12-08, owner: the dialog text fix is no longer a setting (always on; the old
       game.ini line is ignored quietly; EP_DIALOG_FIX=0 still shows the game's order for
       comparisons). New [Video] flicker_filter (default true = the game's look): false skips the

@@ -11,7 +11,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
-| F9 recording | records the player's buttons into `recording_N.txt` | docs/INPUT_RECORDING.md |
+| F9 recording | records the player's buttons into `recording_N.txt`, and copies the saves it starts from to `recording_N_saves/` | docs/INPUT_RECORDING.md |
 | `EP_PAD_SCRIPT=file` | replays a recording or script (frame-timed, anchored on file events) | docs/INPUT_RECORDING.md, docs/TEST_SCRIPTS.md |
 | script steps `shot`, `ram`, `gsdump`, `ff`, `exit` | screenshot; EE RAM + VU1 memory dump; GS dump; fast forward on/off; quit | src/pad_script.c header |
 | script steps `playershot`, `away/<s>`, `crash`, `menu` | what F12 does; as if another window had the focus for s seconds ([General] in_background); a crash on purpose (crash dump + message); the settings menu tour | docs/TEST_SCRIPTS.md |
@@ -95,7 +95,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_FAST_FORWARD=0` (`parallel_runs.py --ff 0`) | replay at normal speed (the runner's default is 8x) | runtime/src/main.c |
 | `EP_SKIP_LOGOS=0/1` | [General] skip_logos for one run (0: the logos play) | runtime/src/logo_skip.c, docs/STATUS.md "Logo skip" |
 | `"title reached"` log line | the title music started (every run); a script anchor | runtime/src/main.c |
-| `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy, muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
+| `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy (`--saves`, default the script's `<script>_saves/`, else tests/saves), muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
 | `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |
 | `EP_GFX_RECORD=<file>` + `gfxreplay` | record the graphics stream (VIF1/GIF/GS input + state digests), replay it offline and deterministically: bad input or bad processing | docs/GFX_RECORD.md |
 | `EP_TRACE_IO=lo,hi` | log every hardware register write in a range (hex), with time and caller | runtime/src/hw.c |

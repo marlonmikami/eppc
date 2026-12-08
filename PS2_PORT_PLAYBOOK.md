@@ -206,7 +206,9 @@ busy-waits let interrupts in.
   game streams textures), at each script shot. `tools/texmap.py` turns runs into a
   map: sprites per screen, screens per sheet area, free room. Game-neutral except
   the sprite-table reader. Its work runs on a worker thread: hooks on the game
-  thread changed the game's timing and the routes went elsewhere.
+  thread changed the game's timing and the routes went elsewhere. Search an upload
+  in the files from a byte that differs from its neighbours: anchored on a dark
+  row's first byte the search never finished (every dark byte of every file).
 
 - **VU1 runs offline** (`tools/vu1replay.c`, docs/VU1_RECOMPILER.md): the game saves
   selected VU1 program runs (`EP_VU1_SAVE_RUNS`, by image/entry/debug frame), the tool
@@ -229,6 +231,9 @@ busy-waits let interrupts in.
   loading-time differences; `EP_PAD_SCRIPT=<file>` replays, `+2:exit` ends the run.
   Set this up early in a new port: it replaces describing menu routes in words
   and guessing timings (several attempts here pressed buttons during loading).
+  **Keep the saves with the recording**: the load list and the default slot depend
+  on them and the owner's saves change as they play. F9 copies them to
+  `recording_N_saves/`; the test runner uses `<script>_saves/` next to a script.
 - `EP_TRACE=1`: every syscall with thread, pc, args, ra. `EP_TRACE_RPC=1`:
   every RPC call (server, function, sizes).
 - `tools/build.sh Diag`: an optimised build with a **guest call stack**
