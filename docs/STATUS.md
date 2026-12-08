@@ -31,7 +31,7 @@ Current (2026-12-07):
   "Fonts" below), widescreen for the menus the patch leaves stretched, CRT shaders vs aspect,
   icon tooltips, single executable / launcher (option A decided) / updater, Linux, renderer
   choice, more than 60 fps.
-- Small open items: fast forward smoothness on a 120 Hz monitor (item 5 below); DMA register
+- Small open items: DMA register
   gaps, snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
   the template repository (later); optional performance steps 2a-4.
 
@@ -128,7 +128,7 @@ history):
    depth/ordering of the range overlay vs the unit shadows.
 4. Performance, next steps: done (VU1 1a-1d, graphics thread: 60 fps); the timing model and
    XGKICK cost were not needed.
-5. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
+5. (closed 2026-12-07, owner: "fast forward works wonders, nothing to fix") Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
 3. Done 2026-12-07: the logo skip is in the game's own logo sequence (runtime/src/logo_skip.c,
