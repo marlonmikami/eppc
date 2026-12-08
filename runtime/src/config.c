@@ -55,8 +55,8 @@ static const Option k_options[] = {
      "fills the window keeping the 4:3 shape (black bars); integer: 4:3 at the largest whole multiple of the "
      "game's height (CRT shaders: even scanlines, no bands)."},
     {"Video", "flicker_filter", "true", "EP_FLICKER_FILTER",
-     "The game's anti-flicker filter (true/false): it blends every line with the one below, made for "
-     "interlaced TVs. Off: a sharper picture, as the game draws it."},
+     "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
+     "with the one below, made for interlaced TVs. Off: a sharper picture."},
     {"Video", "show_fps", "false", "EP_SHOW_FPS",
      "Show the frames per second in the top-left corner, also in fullscreen (true/false): white at "
      "full speed, yellow below 58, red below 45; \">>\" in fast forward."},

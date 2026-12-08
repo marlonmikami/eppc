@@ -68,7 +68,7 @@ static const Hint k_hints[] = {
     {"Video", "scale", K_LIST, "stretch\0" "integer\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, false, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
     {"Video", "button_prompts", K_BOOL, NULL, 0, 0, true, "Xbox button prompts"},
-    {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Anti-flicker filter (softer)"},
+    {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker filter (softer)"},
     {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},

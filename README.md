@@ -46,8 +46,8 @@ What the port does beyond running the game:
 - **Readable conversation text**: the game draws the message box over its own text
   (grey, partly hidden, on a PS2 too); the port draws the text on top.
 - **Sharper picture option**: the game blends every line with the one below (an
-  anti-flicker filter for interlaced TVs); "Anti-flicker filter" off in the settings
-  (Video) shows the picture as the game draws it, visibly sharper.
+  anti-flicker filter for interlaced TVs, part of the original look, on by default);
+  "Original anti-flicker filter" off in the settings (Video) gives a visibly sharper picture.
 - **16:9 widescreen** (optional, in the settings menu; takes effect at the next start): the 3D view shows more at
   the sides, characters and portraits keep their shape, movies stay 4:3. Based on the
   PCSX2 widescreen patch by Arapapa, compiled into the recompiled code.
