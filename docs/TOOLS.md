@@ -55,6 +55,8 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_WATCH_WRITES=addr,len` (Diag) | log every guest write into a RAM range with its writer | PS2_PORT_PLAYBOOK.md section 7 |
 | `EP_WATCH_VALUE=hex` (Diag, with EP_WATCH_WRITES) | only writes of that 32-bit value, with the guest call stack: who builds a given packet (e.g. a VIF code like DIRECT 196 = 500000c4) | runtime/src/dispatch_rt.c |
 | `EP_DIALOG_FIX=0/1` | [Video] dialog_text_fix for one run | config/code_patches.txt |
+| `EP_PROMPTS=0/1` | [Video] button_prompts for one run (mods/prompts) | runtime/src/iop_ezmidi.c |
+| `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
 | `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/STATUS.md (method notes) |
 
@@ -67,7 +69,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_VU1_SAVE_RUNS=n` + `EP_VU1_SAVE_FROM=<s>` / `EP_VU1_SAVE_EVERY=<k>` | capture VU1 runs (a sample across a scene) for vu1replay | runtime/src/gs/vu1.c |
 | `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring); `--list` shows each file's game path (= its mods/ path) | docstring |
 | `tools/icon_scan.py <repo> <out>` / `--test <tm2>` | find the game's button icons inside every texture of the archives (FFT template match, all cores) | docstring |
-| `tools/prompt_paste.py <layout> <icon set> <DATA> <mods>` | paste a prompt style's icons into the player's own textures by the layout (config/prompt_layout.json) and write mods/ replacements | docstring |
+| `tools/prompt_paste.py <layout> <icon set> <DATA> dist/mods/prompts` | paste a prompt style's icons into the player's own textures by the layout (config/prompt_layout.json) and write mods/prompts/ replacements (used while [Video] button_prompts is on) | docstring |
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
 | `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
 | `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |

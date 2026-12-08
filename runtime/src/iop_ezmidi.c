@@ -50,7 +50,12 @@ static int archive_for(const char *path, IsoFile *out) {
  * of the archive's copy. The disc data is never changed; deleting the file
  * brings the original back. Same size as the original (the game reads it into
  * a buffer of that size): a shorter file is refused with a log line.
+ * mods/prompts/<path> holds the button prompt pictures (tools/prompt_paste.py):
+ * used while [Video] button_prompts is on, after mods/<path> (so a file of
+ * the player's own wins). Switching it takes effect when the game next loads
+ * a picture (the next screen).
  * Returns 1 when it filled buf. */
+static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf);
 static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
     static char dir[MAX_PATH] = "";
     static int have = -1;
@@ -63,6 +68,14 @@ static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
         if (have) ep_log("mods", "replacement files from %s", dir);
     }
     if (!have) return 0;
+    if (mod_read_from(dir, path, pos, n, buf)) return 1;
+    if (!config_bool("Video", "button_prompts")) return 0;
+    char prompts[MAX_PATH + 16];
+    snprintf(prompts, sizeof prompts, "%s\\prompts", dir);
+    return mod_read_from(prompts, path, pos, n, buf);
+}
+
+static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
     char host[MAX_PATH + 300];
     snprintf(host, sizeof host, "%s%s%s", dir, path[0] == '/' ? "" : "\\", path);
     for (char *p = host + strlen(dir); *p; p++) if (*p == '/') *p = '\\';

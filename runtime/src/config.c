@@ -48,6 +48,10 @@ static const Option k_options[] = {
     {"Video", "dialog_text_fix", "true", "EP_DIALOG_FIX",
      "Draw conversation text on top of its box (true/false). The game draws the box's dark background over "
      "the text, which makes it grey and partly hidden; this fixes the game's order."},
+    {"Video", "button_prompts", "true", "EP_PROMPTS",
+     "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "
+     "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). A change shows on the next "
+     "screen the game loads."},
     {"Video", "widescreen", "false", "EP_WIDESCREEN",
      "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
      "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched."},

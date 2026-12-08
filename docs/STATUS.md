@@ -568,6 +568,33 @@ committed with the code). Keep this file current: update "Where things stand" an
       Owner: the button stood far from "Formation" (the old block is ~40 px wide): layout
       "align": "right" for sysicn START/SELECT puts it at the block's right edge, next to
       the word like the other prompts. Checked in game: deploy screen.
+      Setting [Video] button_prompts (owner, 2026-12-07; default on, live; EP_PROMPTS): the prompt
+      textures moved to mods/prompts/ (prompt_paste.py writes there), loaded after mods/<path>
+      only while it is on; a change shows on the next screen the game loads. Checked: deploy
+      screen with 0 / 1 (PlayStation / Xbox prompts).
+      TODO (owner will report): places where the game shows the plain d-pad but only up/down
+      work, to use dpad_ud there (layout entries; the sheet's own cells are already mapped).
+      TODO (owner, playing): a SELECT prompt in game has not been seen yet; check the View
+      icon there when it turns up (sysicn 73,47 is the only SELECT picture found).
+- [x] **Saves usable in PCSX2 as they are** (owner, 2026-12-07): saves/mc0 has the layout of a
+      PCSX2 "folder" memory card (one subfolder per save). PCSX2 (MemoryCardFolder.cpp) also
+      needs _pcsx2_superblock: block 0 of a formatted card, 0x2000 bytes, formatted when byte
+      0x16 is 0x6F. iop_mc.c writes it into mc0 when missing (the format fields of a real
+      formatted card: "Sony PS2 Memory Card Format 1.2.0.0", 512-byte pages, 2 per cluster, 16
+      per block, 8192 clusters, data 41-8135, indirect FAT cluster 8; the rest 0xFF). PCSX2's
+      own files (_pcsx2_index, _pcsx2_meta, _pcsx2_deleted_*) are hidden from the game and
+      deleted with a save, so a card copied back from PCSX2 works too. PCSX2 filters folder
+      cards by serial: SLUS-21779 is in BASLUS-21779. Not yet tried in PCSX2 (owner).
+      tools/mcd.py still reads .ps2 image cards (the other direction).
+- [ ] **Memory card screens** (owner asked, 2026-12-07: shorter?). Measured (Load, game time):
+      "Checking the memory card" ~1.4 s, "Loading from the memory card" ~1 s for one 40 KB file.
+      The card itself answers at once; the time is the game's: the Load menu shows the message
+      through f_0020b0f8(ctx, message) and waits until it reports the box done (~56 frames)
+      before it issues the next card job (request word 0x004b5fd8: 0x100 check, 0x300 list,
+      0x600 ...; card task f_00207fb8, polled every 2 frames, getinfo = 0x0032f678, sync =
+      0x0032f558); then the list job does one step per frame (open, read, close, next: 4
+      frames per save, 11 files ~0.7 s). Shortening means a code patch on that wait (show the
+      box, go on at once) and/or on the per-frame steps. Not done yet: the owner decides.
 - [x] **Undub disc** (2026-12-06, owner's "Eternal Poison (USA)(Undub v1.1a).iso"): same file
       system, 46 of 50 files identical, including the game's executable: the recompiled code fits.
       Different: DATA/SOUND.DAT/.HED (voices: Japanese recordings under the same VOICE/en names)

@@ -37,6 +37,8 @@ What the port does beyond running the game:
   brightness, highlights up to the TV's peak), adjustable live in the settings
   menu; HDR shader presets (Sony Megatron) write HDR themselves.
   ([how it works](docs/HDR.md))
+- **Saves work in PCSX2 too**: the saves folder's `mc0` is also a PCSX2 folder memory card
+  (copy it into PCSX2's memcards folder, e.g. as `Mcd001.ps2`, and pick it as a folder card).
 - **Readable conversation text**: the game draws the message box over its own text
   (grey, partly hidden, on a PS2 too); the port draws the text on top (can be turned off).
 - **16:9 widescreen** (optional, live in the settings menu): the 3D view shows more at
