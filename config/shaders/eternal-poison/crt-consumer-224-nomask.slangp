@@ -1,0 +1,11 @@
+# crt-consumer-224 without the mask (Eternal Poison Recomp, 2026-12-08): the
+# same settings as crt-consumer-224 (interlacing off: no flicker, 224 scanlines;
+# Colour Temperature -10; wider beams), plus Mask Type -1: no alternating
+# magenta/green columns (they read as a green-yellow cast up close).
+#reference "../crt/crt-consumer.slangp"
+
+inter = "0.000000"
+WP = "-10.000000"
+beamlow = "1.200000"
+beamhigh = "0.850000"
+Shadowmask = "-1.000000"

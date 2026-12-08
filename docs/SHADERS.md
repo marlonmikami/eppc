@@ -97,6 +97,30 @@ this way: its passes size the scanlines from the original picture
 (OriginalSize), which a first pass does not change. Compile: 0.2 s (easymode),
 0.8 s (guest).
 
+### crt-consumer as a 1080p default (2026-12-08, owner)
+
+Owner: crt-consumer "almost looks amazing" but is yellowish and flickers.
+- Flicker: its Interlacing Toggle (on by default) with more than 400 lines
+  draws no scanlines and multiplies every other frame by 0.95 (30 Hz).
+- Toggle off: its "Interlacing Downscale Scanlines" = 2 draws 224 scanlines from
+  the 448 lines: the same halving as our other presets, built in.
+- Yellow: the shipped settings lower blue 4-5% against red (title red/blue 1.40
+  -> 1.45, Status 1.08 -> 1.13); Colour Temperature -10 brings both back (1.39,
+  1.08). Up close the main cast is the mask (type 0: alternating magenta / green
+  columns, little blue in either): the crop looks green-yellow even with the
+  balance corrected; with Mask Type -1 the colours match the game's.
+- Brightness (mean, title): none 84, stock 81, 224 with mask 72, 224 no mask 84;
+  wider beams (1.20/0.85) take back about 10%.
+
+`eternal-poison/crt-consumer-224.slangp` (interlacing off, WP -10, beams 1.20/0.85)
+and `crt-consumer-224-nomask.slangp` (plus Mask Type -1): the second is the
+candidate for the default.
+
+Interlace simulation (showing the odd and even lines on alternate frames, as a
+480i TV did) exists in RetroArch's slang shaders (crt-guest-advanced's Interlace
+Mode, crt-royale, this toggle), but on a 60 Hz flat panel it shows as flicker or
+combing; the 224-line halving gives the 240p-like look without it.
+
 ## How it works
 
 | Piece | File | What |
