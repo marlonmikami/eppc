@@ -33,7 +33,7 @@ static ID3D11ShaderResourceView *g_frame_srv;
 static int g_frame_w, g_frame_h;
 static ID3D11VertexShader *g_vs;
 static ID3D11PixelShader *g_ps;
-static ID3D11SamplerState *g_samp;
+static ID3D11SamplerState *g_samp, *g_samp_smooth;   /* sharp (point) and [Video] smooth (linear) */
 static HWND g_hwnd;
 static UINT g_bb_w, g_bb_h;
 static int g_tearing;
@@ -178,10 +178,12 @@ int d3d_init(HWND hwnd) {
     ID3D10Blob_Release(vs);
     ID3D10Blob_Release(ps);
     D3D11_SAMPLER_DESC smp = {0};
-    smp.Filter = config_bool("Video", "smooth") ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_MIP_POINT;
+    smp.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
     smp.AddressU = smp.AddressV = smp.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     smp.MaxLOD = D3D11_FLOAT32_MAX;
     ID3D11Device_CreateSamplerState(g_dev, &smp, &g_samp);
+    smp.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;      /* [Video] smooth, chosen each frame (live) */
+    ID3D11Device_CreateSamplerState(g_dev, &smp, &g_samp_smooth);
     {   /* HDR output pass (used when the display is in HDR mode) */
         ID3DBlob *hp = d3d_compile(k_hdr_hlsl, sizeof k_hdr_hlsl - 1, "ps_hdr", "ps_5_0");
         if (hp) {
@@ -686,8 +688,8 @@ void d3d_present(void) {
          * the window keeping the 4:3 shape (black bars); integer: 4:3 with the
          * height the largest whole multiple of the game's lines that fits (CRT
          * shaders: every scanline the same thickness, no bands) */
-        static int mult = -1;
-        if (mult < 0) {
+        int mult;                           /* read each frame: the settings menu changes it live */
+        {
             const char *s = config_str("Video", "scale");
             mult = !_stricmp(s, "integer") ? -2 : atoi(s);
             if (mult != -2 && mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
@@ -741,7 +743,8 @@ void d3d_present(void) {
         ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
         ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
         ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_frame_srv);
-        ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
+        ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1,
+                                          config_bool("Video", "smooth") && g_samp_smooth ? &g_samp_smooth : &g_samp);
         ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     }
     finish(0);

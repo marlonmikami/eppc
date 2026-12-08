@@ -159,6 +159,12 @@ it, here or in the playbook.
   somewhere else and the tool looks broken. Copy into a queue in the hook, do the
   work on a worker thread, and check the run is unchanged (screenshots equal to a
   run without the tool) before trusting its output.
+- **A test that changes settings the real way also saves them.** Driving a live
+  setting through the menu's code path (config_set) writes the settings file next
+  to the test exe; the next run then started with a CRT shader and smoothing on,
+  and a comparison measured nothing (2026-12-08). Note the settings file's values
+  before such a test and put them back after; check the first run's log for what
+  it actually started with.
 - **Log times are game time.** They stop while the game is paused (settings menu,
   in the background) and run ahead in fast forward; measure real durations
   explicitly (log them) when the question is about real time.
