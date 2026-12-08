@@ -15,10 +15,14 @@ translations, any mod) to know what else the change touches.
 ## How the game draws sprites (Eternal Poison)
 
 A sprite sheet is a TIM2 picture (`/status/sys040.tm2`) with a sprite table next to
-it (`/status/sys040.uad`): `UAD\0`, the entry count at byte 5, then 32 bytes per
-entry from byte 16: x, y, w, h, anchor x, anchor y as 8.8 fixed point (little
-endian). The game asks for entries by number: `sys040.tm2#9` is entry 9, the d-pad
-at (224,112, 32x32). Textures are streamed: a menu's sheets are uploaded to GS
+it (`/status/sys040.uad`, big-endian 16-bit numbers): `UAD\0`, the rectangle count
+at byte 4, the sprite count at 6, the sprite list offset at 8, the file size at 10;
+rectangles of 32 bytes from byte 16 (x, y, w, h, anchor x, anchor y); then one
+offset per sprite, each sprite a list of (rectangle, 6) pairs ending in ffff. The map
+keys are rectangles: `sys040.tm2#9` is rectangle 9, the d-pad at (224,112, 32x32).
+The game asks for **sprites** (sys040 sprite 6 = rectangle 9; texmap.py does not
+decode the sprite list yet). At load f_001cc588 turns the table into an object
+(+0 rectangles, +2 sprites, +4 the rectangle array). Textures are streamed: a menu's sheets are uploaded to GS
 memory (mostly at 0x3200) as the screen needs them, again and again. Textures
 without a table (3D map textures, the font `/system/eng.dat`, raw 4-bit pixels) are
 listed by file and rectangle.
@@ -71,8 +75,10 @@ of the .uad; the mods/ folder replaces the .uad like any file) and the game code
 that asks for the old entry number on that page to ask for the new one: a code
 patch at that call (config/code_patches.txt). The call is found per case: the
 page and entry come from the map; the code that asks for it from a run with
-`EP_WATCH_WRITES` / `EP_WATCH_VALUE` on the draw packet (docs/TOOLS.md). The first
-such case (the Twilight's Rest d-pad) will show whether this can be automated.
+`EP_WATCH_READS` on the rectangle (Diag build; docs/TOOLS.md): its stack shows the
+drawing code and the sprite node. The first case (the Twilight's Rest d-pad,
+docs/STATUS.md) found that a menu's bottom prompt row can be one node shared by
+several pages: then the patch must know the page, a data patch is not enough.
 
 ## How the runtime side works
 
