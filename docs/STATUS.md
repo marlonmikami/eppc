@@ -131,14 +131,17 @@ committed with the code). Keep this file current: update "Where things stand" an
 - [x] Pad scripts timed in game frames (display flips): the old recording replays at 4x (26 s)
       and 8x (18 s). The owner re-recorded the attack route: `dist/recording_2.txt` (new clock) is
       the reference route; at 8x it reaches the 3D attack in ~21 s (then `+0:ff` for 1x).
-- [ ] (low) Black frames in very fast replays (4x-8x): the game cannot keep up and draws its
+- [x] (closed 2026-12-07: tests only; VU1 1a-1d and the graphics thread made the game much
+      faster since; not re-measured) Black frames in very fast replays (4x-8x): the game cannot keep up and draws its
       "late" black frames; the hold-the-previous-picture rule covers at most 4 in a row. Harmless
       to play (Tab 2x keeps up); for tests, drop to 1x with an `ff` step before screenshots.
-- [ ] Build time (2026-12-02): the 7 recompiled VU1 images take ~10 min (one giant function each;
+- [x] (done 2026-12-07: chunked images, ~30-45 s; see Testing tools below) Build time
+      (2026-12-02): the 7 recompiled VU1 images took ~10 min (one giant function each;
       the slowest file sets the pace). Next: measure one image at -O3/-O2/-O1 (compile time and
       cycles per pair); a build option for test builds with only the images a scene uses; later,
       split images into chunks at jump targets (smaller functions, many parallel files).
-- [ ] **VU1 speed after the flag fix** (2026-12-02), 3D attack, host cycles per pair without
+- [x] (superseded 2026-12-07: VU1 1a-1d, 10.3 cycles per pair, flag skips on again)
+      **VU1 speed after the flag fix** (2026-12-02), 3D attack, host cycles per pair without
       XGKICK: before the flag fix 22-27; flag pipeline (eager) 36-47; bookkeeping only for
       flag-setting pairs 29-45; flags committed only where read (lazy, ring buffer) **31-37 = now**
       (EP_VU1_CHECK 0 differences / 380,000 runs; screenshots correct). A generation-time
@@ -154,7 +157,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       feed thread has done everything queued (vblank_sync_hook = feed_drain). 18/18 runs ok
       (tools/parallel_runs.py); was 0/10. Found with the watchdog reports, the feed sequence
       check and EP_TRACE_DMA_SRC. Also fixed on the way: CSR races, VIF1 trailing bytes, IMR latch.
-- [ ] **Performance plan** (owner, 2026-12-02: "why is this slow with so much more power than a
+- [x] (goal reached 2026-12-07: 3D attack locked at 60 fps, 60 even on one core; 2a optional)
+      **Performance plan** (owner, 2026-12-02: "why is this slow with so much more power than a
       PS2?"). The cost is VU1 (~70 M pairs/s in the 3D attack, ~40 host cycles each) and running
       the PS2's parallel units in sequence; the game's own code is ~1 ms per frame. In order, each
       measured with the frame profiler + EP_FPS and verified with EP_VU1_CHECK / vu1replay /
@@ -220,7 +224,8 @@ committed with the code). Keep this file current: update "Where things stand" an
         parallel the way GPUs are built for. Hard parts: exact float rules, flags, branches, keeping
         XGKICK packet order. Not known to be done by any emulator; a flagship for the
         ps2-recomp-template. Start with a feasibility study on captured runs (vu1replay data).
-- [ ] **Graphics work per frame is the limit, not overlap** (2026-12-02, frame profiler +
+- [x] (superseded 2026-12-07: VU1 1a-1d + graphics thread, locked 60 fps)
+      **Graphics work per frame is the limit, not overlap** (2026-12-02, frame profiler +
       EP_FPS): with the feed thread correct, the 3D attack's heavy part is still 37-49 fps
       (normal mode 43-49). At the peak the graphics work alone is ~23 ms per frame (VU1 17.5,
       VIF1 3.8, GS kick 2) and the EE ~1 ms, so overlap cannot help. Next, in order:
@@ -229,7 +234,8 @@ committed with the code). Keep this file current: update "Where things stand" an
          parallel runs (correctness before speed);
       2. split the feed: VIF1/VU1 on one thread, GS submission (XGKICK, PATH3, GPU) on another.
       EP_ASYNC_GS stays opt-in until it brings a gain.
-- [ ] **Run the PS2's parallel units in parallel** (2026-12-02, from the frame profiler,
+- [x] (done 2026-12-07: [Video] graphics_thread, on by default, VIF1/VU1/GS beside the EE)
+      **Run the PS2's parallel units in parallel** (2026-12-02, from the frame profiler,
       docs/FRAME_PROFILER.md): in the 3D attack's slow frames the game's own code is 0.5 ms,
       while VIF1 + VU1 + GS kick take ~16.5 ms in sequence on the main thread, and a missed
       vblank adds ~10 ms of waiting. Design VIF1/VU1 (and GS submission) on their own thread(s)
@@ -237,7 +243,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       starting point; its earlier failure: VU1 alone was over budget at the peak, so VU1 speed
       still matters, but parallelism comes first. Also explain the waiting (which event the
       EE waits for in a slow frame) with a per-frame event timeline.
-- [ ] Remaining VU1 performance steps: timing model at generation time, XGKICK cost (item 1).
+- [x] (not needed for now, 2026-12-07: 60 fps on one core) Remaining VU1 performance steps:
+      timing model at generation time, XGKICK cost (item 1).
 - [x] Owner confirmed (2026-12-02): 3D shadows correct.
 - [x] **Halo / dark shapes around units in the attack range: FIXED, owner confirmed in dist
       (2026-12-07)** (owner, 2026-12-02; it flickers). Not the flag bug.
@@ -312,7 +319,7 @@ committed with the code). Keep this file current: update "Where things stand" an
       SetForegroundWindow. No console any more (owner, 2026-12-07): linked -mwindows (GUI
       subsystem); game.log has everything; ep_fatal and the crash filter show a message box
       (ep_error_box; never in scripted runs or with EP_NO_DIALOGS).
-- [ ] **HDR** (built 2026-12-07, docs/HDR.md; owner to try on the OLED TV). [Video] hdr = auto /
+- [x] **HDR** (built 2026-12-07, docs/HDR.md; owner confirmed on the OLED TV, 2026-12-07: works fine). [Video] hdr = auto /
       off / on, hdr_brightness 200, hdr_peak 600, hdr_saturation 1 (live in the menu). HDR10 swap
       chain when the window's display is in HDR mode; picture into an RGBA16F texture, our pass
       expands and PQ-encodes; HDR presets write HDR10 themselves; the menu laid over at paper

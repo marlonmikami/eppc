@@ -47,7 +47,8 @@ partial progress is noted on the item.
       (logs/fonts/eng_font_ordered.png). Other text styles seen: the serif title menu, bold italic stat
       labels (ATK/STR...), outlined digits, vertical "ENTRY" on portraits, gradient text ("Starving"):
       map which come from the font and which from images (GS dumps of those screens: texture per sprite)
-- [ ] Xbox (and Nintendo) button prompts: find the prompt textures (they come from the game's files, which
+- [x] Xbox button prompts (2026-12-07; Nintendo dropped by the owner; setting [Video] button_prompts;
+      open: the up/down d-pad places and a SELECT prompt in game, docs/STATUS.md): find the prompt textures (they come from the game's files, which
       the runtime loads itself, so replacements can be swapped in at load time); the owner provides the images.
       Found 2026-12-07: STATUS.DAT sysicn.tm2 (the icon sheet) and five menu images with icons baked
       in (sys027, sys009, sys040, sys021, sys004); see docs/STATUS.md. Converter and mods/ folder
