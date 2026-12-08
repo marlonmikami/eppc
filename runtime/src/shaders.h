@@ -23,6 +23,16 @@ void shaders_reload(void);        /* [Video] shader changed (settings menu): com
 int shaders_compiling(void);      /* a compile is running (the menu says so) */
 int shaders_failed(void);         /* the chosen preset did not load (reason in game.log) */
 
+/* the running preset's parameters (the menu's Shader page; presenting thread only).
+ * Changes apply at once; saved ones go to shader_params.ini (per preset) and are
+ * applied whenever that preset compiles. */
+int shaders_param_count(void);            /* 0: no shader running */
+const char *shaders_param_preset(void);   /* the [Video] shader value the running chain came from */
+int shaders_param_info(int i, const char **name, const char **desc, float *value, float *preset, float *min,
+                       float *max, float *step);
+void shaders_param_set(int i, float value, int save);   /* save: write shader_params.ini */
+void shaders_param_reset_all(void);       /* back to the preset's own values (and saved) */
+
 #ifdef __cplusplus
 }
 #endif

@@ -131,6 +131,194 @@ static int preset_reads_hdrmode(const char *path) {
     return found;
 }
 
+/* ---- tuning the parameters (the menu's Shader page, owner 2026-12-08) --------
+ * A preset's #pragma parameters (with the preset's own values) are listed when it
+ * compiles; the menu changes them on the running chain (set_param: no recompile)
+ * and the values that differ from the preset's are kept in shader_params.ini
+ * next to the program, one [section] per preset (the [Video] shader value),
+ * applied to the preset before it compiles next time. */
+typedef struct ShaderParam {
+    char name[64], desc[160];
+    float preset, value, min, max, step;
+    int order;
+} ShaderParam;
+
+/* the #pragma parameter lines of a pass's source, includes in place */
+typedef struct { char *s; size_t len, cap; } Text;
+static void pragma_lines(Text *t, const char *path, int depth) {
+    char *s = read_all(path);
+    if (!s) return;
+    char dir[MAX_PATH];
+    dir_of(path, dir, sizeof dir);
+    char *save = NULL;
+    for (char *line = strtok_s(s, "\r\n", &save); line; line = strtok_s(NULL, "\r\n", &save)) {
+        while (*line == ' ' || *line == '\t') line++;
+        if (!strncmp(line, "#include", 8) && depth > 0) {
+            char inc[MAX_PATH], full[MAX_PATH * 2];
+            value_of(line + 8, inc, sizeof inc);
+            snprintf(full, sizeof full, "%s%s", dir, inc);
+            pragma_lines(t, full, depth - 1);
+            continue;
+        }
+        if (strncmp(line, "#pragma parameter", 17)) continue;
+        size_t n = strlen(line);
+        if (t->len + n + 2 > t->cap) {
+            size_t cap = (t->cap + n + 2) * 2;
+            char *ns = (char *)realloc(t->s, cap);
+            if (!ns) break;
+            t->s = ns; t->cap = cap;
+        }
+        memcpy(t->s + t->len, line, n);
+        t->len += n;
+        t->s[t->len++] = '\n';
+        t->s[t->len] = 0;
+    }
+    free(s);
+}
+static int by_order(const void *a, const void *b) {
+    return ((const ShaderParam *)a)->order - ((const ShaderParam *)b)->order;
+}
+/* librashader lists the parameters in hash order: sort them as the passes declare
+ * them (the order RetroArch's menu shows) */
+static void params_sort(ShaderParam *p, int n, const char *path) {
+    char (*pass)[MAX_PATH * 2] = calloc(MAX_PASSES, sizeof *pass);
+    if (!pass) return;
+    preset_passes(path, pass, 8);
+    Text t = {0};
+    for (int k = 0; k < MAX_PASSES; k++)
+        if (pass[k][0]) pragma_lines(&t, pass[k], 6);
+    free(pass);
+    for (int i = 0; i < n; i++) {
+        p[i].order = 1 << 30;
+        size_t nl = strlen(p[i].name);
+        for (const char *q = t.s; q && (q = strstr(q, p[i].name)); q += nl) {
+            const char *b = q;
+            while (b > t.s && (b[-1] == ' ' || b[-1] == '\t')) b--;
+            if (b - t.s >= 17 && !strncmp(b - 17, "#pragma parameter", 17) && (q[nl] == ' ' || q[nl] == '\t')) {
+                p[i].order = (int)(q - t.s);
+                break;
+            }
+        }
+    }
+    free(t.s);
+    qsort(p, (size_t)n, sizeof *p, by_order);
+}
+
+static void params_path(char *path, size_t cap) {
+    DWORD n = GetModuleFileNameA(NULL, path, (DWORD)cap);
+    char *slash = n ? strrchr(path, '\\') : NULL;
+    if (slash) snprintf(slash + 1, cap - (size_t)(slash + 1 - path), "shader_params.ini");
+    else snprintf(path, cap, "shader_params.ini");
+}
+
+/* calls fn(name, value) for each line of [key] in shader_params.ini */
+static void params_read(const char *key, void (*fn)(void *, const char *, float), void *ctx) {
+    char path[MAX_PATH];
+    params_path(path, sizeof path);
+    char *s = read_all(path);
+    if (!s) return;
+    int in = 0;
+    char *save = NULL;      /* strtok_s: the compile thread and the menu can both be here */
+    for (char *line = strtok_s(s, "\r\n", &save); line; line = strtok_s(NULL, "\r\n", &save)) {
+        while (*line == ' ' || *line == '\t') line++;
+        if (*line == '[') {
+            char *end = strrchr(line, ']');
+            if (end) *end = 0;
+            in = !_stricmp(line + 1, key);
+        } else if (in && *line && *line != ';') {
+            char *eq = strchr(line, '=');
+            if (!eq) continue;
+            char *e = eq;
+            while (e > line && (e[-1] == ' ' || e[-1] == '\t')) e--;
+            *e = 0;
+            fn(ctx, line, (float)atof(eq + 1));
+        }
+    }
+    free(s);
+}
+
+/* rewrites [key] in shader_params.ini with the parameters that differ from the preset */
+static void params_write(const char *key, const ShaderParam *p, int n) {
+    char path[MAX_PATH], tmp[MAX_PATH + 8];
+    params_path(path, sizeof path);
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    char *s = read_all(path);
+    FILE *f = fopen(tmp, "w");
+    if (!f) { free(s); ep_log("shader", "cannot write %s", tmp); return; }
+    if (s) {                                    /* the other presets' sections, as they were */
+        int in = 0;
+        char *save = NULL;
+        for (char *line = strtok_s(s, "\r\n", &save); line; line = strtok_s(NULL, "\r\n", &save)) {
+            if (*line == '[') {
+                char sec[MAX_PATH * 2];
+                snprintf(sec, sizeof sec, "%s", line + 1);
+                char *end = strrchr(sec, ']');
+                if (end) *end = 0;
+                in = !_stricmp(sec, key);
+                if (!in) fprintf(f, "\n");
+            }
+            if (!in) fprintf(f, "%s\n", line);
+        }
+        free(s);
+    } else {
+        fprintf(f, "; Shader parameters changed in the settings menu (Shader page), per preset.\n"
+                   "; Delete a section, or use Reset there, to go back to the preset's values.\n");
+    }
+    int any = 0;
+    for (int i = 0; i < n; i++) {
+        if (p[i].value == p[i].preset) continue;
+        if (!any++) fprintf(f, "\n[%s]\n", key);
+        fprintf(f, "%s = %g\n", p[i].name, p[i].value);
+    }
+    fclose(f);
+    if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) ep_log("shader", "cannot write %s", path);
+}
+
+typedef struct { libra_shader_preset_t *preset; ShaderParam *p; int n; } Apply;
+static void apply_saved(void *ctx, const char *name, float v) {
+    Apply *a = (Apply *)ctx;
+    for (int i = 0; i < a->n; i++)
+        if (!strcmp(a->p[i].name, name)) {
+            if (v < a->p[i].min) v = a->p[i].min;
+            if (v > a->p[i].max) v = a->p[i].max;
+            a->p[i].value = v;      /* set on the chain once it is built (compile_thread):
+                                     * preset_set_param only changes values the preset file sets */
+            return;
+        }
+}
+
+/* the preset's parameters with its own values, then the saved changes applied to it */
+static void params_collect(libra_shader_preset_t *preset, const char *key, const char *path, ShaderParam **out, int *count) {
+    *out = NULL;
+    *count = 0;
+    libra_preset_param_list_t list = {0};
+    if (!g_lib.preset_get_runtime_params || g_lib.preset_get_runtime_params(preset, &list)) return;
+    ShaderParam *p = list.length ? (ShaderParam *)calloc((size_t)list.length, sizeof *p) : NULL;
+    int n = 0;
+    for (uint64_t i = 0; p && i < list.length; i++) {
+        const libra_preset_param_t *q = &list.parameters[i];
+        if (!q->name) continue;
+        ShaderParam *d = &p[n++];
+        snprintf(d->name, sizeof d->name, "%s", q->name);
+        snprintf(d->desc, sizeof d->desc, "%s", q->description ? q->description : q->name);
+        d->min = q->minimum; d->max = q->maximum; d->step = q->step;
+        /* initial is the preset's value when it sets one, else the #pragma default
+         * (preset_get_param reports success without writing for the ones it does
+         * not set). A preset may go outside the pragma's range (glow_str 0, min
+         * 0.0001): the range is widened to keep its value. */
+        d->preset = q->initial;
+        if (d->preset < d->min) d->min = d->preset;
+        if (d->preset > d->max) d->max = d->preset;
+        d->value = d->preset;
+    }
+    g_lib.preset_free_runtime_params(list);
+    if (p) params_sort(p, n, path);
+    Apply a = {preset, p, n};
+    params_read(key, apply_saved, &a);
+    *out = p;
+    *count = n;
+}
+
 /* Compiling a heavy preset (bezels: several seconds) on the presenting thread
  * showed nothing while the game ran on (menu music over a black screen, owner
  * 2026-12-07). It runs on its own thread instead, recording its GPU set-up
@@ -148,6 +336,9 @@ typedef struct {
     ID3D11CommandList *setup;
     int hdr, failed;
     LONG gen;
+    ShaderParam *params;                /* the preset's parameters (the Shader page) */
+    int nparams;
+    char key[MAX_PATH * 2];             /* the [Video] shader value it was built from */
 } Built;
 static SRWLOCK g_next_lock = SRWLOCK_INIT;
 static Built g_next;
@@ -157,11 +348,16 @@ static volatile LONG g_compiling;       /* compile threads running */
 static volatile LONG g_failed;          /* the current choice failed to load (the menu says so) */
 static ID3D11Device *g_device;
 static SRWLOCK g_lib_lock = SRWLOCK_INIT;
+/* the installed chain's parameters: the presenting thread only (install, the menu) */
+static ShaderParam *g_params;
+static int g_nparams;
+static char g_params_key[MAX_PATH * 2];
 static int g_lib_tried;
 
 static void built_free(Built *b) {
     if (b->setup) { ID3D11CommandList_Release(b->setup); b->setup = NULL; }
     if (b->chain) { g_lib.d3d11_filter_chain_free(&b->chain); b->chain = NULL; }
+    free(b->params); b->params = NULL; b->nparams = 0;
 }
 
 /* hand a result to the presenting thread, unless a newer request was made */
@@ -214,6 +410,8 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     if (!lib_loaded()) goto done;
     err = g_lib.preset_create(path, &preset);
     if (err) { log_error(path, err); goto done; }
+    snprintf(b.key, sizeof b.key, "%s", name);
+    params_collect(&preset, name, path, &b.params, &b.nparams);
     LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
     if (g_lib.preset_color_space(&preset, &cs) == NULL && cs != LIBRA_COLOR_SPACE_SDR) {
         /* HDR10 output (10-bit final pass: Megatron v1 HDR presets) is meant as HDR;
@@ -233,8 +431,15 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     opt.version = LIBRASHADER_CURRENT_VERSION;
     opt.disable_cache = true;       /* the cache would go to AppData */
     err = g_lib.d3d11_filter_chain_create_deferred(&preset, g_device, dc, &opt, &b.chain);
-    if (err) { log_error("compiling the shader", err); b.chain = NULL; goto done; }
+    if (err) { log_error("compiling the shader", err); b.chain = NULL; free(b.params); b.params = NULL; b.nparams = 0; goto done; }
     ID3D11DeviceContext_FinishCommandList(dc, FALSE, &b.setup);
+    for (int i = 0; i < b.nparams; i++)         /* the saved changes (shader_params.ini) */
+        if (b.params[i].value != b.params[i].preset) {
+            libra_error_t pe = g_lib.d3d11_filter_chain_set_param(&b.chain, b.params[i].name, b.params[i].value);
+            if (pe) log_error(b.params[i].name, pe);
+            else ep_log("shader", "%s = %g (shader_params.ini; the preset has %g)", b.params[i].name, b.params[i].value,
+                        b.params[i].preset);
+        }
     b.failed = 0;
     ep_log("shader", "%s ready (%.1f s to compile, in the background)", path, (GetTickCount64() - t0) / 1000.0);
 done:
@@ -308,7 +513,11 @@ static void install(ID3D11DeviceContext *ctx) {
     g_failed = b.failed;
     if (b.setup) { ID3D11DeviceContext_ExecuteCommandList(ctx, b.setup, FALSE); ID3D11CommandList_Release(b.setup); }
     g_preset_hdr = b.hdr;
-    g_preset_hdr = b.hdr;
+    free(g_params);
+    g_params = b.chain ? b.params : NULL;
+    g_nparams = b.chain ? b.nparams : 0;
+    if (!b.chain) free(b.params);
+    snprintf(g_params_key, sizeof g_params_key, "%s", b.key);
     g_frames = 0;
     g_state = b.chain ? 1 : -1;
 }
@@ -336,9 +545,48 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
         log_error("drawing with the shader (turned off)", err);
         g_lib.d3d11_filter_chain_free(&g_chain);
         g_chain = NULL;
+        free(g_params); g_params = NULL; g_nparams = 0;
         g_failed = 1;
         g_state = -1;
         return 0;
     }
     return 1;
+}
+
+/* ---- the menu's Shader page (on the presenting thread, as shaders_draw) ---- */
+int shaders_param_count(void) { return g_state == 1 ? g_nparams : 0; }
+const char *shaders_param_preset(void) { return g_state == 1 ? g_params_key : ""; }
+
+int shaders_param_info(int i, const char **name, const char **desc, float *value, float *preset, float *min,
+                       float *max, float *step) {
+    if (g_state != 1 || i < 0 || i >= g_nparams) return 0;
+    const ShaderParam *p = &g_params[i];
+    if (name) *name = p->name;
+    if (desc) *desc = p->desc;
+    if (value) *value = p->value;
+    if (preset) *preset = p->preset;
+    if (min) *min = p->min;
+    if (max) *max = p->max;
+    if (step) *step = p->step;
+    return 1;
+}
+
+void shaders_param_set(int i, float v, int save) {
+    if (g_state != 1 || !g_chain || i < 0 || i >= g_nparams) return;
+    ShaderParam *p = &g_params[i];
+    if (v < p->min) v = p->min;
+    if (v > p->max) v = p->max;
+    if (v != p->value) {
+        p->value = v;
+        libra_error_t err = g_lib.d3d11_filter_chain_set_param(&g_chain, p->name, v);
+        if (err) log_error(p->name, err);
+    }
+    if (save) params_write(g_params_key, g_params, g_nparams);
+}
+
+void shaders_param_reset_all(void) {
+    if (g_state != 1 || !g_chain) return;
+    for (int i = 0; i < g_nparams; i++) shaders_param_set(i, g_params[i].preset, 0);
+    params_write(g_params_key, g_params, g_nparams);
+    ep_log("shader", "parameters of %s back to the preset's", g_params_key);
 }

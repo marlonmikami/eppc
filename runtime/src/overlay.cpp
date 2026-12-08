@@ -4,7 +4,8 @@
  * open the game is paused (gfx.c gfx_overlay_loop: the game clock stops, the
  * audio is silent) and the last picture stays on screen under the menu.
  * Pages: Controls (remap the controller and the keyboard: controls.c),
- * General, Video, Audio (the game.ini options: config.c). Changes are written
+ * General, Video, Audio (the game.ini options: config.c), Shader (the running
+ * preset's parameters: shaders.c, shader_params.ini). Changes are written
  * to game.ini at once; the ones marked "after restart" take effect at the next
  * start. Controller navigation: d-pad / stick, A to choose, B back, LB/RB pages.
  *
@@ -261,7 +262,7 @@ extern "C" int overlay_tour_frame(void) {
             return -1;
         }
         if (g_tour == 7 && g_tour_frames >= 0) {   /* the popup closed: to the About page, 3 frames */
-            g_tab_request = 4;
+            g_tab_request = 5;
             g_tour_frames = -3;
             return -1;
         }
@@ -458,6 +459,80 @@ static void page_about(void) {
     }
 }
 
+/* Shader: the running preset's parameters as sliders, applied at once (owner
+ * 2026-12-08: tune them in the menu). The page shows as a side panel without the
+ * dark backdrop, so the picture can be seen while tuning. */
+static void page_shader(void) {
+    int n = shaders_param_count();
+    if (!n) {
+        ImGui::TextWrapped("%s", shaders_compiling() ? "Compiling shader..."
+                                                     : "No shader is running. Choose one in Video > Shader.");
+        return;
+    }
+    ImGui::TextWrapped("%s", shaders_param_preset());
+    if (!shaders_enabled())
+        ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "The shader is switched off: changes show when it is on.");
+    if (ImGui::Button("Reset all to the preset")) shaders_param_reset_all();
+    note_help("Every parameter back to the value in the preset file.");
+    ImGui::SameLine();
+    ImGui::TextDisabled("Saved per preset (shader_params.ini)");
+    ImGui::Spacing();
+    float fs = ImGui::GetFontSize();
+    if (!ImGui::BeginTable("params", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) return;
+    ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed, fs * 3.2f);
+    for (int i = 0; i < n; i++) {
+        const char *name, *desc;
+        float v, pv, lo, hi, st;
+        if (!shaders_param_info(i, &name, &desc, &v, &pv, &lo, &hi, &st)) continue;
+        std::string d = desc;
+        while (!d.empty() && (d.back() == ' ' || d.back() == '\t')) d.pop_back();
+        while (!d.empty() && (d[0] == ' ' || d[0] == '\t')) d.erase(0, 1);
+        ImGui::PushID(i);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (hi <= lo) {                     /* min == max: a heading or a spacer in the shader's list */
+            if (!d.empty()) ImGui::TextDisabled("%s", d.c_str());
+            ImGui::PopID();
+            continue;
+        }
+        bool changed = v != pv;
+        ImGui::AlignTextToFramePadding();
+        if (changed) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "%s", d.c_str());
+        else ImGui::TextUnformatted(d.c_str());
+        ImGui::TableNextColumn();
+        int dec = 3;                        /* decimals from the step: 1 -> 0, 0.05 -> 2 */
+        if (st > 0) {
+            dec = 0;
+            for (float s = st; dec < 4 && s - (float)(int)(s + 1e-4f) > 1e-4f; s *= 10) dec++;
+        }
+        char fmt[8];
+        snprintf(fmt, sizeof fmt, "%%.%df", dec);
+        float nv = v;
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::SliderFloat("##v", &nv, lo, hi, fmt)) {
+            if (st > 0) nv = lo + (float)(int)((nv - lo) / st + 0.5f) * st;
+            shaders_param_set(i, nv, 0);
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) {          /* saved when let go, not on every step */
+            float cur;
+            shaders_param_info(i, NULL, NULL, &cur, NULL, NULL, NULL, NULL);
+            shaders_param_set(i, cur, 1);
+        }
+        char help[256];
+        snprintf(help, sizeof help, "%s (%s). Preset value: %g. Ctrl+click to type a value.", d.c_str(), name, pv);
+        note_help(help);
+        ImGui::TableNextColumn();
+        if (changed) {
+            if (ImGui::Button("Reset", ImVec2(-1, 0))) shaders_param_set(i, pv, 1);
+            note_help("Back to the preset's value.");
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
 static void page_controls(void) {
     ImGui::TextWrapped("Choose a button, then press the controller button or key to use for it. "
                        "Esc cancels (or wait 5 seconds).");
@@ -549,22 +624,28 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui_ImplWin32_NewFrame();
     ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);   /* the back buffer (a minimized window reports 0) */
     ImGui::NewFrame();
-    float fs = height / 26.0f;
+    /* the Shader page: a side panel, smaller text, no dark backdrop (the picture is what is being tuned) */
+    bool side = g_tab == 2 && g_tab_request < 0;
+    float fs = height / (side ? 36.0f : 26.0f);
     if (fs < 16) fs = 16;
     if (fs > 44) fs = 44;
     ImGui::PushFont(NULL, fs);
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)width, (float)height),
-                                                  IM_COL32(0, 0, 0, 120));
-    ImVec2 size(width * 0.72f, height * 0.82f);
+    if (!side)
+        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)width, (float)height),
+                                                      IM_COL32(0, 0, 0, 120));
+    ImVec2 size = side ? ImVec2(width * 0.40f, height * 0.96f) : ImVec2(width * 0.72f, height * 0.82f);
     if (size.x < fs * 30) size.x = fs * 30 < width ? fs * 30 : (float)width;
-    ImGui::SetNextWindowPos(ImVec2((width - size.x) / 2, (height - size.y) / 2), ImGuiCond_Always);
+    ImVec2 pos = side ? ImVec2(width - size.x - height * 0.02f, (height - size.y) / 2)
+                      : ImVec2((width - size.x) / 2, (height - size.y) / 2);
+    if (pos.x < 0) pos.x = 0;
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
     if (g_focus_once) { ImGui::SetNextWindowFocus(); g_focus_once = false; }
     ImGui::Begin("Settings", NULL, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                                        ImGuiWindowFlags_NoSavedSettings);
     /* LB / RB: previous / next page */
-    static const char *const tabs[] = {"Controls", "Video", "Audio", "General", "About"};
-    const int ntabs = 5;
+    static const char *const tabs[] = {"Controls", "Video", "Shader", "Audio", "General", "About"};
+    const int ntabs = 6;
     if (g_cap_row < 0) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) g_tab_request = (g_tab + ntabs - 1) % ntabs;
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) g_tab_request = (g_tab + 1) % ntabs;
@@ -605,7 +686,8 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
                 g_tab = t;
                 ImGui::BeginChild("page", ImVec2(0, -fs * 4.2f), ImGuiChildFlags_NavFlattened);   /* the controller can move into the page */
                 if (t == 0) page_controls();
-                else if (t == 4) page_about();
+                else if (t == 2) page_shader();
+                else if (t == 5) page_about();
                 else page_options(tabs[t]);
                 ImGui::EndChild();
                 ImGui::EndTabItem();
