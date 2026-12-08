@@ -45,7 +45,7 @@ Name new pages (`texmap.py name p016 "Save"`); the annotated picture
 steps works (owner recordings: F12 while recording adds shots). Pages are told
 apart by their sprites (and the folders of their 3D textures): close enough
 (Jaccard >= 0.6) is the same page, so a menu with another item highlighted, or
-another conversation, stays one page. Mapped so far: the ws_town route (15 pages).
+another conversation, stays one page. Mapped so far: the ws_town and ws_traviata routes (15 pages; the Traviata House sub-menus are dialogs on its page).
 Not yet: Save, Character Select, battle, the gallery, tutorials.
 
 ## The three questions
