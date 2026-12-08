@@ -65,6 +65,7 @@ static const Hint k_hints[] = {
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, true, "Widescreen (16:9)"},
     {"Video", "dialog_text_fix", K_BOOL, NULL, 0, 0, true, "Dialog text over its box (game bug fix)"},
     {"Video", "button_prompts", K_BOOL, NULL, 0, 0, true, "Replacement button prompts"},
+    {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, false, "Shader"},
@@ -146,6 +147,40 @@ extern "C" int overlay_init(void *hwnd, void *dev, void *ctx) {
 }
 
 extern "C" int overlay_active(void) { return g_open; }
+
+/* the FPS counter ([Video] show_fps, live; read twice a second, not every frame) */
+static int fps_wanted(void) {
+    static int on, frames;
+    if (frames++ % 30 == 0) on = config_bool("Video", "show_fps");
+    return on;
+}
+
+extern "C" int overlay_visible(void) { return g_ready && (g_open || fps_wanted()); }
+
+/* the frames shown per second (gfx.c fps_counter, the last full second), in the
+ * top-left corner: white with a dark outline, readable on any picture; yellow
+ * below 58, red below 45; ">>" in fast forward (per real second there) */
+extern "C" volatile float g_fps_shown;      /* gfx.c */
+extern "C" int fast_forward_active(void);
+static void draw_fps(int width, int height) {
+    float fps = g_fps_shown;
+    char text[32];
+    snprintf(text, sizeof text, fast_forward_active() ? "%.0f FPS >>" : "%.0f FPS", fps);
+    float fs = height / 30.0f;
+    if (fs < 14) fs = 14;
+    if (fs > 40) fs = 40;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImVec2 p(fs * 0.6f, fs * 0.4f);
+    ImU32 col = fps >= 58 || fast_forward_active() ? IM_COL32(255, 255, 255, 255)
+              : fps >= 45 ? IM_COL32(255, 220, 90, 255) : IM_COL32(255, 90, 80, 255);
+    float o = fs / 14;
+    if (o < 1) o = 1;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy) dl->AddText(NULL, fs, ImVec2(p.x + dx * o, p.y + dy * o), IM_COL32(0, 0, 0, 220), text);
+    dl->AddText(NULL, fs, p, col, text);
+    (void)width;
+}
 
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
@@ -381,8 +416,20 @@ static void capture_update(void) {
 
 /* draws the menu over the current render target (the presenter calls it
  * before presenting) */
+static void render_to(void *rtv, int width, int height);
 extern "C" void overlay_draw(void *rtv, int width, int height) {
-    if (!g_ready || !g_open) return;
+    if (!g_ready) return;
+    if (!g_open) {                    /* only the FPS counter */
+        if (!fps_wanted()) return;
+        ImGui_ImplDX11_NewFrame();
+        ImGui_ImplWin32_NewFrame();
+        ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);
+        ImGui::NewFrame();
+        draw_fps(width, height);
+        ImGui::Render();
+        render_to(rtv, width, height);
+        return;
+    }
     capture_update();
     ImGuiIO &io = ImGui::GetIO();
     /* while waiting for a controller button the pad must not move the menu */
@@ -464,6 +511,10 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui::End();
     ImGui::PopFont();
     ImGui::Render();
+    render_to(rtv, width, height);
+}
+
+static void render_to(void *rtv, int width, int height) {
     ID3D11DeviceContext *ctx;
     ID3D11Device *dev;
     ID3D11RenderTargetView *r = (ID3D11RenderTargetView *)rtv;

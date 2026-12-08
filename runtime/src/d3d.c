@@ -507,7 +507,7 @@ static void make_message(const char *text) {
 static void finish(int scene_in_bb) {
     if (g_hdr) {
         if (!scene_in_bb) hdr_pass(g_sdr_srv, 0);
-        if (overlay_active()) {         /* the menu at paper white, over the HDR picture */
+        if (overlay_visible()) {        /* the menu / FPS counter at paper white, over the HDR picture */
             static const float clear0[4] = {0, 0, 0, 0};
             ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_ui_rtv, clear0);
             overlay_draw(g_ui_rtv, (int)g_bb_w, (int)g_bb_h);

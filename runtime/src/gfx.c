@@ -784,7 +784,9 @@ static void ram_dumps(void) {
 }
 
 /* frame rates, once a second, in the window title (and the log with EP_FPS=1):
- * vblanks per second, game frames (display buffer flips) and frames drawn and shown */
+ * vblanks per second, game frames (display buffer flips) and frames drawn and shown.
+ * The on-screen counter ([Video] show_fps, overlay.cpp) reads the last second's. */
+volatile float g_fps_shown, g_fps_game;
 static void fps_counter(void) {
     extern volatile LONG g_gs_new_frames_shown;
     static double t0;
@@ -806,6 +808,8 @@ static void fps_counter(void) {
     double sp = clock_speed();
     snprintf(title, sizeof title, GAME_TITLE "  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
              flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_active() ? "  |  FAST FORWARD" : "");
+    g_fps_shown = (float)((shown - shown0) / dt * sp);
+    g_fps_game = (float)(flips / dt * sp);
     if (g_wnd) SetWindowTextA(g_wnd, title);
     if (log_fps) ep_log("fps", "%s", title + sizeof(GAME_TITLE "  |  ") - 1);
     t0 = now; vblanks = flips = 0; shown0 = shown;

@@ -51,6 +51,9 @@ static const Option k_options[] = {
     {"Video", "dialog_text_fix", "true", "EP_DIALOG_FIX",
      "Draw conversation text on top of its box (true/false). The game draws the box's dark background over "
      "the text, which makes it grey and partly hidden; this fixes the game's order."},
+    {"Video", "show_fps", "false", "EP_SHOW_FPS",
+     "Show the frames per second in the top-left corner, also in fullscreen (true/false): white at "
+     "full speed, yellow below 58, red below 45; \">>\" in fast forward."},
     {"Video", "button_prompts", "true", "EP_PROMPTS",
      "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "
      "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). A change shows on the next "

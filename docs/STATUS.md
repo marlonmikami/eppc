@@ -676,6 +676,9 @@ history):
       environment (PATH = System32 only): setup 46 s on 12 threads (compile and the 2.6 GB copy
       side by side); the built program ran the battle route with the 3D attack from its own data
       folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
+      (Also 2026-12-07, owner: an FPS counter visible in fullscreen: [Video] show_fps, live,
+      off by default; overlay.cpp draws it with ImGui when the menu is closed, HDR path too;
+      frames shown per second from gfx.c fps_counter; white / yellow < 58 / red < 45.)
       Icon done (2026-12-07, owner: "looks great", no game-art icon needed later): our own
       gothic "EP" in the style of the game's logo (assets/ep_icon.ico, tools/make_icon.py,
       font Pirata One, OFL); the package carries it as setup/lib/icon.o.
