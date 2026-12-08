@@ -58,5 +58,6 @@ vu1_images/
 # replacement files (mods/): derived from game assets
 mods/
 
-# the program icon (made from game art; tools: see README)
-/assets/
+# an icon made from game art (the old box-art icon): never commit; the program
+# icon is assets/ep_icon.ico, our own (tools/make_icon.py)
+/assets/icon.ico

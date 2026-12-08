@@ -118,9 +118,9 @@ unpacked into `tools/toolchain/`.
 tools/build_from_iso.sh "path/to/Eternal Poison (USA).iso"   # -> build/Release/
 ```
 
-The program icon comes from `assets/icon.ico` when that file exists (it is
-not in the repository: it is made from the game's art); without it the program
-builds with the default icon.
+The program icon is `assets/ep_icon.ico`, our own artwork ("EP" in the style
+of the game's logo; `tools/make_icon.py` draws it from the font Pirata One,
+SIL Open Font License, in `assets/fonts/`).
 
 That one command takes the executable out of your ISO, recompiles it, builds
 the program, and extracts the game files into `build/Release/data` (2.6 GB);

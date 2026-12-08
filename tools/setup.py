@@ -235,8 +235,9 @@ def main(argv):
     exe_tmp = os.path.join(work, GAME["GAME_EXE"])
     rsp = os.path.join(work, "link.rsp")
     q = lambda p: '"' + p.replace("\\", "/") + '"'
+    icon = os.path.join(libs, "icon.o")          # the program icon (package: tools/make_package.py)
     with open(rsp, "w") as f:
-        f.write("\n".join(q(o) for o in objs) + "\n")
+        f.write("\n".join(q(o) for o in objs + ([icon] if os.path.exists(icon) else [])) + "\n")
     lib = lambda n: os.path.join(libs, n)
     run([os.path.join(bin_, "x86_64-w64-mingw32-clang++.exe"), "-O3", "-DNDEBUG",
          "-Wl,--stack,16777216", "-static", "-mwindows", "@" + rsp, "-o", exe_tmp,

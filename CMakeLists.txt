@@ -130,10 +130,11 @@ target_link_libraries(eternal-poison PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,ep_ru
 # -static: libc++ (ImGui) inside the exe; -mwindows: a Windows program, no console
 # window (game.log has everything; errors that end it show a message box)
 target_link_options(eternal-poison PRIVATE -Wl,--stack,16777216 -static -mwindows)
-# The program players see: "Eternal Poison Recomp.exe", with assets/icon.ico as its icon
-# when that file is there (it is made from game art, so it is not in the repository).
+# The program players see: "Eternal Poison Recomp.exe", with assets/ep_icon.ico as its
+# icon (our own artwork: tools/make_icon.py; the package carries it prebuilt, see
+# tools/make_package.py).
 set_target_properties(eternal-poison PROPERTIES OUTPUT_NAME "Eternal Poison Recomp")
-set(EP_ICON "${CMAKE_SOURCE_DIR}/assets/icon.ico")
+set(EP_ICON "${CMAKE_SOURCE_DIR}/assets/ep_icon.ico")
 if(EXISTS "${EP_ICON}")
     enable_language(RC)
     file(WRITE "${CMAKE_BINARY_DIR}/icon.rc" "1 ICON \"${EP_ICON}\"\n")

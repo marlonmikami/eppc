@@ -517,7 +517,7 @@ static void window_open(void) {
     wc.lpfnWndProc = wndproc;
     wc.hInstance = GetModuleHandleA(NULL);
     wc.hCursor = LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
-    wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));   /* the program icon (assets/icon.ico), if built in */
+    wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));   /* the program icon (assets/ep_icon.ico) */
     wc.lpszClassName = GAME_WINDOW_CLASS;
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);     /* never a white window */
     RegisterClassA(&wc);
