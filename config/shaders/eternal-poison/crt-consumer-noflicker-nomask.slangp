@@ -1,0 +1,16 @@
+# crt-consumer-noflicker without the mask (Eternal Poison Recomp, 2026-12-08):
+# the original look (no scanlines on this game; curvature, glow), no flicker,
+# Colour Temperature -10, and Mask Type -1: no alternating magenta/green columns
+# (they read as a green-yellow cast up close).
+shaders = "1"
+shader0 = "shaders/crt-consumer-noflicker.slang"
+filter_linear0 = "true"
+wrap_mode0 = "clamp_to_border"
+mipmap_input0 = "false"
+float_framebuffer0 = "false"
+srgb_framebuffer0 = "false"
+scale_type0 = viewport
+
+parameters = "WP;Shadowmask"
+WP = "-10.000000"
+Shadowmask = "-1.000000"

@@ -1,0 +1,19 @@
+# crt-consumer with its original look (interlacing on: no scanlines on this
+# 448-line game; curvature, glow, mask) without the flicker and the yellow
+# (Eternal Poison Recomp, 2026-12-08).
+# - shaders/crt-consumer-noflicker.slang: crt-consumer.slang (GPL 2 or later)
+#   with one line removed: it dimmed every other frame by 5 percent when
+#   interlacing is on and the picture has more than 400 lines.
+# - Colour Temperature -10: the shipped settings lower blue by 4-5 percent
+#   against red; -10 brings the balance back to the game's own.
+shaders = "1"
+shader0 = "shaders/crt-consumer-noflicker.slang"
+filter_linear0 = "true"
+wrap_mode0 = "clamp_to_border"
+mipmap_input0 = "false"
+float_framebuffer0 = "false"
+srgb_framebuffer0 = "false"
+scale_type0 = viewport
+
+parameters = "WP"
+WP = "-10.000000"

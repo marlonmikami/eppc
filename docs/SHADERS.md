@@ -113,8 +113,19 @@ Owner: crt-consumer "almost looks amazing" but is yellowish and flickers.
   wider beams (1.20/0.85) take back about 10%.
 
 `eternal-poison/crt-consumer-224.slangp` (interlacing off, WP -10, beams 1.20/0.85)
-and `crt-consumer-224-nomask.slangp` (plus Mask Type -1): the second is the
-candidate for the default.
+and `crt-consumer-224-nomask.slangp` (plus Mask Type -1).
+
+Owner: the original look (interlacing on: no scanlines) was the good part. The
+flicker is tied to that setting in the shader, so
+`eternal-poison/shaders/crt-consumer-noflicker.slang` is crt-consumer.slang
+(GPL 2 or later; the change is marked in the file) without the line that dims
+every other frame. `crt-consumer-noflicker.slangp` (WP -10) and
+`crt-consumer-noflicker-nomask.slangp` (plus Mask Type -1) use it;
+`crt-consumer-for-comparison.slangp` is the stock preset beside them. Checked
+over five consecutive frames of the title: stock 80.5 / 76.9 alternating, both
+new ones steady (81.0; 93.0 without the mask, brighter than the game's 84 from
+the glow and brightness boost); red/blue 1.38, green/blue 1.19 (game 1.40 / 1.20,
+stock 1.45 / 1.23).
 
 Interlace simulation (showing the odd and even lines on alternate frames, as a
 480i TV did) exists in RetroArch's slang shaders (crt-guest-advanced's Interlace
