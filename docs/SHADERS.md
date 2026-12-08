@@ -42,10 +42,38 @@ It upscales the finished 640x448 picture to the window, sharper than bilinear;
 it adds no detail the PS2 picture does not have (that needs rendering at a
 higher resolution, a renderer change). The collection's preset adds film grain
 (`FSR_FILMGRAIN = 0.3`), visible as noise on flat areas; the copy with 0.0,
-`edge-smoothing/fsr/fsr-no-grain.slangp` (made in dist/shaders; one line
-changed), is the one to ship in the curated list. Compiles in 0.3 s. One
+`edge-smoothing/fsr/fsr-no-grain.slangp` (one line changed; source in
+config/shaders), is the one to ship in the curated list. Compiles in 0.3 s. One
 preset runs at a time, so FSR and a CRT preset do not combine (a chain of both
 would be a new preset listing the passes of each).
+
+### Our presets (config/shaders, copied into dist/shaders)
+
+`config/shaders` holds the presets made for this game, in the folder layout of
+the collection (they refer to its files by relative path): copy them into
+`shaders/` next to the program. The release script must do the same (open).
+
+### CRT at 1080p: 448 lines as 224 (2026-12-08, owner)
+
+The game draws 448 lines. At 1080p with Picture size = integer the picture is
+896 lines tall (the same as the 1280x896 test window): 2 pixels per line, so a
+CRT preset's scanlines are a fine grille (gap 1 pixel) and some presets take
+more than 400 lines for interlaced video and drop their scanlines (crt-geom).
+A TV showed a 480i game at about 240 lines per field. Two presets treat the
+picture as 224 lines (4 pixels per scanline at 896):
+
+- `crt/ep-guest-advanced-224.slangp`: crt-guest-advanced with its "Internal
+  Resolution Y" = 2 (a #reference and one value).
+- `crt/ep-easymode-224.slangp`: a first pass averaging each pair of lines
+  (stock shader, linear, half height), then crt-easymode as shipped.
+
+Compared on the title and Status screens (present shots, scale integer, no
+other change): at 448 lines crt-easymode and crt-guest-advanced show mostly the
+mask, hardly any scanlines; the 224 versions show clear scanlines, text stays
+readable (slightly softer and darker). crt-guest-advanced-fast cannot be done
+this way: its passes size the scanlines from the original picture
+(OriginalSize), which a first pass does not change. Compile: 0.2 s (easymode),
+0.8 s (guest).
 
 ## How it works
 
