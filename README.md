@@ -45,7 +45,7 @@ What the port does beyond running the game:
   (copy it into PCSX2's memcards folder, e.g. as `Mcd001.ps2`, and pick it as a folder card).
 - **Readable conversation text**: the game draws the message box over its own text
   (grey, partly hidden, on a PS2 too); the port draws the text on top (can be turned off).
-- **16:9 widescreen** (optional, live in the settings menu): the 3D view shows more at
+- **16:9 widescreen** (optional, in the settings menu; takes effect at the next start): the 3D view shows more at
   the sides, characters and portraits keep their shape, movies stay 4:3. Based on the
   PCSX2 widescreen patch by Arapapa, compiled into the recompiled code.
   ([how it works](docs/WIDESCREEN.md))
@@ -65,7 +65,8 @@ What the port does beyond running the game:
   in 4:3, or integer: 4:3 at a whole multiple of the game's height, best with CRT shaders), vsync (no tearing, without ever slowing the game), smoothing, paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
-- **Fast forward** (Tab, or click either stick on a controller): the whole game runs 2x (adjustable) while music and
+- **Fast forward** (Tab, or click the left stick on a controller; both can be changed in
+  the settings menu's Controls page): the whole game runs 2x (adjustable) while music and
   voices keep their normal speed.
 - **Keyboard and XInput controller** support.
 - **Seamless music loops**, sound effects and voices from the game's own sound
@@ -103,7 +104,7 @@ the GPU shaders are prepared.
 
 Keyboard: arrows, Enter = Start, Backspace = Select, Z/X/A/S =
 Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. Tab = fast forward
-on/off. F11 or Alt+Enter = borderless fullscreen on/off. F12 saves a screenshot and a memory snapshot for bug reports.
+on/off (L3, clicking the left stick, on a controller). F11 or Alt+Enter = borderless fullscreen on/off. F12 saves a screenshot and a memory snapshot for bug reports.
 F1 or Esc (Back + Start on a controller) = settings menu.
 
 No console window opens; everything the game reports goes to `game.log` next to

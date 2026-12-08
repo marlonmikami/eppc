@@ -1,7 +1,9 @@
 /* [Video] widescreen: the "widescreen" code patch set (config/code_patches.txt, from
  * the PCSX2 widescreen patch) plus a 16:9 picture (d3d.c), movies kept at 4:3.
- * Switched live: the setting is checked at each vblank (game thread, between
- * frames), as the settings menu changes it. */
+ * Read once at start (owner, 2026-12-08: not every screen takes a change in the
+ * middle of the game well); a pad script "toggle" step still switches it (tests:
+ * 4:3 / 16:9 shots of the same moment). The other code patch settings here stay
+ * live: checked at each vblank (game thread, between frames). */
 #include "runtime.h"
 
 static int g_wide, g_movie;
@@ -22,7 +24,9 @@ void widescreen_vblank(void) {
         if (f != fix) { code_patch_set("dialog_text", f); fix = f; }
         static int fmc = -1; int m = config_bool("General", "fast_memory_card");
         if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }
-        int on = g_test >= 0 ? g_test : config_bool("Video", "widescreen");
+        static int at_start = -1;
+        if (at_start < 0) at_start = config_bool("Video", "widescreen");
+        int on = g_test >= 0 ? g_test : at_start;
         if (on != g_wide) {
             if (!code_patch_set("widescreen", on) && on)
                 ep_log("patch", "widescreen: not in this build (generated without config/code_patches.txt)");

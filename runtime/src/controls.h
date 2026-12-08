@@ -6,12 +6,16 @@
 extern "C" {
 #endif
 
-enum { CTL_COUNT = 14 };            /* cross circle square triangle L1 R1 L2 R2 start select up down left right */
+/* cross circle square triangle L1 R1 L2 R2 start select up down left right, then the
+ * port's own actions (not PS2 buttons): fast forward */
+enum { CTL_FF = 14, CTL_COUNT = 15 };
 
 void controls_load(void);
 uint16_t controls_from_pad(unsigned xinput_buttons, unsigned lt, unsigned rt);   /* PS2 bits, 1 = pressed */
 uint16_t controls_from_keys(int (*down)(int vk));
 int controls_pad_uses(const char *name);         /* a PS2 button is mapped to this controller button */
+int controls_pad_down(int c, unsigned xinput_buttons, unsigned lt, unsigned rt);   /* c's controller button is down */
+int controls_key_down(int c, int (*down)(int vk));                                /* c's key is down */
 
 /* for the settings menu */
 const char *controls_label(int c);               /* "Cross", ... */

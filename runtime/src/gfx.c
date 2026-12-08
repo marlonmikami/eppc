@@ -817,14 +817,6 @@ static void fps_counter(void) {
 
 /* F12 in the window: save EE RAM and the current picture (ram_F12_<n>.bin,
  * shot_F12_<n>.png) for comparing with an emulator savestate */
-static void tab_fast_forward(void) {
-    static int down;
-    if (!g_wnd || GetForegroundWindow() != g_wnd) return;
-    if (getenv("EP_PAD_SCRIPT")) return;        /* scripted runs ignore the keyboard */
-    int now = (GetAsyncKeyState(VK_TAB) & 0x8000) != 0;
-    if (now && !down) fast_forward_toggle();
-    down = now;
-}
 
 /* F12's RAM dump: a copy of EE RAM written by a background thread. Written in
  * place, one F12 on a loading screen held the game 6.6 s (owner, 2026-12-07; the
@@ -984,7 +976,6 @@ static void vsync(void) {
     hitch_check();
     ram_dumps();
     f12_dump();
-    tab_fast_forward();
     static double exit_after = -2;
     if (exit_after == -2) exit_after = getenv("EP_EXIT_AFTER") ? atof(getenv("EP_EXIT_AFTER")) : -1;
     if (exit_after > 0 && host_seconds() >= exit_after) {

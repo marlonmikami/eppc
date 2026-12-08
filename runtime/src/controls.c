@@ -14,14 +14,14 @@
 #include "controls.h"
 
 static const char *const k_cfg[CTL_COUNT] = {"cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2",
-                                            "start", "select", "up", "down", "left", "right"};
+                                            "start", "select", "up", "down", "left", "right", "fast_forward"};
 static const char *const k_label[CTL_COUNT] = {"Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2",
                                               "Start", "Select", "D-pad up", "D-pad down", "D-pad left",
-                                              "D-pad right"};
+                                              "D-pad right", "Fast forward"};
 /* PS2 button bits (as iop_pad.c's B_*): select 0, L3 1, R3 2, start 3, up 4,
  * right 5, down 6, left 7, L2 8, R2 9, L1 10, R1 11, triangle 12, circle 13,
  * cross 14, square 15 */
-static const int k_bit[CTL_COUNT] = {14, 13, 15, 12, 10, 11, 8, 9, 3, 0, 4, 6, 7, 5};
+static const int k_bit[CTL_COUNT] = {14, 13, 15, 12, 10, 11, 8, 9, 3, 0, 4, 6, 7, 5, -1};   /* -1: not a PS2 button */
 
 static const struct { const char *name; WORD bit; } k_pad[] = {
     {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
@@ -35,7 +35,7 @@ static const struct { const char *name; WORD bit; } k_pad[] = {
 #define NPAD (int)(sizeof k_pad / sizeof k_pad[0])
 
 static const struct { const char *name; int vk; } k_keys[] = {
-    {"Enter", VK_RETURN}, {"Backspace", VK_BACK}, {"Space", VK_SPACE}, {"Escape", VK_ESCAPE},
+    {"Enter", VK_RETURN}, {"Tab", VK_TAB}, {"Backspace", VK_BACK}, {"Space", VK_SPACE}, {"Escape", VK_ESCAPE},
     {"Up", VK_UP}, {"Down", VK_DOWN}, {"Left", VK_LEFT}, {"Right", VK_RIGHT},
     {"Shift", VK_SHIFT}, {"Ctrl", VK_CONTROL}, {"Alt", VK_MENU}, {"Insert", VK_INSERT}, {"Delete", VK_DELETE},
     {"Home", VK_HOME}, {"End", VK_END}, {"PageUp", VK_PRIOR}, {"PageDown", VK_NEXT},
@@ -96,27 +96,35 @@ void controls_load(void) {
 uint16_t controls_from_pad(unsigned buttons, unsigned lt, unsigned rt) {
     if (!g_loaded) controls_load();
     uint16_t out = 0;
-    for (int c = 0; c < CTL_COUNT; c++) {
-        int i = g_pad_of[c];
-        if (i < 0) continue;
-        int on = !strcmp(k_pad[i].name, "LT") ? lt > 64 : !strcmp(k_pad[i].name, "RT") ? rt > 64 : (buttons & k_pad[i].bit) != 0;
-        if (on) out |= (uint16_t)(1u << k_bit[c]);
-    }
+    for (int c = 0; c < CTL_COUNT; c++)
+        if (k_bit[c] >= 0 && controls_pad_down(c, buttons, lt, rt)) out |= (uint16_t)(1u << k_bit[c]);
     return out;
+}
+
+int controls_pad_down(int c, unsigned buttons, unsigned lt, unsigned rt) {
+    if (!g_loaded) controls_load();
+    int i = g_pad_of[c];
+    if (i < 0) return 0;
+    return !strcmp(k_pad[i].name, "LT") ? lt > 64 : !strcmp(k_pad[i].name, "RT") ? rt > 64 : (buttons & k_pad[i].bit) != 0;
+}
+
+int controls_key_down(int c, int (*down)(int vk)) {
+    if (!g_loaded) controls_load();
+    return g_vk_of[c] && down(g_vk_of[c]);
 }
 
 uint16_t controls_from_keys(int (*down)(int vk)) {
     if (!g_loaded) controls_load();
     uint16_t out = 0;
     for (int c = 0; c < CTL_COUNT; c++)
-        if (g_vk_of[c] && down(g_vk_of[c])) out |= (uint16_t)(1u << k_bit[c]);
+        if (k_bit[c] >= 0 && g_vk_of[c] && down(g_vk_of[c])) out |= (uint16_t)(1u << k_bit[c]);
     return out;
 }
 
 int controls_pad_uses(const char *name) {
     if (!g_loaded) controls_load();
     int i = pad_index(name);
-    for (int c = 0; c < CTL_COUNT; c++) if (i >= 0 && g_pad_of[c] == i) return 1;
+    for (int c = 0; c < CTL_COUNT; c++) if (i >= 0 && k_bit[c] >= 0 && g_pad_of[c] == i) return 1;
     return 0;
 }
 

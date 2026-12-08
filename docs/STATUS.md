@@ -676,6 +676,10 @@ history):
       environment (PATH = System32 only): setup 46 s on 12 threads (compile and the 2.6 GB copy
       side by side); the built program ran the battle route with the 3D attack from its own data
       folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
+      (2026-12-08, owner: widescreen only at the next start (not every screen took a live
+      change well; a pad script "toggle" still switches it); the menu label "Xbox button
+      prompts"; fast forward is a row in the Controls grid ([Controls] fast_forward = LS,
+      key_fast_forward = Tab; replaces the fixed L3/R3 and Tab).)
       (Also 2026-12-07, owner: an FPS counter visible in fullscreen: [Video] show_fps, live,
       off by default; overlay.cpp draws it with ImGui when the menu is closed, HDR path too;
       frames shown per second from gfx.c fps_counter; white / yellow < 58 / red < 45.)

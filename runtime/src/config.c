@@ -60,7 +60,8 @@ static const Option k_options[] = {
      "screen the game loads."},
     {"Video", "widescreen", "false", "EP_WIDESCREEN",
      "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
-     "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched."},
+     "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched. "
+     "Takes effect at the next start."},
     {"Video", "vsync", "true", NULL,
      "Change the picture only between screen refreshes: no tearing (a line through the picture during movement). "
      "false: slightly less delay, with tearing (true/false)."},
@@ -145,6 +146,10 @@ static const Option k_options[] = {
      "Controller button for the PS2's D-pad right: A B X Y LB RB LT RT Back Start Up Down Left Right LS RS, or empty for none. The settings menu (F1) sets these."},
     {"Controls", "key_right", "Right", NULL,
      "Keyboard key for the PS2's D-pad right (a letter, digit, F1-F12 or a name such as Enter, Space, Up, Backspace, Shift; empty: none)."},
+    {"Controls", "fast_forward", "LS", NULL,
+     "Controller button that turns fast forward on/off (LS = clicking the left stick; any name above, or empty for none)."},
+    {"Controls", "key_fast_forward", "Tab", NULL,
+     "Keyboard key that turns fast forward on/off (empty: none)."},
 };
 #define NOPT (int)(sizeof k_options / sizeof k_options[0])
 

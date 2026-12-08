@@ -66,21 +66,13 @@ static void pad_exit_dump(void) {
 }
 
 static void pad_read_host(PadState *s) {
+    int ff = 0;           /* the fast forward button or key ([Controls] fast_forward: L3 / Tab) */
     memset(s, 0, sizeof *s);
     s->lx = s->ly = s->rx = s->ry = 0x80;
     XINPUT_STATE x;
     if (XInputGetState(0, &x) == ERROR_SUCCESS) {
         WORD b = x.Gamepad.wButtons;
-        /* L3 / R3 (clicking a stick): fast forward on/off, like Tab; the game
-         * does not use them, so they are not passed on */
-        static int thumbs_down;
-        int thumbs = (b & (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB)) != 0;
-        if (controls_pad_uses("LS") || controls_pad_uses("RS")) thumbs = 0;   /* mapped to a PS2 button */
-        if (thumbs && !thumbs_down && !getenv("EP_PAD_SCRIPT")) {
-            void fast_forward_toggle(void);
-            fast_forward_toggle();
-        }
-        thumbs_down = thumbs;
+        ff = controls_pad_down(CTL_FF, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
         /* [Controls] in game.ini (controls.c; the settings menu changes it) */
         s->buttons |= controls_from_pad(b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
         s->lx = axis(x.Gamepad.sThumbLX);
@@ -99,6 +91,14 @@ static void pad_read_host(PadState *s) {
      * it opens, and keys typed meanwhile must not change the run */
     if (getenv("EP_PAD_SCRIPT")) focused = 0;
     if (focused) s->buttons |= controls_from_keys(key_game);
+    if (focused && controls_key_down(CTL_FF, key)) ff = 1;
+    /* fast forward on/off at a press (not in scripted runs: they have ff steps) */
+    static int ff_down;
+    if (ff && !ff_down && !getenv("EP_PAD_SCRIPT")) {
+        void fast_forward_toggle(void);
+        fast_forward_toggle();
+    }
+    ff_down = ff;
     /* after the settings menu: nothing until every button is released */
     if (g_pad_hold_off) { if (s->buttons) s->buttons = 0; else g_pad_hold_off = 0; }
     static int parsed;

@@ -62,9 +62,9 @@ static const Hint k_hints[] = {
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch\0" "integer\0" "1x\0" "2x\0" "4x\0" "8x\0", 0, 0, false, "Picture size"},
-    {"Video", "widescreen", K_BOOL, NULL, 0, 0, true, "Widescreen (16:9)"},
+    {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
     {"Video", "dialog_text_fix", K_BOOL, NULL, 0, 0, true, "Dialog text over its box (game bug fix)"},
-    {"Video", "button_prompts", K_BOOL, NULL, 0, 0, true, "Replacement button prompts"},
+    {"Video", "button_prompts", K_BOOL, NULL, 0, 0, true, "Xbox button prompts"},
     {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, false, "Smooth scaling"},
@@ -357,7 +357,7 @@ static void page_controls(void) {
                        "Esc cancels (or wait 5 seconds).");
     ImGui::Spacing();
     if (ImGui::BeginTable("controls", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchSame)) {
-        ImGui::TableSetupColumn("PS2 button");
+        ImGui::TableSetupColumn("Button");
         ImGui::TableSetupColumn("Controller");
         ImGui::TableSetupColumn("Keyboard");
         ImGui::TableHeadersRow();
@@ -373,14 +373,16 @@ static void page_controls(void) {
             if (ImGui::Button((pl + "##pad").c_str(), ImVec2(-1, 0))) {
                 g_cap_row = c; g_cap_pad = 1; g_cap_t0 = GetTickCount64(); g_cap_armed = 0;
             }
-            note_help("The controller button for this PS2 button.");
+            note_help(c == CTL_FF ? "The controller button that turns fast forward on and off."
+                                  : "The controller button for this PS2 button.");
             ImGui::TableNextColumn();
             const char *kn = controls_key(c) ? controls_key_name(controls_key(c)) : "-";
             std::string kl = g_cap_row == c && !g_cap_pad ? "press a key..." : kn;
             if (ImGui::Button((kl + "##key").c_str(), ImVec2(-1, 0))) {
                 g_cap_row = c; g_cap_pad = 0; g_cap_t0 = GetTickCount64(); g_cap_vk = 0;
             }
-            note_help("The keyboard key for this PS2 button.");
+            note_help(c == CTL_FF ? "The keyboard key that turns fast forward on and off."
+                                  : "The keyboard key for this PS2 button.");
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -388,7 +390,7 @@ static void page_controls(void) {
     ImGui::Spacing();
     if (ImGui::Button("Reset to defaults")) controls_reset();
     note_help("Back to the original layout (controller: A Cross, B Circle, X Square, Y Triangle; keyboard: Z X A S, "
-              "arrows, Enter, Backspace, Q W 1 2).");
+              "arrows, Enter, Backspace, Q W 1 2; fast forward: left stick click, Tab).");
 }
 
 /* the remap capture: a new controller button or key */
