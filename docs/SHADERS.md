@@ -127,6 +127,21 @@ new ones steady (81.0; 93.0 without the mask, brighter than the game's 84 from
 the glow and brightness boost); red/blue 1.38, green/blue 1.19 (game 1.40 / 1.20,
 stock 1.45 / 1.23).
 
+Owner: without the mask the picture loses its texture; the shader adds a lot of
+bloom (the blonde girl's forehead). The bloom is the glow pass (Glow intensity
+0.3): it adds the squared, blurred picture after gamma, up to +18% on white, so
+faces and hair clip (title at full white: game 2.4%, noflicker 6.6%), and the
+squaring favours red over blue, which is half of the "yellow" (the WP -10 above
+only offset it). Glow off alone clips like the game but is darker (mean 96 vs
+108) with crushed shadows (near black 23% vs 14%): the shader's input curve is
+steeper than its Gamma Out 2.25 undoes. `crt-consumer-nobloom.slangp`: glow 0,
+Gamma Out 2.7, Saturation 1.10 (the higher gamma washes colour out), WP 0, mask
+kept. Title against the game, centre crop: mean 107.6 / 107.7, full white
+2.2% / 2.4%, near black 14.2% / 14.2%, red/blue 1.41 / 1.41, green/blue 1.22 /
+1.21, and each brightness band within 1-3 levels per channel. (Measured on these
+numbers, not crops: the 2-pixel magenta/green mask turns pink or green in any
+resized preview, depending on the resampling phase.)
+
 Interlace simulation (showing the odd and even lines on alternate frames, as a
 480i TV did) exists in RetroArch's slang shaders (crt-guest-advanced's Interlace
 Mode, crt-royale, this toggle), but on a 60 Hz flat panel it shows as flicker or

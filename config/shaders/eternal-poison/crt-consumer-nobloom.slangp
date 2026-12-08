@@ -1,0 +1,28 @@
+# crt-consumer, no flicker, no bloom, colours matched to the game
+# (Eternal Poison Recomp, 2026-12-08). Keeps the original look: curvature,
+# the magenta/green mask, no scanlines on this 448-line game.
+# - shaders/crt-consumer-noflicker.slang: the 30 Hz flicker removed.
+# - Glow intensity 0 (was 0.3): the glow pass added up to +18 percent on
+#   bright areas, clipping faces and hair (6.6 percent of the title screen
+#   at full white against the game's 2.4) and warming skin tones.
+# - Gamma Out 2.7 (was 2.25): without the glow the picture got darker with
+#   crushed shadows; 2.7 brings brightness and shadows back to the game's.
+# - Saturation 1.10: the higher gamma washes colours out a little.
+# - Colour Temperature stays 0: the -10 of crt-consumer-noflicker only
+#   offset the glow's warmth.
+# Title screen against the game without a shader (8-bit sRGB, centre crop):
+#   mean 107.6 (game 107.7), at full white 2.2% (2.4%), near black 14.2%
+#   (14.2%), red/blue 1.41 (1.41), green/blue 1.22 (1.21).
+shaders = "1"
+shader0 = "shaders/crt-consumer-noflicker.slang"
+filter_linear0 = "true"
+wrap_mode0 = "clamp_to_border"
+mipmap_input0 = "false"
+float_framebuffer0 = "false"
+srgb_framebuffer0 = "false"
+scale_type0 = viewport
+
+parameters = "glow_str;GAMMA_OUT;sat"
+glow_str = "0.000000"
+GAMMA_OUT = "2.700000"
+sat = "1.100000"
