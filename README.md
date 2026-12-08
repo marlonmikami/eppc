@@ -69,7 +69,7 @@ What the port does beyond running the game:
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
 - **Fast forward** (Tab, or click the left stick on a controller; both can be changed in
-  the settings menu's Controls page): the whole game runs 2x (adjustable) while music and
+  the settings menu's Controls page): the whole game runs 1.5x (adjustable) while music and
   voices keep their normal speed.
 - **Keyboard and XInput controller** support.
 - **Save backups**: at each start the memory cards are copied to `saves\backups\<date time>`

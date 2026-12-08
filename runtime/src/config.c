@@ -35,7 +35,7 @@ static const Option k_options[] = {
     {"General", "fast_memory_card", "true", "EP_FAST_MC",
      "Short memory card screens (true/false): the card answers at once here, so the \"Checking\" / "
      "\"Loading\" / saving messages only show briefly instead of the PS2's minimum time."},
-    {"General", "fast_forward_speed", "2", NULL,
+    {"General", "fast_forward_speed", "1.5", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"General", "in_background", "pause", "EP_IN_BACKGROUND",
      "What the game does while another window is in front (alt-tab, minimised): pause (stands still, as with the "

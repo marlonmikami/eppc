@@ -874,7 +874,7 @@ picture or the whole window.
 
 ## Fast forward (2026-12-01)
 
-Tab toggles it ([General] fast_forward_speed, default 2). The game clock runs N x (as the fast
+Tab toggles it ([General] fast_forward_speed, default 1.5 since 2026-12-08, was 2). The game clock runs N x (as the fast
 boot does: vsync, timers, alarms and IOP latency all follow it), the window shows ~60 of the N x 60
 frames, audio streams and voices stay real time (the mixer pulls them). Measured: 120 vblanks/s, every frame
 drawn, in the first battle. EP_FAST_FORWARD=1 starts with it on (test scripts).
