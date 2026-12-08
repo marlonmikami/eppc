@@ -6593,6 +6593,194 @@
      "shots": 1
     }
    }
+  },
+  "p016": {
+   "dirs": [
+    "/dmap/title"
+   ],
+   "name": "Title",
+   "other": {
+    "/dmap/title/tit_bg00.tm2": 32,
+    "/dmap/title/tit_lg00.tm2": 8,
+    "/dmap/title/tit_tx00.tm2": 1304,
+    "/dmap/title/tit_tx01.tm2": 64,
+    "target:0000": 1,
+    "target:1400": 3,
+    "target:3200": 40
+   },
+   "seen": [
+    "ws_newgame shot 0",
+    "ws_newgame shot 1",
+    "ws_newgame shot 2",
+    "ws_newgame shot 3"
+   ],
+   "sprites": {
+    "/status/title_1.tm2@0,0,512,64": {
+     "screen": [
+      20,
+      382,
+      600,
+      64
+     ],
+     "shots": 4
+    }
+   }
+  },
+  "p017": {
+   "dirs": [],
+   "name": "Character Select",
+   "other": {
+    "/system/eng.dat": 320,
+    "target:0000": 4,
+    "target:1400": 2,
+    "target:3200": 60,
+    "vram:3dc0": 712
+   },
+   "seen": [
+    "ws_newgame shot 5",
+    "ws_newgame shot 6",
+    "ws_newgame shot 7",
+    "ws_newgame shot 8",
+    "ws_newgame shot 9",
+    "ws_newgame shot 10"
+   ],
+   "sprites": {
+    "/status/chr_cel/csl_bg0.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_bg1.tm2@0,0,512,88": {
+     "screen": [
+      0,
+      0,
+      640,
+      88
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_bg1.tm2@0,88,512,136": {
+     "screen": [
+      0,
+      312,
+      640,
+      136
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_bg1.tm2@128,224,264,32": {
+     "screen": [
+      155,
+      400,
+      330,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/chr_cel/csl_bg1.tm2@416,224,96,32": {
+     "screen": [
+      260,
+      400,
+      120,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/chr_cel/csl_bg2.tm2@0,0,512,448": {
+     "screen": [
+      -492,
+      0,
+      1728,
+      448
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_bg3.tm2@0,0,256,256": {
+     "screen": [
+      -558,
+      0,
+      1280,
+      448
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_ch0.tm2@0,0,384,448": {
+     "screen": [
+      288,
+      0,
+      384,
+      448
+     ],
+     "shots": 2
+    },
+    "/status/chr_cel/csl_ch1.tm2@0,0,384,448": {
+     "screen": [
+      296,
+      20,
+      384,
+      448
+     ],
+     "shots": 2
+    },
+    "/status/chr_cel/csl_ch2.tm2@0,0,384,448": {
+     "screen": [
+      273,
+      0,
+      384,
+      448
+     ],
+     "shots": 2
+    },
+    "/status/chr_cel/csl_pt0.tm2@0,0,512,512": {
+     "screen": [
+      176,
+      -80,
+      644,
+      600
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_pt1.tm2#0": {
+     "screen": [
+      56,
+      201,
+      232,
+      187
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_tb0.tm2@0,0,256,128": {
+     "screen": [
+      110,
+      56,
+      256,
+      128
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_tb1.tm2@0,0,256,128": {
+     "screen": [
+      14,
+      174,
+      192,
+      96
+     ],
+     "shots": 6
+    },
+    "/status/chr_cel/csl_tb2.tm2@0,0,256,128": {
+     "screen": [
+      150,
+      284,
+      192,
+      96
+     ],
+     "shots": 6
+    }
+   }
   }
  },
  "sheets": {
@@ -6713,6 +6901,144 @@
      0,
      256,
      192
+    ]
+   }
+  },
+  "/status/chr_cel/csl_bg0.tm2": {
+   "sprites": {
+    "csl_bg0.tm2@0,0,512,448": [
+     0,
+     0,
+     512,
+     448
+    ]
+   }
+  },
+  "/status/chr_cel/csl_bg1.tm2": {
+   "sprites": {
+    "csl_bg1.tm2@0,0,512,88": [
+     0,
+     0,
+     512,
+     88
+    ],
+    "csl_bg1.tm2@0,88,512,136": [
+     0,
+     88,
+     512,
+     136
+    ],
+    "csl_bg1.tm2@128,224,264,32": [
+     128,
+     224,
+     264,
+     32
+    ],
+    "csl_bg1.tm2@416,224,96,32": [
+     416,
+     224,
+     96,
+     32
+    ]
+   }
+  },
+  "/status/chr_cel/csl_bg2.tm2": {
+   "sprites": {
+    "csl_bg2.tm2@0,0,512,448": [
+     0,
+     0,
+     512,
+     448
+    ]
+   }
+  },
+  "/status/chr_cel/csl_bg3.tm2": {
+   "sprites": {
+    "csl_bg3.tm2@0,0,256,256": [
+     0,
+     0,
+     256,
+     256
+    ]
+   }
+  },
+  "/status/chr_cel/csl_ch0.tm2": {
+   "sprites": {
+    "csl_ch0.tm2@0,0,384,448": [
+     0,
+     0,
+     384,
+     448
+    ]
+   }
+  },
+  "/status/chr_cel/csl_ch1.tm2": {
+   "sprites": {
+    "csl_ch1.tm2@0,0,384,448": [
+     0,
+     0,
+     384,
+     448
+    ]
+   }
+  },
+  "/status/chr_cel/csl_ch2.tm2": {
+   "sprites": {
+    "csl_ch2.tm2@0,0,384,448": [
+     0,
+     0,
+     384,
+     448
+    ]
+   }
+  },
+  "/status/chr_cel/csl_pt0.tm2": {
+   "sprites": {
+    "csl_pt0.tm2@0,0,512,512": [
+     0,
+     0,
+     512,
+     512
+    ]
+   }
+  },
+  "/status/chr_cel/csl_pt1.tm2": {
+   "sprites": {
+    "csl_pt1.tm2#0": [
+     0,
+     0,
+     128,
+     128
+    ]
+   }
+  },
+  "/status/chr_cel/csl_tb0.tm2": {
+   "sprites": {
+    "csl_tb0.tm2@0,0,256,128": [
+     0,
+     0,
+     256,
+     128
+    ]
+   }
+  },
+  "/status/chr_cel/csl_tb1.tm2": {
+   "sprites": {
+    "csl_tb1.tm2@0,0,256,128": [
+     0,
+     0,
+     256,
+     128
+    ]
+   }
+  },
+  "/status/chr_cel/csl_tb2.tm2": {
+   "sprites": {
+    "csl_tb2.tm2@0,0,256,128": [
+     0,
+     0,
+     256,
+     128
     ]
    }
   },
@@ -9207,6 +9533,16 @@
      160,
      16,
      24
+    ]
+   }
+  },
+  "/status/title_1.tm2": {
+   "sprites": {
+    "title_1.tm2@0,0,512,64": [
+     0,
+     0,
+     512,
+     64
     ]
    }
   }

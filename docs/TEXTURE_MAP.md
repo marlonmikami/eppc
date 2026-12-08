@@ -45,8 +45,8 @@ Name new pages (`texmap.py name p016 "Save"`); the annotated picture
 steps works (owner recordings: F12 while recording adds shots). Pages are told
 apart by their sprites (and the folders of their 3D textures): close enough
 (Jaccard >= 0.6) is the same page, so a menu with another item highlighted, or
-another conversation, stays one page. Mapped so far: the ws_town, ws_traviata and ws_rest routes (15 pages; the Traviata House sub-menus are dialogs on its page; Save shares p012 with Load).
-Not yet: Save, Character Select, battle, the gallery, tutorials.
+another conversation, stays one page. Mapped so far: the ws_town, ws_traviata, ws_rest and ws_newgame routes (17 pages; the Traviata House sub-menus are dialogs on its page; Save shares p012 with Load).
+Not yet: battle, the gallery, tutorials.
 
 ## The three questions
 
@@ -94,5 +94,11 @@ several pages: then the patch must know the page, a data patch is not enough.
 - **The hooks only copy into a queue; a worker thread does the rest.** The game's
   timing is unchanged, so routes replay the same with the map on (checked: all
   18 ws_town shots equal to a run without it, at 4x).
+- The search for an upload in the files starts from the first byte of its row
+  that differs from the row's first byte (a dark row searched from its start
+  took minutes, 2026-12-08). Movie frames match no file and are each searched
+  through every file: the first shot after a movie waits a few seconds for the
+  worker ("waiting for the worker" in game.log; the worker's thread is in the
+  hang report as "texture map"). A search over 200 Mcycles is logged.
 - `EP_TEXMAP_TRACE=1` logs each new upload (matched file or "no file") and GS
   copies. Not together with `EP_GS_STUDY` (one hook set).

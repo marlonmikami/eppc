@@ -27,6 +27,7 @@
 #include "gs_internal.h"
 #include "gs_study.h"
 #include "texmap.h"
+#include "../watchdog.h"
 
 static int g_on;
 /* cost, host cycles: uploads (hash, match, owner marks), draws; counts */
@@ -211,6 +212,12 @@ static int match(const uint8_t *px, uint32_t rowbytes, uint32_t rows, uint32_t *
     }
     if (key == rows || rowbytes < 4) return -1;             /* one colour: anything matches */
     const uint8_t *kr = px + (size_t)key * rowbytes;
+    /* search for the row from its first byte that differs, not from its start: a
+     * dark row would otherwise stop at every dark byte of every file and compare a
+     * whole row there (seen: a fade-in after the New Game movie took minutes) */
+    uint32_t a0 = 1;
+    while (kr[a0] == kr[0]) a0++;
+    uint32_t alen = rowbytes - a0 < 16 ? rowbytes - a0 : 16;
     /* newest files first */
     static int order[MAXF];
     int n = 0;
@@ -223,8 +230,10 @@ static int match(const uint8_t *px, uint32_t rowbytes, uint32_t rows, uint32_t *
     for (int i = 0; i < n; i++) {
         File *f = &g_files[order[i]];
         const uint8_t *p = f->data;
-        while ((p = find(p, f->size - (size_t)(p - f->data), kr, rowbytes))) {
-            uint32_t o = (uint32_t)(p - f->data);
+        while ((p = find(p, f->size - (size_t)(p - f->data), kr + a0, alen))) {
+            if ((size_t)(p - f->data) < a0 || (size_t)(p - f->data) - a0 + rowbytes > f->size ||
+                memcmp(p - a0, kr, rowbytes)) { p++; continue; }
+            uint32_t o = (uint32_t)(p - f->data) - a0;
             uint32_t cand[2] = {rowbytes, 0};
             int pk = pic_at(f, o);
             if (pk >= 0) cand[1] = f->pic[pk].w * f->pic[pk].bpp / 8;
@@ -304,7 +313,14 @@ static void on_upload_(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t sx, uint
         m->unk = -1;
         uint64_t c1 = __builtin_ia32_rdtsc();
         m->file = match(b, rowbytes, h, &m->start, &m->stride);
-        g_cyc_match += __builtin_ia32_rdtsc() - c1;
+        uint64_t dc = __builtin_ia32_rdtsc() - c1;
+        g_cyc_match += dc;
+        if (dc > 200000000ull) {                         /* a slow search: say which upload */
+            uint64_t tot = 0;
+            for (int k = 0; k < g_nf; k++) tot += g_files[k].size;
+            ep_log("texmap", "slow search: %llu Mcycles, upload psm %02x %ux%u at %04x, %d files %llu KB, found %d",
+                   (unsigned long long)(dc / 1000000), psm, w, h, bp, g_nf, (unsigned long long)(tot / 1024), m->file);
+        }
         g_n_match++;
         if (m->file >= 0) {
             m->seq = g_files[m->file].seq;
@@ -610,6 +626,7 @@ static void on_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t sx, uint3
 
 static DWORD WINAPI worker(LPVOID arg) {
     (void)arg;
+    wd_register_thread("texture map");
     Ev *mine = NULL;
     size_t mycap = 0;
     for (;;) {
@@ -636,7 +653,10 @@ static DWORD WINAPI worker(LPVOID arg) {
 static void catch_up(void) {
     AcquireSRWLockExclusive(&g_evlock);
     uint64_t target = g_pushed;
-    while (g_done < target) SleepConditionVariableSRW(&g_donecv, &g_evlock, INFINITE, 0);
+    while (g_done < target)
+        if (!SleepConditionVariableSRW(&g_donecv, &g_evlock, 1000, 0))
+            ep_log("texmap", "waiting for the worker: pushed %llu done %llu queued %zu", (unsigned long long)target,
+                   (unsigned long long)g_done, g_evn);
     ReleaseSRWLockExclusive(&g_evlock);
 }
 
