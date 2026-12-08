@@ -28,6 +28,19 @@ presets it finds (shaders/crt, shaders/hdr, the Mega Bezel presets) and has a
 - If the DLL or the preset is missing or broken, the game draws without a
   shader; `game.log` has a `shader]` line saying why.
 
+### Sharper upscaling: FSR 1.0 (2026-12-08)
+
+AMD FidelityFX Super Resolution 1.0 (EASU edge-adaptive upscale + RCAS
+sharpening, MIT) is in the slang collection: `edge-smoothing/fsr/fsr.slangp`.
+It upscales the finished 640x448 picture to the window, sharper than bilinear;
+it adds no detail the PS2 picture does not have (that needs rendering at a
+higher resolution, a renderer change). The collection's preset adds film grain
+(`FSR_FILMGRAIN = 0.3`), visible as noise on flat areas; the copy with 0.0,
+`edge-smoothing/fsr/fsr-no-grain.slangp` (made in dist/shaders; one line
+changed), is the one to ship in the curated list. Compiles in 0.3 s. One
+preset runs at a time, so FSR and a CRT preset do not combine (a chain of both
+would be a new preset listing the passes of each).
+
 ## How it works
 
 | Piece | File | What |

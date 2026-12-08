@@ -676,6 +676,10 @@ history):
       environment (PATH = System32 only): setup 46 s on 12 threads (compile and the 2.6 GB copy
       side by side); the built program ran the battle route with the 3D attack from its own data
       folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
+      (2026-12-08: FSR 1.0 upscaling needs no code: the slang collection's
+      edge-smoothing/fsr preset through librashader; fsr-no-grain.slangp (film grain off) made
+      in dist/shaders for the curated list, docs/SHADERS.md. Next, owner to decide: a study of
+      real higher-resolution rendering in the GPU GS (render targets at Nx, PCSX2-style).)
       (2026-12-08, owner: widescreen only at the next start (not every screen took a live
       change well; a pad script "toggle" still switches it); the menu label "Xbox button
       prompts"; fast forward is a row in the Controls grid ([Controls] fast_forward = LS,
