@@ -12,6 +12,6 @@ scale_type_y0 = source
 scale_y0 = 0.5
 wrap_mode0 = clamp_to_edge
 
-shader1 = shaders/crt-easymode.slang
+shader1 = ../crt/shaders/crt-easymode.slang
 filter_linear1 = false
 scale_type1 = viewport

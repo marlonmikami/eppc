@@ -52,6 +52,10 @@ would be a new preset listing the passes of each).
 `config/shaders` holds the presets made for this game, in the folder layout of
 the collection (they refer to its files by relative path): copy them into
 `shaders/` next to the program. The release script must do the same (open).
+The 224-line presets live in `eternal-poison/` (owner: mark ours), listed first
+in the settings menu; they reach the collection with `../crt/...`,
+`../scanlines/...` paths. `edge-smoothing/fsr/fsr-no-grain.slangp` stays beside
+the FSR presets.
 
 ### CRT at 1080p: 448 lines as 224 (2026-12-08, owner)
 
@@ -59,13 +63,21 @@ The game draws 448 lines. At 1080p with Picture size = integer the picture is
 896 lines tall (the same as the 1280x896 test window): 2 pixels per line, so a
 CRT preset's scanlines are a fine grille (gap 1 pixel) and some presets take
 more than 400 lines for interlaced video and drop their scanlines (crt-geom).
-A TV showed a 480i game at about 240 lines per field. Two presets treat the
+A TV showed a 480i game at about 240 lines per field. These presets treat the
 picture as 224 lines (4 pixels per scanline at 896):
 
-- `crt/ep-guest-advanced-224.slangp`: crt-guest-advanced with its "Internal
-  Resolution Y" = 2 (a #reference and one value).
-- `crt/ep-easymode-224.slangp`: a first pass averaging each pair of lines
-  (stock shader, linear, half height), then crt-easymode as shipped.
+- `eternal-poison/crt-guest-advanced-224.slangp`: crt-guest-advanced with its
+  "Internal Resolution Y" = 2 (a #reference and one value).
+- `eternal-poison/crt-easymode-224.slangp`: a first pass averaging each pair of
+  lines (stock shader, linear, half height), then crt-easymode as shipped.
+- The same first pass before the scanlines shaders (owner: they look very light
+  here): `scanline-224`, `scanline-fract-224`, `scanlines-Modern-224` (Scanline
+  Density 1), `scanlines-rere-224`, `scanlines-sine-abs-224`, plus stronger
+  `scanline-224-strong` (Sine Comp B 0.35) and `scanlines-Modern-224-strong`
+  (Intensity 0.30). Not made: `res-independent-scanlines` already draws 224
+  lines (fauxRes) whatever the source; `ossc` / `ossc_slot` size from the original
+  picture; `integer-scaling-scanlines` does its own integer scaling (a halved
+  source would come out squashed).
 
 Compared on the title and Status screens (present shots, scale integer, no
 other change): at 448 lines crt-easymode and crt-guest-advanced show mostly the

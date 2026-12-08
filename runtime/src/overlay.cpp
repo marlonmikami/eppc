@@ -86,7 +86,7 @@ static const Hint *hint_of(const char *sec, const char *key) {
     return NULL;
 }
 
-/* presets for the shader list: shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr,
+/* presets for the shader list: shaders/eternal-poison (ours), shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr,
  * shaders/hdr, Mega Bezel's presets */
 static std::vector<std::string> g_presets;
 static void scan_dir(const std::string &base, const std::string &rel) {
@@ -104,6 +104,7 @@ static void scan_presets(void) {
     std::string base = std::string(dir) + "\\shaders\\";
     g_presets.clear();
     g_presets.push_back("");
+    scan_dir(base, "eternal-poison\\");          /* our own presets (config/shaders), first */
     scan_dir(base, "crt\\");
     scan_dir(base, "scanlines\\");
     scan_dir(base, "edge-smoothing\\fsr\\");

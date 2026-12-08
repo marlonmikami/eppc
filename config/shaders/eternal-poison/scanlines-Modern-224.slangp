@@ -1,0 +1,19 @@
+# scanlines-Modern (Scanline Density 1: one dark line per game line, not two) on the picture halved to 224 lines (Eternal Poison Recomp).
+# Pass 0 averages each pair of the game's 448 lines, pass 1 is the shader as
+# shipped in scanlines/: 224 scanlines, about 4 pixels each at 1080p with
+# Picture size = integer (448 lines give 2-pixel lines: faint, uneven scanlines).
+shaders = 2
+
+shader0 = ../stock.slang
+filter_linear0 = true
+scale_type_x0 = source
+scale_x0 = 1.0
+scale_type_y0 = source
+scale_y0 = 0.5
+wrap_mode0 = clamp_to_edge
+
+shader1 = ../scanlines/shaders/scanlines-Modern.slang
+scale_type1 = viewport
+
+parameters = "densY"
+densY = 1.0
