@@ -49,6 +49,43 @@ __attribute__((constructor)) static void watch_init(void) {
     g_watch_lo = (uint32_t)strtoul(e, &end, 16) & 0x1FFFFFFFu;
     g_watch_len = *end == ',' ? (uint32_t)strtoul(end + 1, NULL, 16) : 4;
 }
+/* EP_WATCH_READS="addr,len" (hex): each read with the guest call stack (the first
+ * EP_WATCH_READS_MAX, default 200) */
+uint32_t g_rwatch_lo = 0xFFFFFFFFu, g_rwatch_len;
+__attribute__((constructor)) static void rwatch_init(void) {
+    const char *e = getenv("EP_WATCH_READS");
+    if (!e) return;
+    char *end;
+    g_rwatch_lo = (uint32_t)strtoul(e, &end, 16) & 0x1FFFFFFFu;
+    g_rwatch_len = *end == ',' ? (uint32_t)strtoul(end + 1, NULL, 16) : 4;
+}
+__attribute__((noinline)) void ep_rwatch_hit(uint32_t a, int bytes) {
+    static int n, max = -1;
+    if (max < 0) max = getenv("EP_WATCH_READS_MAX") ? atoi(getenv("EP_WATCH_READS_MAX")) : 200;
+    if (n++ >= max) return;
+    extern volatile long g_vblank_count;
+    ep_log("watch", "read%d %08x at vblank %ld", bytes * 8, a, g_vblank_count);
+    Cpu *kernel_current_cpu(void);
+    Cpu *c = kernel_current_cpu();
+    if (c) ep_log_stack(c);
+    /* EP_WATCH_READS_DUMP=reg,bytes: the registers, and memory at that register
+     * (e.g. 18,128: the object the reading function works on, in s2) */
+    const char *d = getenv("EP_WATCH_READS_DUMP");
+    if (c && d) {
+        int reg = atoi(d), len = strchr(d, ',') ? atoi(strchr(d, ',') + 1) : 64;
+        char line[1024];
+        int o = 0;
+        for (int r = 1; r < 32 && o < 900; r++) o += snprintf(line + o, sizeof line - (size_t)o, " r%d=%08x", r, c->r[r].uw[0]);
+        ep_log("watch", "regs%s", line);
+        uint32_t base = c->r[reg & 31].uw[0];
+        for (int k = 0; k < len; k += 32) {
+            o = 0;
+            for (int j = 0; j < 32 && k + j < len; j += 4) o += snprintf(line + o, sizeof line - (size_t)o, " %08x", ld32(base + (uint32_t)(k + j)));
+            ep_log("watch", "  %08x+%3d:%s", base, k, line);
+        }
+    }
+}
+
 __attribute__((noinline)) void ep_watch_hit(uint32_t a, int bytes, uint64_t v) {
     /* EP_WATCH_VALUE=hex: only writes of that value (low 32 bits), with the guest call stack */
     static int vset = -1;

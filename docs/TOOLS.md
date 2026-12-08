@@ -58,6 +58,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `script release` log lines (pad scripts) | each scripted press's length in vblanks and game frames | runtime/src/iop_pad.c |
 | `watchdog_shot.png` | the screen when the watchdog stopped a run | docs/WATCHDOG.md |
 | `EP_TRACE_DISPFB=1` | log each write of the displayed-buffer address (DISPFB2) with the vblank count | runtime/src/gfx.c |
+| `EP_WATCH_READS=addr,len` (Diag; `EP_WATCH_READS_MAX=N` default 200, `EP_WATCH_READS_DUMP=reg,bytes`) | log every guest read of a RAM range with the guest call stack; DUMP adds the registers and the memory a register points at: which code uses a table entry (e.g. who draws a sprite, docs/STATUS.md D-pad entry) | runtime/src/dispatch_rt.c |
 | `EP_WATCH_WRITES=addr,len` (Diag) | log every guest write into a RAM range with its writer | PS2_PORT_PLAYBOOK.md section 7 |
 | `EP_WATCH_VALUE=hex` (Diag, with EP_WATCH_WRITES) | only writes of that 32-bit value, with the guest call stack: who builds a given packet (e.g. a VIF code like DIRECT 196 = 500000c4) | runtime/src/dispatch_rt.c |
 | `EP_DIALOG_FIX=0` | the game's own (buggy) dialog draw order, for comparisons (the fix is always on for players) | config/code_patches.txt |

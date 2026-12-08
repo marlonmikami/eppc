@@ -84,9 +84,20 @@ void mem_write128_slow(uint32_t a, U128 v);
 #define RAMOFF(a) ((a) & 0x1FFFFFFFu)
 #define IS_RAM(p) ((p) < 0x02000000u)
 
+/* EP_WATCH_READS="addr,len" (diagnostic builds): log every guest read of that
+ * RAM range with the guest call stack (dispatch_rt.c ep_rwatch_hit): who uses a
+ * table entry, e.g. which code asks for a sprite (docs/TEXTURE_MAP.md) */
+#ifdef EP_DEBUG_STACK
+extern uint32_t g_rwatch_lo, g_rwatch_len;
+void ep_rwatch_hit(uint32_t a, int bytes);
+#define WATCH_LD(p, a, bytes) do { if (UNLIKELY((p) - g_rwatch_lo < g_rwatch_len)) ep_rwatch_hit(a, bytes); } while (0)
+#else
+#define WATCH_LD(p, a, bytes) do { } while (0)
+#endif
 #define DEF_LD(bits, T, slow)                                         \
     static inline T ld##bits(uint32_t a) {                            \
         uint32_t p = RAMOFF(a);                                       \
+        WATCH_LD(p, a, (bits) / 8);                                   \
         if (LIKELY(IS_RAM(p))) { T v; memcpy(&v, g_ram + p, sizeof v); return v; } \
         return slow(a);                                               \
     }
@@ -119,6 +130,7 @@ DEF_ST(64, uint64_t, mem_write64_slow)
 static inline U128 ld128(uint32_t a) {
     a &= ~15u;
     uint32_t p = RAMOFF(a);
+    WATCH_LD(p, a, 16);
     if (LIKELY(IS_RAM(p))) { U128 v; memcpy(&v, g_ram + p, 16); return v; }
     return mem_read128_slow(a);
 }

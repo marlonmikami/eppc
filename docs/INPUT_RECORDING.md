@@ -64,6 +64,12 @@ the register writes that switch the displayed buffer (DISPFB1/2, whichever
 circuit PMODE shows).
 
 
+**When recording, leave time where timing matters** (owner, 2026-12-08): after a
+load or a screen change, before and between walking presses, before the first press
+in a menu. Walking is the most sensitive: a direction held for N frames moves the
+character further when the game is behind. Until test runs are deterministic
+(docs/DETERMINISTIC_RUNS.md) a margin is what keeps a route the same.
+
 A replay never runs exactly like the recording: disc and memory card access, thread
 scheduling and fast-forward change how long loading takes (in game frames too, when the game
 keeps flipping during loads). A press timed from the
