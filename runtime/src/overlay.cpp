@@ -86,7 +86,8 @@ static const Hint *hint_of(const char *sec, const char *key) {
     return NULL;
 }
 
-/* presets for the shader list: shaders/crt, shaders/scanlines, shaders/hdr, Mega Bezel's presets */
+/* presets for the shader list: shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr,
+ * shaders/hdr, Mega Bezel's presets */
 static std::vector<std::string> g_presets;
 static void scan_dir(const std::string &base, const std::string &rel) {
     WIN32_FIND_DATAA fd;
@@ -105,6 +106,7 @@ static void scan_presets(void) {
     g_presets.push_back("");
     scan_dir(base, "crt\\");
     scan_dir(base, "scanlines\\");
+    scan_dir(base, "edge-smoothing\\fsr\\");
     scan_dir(base, "hdr\\");
     scan_dir(base, "bezel\\Mega_Bezel\\Presets\\");
     for (std::string &p : g_presets)

@@ -16,7 +16,7 @@ scale = integer                    ; even scanlines: 4:3 at a whole multiple of 
 ```
 
 All three are also in the settings menu (F1 / Esc / Back+Start), which lists the
-presets it finds (shaders/crt, shaders/scanlines, shaders/hdr, the Mega Bezel presets) and has a
+presets it finds (shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr, shaders/hdr, the Mega Bezel presets) and has a
 "Shader: on/off" button (shown when a preset is loaded).
 
 - `shaders/` next to the program holds the presets in the layout of the
