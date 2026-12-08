@@ -684,8 +684,9 @@ history):
       Z16S buffer and a CT16S shadow mask over the texture area; no copies, read-backs, CLUTs
       from rendered pages or format reinterpretation. Two 1:1 effects: shadow volumes and a
       vertical flicker filter. GPU GS 1 ms per vblank (2.6 ms in the 3D attack). Plan: N x N
-      sample planes, plane 0 stays exact; 2x fits, 4x does not; 6-9 working days. Waiting for
-      the owner: go ahead or not, and whether to offer turning the flicker filter off.)
+      sample planes, plane 0 stays exact; 2x fits, 4x does not; 6-9 working days. Owner: deferred
+      until after the 1.0 release; resume from docs/UPSCALING_STUDY.md (open questions there:
+      start with 2x, and whether to offer turning the flicker filter off).)
       (2026-12-08, owner: widescreen only at the next start (not every screen took a live
       change well; a pad script "toggle" still switches it); the menu label "Xbox button
       prompts"; fast forward is a row in the Controls grid ([Controls] fast_forward = LS,

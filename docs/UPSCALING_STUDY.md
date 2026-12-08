@@ -1,5 +1,13 @@
 # Rendering at a higher resolution: study and plan (2026-12-08)
 
+> **Status: planned, deferred until after the 1.0 release (owner, 2026-12-08).**
+> To resume:
+> 1. Re-run the measurements (`EP_GS_STUDY=1` on the `ws_town` / `ws_battle`
+>    routes, section 1), in case anything changed.
+> 2. Settle the two open questions with the owner: start with 2x? offer a
+>    setting to turn off the flicker filter (2.2)?
+> 3. Follow the steps in section 6.
+
 Question: can the GPU GS draw Eternal Poison at 2x (1280x896) or more,
 instead of upscaling the finished 640x448 picture (FSR, CRT shaders)? What
 does the game do with GS memory that would get in the way, what would the
