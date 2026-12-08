@@ -1,0 +1,22 @@
+# crt-easymode on the picture halved to 224 lines (Eternal Poison Recomp).
+# No mask (Mask Strength 0; shipped 0.3): the RGB stripes every 3 pixels beat
+# against a picture width that is not a whole multiple (stretch: vertical bands).
+# Pass 0 averages each pair of the game's 448 lines (linear filter at half
+# height), pass 1 is crt-easymode as shipped: 224 scanlines, about 4 pixels each
+# at 1080p with Picture size = integer.
+shaders = 2
+
+shader0 = ../stock.slang
+filter_linear0 = true
+scale_type_x0 = source
+scale_x0 = 1.0
+scale_type_y0 = source
+scale_y0 = 0.5
+wrap_mode0 = clamp_to_edge
+
+shader1 = ../crt/shaders/crt-easymode.slang
+filter_linear1 = false
+scale_type1 = viewport
+
+parameters = "MASK_STRENGTH"
+MASK_STRENGTH = 0.0

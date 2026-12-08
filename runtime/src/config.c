@@ -52,8 +52,10 @@ static const Option k_options[] = {
     {"Video", "scale", "stretch", NULL,
      "Picture size in the window: 1x, 2x, 4x or 8x show the game's picture at that whole multiple of its size, "
      "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "
-     "fills the window keeping the 4:3 shape (black bars); integer: 4:3 at the largest whole multiple of the "
-     "game's height (CRT shaders: even scanlines, no bands)."},
+     "fills the window keeping the 4:3 shape (black bars); integer: the largest whole multiple that fits, in "
+     "width and height (CRT shaders: even scanlines and an even mask, no bands; the picture is a little wider "
+     "than 4:3); integer_height: 4:3 at the largest whole multiple of the game's height (even scanlines, the "
+     "width not a whole multiple)."},
     {"Video", "flicker_filter", "true", "EP_FLICKER_FILTER",
      "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
      "with the one below, made for interlaced TVs. Off: a sharper picture."},

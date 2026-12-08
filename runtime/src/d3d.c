@@ -691,8 +691,11 @@ void d3d_present(void) {
         int mult;                           /* read each frame: the settings menu changes it live */
         {
             const char *s = config_str("Video", "scale");
-            mult = !_stricmp(s, "integer") ? -2 : atoi(s);
-            if (mult != -2 && mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
+            /* integer: the largest whole multiple that fits, width and height (owner,
+             * 2026-12-08: with the height alone a whole multiple, a CRT mask beat
+             * against the uneven columns: vertical bands); integer_height: as before */
+            mult = !_stricmp(s, "integer") ? 64 : !_stricmp(s, "integer_height") ? -2 : atoi(s);
+            if (mult != -2 && mult != 64 && mult != 1 && mult != 2 && mult != 4 && mult != 8) mult = 0;
         }
         int bw = (int)g_bb_w, bh = (int)g_bb_h, vw, vh;
         /* the picture's shape: 4:3, or 16:9 with [Video] widescreen (not during movies) */
