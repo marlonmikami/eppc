@@ -6,29 +6,32 @@
    ],
    "name": "Town (Isapolis 3D map)",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 216,
-    "/dmap/map/20/0010/bg000tex01.tm2": 6462,
-    "/dmap/map/20/0010/bg000tex02.tm2": 6003,
-    "/dmap/map/20/0010/bg000tex03.tm2": 2262,
-    "/dmap/map/20/0010/bg000tex04.tm2": 6945,
-    "/dmap/map/20/0010/bg000tex05.tm2": 1014,
-    "/dmap/map/20/0010/bg000tex06.tm2": 738,
-    "/dmap/map/20/0010/bg000water.tm2": 306,
+    "/dmap/map/20/0010/bg000light.tm2": 240,
+    "/dmap/map/20/0010/bg000tex01.tm2": 7141,
+    "/dmap/map/20/0010/bg000tex02.tm2": 6246,
+    "/dmap/map/20/0010/bg000tex03.tm2": 2532,
+    "/dmap/map/20/0010/bg000tex04.tm2": 7915,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1236,
+    "/dmap/map/20/0010/bg000tex06.tm2": 824,
+    "/dmap/map/20/0010/bg000water.tm2": 336,
     "/system/eng.dat": 84,
-    "target:0000": 6,
+    "target:0000": 7,
     "target:1400": 3,
-    "target:3200": 174,
-    "upload:6237fb076a65c662:128x64": 12,
+    "target:3200": 194,
+    "upload:5fd38b1767edec9f:128x128": 2,
+    "upload:6237fb076a65c662:128x64": 16,
     "upload:9284450ba2cf3f00:128x128": 6,
     "upload:b015ca2d1d1edb15:128x128": 6,
     "upload:bbfdd81918db0f78:128x128": 6,
     "upload:d679169f64f8ff73:128x128": 6,
-    "upload:dd4ab040931bb7f6:128x64": 12
+    "upload:dd4ab040931bb7f6:128x64": 12,
+    "vram:3dc0": 28
    },
    "seen": [
     "ws_town shot 0",
     "ws_town shot 12",
-    "ws_town shot 17"
+    "ws_town shot 17",
+    "ws_rest shot 48"
    ],
    "sprites": {
     "/dmap/chr/shadow_0.tm2#0": {
@@ -38,7 +41,7 @@
       191,
       115
      ],
-     "shots": 9
+     "shots": 10
     },
     "/status/sys043.tm2#0": {
      "screen": [
@@ -47,7 +50,7 @@
       256,
       64
      ],
-     "shots": 3
+     "shots": 4
     }
    }
   },
@@ -58,21 +61,24 @@
    ],
    "name": "Status",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
-    "/lface/L0010.tm2": 3,
-    "/system/eng.dat": 294,
+    "/dmap/map/20/0010/bg000light.tm2": 120,
+    "/dmap/map/20/0010/bg000tex01.tm2": 3395,
+    "/dmap/map/20/0010/bg000tex02.tm2": 1215,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1350,
+    "/dmap/map/20/0010/bg000tex04.tm2": 4850,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1110,
+    "/dmap/map/20/0010/bg000tex06.tm2": 430,
+    "/dmap/map/20/0010/bg000water.tm2": 140,
+    "/lface/L0010.tm2": 5,
+    "/system/eng.dat": 590,
+    "target:0000": 2,
     "target:1400": 3,
-    "target:3200": 66
+    "target:3200": 110
    },
    "seen": [
-    "ws_town shot 1"
+    "ws_town shot 1",
+    "ws_rest shot 1",
+    "ws_rest shot 2"
    ],
    "sprites": {
     "/status/sbg000.tm2@0,0,512,448": {
@@ -82,7 +88,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#14": {
      "screen": [
@@ -91,7 +97,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#31": {
      "screen": [
@@ -100,7 +106,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#32": {
      "screen": [
@@ -109,7 +115,7 @@
       322,
       91
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#33": {
      "screen": [
@@ -118,7 +124,34 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sic000.tm2#57": {
+     "screen": [
+      168,
+      252,
+      32,
+      61
+     ],
+     "shots": 2
+    },
+    "/status/sic000.tm2#58": {
+     "screen": [
+      168,
+      310,
+      32,
+      32
+     ],
+     "shots": 2
+    },
+    "/status/sic000.tm2#59": {
+     "screen": [
+      168,
+      339,
+      32,
+      32
+     ],
+     "shots": 2
     },
     "/status/sic000.tm2#9": {
      "screen": [
@@ -127,7 +160,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#0": {
      "screen": [
@@ -136,7 +169,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#1": {
      "screen": [
@@ -145,7 +178,16 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sic001.tm2#16": {
+     "screen": [
+      200,
+      339,
+      32,
+      32
+     ],
+     "shots": 2
     },
     "/status/sic001.tm2#2": {
      "screen": [
@@ -154,7 +196,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#21": {
      "screen": [
@@ -163,7 +205,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#22": {
      "screen": [
@@ -172,7 +214,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#23": {
      "screen": [
@@ -181,7 +223,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#3": {
      "screen": [
@@ -190,7 +232,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#4": {
      "screen": [
@@ -199,7 +241,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic001.tm2#5": {
      "screen": [
@@ -208,7 +250,16 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sic001.tm2#9": {
+     "screen": [
+      200,
+      310,
+      32,
+      32
+     ],
+     "shots": 2
     },
     "/status/sys015.tm2#0": {
      "screen": [
@@ -217,7 +268,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys015.tm2#1": {
      "screen": [
@@ -226,7 +277,7 @@
       136,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys015.tm2#14": {
      "screen": [
@@ -235,7 +286,7 @@
       544,
       8
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys015.tm2#15": {
      "screen": [
@@ -244,7 +295,7 @@
       216,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys015.tm2#3": {
      "screen": [
@@ -253,7 +304,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys015.tm2#36": {
      "screen": [
@@ -262,7 +313,7 @@
       56,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys015.tm2#37": {
      "screen": [
@@ -271,7 +322,7 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys016.tm2@0,0,512,128": {
      "screen": [
@@ -280,7 +331,7 @@
       612,
       198
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#0": {
      "screen": [
@@ -289,7 +340,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#14": {
      "screen": [
@@ -298,7 +349,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#5": {
      "screen": [
@@ -307,7 +358,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#6": {
      "screen": [
@@ -316,7 +367,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#10": {
      "screen": [
@@ -325,7 +376,7 @@
       16,
       58
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#11": {
      "screen": [
@@ -334,7 +385,7 @@
       32,
       58
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#13": {
      "screen": [
@@ -343,7 +394,7 @@
       16,
       58
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#131": {
      "screen": [
@@ -352,7 +403,16 @@
       180,
       78
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sysnum.tm2#133": {
+     "screen": [
+      471,
+      258,
+      16,
+      74
+     ],
+     "shots": 2
     },
     "/status/sysnum.tm2#20": {
      "screen": [
@@ -361,7 +421,7 @@
       199,
       96
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#21": {
      "screen": [
@@ -370,7 +430,7 @@
       29,
       50
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#23": {
      "screen": [
@@ -379,7 +439,16 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      422,
+      260,
+      94,
+      45
+     ],
+     "shots": 2
     },
     "/status/sysnum.tm2#26": {
      "screen": [
@@ -388,7 +457,16 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      422,
+      318,
+      94,
+      16
+     ],
+     "shots": 2
     },
     "/status/sysnum.tm2#29": {
      "screen": [
@@ -397,7 +475,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#30": {
      "screen": [
@@ -406,7 +484,7 @@
       417,
       165
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#31": {
      "screen": [
@@ -415,7 +493,7 @@
       98,
       50
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#32": {
      "screen": [
@@ -424,7 +502,7 @@
       191,
       85
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#33": {
      "screen": [
@@ -433,7 +511,7 @@
       191,
       165
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#34": {
      "screen": [
@@ -442,7 +520,7 @@
       156,
       70
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#35": {
      "screen": [
@@ -451,7 +529,7 @@
       191,
       137
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#37": {
      "screen": [
@@ -460,7 +538,7 @@
       144,
       52
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#53": {
      "screen": [
@@ -469,7 +547,16 @@
       16,
       50
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sysnum.tm2#56": {
+     "screen": [
+      435,
+      260,
+      16,
+      74
+     ],
+     "shots": 2
     },
     "/status/sysnum.tm2#68": {
      "screen": [
@@ -478,7 +565,7 @@
       98,
       50
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#69": {
      "screen": [
@@ -487,7 +574,7 @@
       98,
       50
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#70": {
      "screen": [
@@ -496,7 +583,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#71": {
      "screen": [
@@ -505,7 +592,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#72": {
      "screen": [
@@ -514,7 +601,7 @@
       166,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#73": {
      "screen": [
@@ -523,7 +610,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#74": {
      "screen": [
@@ -532,7 +619,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#75": {
      "screen": [
@@ -541,7 +628,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#76": {
      "screen": [
@@ -550,7 +637,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#77": {
      "screen": [
@@ -559,7 +646,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#78": {
      "screen": [
@@ -568,7 +655,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#79": {
      "screen": [
@@ -577,7 +664,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#80": {
      "screen": [
@@ -586,7 +673,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#81": {
      "screen": [
@@ -595,7 +682,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#82": {
      "screen": [
@@ -604,7 +691,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#83": {
      "screen": [
@@ -613,7 +700,7 @@
       40,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#84": {
      "screen": [
@@ -622,7 +709,7 @@
       8,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#85": {
      "screen": [
@@ -631,7 +718,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#86": {
      "screen": [
@@ -640,7 +727,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#87": {
      "screen": [
@@ -649,7 +736,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 5
     }
    }
   },
@@ -659,20 +746,32 @@
    ],
    "name": "Twilight's Rest menu",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
-    "/system/eng.dat": 354,
-    "target:0000": 3,
-    "target:3200": 66
+    "/dmap/map/20/0010/bg000light.tm2": 312,
+    "/dmap/map/20/0010/bg000tex01.tm2": 8827,
+    "/dmap/map/20/0010/bg000tex02.tm2": 3159,
+    "/dmap/map/20/0010/bg000tex03.tm2": 3510,
+    "/dmap/map/20/0010/bg000tex04.tm2": 12610,
+    "/dmap/map/20/0010/bg000tex05.tm2": 2886,
+    "/dmap/map/20/0010/bg000tex06.tm2": 1118,
+    "/dmap/map/20/0010/bg000water.tm2": 413,
+    "/system/eng.dat": 472,
+    "target:0000": 8,
+    "target:1400": 5,
+    "target:3200": 237,
+    "vram:3dc0": 998
    },
    "seen": [
-    "ws_town shot 2"
+    "ws_town shot 2",
+    "ws_rest shot 0",
+    "ws_rest shot 17",
+    "ws_rest shot 20",
+    "ws_rest shot 21",
+    "ws_rest shot 22",
+    "ws_rest shot 23",
+    "ws_rest shot 25",
+    "ws_rest shot 26",
+    "ws_rest shot 27",
+    "ws_rest shot 28"
    ],
    "sprites": {
     "/dmap/ev/ev000.tm2@0,0,640,448": {
@@ -682,7 +781,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#0": {
      "screen": [
@@ -691,7 +790,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#1": {
      "screen": [
@@ -700,7 +799,16 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 13
+    },
+    "/status/sys040.tm2#10": {
+     "screen": [
+      47,
+      80,
+      56,
+      24
+     ],
+     "shots": 8
     },
     "/status/sys040.tm2#11": {
      "screen": [
@@ -709,7 +817,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#12": {
      "screen": [
@@ -718,7 +826,16 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 12
+    },
+    "/status/sys040.tm2#13": {
+     "screen": [
+      47,
+      104,
+      56,
+      24
+     ],
+     "shots": 1
     },
     "/status/sys040.tm2#14": {
      "screen": [
@@ -727,7 +844,16 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 12
+    },
+    "/status/sys040.tm2#15": {
+     "screen": [
+      43,
+      128,
+      64,
+      24
+     ],
+     "shots": 1
     },
     "/status/sys040.tm2#16": {
      "screen": [
@@ -736,7 +862,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#18": {
      "screen": [
@@ -745,7 +871,16 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 11
+    },
+    "/status/sys040.tm2#19": {
+     "screen": [
+      39,
+      152,
+      72,
+      24
+     ],
+     "shots": 2
     },
     "/status/sys040.tm2#2": {
      "screen": [
@@ -754,7 +889,7 @@
       128,
       32
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#20": {
      "screen": [
@@ -763,7 +898,16 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 12
+    },
+    "/status/sys040.tm2#21": {
+     "screen": [
+      51,
+      176,
+      48,
+      24
+     ],
+     "shots": 1
     },
     "/status/sys040.tm2#22": {
      "screen": [
@@ -772,7 +916,16 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 12
+    },
+    "/status/sys040.tm2#23": {
+     "screen": [
+      43,
+      200,
+      64,
+      24
+     ],
+     "shots": 1
     },
     "/status/sys040.tm2#24": {
      "screen": [
@@ -781,7 +934,16 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 12
+    },
+    "/status/sys040.tm2#25": {
+     "screen": [
+      47,
+      224,
+      56,
+      24
+     ],
+     "shots": 1
     },
     "/status/sys040.tm2#27": {
      "screen": [
@@ -790,7 +952,16 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 12
+    },
+    "/status/sys040.tm2#28": {
+     "screen": [
+      51,
+      248,
+      48,
+      24
+     ],
+     "shots": 1
     },
     "/status/sys040.tm2#3": {
      "screen": [
@@ -799,7 +970,7 @@
       112,
       24
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#4": {
      "screen": [
@@ -808,7 +979,7 @@
       112,
       192
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#5": {
      "screen": [
@@ -817,7 +988,7 @@
       320,
       56
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#6": {
      "screen": [
@@ -826,7 +997,7 @@
       448,
       24
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#7": {
      "screen": [
@@ -835,7 +1006,7 @@
       649,
       56
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#8": {
      "screen": [
@@ -844,7 +1015,7 @@
       649,
       56
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sys040.tm2#9": {
      "screen": [
@@ -853,7 +1024,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#20": {
      "screen": [
@@ -862,7 +1033,7 @@
       94,
       36
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#22": {
      "screen": [
@@ -871,7 +1042,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#24": {
      "screen": [
@@ -880,7 +1051,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#25": {
      "screen": [
@@ -889,7 +1060,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#26": {
      "screen": [
@@ -898,7 +1069,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#27": {
      "screen": [
@@ -907,7 +1078,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#88": {
      "screen": [
@@ -916,7 +1087,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#89": {
      "screen": [
@@ -925,7 +1096,7 @@
       24,
       16
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#90": {
      "screen": [
@@ -934,7 +1105,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 13
     },
     "/status/sysnum.tm2#91": {
      "screen": [
@@ -943,7 +1114,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 13
     }
    }
   },
@@ -953,20 +1124,23 @@
    ],
    "name": "Items",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
-    "/system/eng.dat": 867,
+    "/dmap/map/20/0010/bg000light.tm2": 120,
+    "/dmap/map/20/0010/bg000tex01.tm2": 3395,
+    "/dmap/map/20/0010/bg000tex02.tm2": 1215,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1350,
+    "/dmap/map/20/0010/bg000tex04.tm2": 4850,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1110,
+    "/dmap/map/20/0010/bg000tex06.tm2": 430,
+    "/dmap/map/20/0010/bg000water.tm2": 149,
+    "/system/eng.dat": 1445,
+    "target:0000": 2,
     "target:1400": 3,
-    "target:3200": 66
+    "target:3200": 101
    },
    "seen": [
-    "ws_town shot 3"
+    "ws_town shot 3",
+    "ws_rest shot 3",
+    "ws_rest shot 4"
    ],
    "sprites": {
     "/dmap/ev/ev000.tm2@0,0,640,448": {
@@ -976,7 +1150,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#23": {
      "screen": [
@@ -985,7 +1159,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#26": {
      "screen": [
@@ -994,7 +1168,7 @@
       32,
       88
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sic000.tm2#41": {
      "screen": [
@@ -1003,7 +1177,16 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 4
+    },
+    "/status/sic001.tm2#20": {
+     "screen": [
+      180,
+      325,
+      32,
+      32
+     ],
+     "shots": 1
     },
     "/status/sys020.tm2#1": {
      "screen": [
@@ -1012,7 +1195,7 @@
       482,
       359
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys020.tm2#10": {
      "screen": [
@@ -1021,7 +1204,7 @@
       48,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys020.tm2#7": {
      "screen": [
@@ -1030,7 +1213,7 @@
       571,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys020.tm2#9": {
      "screen": [
@@ -1039,7 +1222,7 @@
       216,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys024.tm2#2": {
      "screen": [
@@ -1048,7 +1231,7 @@
       192,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys024.tm2#3": {
      "screen": [
@@ -1057,7 +1240,7 @@
       304,
       176
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys024.tm2#5": {
      "screen": [
@@ -1066,7 +1249,7 @@
       16,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#0": {
      "screen": [
@@ -1075,7 +1258,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#1": {
      "screen": [
@@ -1084,7 +1267,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#10": {
      "screen": [
@@ -1093,7 +1276,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#13": {
      "screen": [
@@ -1102,7 +1285,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#14": {
      "screen": [
@@ -1111,7 +1294,7 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#16": {
      "screen": [
@@ -1120,7 +1303,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#18": {
      "screen": [
@@ -1129,7 +1312,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#20": {
      "screen": [
@@ -1138,7 +1321,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#22": {
      "screen": [
@@ -1147,7 +1330,7 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#24": {
      "screen": [
@@ -1156,7 +1339,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#27": {
      "screen": [
@@ -1165,7 +1348,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#3": {
      "screen": [
@@ -1174,7 +1357,7 @@
       112,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#4": {
      "screen": [
@@ -1183,7 +1366,7 @@
       112,
       216
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#5": {
      "screen": [
@@ -1192,7 +1375,7 @@
       320,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#7": {
      "screen": [
@@ -1201,7 +1384,7 @@
       649,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#8": {
      "screen": [
@@ -1210,7 +1393,7 @@
       649,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys040.tm2#9": {
      "screen": [
@@ -1219,7 +1402,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#12": {
      "screen": [
@@ -1228,7 +1411,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#127": {
      "screen": [
@@ -1237,7 +1420,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#13": {
      "screen": [
@@ -1246,7 +1429,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#20": {
      "screen": [
@@ -1255,7 +1438,7 @@
       94,
       36
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#22": {
      "screen": [
@@ -1264,7 +1447,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#24": {
      "screen": [
@@ -1273,7 +1456,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#25": {
      "screen": [
@@ -1282,7 +1465,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#26": {
      "screen": [
@@ -1291,7 +1474,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#27": {
      "screen": [
@@ -1300,7 +1483,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#3": {
      "screen": [
@@ -1309,7 +1492,7 @@
       24,
       32
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#65": {
      "screen": [
@@ -1318,7 +1501,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#88": {
      "screen": [
@@ -1327,7 +1510,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#89": {
      "screen": [
@@ -1336,7 +1519,7 @@
       24,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#90": {
      "screen": [
@@ -1345,7 +1528,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#91": {
      "screen": [
@@ -1354,7 +1537,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#94": {
      "screen": [
@@ -1363,7 +1546,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     }
    }
   },
@@ -1373,21 +1556,28 @@
    ],
    "name": "Equip",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
-    "/system/eng.dat": 543,
-    "target:1400": 3,
-    "target:3200": 66,
-    "upload:86fe24cfa7bb8fa4:256x256": 3
+    "/dmap/map/20/0010/bg000light.tm2": 192,
+    "/dmap/map/20/0010/bg000tex01.tm2": 5432,
+    "/dmap/map/20/0010/bg000tex02.tm2": 1944,
+    "/dmap/map/20/0010/bg000tex03.tm2": 2160,
+    "/dmap/map/20/0010/bg000tex04.tm2": 7760,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1776,
+    "/dmap/map/20/0010/bg000tex06.tm2": 688,
+    "/dmap/map/20/0010/bg000water.tm2": 245,
+    "/system/eng.dat": 724,
+    "target:0000": 3,
+    "target:1400": 5,
+    "target:3200": 155,
+    "upload:86fe24cfa7bb8fa4:256x256": 8,
+    "vram:3dc0": 714
    },
    "seen": [
-    "ws_town shot 4"
+    "ws_town shot 4",
+    "ws_rest shot 5",
+    "ws_rest shot 6",
+    "ws_rest shot 7",
+    "ws_rest shot 8",
+    "ws_rest shot 9"
    ],
    "sprites": {
     "/dmap/ev/ev000.tm2@0,0,640,448": {
@@ -1397,7 +1587,43 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 8
+    },
+    "/status/sic000.tm2#14": {
+     "screen": [
+      62,
+      304,
+      32,
+      32
+     ],
+     "shots": 1
+    },
+    "/status/sic000.tm2#31": {
+     "screen": [
+      62,
+      304,
+      32,
+      32
+     ],
+     "shots": 1
+    },
+    "/status/sic000.tm2#33": {
+     "screen": [
+      62,
+      332,
+      32,
+      32
+     ],
+     "shots": 1
+    },
+    "/status/sic000.tm2#7": {
+     "screen": [
+      62,
+      304,
+      32,
+      32
+     ],
+     "shots": 1
     },
     "/status/sic000.tm2#9": {
      "screen": [
@@ -1406,7 +1632,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys020.tm2#1": {
      "screen": [
@@ -1415,7 +1641,7 @@
       192,
       201
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys020.tm2#11": {
      "screen": [
@@ -1424,7 +1650,7 @@
       216,
       32
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys020.tm2#15": {
      "screen": [
@@ -1433,7 +1659,7 @@
       290,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys020.tm2#7": {
      "screen": [
@@ -1442,7 +1668,7 @@
       281,
       32
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys020.tm2#8": {
      "screen": [
@@ -1451,7 +1677,7 @@
       273,
       32
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys021.tm2#0": {
      "screen": [
@@ -1460,7 +1686,34 @@
       40,
       32
      ],
-     "shots": 3
+     "shots": 6
+    },
+    "/status/sys021.tm2#1": {
+     "screen": [
+      143,
+      63,
+      40,
+      32
+     ],
+     "shots": 1
+    },
+    "/status/sys021.tm2#2": {
+     "screen": [
+      186,
+      63,
+      40,
+      32
+     ],
+     "shots": 1
+    },
+    "/status/sys021.tm2#6": {
+     "screen": [
+      100,
+      63,
+      40,
+      32
+     ],
+     "shots": 2
     },
     "/status/sys021.tm2#7": {
      "screen": [
@@ -1469,7 +1722,7 @@
       40,
       32
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys021.tm2#8": {
      "screen": [
@@ -1478,7 +1731,7 @@
       40,
       32
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys024.tm2#2": {
      "screen": [
@@ -1487,7 +1740,7 @@
       192,
       32
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys024.tm2#3": {
      "screen": [
@@ -1496,7 +1749,7 @@
       592,
       220
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys024.tm2#5": {
      "screen": [
@@ -1505,7 +1758,7 @@
       16,
       32
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#0": {
      "screen": [
@@ -1514,7 +1767,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#1": {
      "screen": [
@@ -1523,7 +1776,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#10": {
      "screen": [
@@ -1532,7 +1785,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#12": {
      "screen": [
@@ -1541,7 +1794,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#15": {
      "screen": [
@@ -1550,7 +1803,7 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#16": {
      "screen": [
@@ -1559,7 +1812,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#18": {
      "screen": [
@@ -1568,7 +1821,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#20": {
      "screen": [
@@ -1577,7 +1830,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#22": {
      "screen": [
@@ -1586,7 +1839,7 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#24": {
      "screen": [
@@ -1595,7 +1848,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#27": {
      "screen": [
@@ -1604,7 +1857,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#3": {
      "screen": [
@@ -1613,7 +1866,7 @@
       112,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#4": {
      "screen": [
@@ -1622,7 +1875,7 @@
       112,
       216
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#5": {
      "screen": [
@@ -1631,7 +1884,7 @@
       320,
       56
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#7": {
      "screen": [
@@ -1640,7 +1893,7 @@
       649,
       56
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#8": {
      "screen": [
@@ -1649,7 +1902,7 @@
       649,
       56
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys040.tm2#9": {
      "screen": [
@@ -1658,7 +1911,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysicn.tm2#5": {
      "screen": [
@@ -1667,7 +1920,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysicn.tm2#6": {
      "screen": [
@@ -1676,7 +1929,25 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 8
+    },
+    "/status/sysnum.tm2#100": {
+     "screen": [
+      421,
+      366,
+      16,
+      24
+     ],
+     "shots": 1
+    },
+    "/status/sysnum.tm2#101": {
+     "screen": [
+      421,
+      332,
+      156,
+      58
+     ],
+     "shots": 1
     },
     "/status/sysnum.tm2#102": {
      "screen": [
@@ -1685,7 +1956,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sysnum.tm2#103": {
      "screen": [
@@ -1694,7 +1965,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#116": {
      "screen": [
@@ -1703,7 +1974,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#117": {
      "screen": [
@@ -1712,7 +1983,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#118": {
      "screen": [
@@ -1721,7 +1992,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#119": {
      "screen": [
@@ -1730,7 +2001,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#120": {
      "screen": [
@@ -1739,7 +2010,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#121": {
      "screen": [
@@ -1748,7 +2019,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#122": {
      "screen": [
@@ -1757,7 +2028,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#123": {
      "screen": [
@@ -1766,7 +2037,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#124": {
      "screen": [
@@ -1775,7 +2046,7 @@
       64,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#125": {
      "screen": [
@@ -1784,7 +2055,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#20": {
      "screen": [
@@ -1793,7 +2064,7 @@
       94,
       36
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#22": {
      "screen": [
@@ -1802,7 +2073,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#24": {
      "screen": [
@@ -1811,7 +2082,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#25": {
      "screen": [
@@ -1820,7 +2091,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#26": {
      "screen": [
@@ -1829,7 +2100,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#27": {
      "screen": [
@@ -1838,7 +2109,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#88": {
      "screen": [
@@ -1847,7 +2118,7 @@
       32,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#89": {
      "screen": [
@@ -1856,7 +2127,7 @@
       24,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#90": {
      "screen": [
@@ -1865,7 +2136,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#91": {
      "screen": [
@@ -1874,7 +2145,7 @@
       16,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#93": {
      "screen": [
@@ -1883,7 +2154,7 @@
       409,
       142
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#94": {
      "screen": [
@@ -1892,7 +2163,7 @@
       29,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#95": {
      "screen": [
@@ -1901,7 +2172,7 @@
       156,
       41
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#96": {
      "screen": [
@@ -1910,7 +2181,7 @@
       168,
       92
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#97": {
      "screen": [
@@ -1919,7 +2190,7 @@
       169,
       75
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#98": {
      "screen": [
@@ -1928,7 +2199,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sysnum.tm2#99": {
      "screen": [
@@ -1937,7 +2208,7 @@
       156,
       58
      ],
-     "shots": 3
+     "shots": 7
     }
    }
   },
@@ -1947,20 +2218,26 @@
    ],
    "name": "Lexicon list",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 120,
+    "/dmap/map/20/0010/bg000light.tm2": 168,
+    "/dmap/map/20/0010/bg000tex01.tm2": 4753,
+    "/dmap/map/20/0010/bg000tex02.tm2": 1701,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1890,
+    "/dmap/map/20/0010/bg000tex04.tm2": 6790,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1554,
+    "/dmap/map/20/0010/bg000tex06.tm2": 602,
+    "/dmap/map/20/0010/bg000water.tm2": 241,
     "/system/eng.dat": 186,
-    "target:0000": 3,
-    "target:3200": 30
+    "target:0000": 4,
+    "target:1400": 3,
+    "target:3200": 109,
+    "vram:3dc0": 264
    },
    "seen": [
-    "ws_town shot 5"
+    "ws_town shot 5",
+    "ws_rest shot 10",
+    "ws_rest shot 12",
+    "ws_rest shot 13",
+    "ws_rest shot 14"
    ],
    "sprites": {
     "/status/dic_bg02.tm2@0,0,512,448": {
@@ -1970,7 +2247,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt00.tm2@0,0,192,256": {
      "screen": [
@@ -1979,7 +2256,7 @@
       192,
       256
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt01.tm2#2": {
      "screen": [
@@ -1988,7 +2265,7 @@
       128,
       56
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt01.tm2#3": {
      "screen": [
@@ -1997,7 +2274,7 @@
       772,
       56
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt01.tm2#4": {
      "screen": [
@@ -2006,7 +2283,7 @@
       168,
       48
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt01.tm2#5": {
      "screen": [
@@ -2015,7 +2292,7 @@
       176,
       48
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt01.tm2@0,0,256,72": {
      "screen": [
@@ -2024,7 +2301,7 @@
       256,
       72
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt01.tm2@0,72,256,72": {
      "screen": [
@@ -2033,7 +2310,7 @@
       256,
       72
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt02.tm2#2": {
      "screen": [
@@ -2042,7 +2319,7 @@
       128,
       88
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt02.tm2@0,0,256,88": {
      "screen": [
@@ -2051,7 +2328,7 @@
       640,
       88
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt02.tm2@0,88,256,56": {
      "screen": [
@@ -2060,7 +2337,7 @@
       256,
       56
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#0": {
      "screen": [
@@ -2069,7 +2346,7 @@
       104,
       40
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/dic_pt03.tm2#10": {
      "screen": [
@@ -2078,7 +2355,7 @@
       80,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#11": {
      "screen": [
@@ -2087,7 +2364,7 @@
       88,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#12": {
      "screen": [
@@ -2096,7 +2373,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#13": {
      "screen": [
@@ -2105,7 +2382,7 @@
       80,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#14": {
      "screen": [
@@ -2114,7 +2391,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#2": {
      "screen": [
@@ -2123,7 +2400,34 @@
       8,
       8
      ],
-     "shots": 3
+     "shots": 7
+    },
+    "/status/dic_pt03.tm2#3": {
+     "screen": [
+      124,
+      88,
+      104,
+      40
+     ],
+     "shots": 1
+    },
+    "/status/dic_pt03.tm2#4": {
+     "screen": [
+      124,
+      88,
+      104,
+      32
+     ],
+     "shots": 1
+    },
+    "/status/dic_pt03.tm2#5": {
+     "screen": [
+      124,
+      88,
+      88,
+      32
+     ],
+     "shots": 1
     },
     "/status/dic_pt03.tm2#7": {
      "screen": [
@@ -2132,7 +2436,7 @@
       44,
       12
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2#9": {
      "screen": [
@@ -2141,7 +2445,7 @@
       40,
       220
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt03.tm2@0,160,256,96": {
      "screen": [
@@ -2150,7 +2454,7 @@
       576,
       96
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#0": {
      "screen": [
@@ -2159,7 +2463,7 @@
       295,
       281
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#1": {
      "screen": [
@@ -2168,7 +2472,7 @@
       27,
       113
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#10": {
      "screen": [
@@ -2177,7 +2481,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#11": {
      "screen": [
@@ -2186,7 +2490,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#12": {
      "screen": [
@@ -2195,7 +2499,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#13": {
      "screen": [
@@ -2204,7 +2508,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#2": {
      "screen": [
@@ -2213,7 +2517,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#25": {
      "screen": [
@@ -2222,7 +2526,7 @@
       104,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#26": {
      "screen": [
@@ -2231,7 +2535,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#27": {
      "screen": [
@@ -2240,7 +2544,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#3": {
      "screen": [
@@ -2249,7 +2553,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#31": {
      "screen": [
@@ -2258,7 +2562,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#4": {
      "screen": [
@@ -2267,7 +2571,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt04.tm2#5": {
      "screen": [
@@ -2276,7 +2580,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/dic_pt04.tm2#6": {
      "screen": [
@@ -2285,12 +2589,21 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/dic_pt04.tm2#7": {
      "screen": [
       304,
       348,
+      24,
+      24
+     ],
+     "shots": 7
+    },
+    "/status/dic_pt04.tm2#8": {
+     "screen": [
+      304,
+      292,
       24,
       24
      ],
@@ -2303,7 +2616,7 @@
       114,
       48
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt05.tm2#0": {
      "screen": [
@@ -2312,7 +2625,7 @@
       448,
       256
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt06.tm2#0": {
      "screen": [
@@ -2321,7 +2634,7 @@
       348,
       16
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt06.tm2#1": {
      "screen": [
@@ -2330,7 +2643,7 @@
       552,
       48
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt06.tm2#3": {
      "screen": [
@@ -2339,7 +2652,7 @@
       36,
       48
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt06.tm2#4": {
      "screen": [
@@ -2348,7 +2661,7 @@
       9,
       209
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt06.tm2#5": {
      "screen": [
@@ -2357,7 +2670,7 @@
       9,
       157
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/dic_pt06.tm2#6": {
      "screen": [
@@ -2366,7 +2679,34 @@
       180,
       16
      ],
-     "shots": 3
+     "shots": 7
+    },
+    "/status/dic_tx00.tm2@0,0,256,256": {
+     "screen": [
+      40,
+      95,
+      320,
+      320
+     ],
+     "shots": 1
+    },
+    "/status/dic_tx01.tm2@0,0,256,256": {
+     "screen": [
+      40,
+      95,
+      320,
+      320
+     ],
+     "shots": 1
+    },
+    "/status/dic_tx02.tm2@0,0,256,256": {
+     "screen": [
+      40,
+      95,
+      320,
+      320
+     ],
+     "shots": 1
     },
     "/status/dic_tx04.tm2@0,0,256,256": {
      "screen": [
@@ -2375,7 +2715,7 @@
       320,
       320
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys003.tm2#0": {
      "screen": [
@@ -2384,7 +2724,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#1": {
      "screen": [
@@ -2393,7 +2733,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#2": {
      "screen": [
@@ -2402,7 +2742,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#3": {
      "screen": [
@@ -2411,7 +2751,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#4": {
      "screen": [
@@ -2420,7 +2760,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#5": {
      "screen": [
@@ -2429,7 +2769,7 @@
       44,
       95
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#6": {
      "screen": [
@@ -2438,7 +2778,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#7": {
      "screen": [
@@ -2447,7 +2787,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#8": {
      "screen": [
@@ -2456,7 +2796,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sys003.tm2#9": {
      "screen": [
@@ -2465,7 +2805,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sysicn.tm2#0": {
      "screen": [
@@ -2474,7 +2814,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sysicn.tm2#1": {
      "screen": [
@@ -2483,7 +2823,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 7
     },
     "/status/sysicn.tm2#13": {
      "screen": [
@@ -2492,7 +2832,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 7
     }
    }
   },
@@ -2503,21 +2843,25 @@
    ],
    "name": "Lexicon details",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 111,
-    "/status/mz001.tm2": 3,
+    "/dmap/map/20/0010/bg000light.tm2": 120,
+    "/dmap/map/20/0010/bg000tex01.tm2": 3395,
+    "/dmap/map/20/0010/bg000tex02.tm2": 1215,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1350,
+    "/dmap/map/20/0010/bg000tex04.tm2": 4850,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1110,
+    "/dmap/map/20/0010/bg000tex06.tm2": 430,
+    "/dmap/map/20/0010/bg000water.tm2": 179,
+    "/status/mz001.tm2": 5,
     "/system/eng.dat": 576,
-    "target:0000": 3,
-    "target:3200": 39
+    "target:0000": 4,
+    "target:1400": 1,
+    "target:3200": 71,
+    "vram:3dc0": 410
    },
    "seen": [
-    "ws_town shot 6"
+    "ws_town shot 6",
+    "ws_rest shot 15",
+    "ws_rest shot 16"
    ],
    "sprites": {
     "/dmap/ev/dic_0600.tm2@0,0,256,384": {
@@ -2527,7 +2871,16 @@
       256,
       384
      ],
-     "shots": 3
+     "shots": 4
+    },
+    "/dmap/ev/dic_0621.tm2@0,0,256,384": {
+     "screen": [
+      200,
+      32,
+      256,
+      384
+     ],
+     "shots": 1
     },
     "/status/dic_bg02.tm2@0,0,512,448": {
      "screen": [
@@ -2536,7 +2889,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt00.tm2@0,0,192,256": {
      "screen": [
@@ -2545,7 +2898,7 @@
       192,
       256
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt01.tm2#2": {
      "screen": [
@@ -2554,7 +2907,7 @@
       128,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt01.tm2#3": {
      "screen": [
@@ -2563,7 +2916,7 @@
       772,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt01.tm2#4": {
      "screen": [
@@ -2572,7 +2925,7 @@
       252,
       48
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt01.tm2#5": {
      "screen": [
@@ -2581,7 +2934,7 @@
       264,
       48
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt01.tm2@0,0,256,72": {
      "screen": [
@@ -2590,7 +2943,7 @@
       256,
       72
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt01.tm2@0,72,256,72": {
      "screen": [
@@ -2599,7 +2952,7 @@
       256,
       72
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt02.tm2#2": {
      "screen": [
@@ -2608,7 +2961,7 @@
       128,
       88
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt02.tm2#4": {
      "screen": [
@@ -2617,7 +2970,7 @@
       202,
       48
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt02.tm2@0,0,256,88": {
      "screen": [
@@ -2626,7 +2979,7 @@
       640,
       88
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt02.tm2@0,88,256,56": {
      "screen": [
@@ -2635,7 +2988,7 @@
       256,
       56
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#10": {
      "screen": [
@@ -2644,7 +2997,7 @@
       80,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#11": {
      "screen": [
@@ -2653,7 +3006,7 @@
       88,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#12": {
      "screen": [
@@ -2662,7 +3015,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#13": {
      "screen": [
@@ -2671,7 +3024,7 @@
       80,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#14": {
      "screen": [
@@ -2680,7 +3033,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#15": {
      "screen": [
@@ -2689,7 +3042,7 @@
       16,
       40
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#2": {
      "screen": [
@@ -2698,7 +3051,7 @@
       8,
       8
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#3": {
      "screen": [
@@ -2707,7 +3060,7 @@
       104,
       40
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#7": {
      "screen": [
@@ -2716,7 +3069,7 @@
       57,
       177
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2#9": {
      "screen": [
@@ -2725,7 +3078,7 @@
       40,
       220
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt03.tm2@0,160,256,96": {
      "screen": [
@@ -2734,7 +3087,7 @@
       576,
       96
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#0": {
      "screen": [
@@ -2743,7 +3096,7 @@
       522,
       276
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#1": {
      "screen": [
@@ -2752,7 +3105,7 @@
       232,
       173
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#10": {
      "screen": [
@@ -2761,7 +3114,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#11": {
      "screen": [
@@ -2770,7 +3123,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#12": {
      "screen": [
@@ -2779,7 +3132,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#13": {
      "screen": [
@@ -2788,7 +3141,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#14": {
      "screen": [
@@ -2797,7 +3150,7 @@
       88,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#15": {
      "screen": [
@@ -2806,7 +3159,7 @@
       24,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#16": {
      "screen": [
@@ -2815,7 +3168,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#17": {
      "screen": [
@@ -2824,7 +3177,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#18": {
      "screen": [
@@ -2833,7 +3186,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#19": {
      "screen": [
@@ -2842,7 +3195,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#2": {
      "screen": [
@@ -2851,7 +3204,7 @@
       164,
       253
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#20": {
      "screen": [
@@ -2860,7 +3213,7 @@
       107,
       207
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#21": {
      "screen": [
@@ -2869,7 +3222,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#22": {
      "screen": [
@@ -2878,7 +3231,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#25": {
      "screen": [
@@ -2887,7 +3240,7 @@
       104,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#26": {
      "screen": [
@@ -2896,7 +3249,7 @@
       72,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#27": {
      "screen": [
@@ -2905,7 +3258,7 @@
       56,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#28": {
      "screen": [
@@ -2914,7 +3267,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#29": {
      "screen": [
@@ -2923,7 +3276,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#3": {
      "screen": [
@@ -2932,7 +3285,7 @@
       500,
       281
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#30": {
      "screen": [
@@ -2941,7 +3294,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#31": {
      "screen": [
@@ -2950,7 +3303,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#4": {
      "screen": [
@@ -2959,7 +3312,7 @@
       279,
       113
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#5": {
      "screen": [
@@ -2968,7 +3321,7 @@
       212,
       141
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#6": {
      "screen": [
@@ -2977,7 +3330,7 @@
       201,
       164
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#7": {
      "screen": [
@@ -2986,7 +3339,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#8": {
      "screen": [
@@ -2995,7 +3348,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt04.tm2#9": {
      "screen": [
@@ -3004,7 +3357,7 @@
       187,
       248
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt05.tm2#0": {
      "screen": [
@@ -3013,7 +3366,7 @@
       448,
       256
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#0": {
      "screen": [
@@ -3022,7 +3375,7 @@
       232,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#1": {
      "screen": [
@@ -3031,7 +3384,7 @@
       577,
       58
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#2": {
      "screen": [
@@ -3040,7 +3393,7 @@
       499,
       58
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#3": {
      "screen": [
@@ -3049,7 +3402,7 @@
       243,
       58
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#6": {
      "screen": [
@@ -3058,7 +3411,7 @@
       120,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#7": {
      "screen": [
@@ -3067,7 +3420,7 @@
       96,
       16
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#8": {
      "screen": [
@@ -3076,7 +3429,7 @@
       136,
       8
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_pt06.tm2#9": {
      "screen": [
@@ -3085,7 +3438,7 @@
       152,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/dic_tx02.tm2@0,0,256,256": {
      "screen": [
@@ -3094,7 +3447,7 @@
       320,
       320
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#0": {
      "screen": [
@@ -3103,7 +3456,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#1": {
      "screen": [
@@ -3112,7 +3465,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#2": {
      "screen": [
@@ -3121,7 +3474,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#3": {
      "screen": [
@@ -3130,7 +3483,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#4": {
      "screen": [
@@ -3139,7 +3492,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#5": {
      "screen": [
@@ -3148,7 +3501,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#6": {
      "screen": [
@@ -3157,7 +3510,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#7": {
      "screen": [
@@ -3166,7 +3519,7 @@
       54,
       189
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#8": {
      "screen": [
@@ -3175,7 +3528,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys003.tm2#9": {
      "screen": [
@@ -3184,7 +3537,7 @@
       36,
       28
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#0": {
      "screen": [
@@ -3193,7 +3546,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#5": {
      "screen": [
@@ -3202,7 +3555,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysicn.tm2#6": {
      "screen": [
@@ -3211,7 +3564,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#100": {
      "screen": [
@@ -3220,7 +3573,16 @@
       123,
       93
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sysnum.tm2#102": {
+     "screen": [
+      498,
+      188,
+      123,
+      47
+     ],
+     "shots": 1
     },
     "/status/sysnum.tm2#103": {
      "screen": [
@@ -3229,7 +3591,7 @@
       32,
       68
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#117": {
      "screen": [
@@ -3238,7 +3600,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#118": {
      "screen": [
@@ -3247,7 +3609,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#119": {
      "screen": [
@@ -3256,7 +3618,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#120": {
      "screen": [
@@ -3265,7 +3627,7 @@
       48,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#121": {
      "screen": [
@@ -3274,7 +3636,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#122": {
      "screen": [
@@ -3283,7 +3645,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#123": {
      "screen": [
@@ -3292,7 +3654,7 @@
       40,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#125": {
      "screen": [
@@ -3301,7 +3663,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#127": {
      "screen": [
@@ -3310,7 +3672,7 @@
       16,
       60
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#129": {
      "screen": [
@@ -3319,7 +3681,7 @@
       508,
       117
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#93": {
      "screen": [
@@ -3328,7 +3690,7 @@
       543,
       108
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#94": {
      "screen": [
@@ -3337,7 +3699,7 @@
       123,
       93
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#95": {
      "screen": [
@@ -3346,7 +3708,7 @@
       412,
       130
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#96": {
      "screen": [
@@ -3355,7 +3717,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#97": {
      "screen": [
@@ -3364,7 +3726,7 @@
       519,
       176
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sysnum.tm2#98": {
      "screen": [
@@ -3373,7 +3735,16 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 5
+    },
+    "/status/sysnum.tm2#99": {
+     "screen": [
+      102,
+      105,
+      16,
+      24
+     ],
+     "shots": 1
     }
    }
   },
@@ -3383,20 +3754,23 @@
    ],
    "name": "Refugees",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/dmap/map/20/0010/bg000light.tm2": 96,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2716,
+    "/dmap/map/20/0010/bg000tex02.tm2": 972,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1080,
+    "/dmap/map/20/0010/bg000tex04.tm2": 3880,
+    "/dmap/map/20/0010/bg000tex05.tm2": 888,
+    "/dmap/map/20/0010/bg000tex06.tm2": 344,
+    "/dmap/map/20/0010/bg000water.tm2": 112,
     "/system/eng.dat": 102,
     "target:0000": 3,
-    "target:3200": 66
+    "target:1400": 1,
+    "target:3200": 88,
+    "vram:3dc0": 34
    },
    "seen": [
-    "ws_town shot 7"
+    "ws_town shot 7",
+    "ws_rest shot 18"
    ],
    "sprites": {
     "/dmap/ev/ev001.tm2@0,0,640,448": {
@@ -3406,7 +3780,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 4
     },
     "/dmap/ev/hr04s.tm2@0,0,256,192": {
      "screen": [
@@ -3415,7 +3789,7 @@
       193,
       257
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys021.tm2#20": {
      "screen": [
@@ -3424,7 +3798,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys021.tm2#21": {
      "screen": [
@@ -3433,7 +3807,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys021.tm2#22": {
      "screen": [
@@ -3442,7 +3816,7 @@
       32,
       32
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#0": {
      "screen": [
@@ -3451,7 +3825,7 @@
       48,
       32
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#1": {
      "screen": [
@@ -3460,7 +3834,7 @@
       48,
       32
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#2": {
      "screen": [
@@ -3469,7 +3843,7 @@
       416,
       64
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#5": {
      "screen": [
@@ -3478,7 +3852,7 @@
       640,
       56
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#6": {
      "screen": [
@@ -3487,7 +3861,7 @@
       256,
       56
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#7": {
      "screen": [
@@ -3496,7 +3870,7 @@
       240,
       32
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2#8": {
      "screen": [
@@ -3505,7 +3879,7 @@
       160,
       32
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys036.tm2@0,64,256,56": {
      "screen": [
@@ -3514,7 +3888,7 @@
       496,
       56
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys037.tm2#0": {
      "screen": [
@@ -3523,7 +3897,7 @@
       677,
       64
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys037.tm2#1": {
      "screen": [
@@ -3532,7 +3906,7 @@
       711,
       64
      ],
-     "shots": 3
+     "shots": 4
     }
    }
   },
@@ -3542,28 +3916,32 @@
    ],
    "name": "Conversation",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 216,
-    "/dmap/map/20/0010/bg000tex01.tm2": 3678,
-    "/dmap/map/20/0010/bg000tex02.tm2": 2775,
-    "/dmap/map/20/0010/bg000tex03.tm2": 1296,
-    "/dmap/map/20/0010/bg000tex04.tm2": 3363,
-    "/dmap/map/20/0010/bg000tex05.tm2": 1197,
-    "/dmap/map/20/0010/bg000tex06.tm2": 306,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/dmap/map/20/0010/bg000light.tm2": 240,
+    "/dmap/map/20/0010/bg000tex01.tm2": 4357,
+    "/dmap/map/20/0010/bg000tex02.tm2": 3018,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1566,
+    "/dmap/map/20/0010/bg000tex04.tm2": 4333,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1419,
+    "/dmap/map/20/0010/bg000tex06.tm2": 392,
+    "/dmap/map/20/0010/bg000water.tm2": 123,
     "/system/eng.dat": 174,
-    "target:0000": 3,
+    "target:0000": 4,
     "target:1400": 207,
-    "target:3200": 96,
+    "target:3200": 107,
     "upload:2306b1fe84ceca85:128x64": 12,
     "upload:3b1f60b17a416f52:128x64": 12,
+    "upload:5fd38b1767edec9f:128x128": 2,
+    "upload:693661b9ca868203:128x64": 4,
     "upload:94ea6c8be4897ae9:128x128": 6,
     "upload:bbacd90f6d992cd8:128x64": 12,
     "upload:d7c2e144f53a9c3d:128x128": 6,
-    "upload:f4295ea71fd4a30a:128x64": 12
+    "upload:f4295ea71fd4a30a:128x64": 12,
+    "vram:3dc0": 58
    },
    "seen": [
     "ws_town shot 8",
-    "ws_town shot 15"
+    "ws_town shot 15",
+    "ws_rest shot 19"
    ],
    "sprites": {
     "/dmap/chr/shadow_0.tm2#0": {
@@ -3573,7 +3951,7 @@
       191,
       115
      ],
-     "shots": 6
+     "shots": 7
     },
     "/dmap/ev/bs020.tm2@0,0,384,384": {
      "screen": [
@@ -3591,7 +3969,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 4
     },
     "/dmap/ev/hr04.tm2@0,0,384,512": {
      "screen": [
@@ -3600,7 +3978,7 @@
       384,
       512
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/ev_win0.tm2#0": {
      "screen": [
@@ -3609,7 +3987,7 @@
       793,
       468
      ],
-     "shots": 6
+     "shots": 7
     },
     "/status/ev_win0.tm2#1": {
      "screen": [
@@ -3618,7 +3996,7 @@
       730,
       48
      ],
-     "shots": 6
+     "shots": 7
     },
     "/status/ev_win0.tm2#2": {
      "screen": [
@@ -3627,7 +4005,7 @@
       640,
       136
      ],
-     "shots": 6
+     "shots": 7
     },
     "/status/ev_win0.tm2#3": {
      "screen": [
@@ -3636,7 +4014,7 @@
       640,
       80
      ],
-     "shots": 6
+     "shots": 7
     },
     "/status/ev_win0.tm2#4": {
      "screen": [
@@ -3645,7 +4023,7 @@
       320,
       32
      ],
-     "shots": 6
+     "shots": 7
     },
     "/status/ev_win0.tm2#5": {
      "screen": [
@@ -3654,7 +4032,7 @@
       32,
       32
      ],
-     "shots": 6
+     "shots": 7
     },
     "/status/ev_win0.tm2#7": {
      "screen": [
@@ -3663,7 +4041,7 @@
       208,
       8
      ],
-     "shots": 6
+     "shots": 7
     }
    }
   },
@@ -3673,20 +4051,36 @@
    ],
    "name": "Options",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
-    "target:1400": 3,
-    "target:3200": 66,
-    "vram:3dc0": 900
+    "/dmap/map/20/0010/bg000light.tm2": 432,
+    "/dmap/map/20/0010/bg000tex01.tm2": 12222,
+    "/dmap/map/20/0010/bg000tex02.tm2": 4374,
+    "/dmap/map/20/0010/bg000tex03.tm2": 4860,
+    "/dmap/map/20/0010/bg000tex04.tm2": 17460,
+    "/dmap/map/20/0010/bg000tex05.tm2": 3996,
+    "/dmap/map/20/0010/bg000tex06.tm2": 1548,
+    "/dmap/map/20/0010/bg000water.tm2": 533,
+    "target:0000": 8,
+    "target:1400": 10,
+    "target:3200": 367,
+    "vram:3dc0": 6220
    },
    "seen": [
-    "ws_town shot 9"
+    "ws_town shot 9",
+    "ws_rest shot 29",
+    "ws_rest shot 30",
+    "ws_rest shot 31",
+    "ws_rest shot 32",
+    "ws_rest shot 33",
+    "ws_rest shot 34",
+    "ws_rest shot 35",
+    "ws_rest shot 36",
+    "ws_rest shot 37",
+    "ws_rest shot 38",
+    "ws_rest shot 39",
+    "ws_rest shot 40",
+    "ws_rest shot 41",
+    "ws_rest shot 42",
+    "ws_rest shot 43"
    ],
    "sprites": {
     "/status/sbg000.tm2@0,0,512,448": {
@@ -3696,7 +4090,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#0": {
      "screen": [
@@ -3705,7 +4099,7 @@
       56,
       216
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#1": {
      "screen": [
@@ -3714,7 +4108,7 @@
       56,
       355
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#10": {
      "screen": [
@@ -3723,7 +4117,7 @@
       108,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys009.tm2#11": {
      "screen": [
@@ -3732,7 +4126,7 @@
       108,
       24
      ],
-     "shots": 3
+     "shots": 17
     },
     "/status/sys009.tm2#12": {
      "screen": [
@@ -3741,7 +4135,7 @@
       222,
       116
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#13": {
      "screen": [
@@ -3750,7 +4144,7 @@
       116,
       32
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys009.tm2#16": {
      "screen": [
@@ -3759,7 +4153,7 @@
       16,
       124
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#17": {
      "screen": [
@@ -3768,7 +4162,7 @@
       24,
       40
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys009.tm2#18": {
      "screen": [
@@ -3777,7 +4171,7 @@
       24,
       24
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys009.tm2#19": {
      "screen": [
@@ -3786,7 +4180,7 @@
       24,
       108
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#2": {
      "screen": [
@@ -3795,7 +4189,7 @@
       641,
       88
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#20": {
      "screen": [
@@ -3804,7 +4198,7 @@
       24,
       16
      ],
-     "shots": 3
+     "shots": 8
     },
     "/status/sys009.tm2#21": {
      "screen": [
@@ -3813,7 +4207,7 @@
       24,
       100
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#3": {
      "screen": [
@@ -3822,7 +4216,7 @@
       641,
       32
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#4": {
      "screen": [
@@ -3831,7 +4225,7 @@
       449,
       48
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#5": {
      "screen": [
@@ -3840,7 +4234,7 @@
       320,
       48
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#7": {
      "screen": [
@@ -3849,7 +4243,7 @@
       641,
       120
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2#9": {
      "screen": [
@@ -3858,7 +4252,7 @@
       104,
       40
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2@0,120,256,40": {
      "screen": [
@@ -3867,7 +4261,7 @@
       256,
       40
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys009.tm2@0,208,256,48": {
      "screen": [
@@ -3876,7 +4270,7 @@
       512,
       48
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2#1": {
      "screen": [
@@ -3885,7 +4279,7 @@
       641,
       96
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2#2": {
      "screen": [
@@ -3894,7 +4288,7 @@
       192,
       48
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2#4": {
      "screen": [
@@ -3903,7 +4297,7 @@
       192,
       8
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2#5": {
      "screen": [
@@ -3912,7 +4306,7 @@
       26,
       305
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2#6": {
      "screen": [
@@ -3921,7 +4315,7 @@
       16,
       32
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2#7": {
      "screen": [
@@ -3930,7 +4324,7 @@
       248,
       40
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2@0,0,256,96": {
      "screen": [
@@ -3939,7 +4333,7 @@
       512,
       96
      ],
-     "shots": 3
+     "shots": 18
     },
     "/status/sys010.tm2@0,232,256,24": {
      "screen": [
@@ -3948,7 +4342,7 @@
       256,
       24
      ],
-     "shots": 3
+     "shots": 18
     }
    }
   },
@@ -3958,20 +4352,22 @@
    ],
    "name": "Load: memory card check",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/dmap/map/20/0010/bg000light.tm2": 96,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2716,
+    "/dmap/map/20/0010/bg000tex02.tm2": 972,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1080,
+    "/dmap/map/20/0010/bg000tex04.tm2": 3880,
+    "/dmap/map/20/0010/bg000tex05.tm2": 888,
+    "/dmap/map/20/0010/bg000tex06.tm2": 344,
+    "/dmap/map/20/0010/bg000water.tm2": 112,
     "target:0000": 3,
-    "target:3200": 66,
-    "vram:3dc0": 456
+    "target:1400": 1,
+    "target:3200": 88,
+    "vram:3dc0": 608
    },
    "seen": [
-    "ws_town shot 10"
+    "ws_town shot 10",
+    "ws_rest shot 47"
    ],
    "sprites": {
     "/status/ev_win1.tm2#3": {
@@ -3981,7 +4377,7 @@
       640,
       184
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sbg000.tm2@0,0,512,448": {
      "screen": [
@@ -3990,7 +4386,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2#2": {
      "screen": [
@@ -3999,7 +4395,7 @@
       64,
       144
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2#3": {
      "screen": [
@@ -4008,7 +4404,7 @@
       64,
       144
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2#4": {
      "screen": [
@@ -4017,7 +4413,7 @@
       640,
       144
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2#5": {
      "screen": [
@@ -4026,7 +4422,7 @@
       432,
       48
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2#6": {
      "screen": [
@@ -4035,7 +4431,7 @@
       560,
       80
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2#7": {
      "screen": [
@@ -4044,7 +4440,7 @@
       204,
       48
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2@0,0,256,48": {
      "screen": [
@@ -4053,7 +4449,7 @@
       256,
       48
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys025.tm2@0,48,256,48": {
      "screen": [
@@ -4062,7 +4458,7 @@
       256,
       48
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys026.tm2#2": {
      "screen": [
@@ -4071,7 +4467,7 @@
       128,
       80
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys026.tm2@0,0,256,80": {
      "screen": [
@@ -4080,7 +4476,7 @@
       256,
       80
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys026.tm2@0,80,256,80": {
      "screen": [
@@ -4089,7 +4485,7 @@
       256,
       80
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys027.tm2#2": {
      "screen": [
@@ -4098,7 +4494,7 @@
       104,
       40
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys027.tm2@0,0,256,40": {
      "screen": [
@@ -4107,7 +4503,7 @@
       256,
       40
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys035.tm2@0,0,256,128": {
      "screen": [
@@ -4116,7 +4512,7 @@
       768,
       192
      ],
-     "shots": 3
+     "shots": 4
     }
    }
   },
@@ -4124,22 +4520,26 @@
    "dirs": [
     "/dmap/map/20/0010"
    ],
-   "name": "Load",
+   "name": "Save / Load",
    "other": {
-    "/dmap/map/20/0010/bg000light.tm2": 72,
-    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
-    "/dmap/map/20/0010/bg000tex02.tm2": 729,
-    "/dmap/map/20/0010/bg000tex03.tm2": 810,
-    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
-    "/dmap/map/20/0010/bg000tex05.tm2": 666,
-    "/dmap/map/20/0010/bg000tex06.tm2": 258,
-    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/dmap/map/20/0010/bg000light.tm2": 144,
+    "/dmap/map/20/0010/bg000tex01.tm2": 4074,
+    "/dmap/map/20/0010/bg000tex02.tm2": 1458,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1620,
+    "/dmap/map/20/0010/bg000tex04.tm2": 5820,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1332,
+    "/dmap/map/20/0010/bg000tex06.tm2": 516,
+    "/dmap/map/20/0010/bg000water.tm2": 179,
+    "target:0000": 3,
     "target:1400": 3,
-    "target:3200": 66,
-    "vram:3dc0": 318
+    "target:3200": 121,
+    "vram:3dc0": 636
    },
    "seen": [
-    "ws_town shot 11"
+    "ws_town shot 11",
+    "ws_rest shot 44",
+    "ws_rest shot 45",
+    "ws_rest shot 46"
    ],
    "sprites": {
     "/status/sbg000.tm2@0,0,512,448": {
@@ -4149,7 +4549,7 @@
       640,
       448
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2#2": {
      "screen": [
@@ -4158,7 +4558,7 @@
       64,
       144
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2#3": {
      "screen": [
@@ -4167,7 +4567,7 @@
       64,
       144
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2#4": {
      "screen": [
@@ -4176,7 +4576,7 @@
       640,
       144
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2#5": {
      "screen": [
@@ -4185,7 +4585,7 @@
       432,
       48
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2#6": {
      "screen": [
@@ -4194,7 +4594,7 @@
       560,
       80
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2#7": {
      "screen": [
@@ -4203,7 +4603,7 @@
       204,
       48
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2@0,0,256,48": {
      "screen": [
@@ -4212,7 +4612,7 @@
       256,
       48
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys025.tm2@0,48,256,48": {
      "screen": [
@@ -4221,9 +4621,18 @@
       256,
       48
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys026.tm2#2": {
+     "screen": [
+      256,
+      14,
+      128,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2#3": {
      "screen": [
       256,
       14,
@@ -4239,7 +4648,7 @@
       256,
       80
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys026.tm2@0,80,256,80": {
      "screen": [
@@ -4248,7 +4657,7 @@
       256,
       80
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#1": {
      "screen": [
@@ -4257,7 +4666,7 @@
       216,
       560
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#10": {
      "screen": [
@@ -4266,13 +4675,22 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 4
     },
     "/status/sys027.tm2#12": {
      "screen": [
       272,
       235,
       104,
+      216
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#13": {
+     "screen": [
+      282,
+      235,
+      80,
       216
      ],
      "shots": 3
@@ -4284,7 +4702,25 @@
       16,
       32
      ],
-     "shots": 3
+     "shots": 6
+    },
+    "/status/sys027.tm2#17": {
+     "screen": [
+      79,
+      16,
+      32,
+      24
+     ],
+     "shots": 1
+    },
+    "/status/sys027.tm2#18": {
+     "screen": [
+      79,
+      16,
+      32,
+      24
+     ],
+     "shots": 2
     },
     "/status/sys027.tm2#2": {
      "screen": [
@@ -4293,7 +4729,7 @@
       104,
       40
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#3": {
      "screen": [
@@ -4302,7 +4738,7 @@
       80,
       120
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#5": {
      "screen": [
@@ -4311,7 +4747,7 @@
       40,
       408
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#6": {
      "screen": [
@@ -4320,7 +4756,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#7": {
      "screen": [
@@ -4329,7 +4765,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#8": {
      "screen": [
@@ -4338,7 +4774,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys027.tm2#9": {
      "screen": [
@@ -4347,7 +4783,7 @@
       32,
       24
      ],
-     "shots": 3
+     "shots": 5
     },
     "/status/sys027.tm2@0,0,256,40": {
      "screen": [
@@ -4356,7 +4792,7 @@
       256,
       40
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys028.tm2#4": {
      "screen": [
@@ -4365,7 +4801,7 @@
       48,
       528
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys028.tm2@0,0,256,48": {
      "screen": [
@@ -4374,7 +4810,7 @@
       256,
       528
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys028.tm2@0,48,256,48": {
      "screen": [
@@ -4383,7 +4819,7 @@
       256,
       528
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sys029.tm2#0": {
      "screen": [
@@ -4392,7 +4828,7 @@
       216,
       176
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#102": {
      "screen": [
@@ -4401,7 +4837,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#103": {
      "screen": [
@@ -4410,7 +4846,7 @@
       32,
       120
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#113": {
      "screen": [
@@ -4419,7 +4855,7 @@
       16,
       120
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#93": {
      "screen": [
@@ -4428,7 +4864,7 @@
       120,
       144
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#94": {
      "screen": [
@@ -4437,7 +4873,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#95": {
      "screen": [
@@ -4446,7 +4882,7 @@
       16,
       24
      ],
-     "shots": 3
+     "shots": 6
     },
     "/status/sysnum.tm2#98": {
      "screen": [
@@ -4455,7 +4891,7 @@
       120,
       96
      ],
-     "shots": 3
+     "shots": 6
     }
    }
   },
@@ -6210,6 +6646,16 @@
     ]
    }
   },
+  "/dmap/ev/dic_0621.tm2": {
+   "sprites": {
+    "dic_0621.tm2@0,0,256,384": [
+     0,
+     0,
+     256,
+     384
+    ]
+   }
+  },
   "/dmap/ev/ev000.tm2": {
    "sprites": {
     "ev000.tm2@0,0,640,448": [
@@ -6413,6 +6859,18 @@
      40,
      104,
      40
+    ],
+    "dic_pt03.tm2#4": [
+     104,
+     32,
+     104,
+     32
+    ],
+    "dic_pt03.tm2#5": [
+     104,
+     64,
+     88,
+     32
     ],
     "dic_pt03.tm2#7": [
      0,
@@ -6692,6 +7150,26 @@
     ]
    }
   },
+  "/status/dic_tx00.tm2": {
+   "sprites": {
+    "dic_tx00.tm2@0,0,256,256": [
+     0,
+     0,
+     256,
+     256
+    ]
+   }
+  },
+  "/status/dic_tx01.tm2": {
+   "sprites": {
+    "dic_tx01.tm2@0,0,256,256": [
+     0,
+     0,
+     256,
+     256
+    ]
+   }
+  },
   "/status/dic_tx02.tm2": {
    "sprites": {
     "dic_tx02.tm2@0,0,256,256": [
@@ -6896,6 +7374,30 @@
      32,
      32
     ],
+    "sic000.tm2#57": [
+     160,
+     224,
+     32,
+     32
+    ],
+    "sic000.tm2#58": [
+     192,
+     224,
+     32,
+     32
+    ],
+    "sic000.tm2#59": [
+     224,
+     224,
+     32,
+     32
+    ],
+    "sic000.tm2#7": [
+     224,
+     0,
+     32,
+     32
+    ],
     "sic000.tm2#9": [
      32,
      32,
@@ -6918,9 +7420,21 @@
      32,
      32
     ],
+    "sic001.tm2#16": [
+     0,
+     64,
+     32,
+     32
+    ],
     "sic001.tm2#2": [
      64,
      0,
+     32,
+     32
+    ],
+    "sic001.tm2#20": [
+     128,
+     64,
      32,
      32
     ],
@@ -6957,6 +7471,12 @@
     "sic001.tm2#5": [
      160,
      0,
+     32,
+     32
+    ],
+    "sic001.tm2#9": [
+     32,
+     32,
      32,
      32
     ]
@@ -7566,6 +8086,12 @@
      40,
      32
     ],
+    "sys021.tm2#1": [
+     40,
+     0,
+     40,
+     32
+    ],
     "sys021.tm2#12": [
      0,
      64,
@@ -7575,6 +8101,12 @@
     "sys021.tm2#19": [
      40,
      96,
+     40,
+     32
+    ],
+    "sys021.tm2#2": [
+     80,
+     0,
      40,
      32
     ],
@@ -7594,6 +8126,12 @@
      128,
      96,
      32,
+     32
+    ],
+    "sys021.tm2#6": [
+     0,
+     32,
+     40,
      32
     ],
     "sys021.tm2#7": [
@@ -7748,6 +8286,12 @@
      128,
      80
     ],
+    "sys026.tm2#3": [
+     128,
+     160,
+     128,
+     80
+    ],
     "sys026.tm2@0,0,256,80": [
      0,
      0,
@@ -7782,11 +8326,29 @@
      104,
      24
     ],
+    "sys027.tm2#13": [
+     0,
+     184,
+     80,
+     24
+    ],
     "sys027.tm2#14": [
      232,
      144,
      16,
      32
+    ],
+    "sys027.tm2#17": [
+     144,
+     184,
+     32,
+     24
+    ],
+    "sys027.tm2#18": [
+     176,
+     184,
+     32,
+     24
     ],
     "sys027.tm2#2": [
      0,
@@ -8010,6 +8572,12 @@
      72,
      24
     ],
+    "sys040.tm2#19": [
+     0,
+     72,
+     72,
+     24
+    ],
     "sys040.tm2#2": [
      240,
      80,
@@ -8022,9 +8590,21 @@
      48,
      24
     ],
+    "sys040.tm2#21": [
+     176,
+     48,
+     48,
+     24
+    ],
     "sys040.tm2#22": [
      72,
      24,
+     64,
+     24
+    ],
+    "sys040.tm2#23": [
+     72,
+     72,
      64,
      24
     ],
@@ -8034,8 +8614,20 @@
      56,
      24
     ],
+    "sys040.tm2#25": [
+     136,
+     72,
+     56,
+     24
+    ],
     "sys040.tm2#27": [
      136,
+     176,
+     48,
+     24
+    ],
+    "sys040.tm2#28": [
+     72,
      176,
      48,
      24
@@ -8150,6 +8742,12 @@
     ],
     "sysnum.tm2#100": [
      200,
+     160,
+     16,
+     24
+    ],
+    "sysnum.tm2#101": [
+     216,
      160,
      16,
      24
@@ -8280,6 +8878,12 @@
      16,
      16
     ],
+    "sysnum.tm2#133": [
+     176,
+     48,
+     16,
+     16
+    ],
     "sysnum.tm2#16": [
      96,
      32,
@@ -8402,6 +9006,12 @@
     ],
     "sysnum.tm2#53": [
      32,
+     104,
+     16,
+     16
+    ],
+    "sysnum.tm2#56": [
+     96,
      104,
      16,
      16
