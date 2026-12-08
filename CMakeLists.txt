@@ -75,7 +75,11 @@ target_compile_options(ep_vu1_images PRIVATE -march=x86-64-v3 -fwrapv -fno-stric
 target_sources(vu1replay PRIVATE $<TARGET_OBJECTS:ep_vu1_images>)
 target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 
-add_executable(eternal-poison
+# The runtime: our own code, independent of the generated code (no generated
+# headers), so the player package ships it prebuilt (libep_runtime.a with
+# libep_gs.a and libep_imgui.a) and the setup only compiles the code made from
+# the player's disc and links (tools/setup.py does what this file does).
+add_library(ep_runtime STATIC
     runtime/src/main.c
     runtime/src/logo_skip.c
     runtime/src/code_patches.c
@@ -107,9 +111,8 @@ add_executable(eternal-poison
     runtime/src/gs/gfxrec.c
     runtime/src/iso.c
     runtime/src/vu0.c
-    runtime/src/dispatch_rt.c
-    $<TARGET_OBJECTS:ep_vu1_images>
-    $<TARGET_OBJECTS:ep_game>)
+    runtime/src/dispatch_rt.c)
+add_executable(eternal-poison $<TARGET_OBJECTS:ep_vu1_images> $<TARGET_OBJECTS:ep_game>)
 # Dear ImGui (MIT, runtime/third_party/imgui): the settings menu (overlay.cpp)
 add_library(ep_imgui STATIC
     runtime/third_party/imgui/imgui.cpp runtime/third_party/imgui/imgui_draw.cpp
@@ -117,10 +120,12 @@ add_library(ep_imgui STATIC
     runtime/third_party/imgui/imgui_impl_dx11.cpp runtime/third_party/imgui/imgui_impl_win32.cpp)
 target_include_directories(ep_imgui PUBLIC runtime/third_party/imgui)
 target_compile_options(ep_imgui PRIVATE -O2 -w -fno-exceptions -fno-rtti)
-target_include_directories(eternal-poison PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
-target_link_libraries(eternal-poison PRIVATE ep_imgui)
-target_compile_options(eternal-poison PRIVATE -Wall -Wextra -Wno-unused-parameter
+target_include_directories(ep_runtime PRIVATE runtime/include runtime/src/gs)
+target_link_libraries(ep_runtime PUBLIC ep_imgui ep_gs)
+target_compile_options(ep_runtime PRIVATE -Wall -Wextra -Wno-unused-parameter
     -fwrapv -fno-strict-aliasing -ffp-contract=off)
+# whole archive: the program's entry point and everything else live in the library
+target_link_libraries(eternal-poison PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,ep_runtime>" ep_imgui)
 # fibers need a big reserve on the main thread too
 # -static: libc++ (ImGui) inside the exe; -mwindows: a Windows program, no console
 # window (game.log has everything; errors that end it show a message box)

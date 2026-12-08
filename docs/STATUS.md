@@ -663,6 +663,22 @@ history):
       jump targets found statically (docs/VU1_RECOMPILER.md "Programs from the disc").
       Checked with no saved images: battle route + 3D attack, EP_VU1_CHECK 860,000 runs 0
       differences, nothing interpreted, 60 fps. build_from_iso.sh uses it.
+      Step 2 done (2026-12-07): the runtime is a static library (CMake ep_runtime, linked whole
+      archive; no generated headers), so the package ships it prebuilt (libep_runtime.a,
+      libep_gs.a, libep_imgui.a, 2 MB) and the player's PC compiles only the code made from the
+      disc. tools/setup.py: ELF from the image, SHA-1 check, codegen + vu1gen --elf, compile on
+      all cores (largest files first), link, data extraction in parallel (resumable); progress
+      as "@progress N text", errors "@error text"; the program is written last (its presence =
+      setup complete); the work folder is deleted. tools/make_package.py: setup/ (recomp,
+      scripts, code_patches.txt, headers, lib/, toolchain/: llvm-mingw trimmed to x86_64 C + lld
+      + its Python 3.14 without tests/IDLE/Tk/pip/lldb: 312 MB unpacked, the package 321 MB),
+      game/ (librashader.dll/.txt), place_game_iso_here/. Tested from D:\eptest with an empty
+      environment (PATH = System32 only): setup 46 s on 12 threads (compile and the 2.6 GB copy
+      side by side); the built program ran the battle route with the 3D attack from its own data
+      folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
+      Open for the package: the icon (made from game art: not shippable; the setup could make
+      it from the disc), the player README, the shader selection, the button prompts
+      (tools/prompt_paste.py needs Pillow, which the toolchain's Python lacks), zip size.
       Plan: 1. VU1 programs from the disc; 2. setup pipeline from a clean folder with only
       bundled tools (embedded Python, trimmed llvm-mingw); 3. launcher dialog; 4. release
       script; 5. test on a clean folder / clean Windows.

@@ -15,5 +15,6 @@
 #define GAME_ELF_SHA1     "62c2fb3a8480f35f52ea2e6276bb063ed53cb9e0"   /* the retail executable the port is built against */
 #define GAME_CRC          0x2BE55519u             /* PCSX2's CRC of the executable (GS dump header, PCSX2 patches) */
 #define GAME_WINDOW_CLASS "PS2PortWindow"         /* Win32 window class */
+#define GAME_EXE          "Eternal Poison Recomp.exe"   /* the program's file name (CMake OUTPUT_NAME, tools/setup.py) */
 
 #endif

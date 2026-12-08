@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Assemble the player package (a folder) from the repository and a build.
+
+    python tools/make_package.py <out folder> [--build build/Release] [--toolchain <llvm-mingw dir>]
+
+Run tools/build.sh Release first (it makes lib*.a). The package holds only
+our own code and third-party tools, never anything from the game:
+
+    <out>/place_game_iso_here/   README.txt (the player puts the image here)
+    <out>/game/                  librashader.dll + librashader.txt; the setup
+                                 writes the program and data/ here
+    <out>/setup/                 what the setup needs (tools/setup.py):
+        recomp/                  the recompiler (Python)
+        tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py
+        config/code_patches.txt
+        runtime/include, runtime/src/game_info.h, runtime/src/gs/*.h
+                                 headers the generated code includes
+        lib/                     libep_runtime.a, libep_gs.a, libep_imgui.a (prebuilt runtime)
+        toolchain/               llvm-mingw trimmed to x86_64 C compiling and
+                                 linking, with its Python (runs the setup)
+
+Setup from the package (the launcher does this):
+    setup\\toolchain\\python\\bin\\python.exe -I setup\\tools\\setup.py --game game
+
+Not yet in it: the launcher, the player README, the shader selection
+(config/shader_list.txt), the button prompt files (STATUS: player package).
+"""
+import glob
+import os
+import shutil
+import sys
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TOOLS)
+
+
+def copy(src, dst):
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copy2(src, dst)
+
+
+def copy_tree(src, dst, skip_dirs=(), skip=lambda rel: False):
+    for base, dirs, files in os.walk(src):
+        rel_base = os.path.relpath(base, src)
+        dirs[:] = [d for d in dirs if d not in skip_dirs and d != "__pycache__"]
+        for f in files:
+            rel = os.path.normpath(os.path.join(rel_base, f))
+            if not skip(rel.replace(os.sep, "/")):
+                copy(os.path.join(base, f), os.path.join(dst, rel))
+
+
+def toolchain(src, dst):
+    """llvm-mingw for x86_64 C: the clang driver and its target wrappers, lld,
+    their DLLs, the x86_64 configs, headers (no C++ / DDK / IDL), the x86_64
+    import and runtime libraries, clang's own headers and x86_64 builtins,
+    and the Python without its tests, IDLE, Tk, pip and lldb."""
+    b = os.path.join(src, "bin")
+    for f in ["clang.exe", "clang++.exe", "clang-23.exe", "ld.lld.exe",
+              "x86_64-w64-mingw32-clang.exe", "x86_64-w64-mingw32-clang++.exe",
+              "libLLVM-23.dll", "libclang-cpp.dll", "libc++.dll", "libunwind.dll", "libwinpthread-1.dll"]:
+        copy(os.path.join(b, f), os.path.join(dst, "bin", f))
+    for f in glob.glob(os.path.join(b, "x86_64-*.cfg")) + glob.glob(os.path.join(b, "*common*.cfg")):
+        copy(f, os.path.join(dst, "bin", os.path.basename(f)))
+    copy_tree(os.path.join(src, "include"), os.path.join(dst, "include"), skip_dirs=("c++", "ddk"),
+              skip=lambda rel: rel.endswith(".idl"))
+    copy_tree(os.path.join(src, "x86_64-w64-mingw32", "lib"), os.path.join(dst, "x86_64-w64-mingw32", "lib"))
+    clang = glob.glob(os.path.join(src, "lib", "clang", "*"))[0]
+    ver = os.path.basename(clang)
+    copy_tree(os.path.join(clang, "include"), os.path.join(dst, "lib", "clang", ver, "include"))
+    copy(os.path.join(clang, "lib", "windows", "libclang_rt.builtins-x86_64.a"),
+         os.path.join(dst, "lib", "clang", ver, "lib", "windows", "libclang_rt.builtins-x86_64.a"))
+    py = os.path.join(src, "python")
+    copy_tree(os.path.join(py, "bin"), os.path.join(dst, "python", "bin"),
+              skip=lambda rel: not (rel.endswith(".exe") or rel.endswith(".dll")) or "idle" in rel)
+    copy_tree(os.path.join(py, "lib", "python3.14"), os.path.join(dst, "python", "lib", "python3.14"),
+              skip_dirs=("test", "idlelib", "tkinter", "turtledemo", "ensurepip", "site-packages", "pydoc_data"),
+              skip=lambda rel: rel.startswith("lib-dynload/_test") or rel.startswith("lib-dynload/_tkinter"))
+    copy(os.path.join(src, "LICENSE.TXT"), os.path.join(dst, "LICENSE.TXT"))
+    if os.path.exists(os.path.join(py, "LICENSE.txt")):
+        copy(os.path.join(py, "LICENSE.txt"), os.path.join(dst, "python", "LICENSE.txt"))
+
+
+def main(argv):
+    if len(argv) < 2:
+        sys.exit(__doc__)
+    out = os.path.abspath(argv[1])
+    build = os.path.join(REPO, "build", "Release")
+    tc = None
+    if "--build" in argv:
+        build = os.path.abspath(argv[argv.index("--build") + 1])
+    if "--toolchain" in argv:
+        tc = os.path.abspath(argv[argv.index("--toolchain") + 1])
+    else:
+        tc = sorted(glob.glob(os.path.join(TOOLS, "toolchain", "llvm-mingw-*")))[-1]
+    if os.path.exists(out):
+        sys.exit(f"{out} exists: choose a new folder (nothing is overwritten)")
+    setup = os.path.join(out, "setup")
+    for f in glob.glob(os.path.join(REPO, "recomp", "*.py")):
+        copy(f, os.path.join(setup, "recomp", os.path.basename(f)))
+    for f in ["setup.py", "extract_disc.py", "extract_iso.py", "vu1gen.py", "game_info.py"]:
+        copy(os.path.join(TOOLS, f), os.path.join(setup, "tools", f))
+    copy(os.path.join(REPO, "config", "code_patches.txt"), os.path.join(setup, "config", "code_patches.txt"))
+    copy_tree(os.path.join(REPO, "runtime", "include"), os.path.join(setup, "runtime", "include"))
+    copy(os.path.join(REPO, "runtime", "src", "game_info.h"), os.path.join(setup, "runtime", "src", "game_info.h"))
+    for f in glob.glob(os.path.join(REPO, "runtime", "src", "gs", "*.h")):
+        copy(f, os.path.join(setup, "runtime", "src", "gs", os.path.basename(f)))
+    for f in ["libep_runtime.a", "libep_gs.a", "libep_imgui.a"]:
+        copy(os.path.join(build, f), os.path.join(setup, "lib", f))
+    toolchain(tc, os.path.join(setup, "toolchain"))
+    game = os.path.join(out, "game")
+    os.makedirs(game)
+    for f, where in [("librashader.dll", build), ("librashader.txt", os.path.join(REPO, "dist"))]:
+        if os.path.exists(os.path.join(where, f)):
+            copy(os.path.join(where, f), os.path.join(game, f))
+        else:
+            print(f"warning: {f} not found in {where}")
+    copy(os.path.join(REPO, "place_game_iso_here", "README.txt"), os.path.join(out, "place_game_iso_here", "README.txt"))
+    size = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)
+    print(f"package in {out}: {size / 1048576:.0f} MB")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
