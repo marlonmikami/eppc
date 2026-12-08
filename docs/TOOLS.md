@@ -14,10 +14,11 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | F9 recording | records the player's buttons into `recording_N.txt` | docs/INPUT_RECORDING.md |
 | `EP_PAD_SCRIPT=file` | replays a recording or script (frame-timed, anchored on file events) | docs/INPUT_RECORDING.md, docs/TEST_SCRIPTS.md |
 | script steps `shot`, `ram`, `gsdump`, `ff`, `exit` | screenshot; EE RAM + VU1 memory dump; GS dump; fast forward on/off; quit | src/pad_script.c header |
+| script steps `playershot`, `away/<s>`, `crash`, `menu` | what F12 does; as if another window had the focus for s seconds ([General] in_background); a crash on purpose (crash dump + message); the settings menu tour | docs/TEST_SCRIPTS.md |
 | `EP_FAST_FORWARD=N` | run at N x (replays: 2x at most for now) | docs/TEST_SCRIPTS.md |
 | `EP_EXIT_AFTER=s`, `EP_SHOT=t1,t2`, `EP_DUMP_RAM=t1,...` | quit / screenshots / RAM dumps at game times | docs/TEST_SCRIPTS.md |
-| F12 | screenshot, RAM dump, all thread states into game.log | docs/TEST_SCRIPTS.md |
-| crash handler | a crash logs its address (and the caller of a NULL call) in game.log | src/main.c |
+| Shift+F12 | screenshot, RAM dump, all thread states into game.log (F12 alone: the player's screenshot) | docs/TEST_SCRIPTS.md |
+| crash handler | a crash logs its address (and the caller of a NULL call) in game.log and writes `crash_<date time>.dmp` (minidump: thread stacks and registers; open with WinDbg / Visual Studio and the exe) | src/main.c |
 
 ## Graphics (GS)
 
@@ -98,6 +99,9 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_FEED_CHECK` / `EP_FEED_SERIAL` / `EP_FEED_INLINE` / `EP_FEED_FRAMES=n` | graphics feed thread diagnosis: checksum ring items / never overlap the EE / process ring items on the EE / max frames of lag | runtime/src/gfx.c |
 | `EP_FRAME_PROFILE=from,to` | per-frame time per component (game code, VU1, VIF1, GS kick, waiting, ...) into `frameprof.csv` + a slow-frame summary | docs/FRAME_PROFILER.md |
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
+| `EP_TITLE_STATS=1` | the same numbers in the window title (as before 1.0; the title is now the name and version) | runtime/src/gfx.c |
+| `EP_IN_BACKGROUND=pause\|mute\|run`, `EP_SAVE_BACKUPS=N` | override [General] in_background / save_backups | runtime/src/config.c |
+| `EP_TEST_BACKUPS=1` | save backups also in scripted runs (normally skipped there) | runtime/src/iop_mc.c |
 | perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_CLOCK_CALLERS=1` | who reads the clock how often | src/log.c |

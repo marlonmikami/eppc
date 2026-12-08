@@ -69,6 +69,17 @@ What the port does beyond running the game:
   the settings menu's Controls page): the whole game runs 2x (adjustable) while music and
   voices keep their normal speed.
 - **Keyboard and XInput controller** support.
+- **Save backups**: at each start the memory cards are copied to `saves\backups\<date time>`
+  when they changed since the last copy; the newest 10 are kept (settings menu, General).
+- **Screenshots** (F12): the picture as shown (shader, widescreen and all, without the black
+  bars, the FPS counter or the menu) as a PNG in the `screenshots` folder.
+- **Pauses in the background**: when another window is in front (alt-tab, minimised) the game
+  stands still and is silent; it can instead just mute, or keep running (settings menu, General).
+- **Mouse pointer hidden** over the picture: always in fullscreen, in a window after 2 seconds
+  without moving.
+- **Crash reports**: a crash shows a message and writes a `crash_<date>.dmp` file (the program's
+  state at the crash) next to `game.log`.
+- **About page** in the settings menu: the version and the credits.
 - **Seamless music loops**, sound effects and voices from the game's own sound
   banks.
 
@@ -104,12 +115,14 @@ the GPU shaders are prepared.
 
 Keyboard: arrows, Enter = Start, Backspace = Select, Z/X/A/S =
 Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. Tab = fast forward
-on/off (L3, clicking the left stick, on a controller). F11 or Alt+Enter = borderless fullscreen on/off. F12 saves a screenshot and a memory snapshot for bug reports.
+on/off (L3, clicking the left stick, on a controller). F11 or Alt+Enter = borderless fullscreen on/off. F12 = screenshot
+(into the `screenshots` folder). F8 = shader on/off.
 F1 or Esc (Back + Start on a controller) = settings menu.
 
 No console window opens; everything the game reports goes to `game.log` next to
 the program. If the game has to stop (a missing disc image, a crash) a message
-box says so; keep `game.log` for a bug report.
+box says so; keep `game.log` (and after a crash the `crash_<date>.dmp` file next
+to it) for a bug report.
 
 ## Building
 
@@ -164,6 +177,7 @@ recompiled instead of decompiled.
 
 ## Legal
 
-Eternal Poison is © Flight-Plan / Atlus. This project is not affiliated with
-them or with Sony Interactive Entertainment. MPEG code tables in
+Eternal Poison is © 2008 Flight-Plan / Namco Bandai Games, published in North
+America by Atlus USA. This project is not affiliated with them or with Sony
+Interactive Entertainment. MPEG code tables in
 `runtime/src/ipu_tables.h` partly come from pl_mpeg (MIT licence).

@@ -300,7 +300,7 @@ void kernel_poll(Cpu *c) {
 static double g_last_syscall;
 
 /* every thread: what it waits on and where it called the kernel last
- * (F12, EP_SAMPLE); for finding what a frozen game is waiting for */
+ * (Shift+F12, EP_SAMPLE); for finding what a frozen game is waiting for */
 void kernel_dump_threads(const char *why) {
     static const char *st[] = {"?", "run", "ready", "?", "wait", "?", "?", "?", "suspended", "?", "?", "?",
                                "wait+suspended", "?", "?", "?", "dormant"};

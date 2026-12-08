@@ -10,7 +10,7 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Area | State |
 | --- | --- |
 | Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
-| EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; F12 / EP_EXIT_AFTER dump every thread's state |
+| EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; Shift+F12 / EP_EXIT_AFTER dump every thread's state |
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
 | Graphics | VIF1, VU1 recompiled (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS), graphics on its own core: locked 60 fps, the 3D attack included (60 even on one core) |
 | Movies | IPU IDEC, movies with sound |
@@ -679,6 +679,17 @@ history):
       (2026-12-08: FSR 1.0 upscaling needs no code: the slang collection's
       edge-smoothing/fsr preset through librashader; fsr-no-grain.slangp (film grain off) made
       in dist/shaders for the curated list, docs/SHADERS.md.)
+      (2026-12-08, owner: features for 1.0, done: save backups at start ([General] save_backups,
+      saves\backups\<date time>, only when changed, newest 10 kept); a crash dump next to game.log
+      with the crash message; window title "Eternal Poison Recomp 1.0" (GAME_PORT_VERSION in
+      game_info.h; EP_TITLE_STATS=1 for the old numbers); an About page (version, credits,
+      open the screenshots / saves folder); F12 = player screenshot (as shown, no bars or overlay,
+      compressed PNG via WIC, screenshots\), Shift+F12 = the old developer dump; [General]
+      in_background = pause (default) / mute / run; the mouse pointer hidden over the picture
+      (fullscreen always, windowed after 2 s still). Script steps playershot, away/<s>, crash;
+      the menu tour also shows the About page and puts cross back afterwards (it had left
+      cross = RB in the shared build/Release/game.ini). Not done, owner: separate volumes (the game
+      has its own), PlayStation controllers (nothing to test with yet).)
       (2026-12-08: study of real higher-resolution rendering done, docs/UPSCALING_STUDY.md, with
       the EP_GS_STUDY=1 instrument. The game draws into two 640x448 CT32 frame buffers, one
       Z16S buffer and a CT16S shadow mask over the texture area; no copies, read-backs, CLUTs

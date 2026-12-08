@@ -8,7 +8,9 @@
  */
 #define COBJMACROS
 #define WIN32_LEAN_AND_MEAN
+#define COBJMACROS
 #include <windows.h>
+#include <wincodec.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <dxgi1_6.h>
@@ -397,20 +399,28 @@ void d3d_present_srv(void *srv, int w, int h) {
  * screen: requested with each screenshot (gfx.c screenshots(): a script "shot"
  * step or EP_SHOT) through g_present_shot = N + 1 */
 volatile int g_present_shot;
-static void present_shot(void) {
-    int want = g_present_shot;
-    if (!want) return;
-    g_present_shot = 0;
+
+/* a rectangle of the back buffer as RGBA (HDR10 turned into a viewable SDR
+ * picture, paper white = 255); NULL on failure. peak/over: HDR statistics */
+static uint32_t *read_back_buffer(int x, int y, int w, int h, int *hdr_out, double *peak_out, double *over_out) {
     ID3D11Texture2D *bb = NULL, *st = NULL;
-    if (FAILED(IDXGISwapChain1_GetBuffer(g_swap, 0, &IID_ID3D11Texture2D, (void **)&bb))) return;
+    uint32_t *px = NULL;
+    if (w <= 0 || h <= 0) return NULL;
+    if (FAILED(IDXGISwapChain1_GetBuffer(g_swap, 0, &IID_ID3D11Texture2D, (void **)&bb))) return NULL;
     D3D11_TEXTURE2D_DESC d;
     ID3D11Texture2D_GetDesc(bb, &d);
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x + w > (int)d.Width) w = (int)d.Width - x;
+    if (y + h > (int)d.Height) h = (int)d.Height - y;
+    d.Width = (UINT)w; d.Height = (UINT)h;
     d.Usage = D3D11_USAGE_STAGING; d.BindFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ; d.MiscFlags = 0;
-    if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &st))) {
-        ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)st, (ID3D11Resource *)bb);
+    if (w > 0 && h > 0 && SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &st))) {
+        D3D11_BOX box = {(UINT)x, (UINT)y, 0, (UINT)(x + w), (UINT)(y + h), 1};
+        ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)st, 0, 0, 0, 0, (ID3D11Resource *)bb, 0, &box);
         D3D11_MAPPED_SUBRESOURCE m;
         if (SUCCEEDED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m))) {
-            uint32_t *px = (uint32_t *)malloc((size_t)d.Width * d.Height * 4);
+            px = (uint32_t *)malloc((size_t)d.Width * d.Height * 4);
             int hdr = d.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
             double peak = 0;
             size_t over = 0;
@@ -420,9 +430,9 @@ static void present_shot(void) {
                     double v = pow(k / 1023.0, 1 / 78.84375), n = v - 0.8359375;
                     nits[k] = (float)(10000 * pow((n > 0 ? n : 0) / (18.8515625 - 18.6875 * v), 1 / 0.1593017578125));
                 }
-            for (UINT y = 0; y < d.Height; y++)
-                for (UINT x = 0; x < d.Width; x++) {
-                    uint32_t p = ((const uint32_t *)((const uint8_t *)m.pData + y * m.RowPitch))[x];
+            for (UINT yy = 0; px && yy < d.Height; yy++)
+                for (UINT xx = 0; xx < d.Width; xx++) {
+                    uint32_t p = ((const uint32_t *)((const uint8_t *)m.pData + yy * m.RowPitch))[xx];
                     if (hdr) {  /* HDR10 back to a viewable SDR picture (paper white = 255) + statistics */
                         double r = nits[p & 1023], g = nits[(p >> 10) & 1023], b = nits[(p >> 20) & 1023];
                         double lum = 0.2627 * r + 0.6780 * g + 0.0593 * b;
@@ -439,22 +449,128 @@ static void present_shot(void) {
                         }
                         p = o;
                     }
-                    px[y * d.Width + x] = p | 0xFF000000u;
+                    px[yy * d.Width + xx] = p | 0xFF000000u;
                 }
             ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)st, 0);
-            char name[64];
-            snprintf(name, sizeof name, "present_shot_%d.png", want - 1);
-            write_png(name, px, (int)d.Width, (int)d.Height);
-            free(px);
-            if (hdr)
-                ep_log("d3d", "%s (%ux%u, HDR10 shown at paper white: peak %.0f nits, %.1f%% of pixels above paper white)",
-                       name, d.Width, d.Height, peak, 100.0 * over / ((double)d.Width * d.Height));
-            else
-                ep_log("d3d", "%s (%ux%u)", name, d.Width, d.Height);
+            if (hdr_out) *hdr_out = hdr;
+            if (peak_out) *peak_out = peak;
+            if (over_out) *over_out = 100.0 * over / ((double)d.Width * d.Height);
         }
         ID3D11Texture2D_Release(st);
     }
     ID3D11Texture2D_Release(bb);
+    return px;
+}
+
+/* what the window shows (the swap chain's picture, shaders included) as
+ * present_shot_N.png, for checking post-processing without capturing the
+ * screen: requested with each screenshot (gfx.c screenshots(): a script "shot"
+ * step or EP_SHOT) through g_present_shot = N + 1 */
+static void present_shot(void) {
+    int want = g_present_shot;
+    if (!want) return;
+    g_present_shot = 0;
+    int hdr = 0;
+    double peak = 0, over = 0;
+    uint32_t *px = read_back_buffer(0, 0, (int)g_bb_w, (int)g_bb_h, &hdr, &peak, &over);
+    if (!px) return;
+    char name[64];
+    snprintf(name, sizeof name, "present_shot_%d.png", want - 1);
+    write_png(name, px, (int)g_bb_w, (int)g_bb_h);
+    free(px);
+    if (hdr)
+        ep_log("d3d", "%s (%ux%u, HDR10 shown at paper white: peak %.0f nits, %.1f%% of pixels above paper white)",
+               name, g_bb_w, g_bb_h, peak, over);
+    else
+        ep_log("d3d", "%s (%ux%u)", name, g_bb_w, g_bb_h);
+}
+
+/* F12 (gfx.c): the player's screenshot. The picture as shown (shaders, widescreen,
+ * HDR as SDR), without the black bars and without the FPS counter or menu: taken
+ * before they are drawn. Written as a PNG by a background thread (the game does
+ * not wait for the disk). */
+static int g_pic_x, g_pic_y, g_pic_w, g_pic_h;     /* where the picture is in the back buffer */
+static char g_shot_name[MAX_PATH];
+static volatile LONG g_shot_wanted;
+void d3d_screenshot(const char *path) {
+    snprintf(g_shot_name, sizeof g_shot_name, "%s", path);
+    InterlockedExchange(&g_shot_wanted, 1);
+}
+typedef struct { char name[MAX_PATH]; uint32_t *px; int w, h; } ShotJob;
+/* a compressed PNG with Windows' own encoder (WIC); write_png (tests) stores the
+ * pixels uncompressed: 25 MB for a 4K picture */
+static int write_png_wic(const char *path, const uint32_t *rgba, int w, int h) {
+    wchar_t wpath[MAX_PATH];
+    if (!MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, MAX_PATH)) return 0;
+    int ok = 0;
+    HRESULT co = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    IWICImagingFactory *f = NULL;
+    IWICStream *st = NULL;
+    IWICBitmapEncoder *enc = NULL;
+    IWICBitmapFrameEncode *fr = NULL;
+    IPropertyBag2 *props = NULL;
+    if (SUCCEEDED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory,
+                                   (void **)&f)) &&
+        SUCCEEDED(IWICImagingFactory_CreateStream(f, &st)) &&
+        SUCCEEDED(IWICStream_InitializeFromFilename(st, wpath, GENERIC_WRITE)) &&
+        SUCCEEDED(IWICImagingFactory_CreateEncoder(f, &GUID_ContainerFormatPng, NULL, &enc)) &&
+        SUCCEEDED(IWICBitmapEncoder_Initialize(enc, (IStream *)st, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(IWICBitmapEncoder_CreateNewFrame(enc, &fr, &props)) &&
+        SUCCEEDED(IWICBitmapFrameEncode_Initialize(fr, props))) {
+        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppRGBA;
+        if (SUCCEEDED(IWICBitmapFrameEncode_SetSize(fr, (UINT)w, (UINT)h)) &&
+            SUCCEEDED(IWICBitmapFrameEncode_SetPixelFormat(fr, &fmt))) {
+            /* the encoder may want another layout: then convert to 24-bit BGR */
+            uint8_t *conv = NULL;
+            const BYTE *src = (const BYTE *)rgba;
+            UINT stride = (UINT)w * 4;
+            if (!IsEqualGUID(&fmt, &GUID_WICPixelFormat32bppRGBA)) {
+                fmt = GUID_WICPixelFormat24bppBGR;
+                IWICBitmapFrameEncode_SetPixelFormat(fr, &fmt);
+                stride = ((UINT)w * 3 + 3) & ~3u;
+                conv = (uint8_t *)malloc((size_t)stride * h);
+                if (conv)
+                    for (int y = 0; y < h; y++)
+                        for (int x = 0; x < w; x++) {
+                            uint32_t c = rgba[(size_t)y * w + x];
+                            uint8_t *d = conv + (size_t)y * stride + x * 3;
+                            d[0] = (uint8_t)(c >> 16); d[1] = (uint8_t)(c >> 8); d[2] = (uint8_t)c;
+                        }
+                src = conv;
+            }
+            if (src && SUCCEEDED(IWICBitmapFrameEncode_WritePixels(fr, (UINT)h, stride, stride * (UINT)h, (BYTE *)src)) &&
+                SUCCEEDED(IWICBitmapFrameEncode_Commit(fr)) && SUCCEEDED(IWICBitmapEncoder_Commit(enc)))
+                ok = 1;
+            free(conv);
+        }
+    }
+    if (props) IPropertyBag2_Release(props);
+    if (fr) IWICBitmapFrameEncode_Release(fr);
+    if (enc) IWICBitmapEncoder_Release(enc);
+    if (st) IWICStream_Release(st);
+    if (f) IWICImagingFactory_Release(f);
+    if (SUCCEEDED(co)) CoUninitialize();
+    return ok;
+}
+static DWORD WINAPI shot_thread(LPVOID arg) {
+    ShotJob *j = (ShotJob *)arg;
+    int ok = write_png_wic(j->name, j->px, j->w, j->h) || write_png(j->name, j->px, j->w, j->h);
+    ep_log("d3d", "screenshot %s (%dx%d)%s", j->name, j->w, j->h, ok ? "" : ": not written");
+    free(j->px);
+    free(j);
+    return 0;
+}
+static void player_shot(void) {
+    if (!InterlockedExchange(&g_shot_wanted, 0)) return;
+    int w = g_pic_w > 0 ? g_pic_w : (int)g_bb_w, h = g_pic_h > 0 ? g_pic_h : (int)g_bb_h;
+    uint32_t *px = read_back_buffer(g_pic_w > 0 ? g_pic_x : 0, g_pic_w > 0 ? g_pic_y : 0, w, h, NULL, NULL, NULL);
+    if (!px) { ep_log("d3d", "screenshot: the picture could not be read"); return; }
+    ShotJob *j = (ShotJob *)malloc(sizeof *j);
+    if (!j) { free(px); return; }
+    snprintf(j->name, sizeof j->name, "%s", g_shot_name);
+    j->px = px; j->w = w; j->h = h;
+    HANDLE t = CreateThread(NULL, 0, shot_thread, j, 0, NULL);
+    if (t) CloseHandle(t); else shot_thread(j);
 }
 
 /* "Compiling shader..." as a texture (white text on black, drawn once with GDI) */
@@ -507,6 +623,7 @@ static void make_message(const char *text) {
 static void finish(int scene_in_bb) {
     if (g_hdr) {
         if (!scene_in_bb) hdr_pass(g_sdr_srv, 0);
+        player_shot();
         if (overlay_visible()) {        /* the menu / FPS counter at paper white, over the HDR picture */
             static const float clear0[4] = {0, 0, 0, 0};
             ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_ui_rtv, clear0);
@@ -514,6 +631,7 @@ static void finish(int scene_in_bb) {
             hdr_pass(g_ui_srv, 1);
         }
     } else {
+        player_shot();
         overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
     }
     present_shot();
@@ -596,6 +714,7 @@ void d3d_present(void) {
             vw = bw; vh = (bw * ay + ax / 2) / ax;
         }
         D3D11_VIEWPORT vp = {(float)((bw - vw) / 2), (float)((bh - vh) / 2), (float)vw, (float)vh, 0, 1};
+        g_pic_x = (bw - vw) / 2; g_pic_y = (bh - vh) / 2; g_pic_w = vw; g_pic_h = vh;
         {   /* in game.log when it changes: picture size questions (banding, scaling) */
             static int lw, lh, lfw, lfh, lbw, lbh;
             if (vw != lw || vh != lh || g_frame_w != lfw || g_frame_h != lfh || bw != lbw || bh != lbh) {
@@ -608,6 +727,7 @@ void d3d_present(void) {
          * the shape itself (bezel presets such as Mega Bezel draw the frame around it) */
         static int whole = -1;
         if (whole < 0) whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;
+        if (whole && shaders_loaded() && shaders_enabled()) { g_pic_x = g_pic_y = 0; g_pic_w = bw; g_pic_h = bh; }
         int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
         if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
                          whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh,

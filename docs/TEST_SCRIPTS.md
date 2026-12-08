@@ -9,6 +9,10 @@ Steps run one after the other, each pressing a button for 0.2 s:
 | `+2.5:cross` | 2.5 s after the previous step |
 | `@bgm038+2:cross` | 2 s after the first log line containing `bgm038` that appears once the previous step is done |
 | `+1:shot` | a screenshot (`shot_N.png`, plus both frame buffers) instead of a button |
+| `+1:playershot` | what F12 does: the picture as shown into `screenshots\` (compressed PNG) |
+| `+1:away/3` | as if another window had the focus for 3 s (real time): [General] in_background pause / mute |
+| `+1:crash` | crash on purpose: tests the crash dump (`crash_*.dmp`) and the crash log lines |
+| `+1:menu` | the settings menu tour: each page captured (`present_shot_100..107.png`), cross remapped to RB and put back |
 | `+1:down/0.85` | hold the button 0.85 s (default 0.2); presses may overlap |
 
 `EP_PAD_SCRIPT` is the script or the name of a file holding it (line breaks ignored).
@@ -55,7 +59,7 @@ menus and dialogue advance per game frame, and above ~2x the game falls behind
 the vblanks.) Recordings made before then were timed in vblanks: replay them
 with `EP_SCRIPT_CLOCK=vblank` (or at 1x).
 `EP_EXIT_AFTER=<game s>` (also logs every thread's state at
-exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, F12 in the
+exit), `EP_SHOT="t1,t2"` (screenshots at game times), `EP_FPS=1`, Shift+F12 in the
 window (RAM, screenshot and thread states into game.log).
 
 ## Scenes (anchor -> what it means)

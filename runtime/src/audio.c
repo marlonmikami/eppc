@@ -209,7 +209,9 @@ static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t
 }
 
 static volatile int g_audio_paused;  /* the settings menu is open */
+static volatile int g_audio_muted;   /* [General] in_background = mute: silent, the game goes on */
 void audio_pause(int on) { g_audio_paused = on; }
+void audio_mute(int on) { g_audio_muted = on; }
 void audio_set_volume(int percent) { g_master = 0.8f * (float)percent / 100.0f; }
 
 static void mix(int16_t *out, int frames) {
@@ -248,8 +250,9 @@ static void mix(int16_t *out, int frames) {
         }
     }
     LeaveCriticalSection(&g_lock);
+    float master = g_audio_muted ? 0.0f : g_master;
     for (int i = 0; i < frames * 2; i++) {
-        float v = acc[i] * g_master;
+        float v = acc[i] * master;
         out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     }
     /* EP_AUDIO_DUMP=file: raw 16-bit stereo 44.1 kHz copy of the output */

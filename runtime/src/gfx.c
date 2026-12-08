@@ -489,9 +489,41 @@ static void fullscreen_set(int on) {
     ep_log("gfx", "fullscreen %s", on ? "on" : "off");
 }
 
+/* The mouse pointer is hidden over the picture: always in fullscreen, in a window
+ * after 2 s without moving (the game has no mouse use); never while the settings
+ * menu is open. */
+static double g_mouse_moved;
+static LPARAM g_mouse_at = -1;
+static int cursor_hidden(void) {
+    if (overlay_active()) return 0;
+    return g_fullscreen || GetTickCount64() / 1000.0 - g_mouse_moved > 2.0;
+}
+static void cursor_update(void) {               /* each vblank: hide it once the 2 s have passed */
+    static int was;
+    int now = cursor_hidden();
+    if (now == was || !g_wnd) return;
+    was = now;
+    POINT p;
+    RECT rc;
+    if (!GetCursorPos(&p) || WindowFromPoint(p) != g_wnd) return;
+    ScreenToClient(g_wnd, &p);
+    GetClientRect(g_wnd, &rc);
+    if (PtInRect(&rc, p)) SetCursor(now ? NULL : LoadCursorA(NULL, (LPCSTR)IDC_ARROW));
+}
+
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (overlay_wndproc(h, m, w, l)) return 0;     /* the settings menu (F1 / Esc, and its input) */
     switch (m) {
+    case WM_MOUSEMOVE:
+        if (l != g_mouse_at) {                  /* Windows also sends it without a move */
+            g_mouse_at = l;
+            g_mouse_moved = GetTickCount64() / 1000.0;
+            if (!g_fullscreen) SetCursor(LoadCursorA(NULL, (LPCSTR)IDC_ARROW));
+        }
+        break;
+    case WM_SETCURSOR:
+        if (LOWORD(l) == HTCLIENT && cursor_hidden()) { SetCursor(NULL); return TRUE; }
+        break;
     case WM_CLOSE: g_quit = 1; DestroyWindow(h); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     case WM_KEYDOWN:
@@ -528,13 +560,15 @@ static void window_open(void) {
      * Scripted test runs open minimised and without taking the focus;
      * EP_SHOW_WINDOW=1 shows them */
     DWORD style = WS_OVERLAPPEDWINDOW;
-    g_wnd = CreateWindowA(wc.lpszClassName, GAME_TITLE, style, CW_USEDEFAULT,
+    g_wnd = CreateWindowA(wc.lpszClassName, GAME_PORT_NAME " " GAME_PORT_VERSION, style, CW_USEDEFAULT,
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
 }
 
+static int g_shown;         /* shown to the player (not a hidden test window) */
 static void window_show(void) {
     if (g_wnd && test_window_hidden()) { ShowWindow(g_wnd, SW_SHOWMINNOACTIVE); return; }
     if (!g_wnd) return;
+    g_shown = 1;
     if (config_bool("Video", "fullscreen")) fullscreen_set(1);
     if (g_d3d) d3d_present_srv(NULL, 0, 0);     /* black (or "Compiling shader...") before it shows */
     ShowWindow(g_wnd, SW_SHOW);
@@ -610,6 +644,73 @@ static void gfx_overlay_loop(void) {
     clock_pause(0);
     extern volatile int g_pad_hold_off;
     g_pad_hold_off = 1;          /* the buttons that closed the menu do not reach the game */
+}
+
+/* [General] in_background: what the game does while another window has the focus
+ * (alt-tab, a click elsewhere, minimised): pause (default: stands still like with
+ * the settings menu open, "Paused" shown), mute (goes on silently) or run. Not in
+ * scripted test runs (their window never has the focus). */
+static int background_mode(void) {         /* 0 run, 1 pause, 2 mute; re-read every second (the menu changes it) */
+    static int mode = -1, n;
+    if (mode < 0 || ++n >= 60) {
+        n = 0;
+        const char *s = config_str("General", "in_background");
+        mode = !_stricmp(s, "run") ? 0 : !_stricmp(s, "mute") ? 2 : 1;
+    }
+    return mode;
+}
+static ULONGLONG g_test_away_until;     /* pad script "away" step: tests without a focus */
+static int window_away(void) {
+    if (g_test_away_until) {
+        if (GetTickCount64() < g_test_away_until) return 1;
+        g_test_away_until = 0;
+    }
+    return g_shown && GetForegroundWindow() != g_wnd;
+}
+static void background_check(void) {
+    void audio_mute(int on);
+    extern volatile int g_away_request;
+    if (g_away_request) { g_test_away_until = GetTickCount64() + (ULONGLONG)g_away_request * 100; g_away_request = 0; }
+    if (!g_d3d || !g_wnd) return;
+    int away = window_away();
+    int mode = background_mode();
+    static int muted;
+    if ((away && mode == 2) != muted) {
+        muted = away && mode == 2;
+        audio_mute(muted);
+        ep_log("gfx", "in the background: %s", muted ? "muted" : "sound back");
+    }
+    if (!away || mode != 1) return;
+    ep_log("gfx", "in the background: paused");
+    ULONGLONG paused_at = GetTickCount64();
+    feed_drain();
+    clock_pause(1);
+    void audio_pause(int on);
+    audio_pause(1);
+    while (window_away() && background_mode() == 1) {
+        MSG msg;
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
+        if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
+        overlay_toast("Paused", 0.5);
+        if (!IsIconic(g_wnd)) {
+            AcquireSRWLockExclusive(&g_gpu_lock);
+            if (g_gs_backend == 1) {
+                int w, h;
+                void *srv = gs_gpu_display_srv(&w, &h);
+                d3d_present_srv(srv, w, h);
+            } else {
+                d3d_present();
+            }
+            ReleaseSRWLockExclusive(&g_gpu_lock);
+        }
+        Sleep(30);
+    }
+    overlay_toast(NULL, 0);
+    audio_pause(0);
+    clock_pause(0);
+    ep_log("gfx", "in the background: going on after %.1f s", (GetTickCount64() - paused_at) / 1000.0);
+    extern volatile int g_pad_hold_off;
+    g_pad_hold_off = 1;          /* buttons held while away do not reach the game */
 }
 
 static void present_body(void);
@@ -803,20 +904,53 @@ static void fps_counter(void) {
     if (now - t0 < 1.0) return;
     double dt = now - t0;
     LONG shown = g_gs_new_frames_shown;
-    char title[128];
+    char stats[128];
     /* per real second (the game clock runs faster in fast forward) */
     double sp = clock_speed();
-    snprintf(title, sizeof title, GAME_TITLE "  |  %.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
+    snprintf(stats, sizeof stats, "%.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
              flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_active() ? "  |  FAST FORWARD" : "");
     g_fps_shown = (float)((shown - shown0) / dt * sp);
     g_fps_game = (float)(flips / dt * sp);
-    if (g_wnd) SetWindowTextA(g_wnd, title);
-    if (log_fps) ep_log("fps", "%s", title + sizeof(GAME_TITLE "  |  ") - 1);
+    /* the window title is the program's name and version; EP_TITLE_STATS=1 adds these
+     * numbers (the FPS counter in the settings shows the frame rate to players) */
+    static int title_stats = -1;
+    if (title_stats < 0) title_stats = getenv("EP_TITLE_STATS") != NULL;
+    if (g_wnd && title_stats) {
+        char title[192];
+        snprintf(title, sizeof title, GAME_PORT_NAME " " GAME_PORT_VERSION "  |  %s", stats);
+        SetWindowTextA(g_wnd, title);
+    }
+    if (log_fps) ep_log("fps", "%s", stats);
     t0 = now; vblanks = flips = 0; shown0 = shown;
 }
 
-/* F12 in the window: save EE RAM and the current picture (ram_F12_<n>.bin,
- * shot_F12_<n>.png) for comparing with an emulator savestate */
+/* F12 in the window: a screenshot for the player (screenshots\<name> <date time>.png,
+ * the picture as shown: d3d_screenshot). Shift+F12, for development: save EE RAM
+ * and the current picture (ram_F12_<n>.bin, shot_F12_<n>.png) for comparing with
+ * an emulator savestate. Both mark a "shot" step in an F9 recording. */
+static void player_screenshot(void) {
+    CreateDirectoryA("screenshots", NULL);
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char name[MAX_PATH];
+    for (int k = 1; k < 100; k++) {
+        snprintf(name, sizeof name, "screenshots\\" GAME_TITLE " %04d-%02d-%02d %02d-%02d-%02d%s%.0d.png", t.wYear,
+                 t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, k > 1 ? " " : "", k > 1 ? k : 0);
+        if (GetFileAttributesA(name) == INVALID_FILE_ATTRIBUTES) break;
+    }
+    if (g_d3d) {
+        d3d_screenshot(name);
+    } else {
+        uint32_t *px; int w, h;
+        feed_drain();
+        if (gs_display_lock(&px, &w, &h)) {
+            write_png(name, px, w, h);
+            gs_display_unlock();
+            ep_log("gfx", "screenshot %s (%dx%d)", name, w, h);
+        }
+    }
+    overlay_toast("Screenshot saved", 1.5);
+}
 
 /* F12's RAM dump: a copy of EE RAM written by a background thread. Written in
  * place, one F12 on a loading screen held the game 6.6 s (owner, 2026-12-07; the
@@ -842,7 +976,10 @@ static void f12_dump(void) {
     if (!g_wnd || GetForegroundWindow() != g_wnd) return;
     if (getenv("EP_PAD_SCRIPT")) return;        /* scripted runs ignore the keyboard */
     int now = (GetAsyncKeyState(VK_F12) & 0x8000) != 0;
-    if (now && !down) {
+    if (now && !down && !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
+        player_screenshot();
+        { extern volatile int g_record_shot; g_record_shot = 1; }     /* a "shot" step in an F9 recording */
+    } else if (now && !down) {
         feed_drain();                   /* the picture read below uses Direct3D (see g_gpu_lock) */
         char name[64];
         snprintf(name, sizeof name, "ram_F12_%d.bin", n);
@@ -1022,6 +1159,13 @@ static void vsync(void) {
     overlay_poll_pad();
     { extern volatile int g_menu_request; if (g_menu_request) { g_menu_request = 0; overlay_tour_start(); } }
     if (g_d3d && overlay_active()) gfx_overlay_loop();
+    background_check();
+    cursor_update();
+    {   /* pad script steps for the player features (tests) */
+        extern volatile int g_playershot_request, g_crash_request;
+        if (g_playershot_request) { g_playershot_request = 0; player_screenshot(); }
+        if (g_crash_request) { g_crash_request = 0; *(volatile int *)(uintptr_t)8 = 1; }
+    }
     fps_counter();
     screenshots();
     static uint64_t frames;

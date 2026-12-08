@@ -23,6 +23,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 #include "runtime.h"
 #include "sif.h"
@@ -88,6 +89,141 @@ static void write_superblock(const char *dir) {
 
 static int pcsx2_file(const char *name) { return !strncmp(name, "_pcsx2_", 7); }
 
+/* ---- save backups ([General] save_backups) ------------------------------------------
+ * At start, before the game reads a card: <saves>\backups\<date time>\mc0, mc1, a copy
+ * of the cards when they changed since the newest copy (a hash of every file's
+ * name and contents, kept in the copy's hash.txt). The oldest copies beyond the
+ * setting are deleted. Not in scripted test runs (they work on copies anyway). */
+static uint64_t tree_hash(const char *dir, uint64_t h, int *files) {
+    char pat[MAX_PATH];
+    snprintf(pat, sizeof pat, "%s\\*", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE f = FindFirstFileA(pat, &fd);
+    if (f == INVALID_HANDLE_VALUE) return h;
+    do {
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        char path[MAX_PATH];
+        snprintf(path, sizeof path, "%s\\%s", dir, fd.cFileName);
+        for (const char *c = fd.cFileName; *c; c++) h = (h ^ (uint8_t)*c) * 0x100000001B3ull;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { h = tree_hash(path, h * 31, files); continue; }
+        FILE *in = fopen(path, "rb");
+        if (!in) continue;
+        static uint8_t buf[65536];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, in)) > 0)
+            for (size_t k = 0; k < n; k++) h = (h ^ buf[k]) * 0x100000001B3ull;
+        fclose(in);
+        (*files)++;
+    } while (FindNextFileA(f, &fd));
+    FindClose(f);
+    return h;
+}
+static int copy_tree(const char *src, const char *dst) {
+    CreateDirectoryA(dst, NULL);
+    char pat[MAX_PATH];
+    snprintf(pat, sizeof pat, "%s\\*", src);
+    WIN32_FIND_DATAA fd;
+    HANDLE f = FindFirstFileA(pat, &fd);
+    if (f == INVALID_HANDLE_VALUE) return 1;
+    int ok = 1;
+    do {
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        char a[MAX_PATH], b[MAX_PATH];
+        snprintf(a, sizeof a, "%s\\%s", src, fd.cFileName);
+        snprintf(b, sizeof b, "%s\\%s", dst, fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok &= copy_tree(a, b);
+        else ok &= CopyFileA(a, b, FALSE) != 0;
+    } while (FindNextFileA(f, &fd));
+    FindClose(f);
+    return ok;
+}
+static void delete_tree(const char *dir) {
+    char pat[MAX_PATH];
+    snprintf(pat, sizeof pat, "%s\\*", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE f = FindFirstFileA(pat, &fd);
+    if (f != INVALID_HANDLE_VALUE) {
+        do {
+            if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+            char p[MAX_PATH];
+            snprintf(p, sizeof p, "%s\\%s", dir, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) delete_tree(p);
+            else { SetFileAttributesA(p, FILE_ATTRIBUTE_NORMAL); DeleteFileA(p); }
+        } while (FindNextFileA(f, &fd));
+        FindClose(f);
+    }
+    RemoveDirectoryA(dir);
+}
+/* the backups folder's copies (names "YYYY-MM-DD HH-MM-SS"), oldest first */
+static int list_backups(const char *dir, char names[][32], int max) {
+    char pat[MAX_PATH];
+    snprintf(pat, sizeof pat, "%s\\*", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE f = FindFirstFileA(pat, &fd);
+    int n = 0;
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    do {
+        const char *c = fd.cFileName;
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || strlen(c) != 19 || c[4] != '-' || c[10] != ' ') continue;
+        if (n < max) snprintf(names[n++], 32, "%s", c);
+    } while (FindNextFileA(f, &fd));
+    FindClose(f);
+    qsort(names, (size_t)n, 32, (int (*)(const void *, const void *))strcmp);
+    return n;
+}
+static void backup_cards(const char *base) {
+    int keep = (int)config_num("General", "save_backups", 0, 1000);
+    if (keep <= 0 || (getenv("EP_PAD_SCRIPT") && !getenv("EP_TEST_BACKUPS"))) return;
+    double t0 = GetTickCount64() / 1000.0;
+    int files = 0;
+    uint64_t h = 0xCBF29CE484222325ull;
+    for (int p = 0; p < 2; p++) h = tree_hash(g_root[p], h * 31 + (uint64_t)p, &files);
+    if (files <= 1) return;                     /* only the superblock: nothing saved yet */
+    char dir[MAX_PATH];
+    snprintf(dir, sizeof dir, "%s\\backups", base);
+    CreateDirectoryA(dir, NULL);
+    static char names[256][32];
+    int n = list_backups(dir, names, 256);
+    if (n > 0) {
+        char hp[MAX_PATH], line[32] = "";
+        snprintf(hp, sizeof hp, "%s\\%s\\hash.txt", dir, names[n - 1]);
+        FILE *f = fopen(hp, "r");
+        if (f) { if (!fgets(line, sizeof line, f)) line[0] = 0; fclose(f); }
+        if (strtoull(line, NULL, 16) == h) { ep_log("mc", "save backup: unchanged since %s", names[n - 1]); return; }
+    }
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char name[32], dst[MAX_PATH];
+    snprintf(name, sizeof name, "%04d-%02d-%02d %02d-%02d-%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
+             st.wSecond);
+    snprintf(dst, sizeof dst, "%s\\%s", dir, name);
+    int ok = CreateDirectoryA(dst, NULL) != 0;
+    for (int p = 0; ok && p < 2; p++) {
+        char to[MAX_PATH];
+        snprintf(to, sizeof to, "%s\\mc%d", dst, p);
+        ok &= copy_tree(g_root[p], to);
+    }
+    if (ok) {
+        char hp[MAX_PATH];
+        snprintf(hp, sizeof hp, "%s\\hash.txt", dst);
+        FILE *f = fopen(hp, "w");
+        if (f) { fprintf(f, "%016llx\n", (unsigned long long)h); fclose(f); }
+        snprintf(names[n < 256 ? n : 255], 32, "%s", name);
+        if (n < 256) n++;
+    } else {
+        delete_tree(dst);                       /* never keep a partial copy */
+    }
+    int removed = 0;
+    for (int k = 0; k + keep < n; k++) {
+        char old[MAX_PATH];
+        snprintf(old, sizeof old, "%s\\%s", dir, names[k]);
+        delete_tree(old);
+        removed++;
+    }
+    ep_log("mc", "save backup: %s%s (%d files, %.2f s)%s", ok ? "copied to backups\\" : "FAILED for ", name, files,
+           GetTickCount64() / 1000.0 - t0, removed ? ", oldest copies removed" : "");
+}
+
 static void init_roots(void) {
     static int done;
     if (done) return;
@@ -109,6 +245,7 @@ static void init_roots(void) {
     }
     write_superblock(g_root[0]);
     ep_log("mc", "memory cards in %s\\mc0, mc1", base);
+    backup_cards(base);
 }
 
 /* card path (absolute, or relative to the current directory) -> host path */

@@ -46,6 +46,9 @@ volatile int g_shot_request;      /* gfx.c takes a screenshot */
 volatile int g_ram_request;       /* gfx.c saves EE RAM (ram_step_N.bin) */
 volatile int g_gsdump_request;    /* gfx.c writes a GS dump (gsdump_N.gs) */
 volatile int g_menu_request;     /* gfx.c: the settings menu tour (overlay_tour_start) */
+volatile int g_playershot_request;   /* gfx.c: what F12 does (player_screenshot) */
+volatile int g_away_request;     /* gfx.c: act as if another window had the focus for this many 1/10 s */
+volatile int g_crash_request;    /* gfx.c: crash on purpose (tests the crash dump and message) */
 volatile int g_record_shot;       /* gfx.c: F12 was pressed (a "shot" step when recording) */
 
 static SRWLOCK g_anchor_lock = SRWLOCK_INIT;
@@ -122,7 +125,7 @@ static const struct { const char *n; int b; } k_names[] = {
     {"lup", S_LUP}, {"ldown", S_LDOWN}, {"lleft", S_LLEFT}, {"lright", S_LRIGHT},
     {"rup", S_RUP}, {"rdown", S_RDOWN}, {"rleft", S_RLEFT}, {"rright", S_RRIGHT},
     {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}, {"gsdump", 104}, {"menu", 105}, {"toggle", 106},
-    {"lstick=", 107}, {"rstick=", 108}};
+    {"lstick=", 107}, {"rstick=", 108}, {"playershot", 109}, {"away", 110}, {"crash", 111}};
 
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
@@ -233,6 +236,16 @@ uint32_t pad_script_buttons(double now) {
         } else if (st->ps2 == 105) {
             ep_log("pad", "script step %d: settings menu tour at %.1f s", cur + 1, now);
             g_menu_request = 1;
+        } else if (st->ps2 == 109) {
+            ep_log("pad", "script step %d: player screenshot (F12) at %.1f s", cur + 1, now);
+            g_playershot_request = 1;
+        } else if (st->ps2 == 110) {
+            /* "away/3": as if another window were in front for 3 s (the hold time) */
+            ep_log("pad", "script step %d: away for %.1f s at %.1f s", cur + 1, st->hold, now);
+            g_away_request = (int)(st->hold * 10 + 0.5);
+        } else if (st->ps2 == 111) {
+            ep_log("pad", "script step %d: crash on purpose at %.1f s", cur + 1, now);
+            g_crash_request = 1;
         } else if (st->ps2 == 104) {
             ep_log("pad", "script step %d: GS dump at %.1f s", cur + 1, now);
             g_gsdump_request = 1;

@@ -12,4 +12,6 @@ void d3d_present(void);
 void d3d_present_srv(void *srv, int w, int h);            /* an ID3D11ShaderResourceView of w x h */
 void d3d_device(void **device, void **context);
 
+void d3d_screenshot(const char *path);     /* F12: the picture as shown, as a PNG (written in the background) */
+
 #endif

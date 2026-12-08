@@ -24,12 +24,14 @@
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
+#include <shellapi.h>
 
 extern "C" {
 #include "runtime.h"
 #include "controls.h"
 #include "overlay.h"
 #include "shaders.h"
+#include "game_info.h"
 void audio_set_volume(int percent);
 }
 
@@ -58,6 +60,8 @@ static const Hint k_hints[] = {
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
     {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
+    {"General", "in_background", K_LIST, "pause\0mute\0run\0", 0, 0, true, "When another window is in front"},
+    {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},
     {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
@@ -155,7 +159,17 @@ static int fps_wanted(void) {
     return on;
 }
 
-extern "C" int overlay_visible(void) { return g_ready && (g_open || fps_wanted()); }
+/* a short note in the top-right corner ("Screenshot saved", "Paused") */
+static char g_toast[64];
+static ULONGLONG g_toast_until;
+extern "C" void overlay_toast(const char *text, double seconds) {
+    if (!text) { g_toast_until = 0; return; }
+    snprintf(g_toast, sizeof g_toast, "%s", text);
+    g_toast_until = GetTickCount64() + (ULONGLONG)(seconds * 1000);
+}
+static bool toast_on(void) { return g_toast_until && GetTickCount64() < g_toast_until; }
+
+extern "C" int overlay_visible(void) { return g_ready && (g_open || fps_wanted() || toast_on()); }
 
 /* the frames shown per second (gfx.c fps_counter, the last full second), in the
  * top-left corner: white with a dark outline, readable on any picture; yellow
@@ -182,6 +196,21 @@ static void draw_fps(int width, int height) {
     (void)width;
 }
 
+static void draw_toast(int width, int height) {
+    float fs = height / 30.0f;
+    if (fs < 14) fs = 14;
+    if (fs > 40) fs = 40;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImVec2 sz = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, g_toast);
+    ImVec2 p(width - sz.x - fs * 0.6f, fs * 0.4f);
+    float o = fs / 14;
+    if (o < 1) o = 1;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy) dl->AddText(NULL, fs, ImVec2(p.x + dx * o, p.y + dy * o), IM_COL32(0, 0, 0, 220), g_toast);
+    dl->AddText(NULL, fs, p, IM_COL32(255, 255, 255, 255), g_toast);
+}
+
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
     if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
@@ -192,14 +221,17 @@ extern "C" void overlay_set_open(int on) {
 /* tests: the pages in turn (a few frames each, one captured), then the cross
  * button remapped to RB (controls_set_pad writes game.ini: the test checks it),
  * captured; then keyboard navigation: a dropdown opened in the Video page
- * (shot 5), the quit question (shot 6); the menu closed. */
+ * (shot 5), the quit question (shot 6); the About page (shot 7); the menu closed and
+ * cross's button put back. */
 static int g_tour = -1, g_tour_frames, g_tour_key;
+static char g_tour_cross[16];       /* cross's button before the tour: put back at the end (test runs share game.ini) */
 /* keyboard navigation for the later stages (as a player would: the menu's
  * focus must reach the page and popups must stay open) */
 static const ImGuiKey k_tour_keys[][12] = {
     {ImGuiKey_DownArrow, ImGuiKey_DownArrow, ImGuiKey_Enter},                    /* 5: a dropdown in the Video page */
     {ImGuiKey_Escape, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_UpArrow,
      ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_RightArrow, ImGuiKey_Enter},             /* 6: the quit question */
+    {ImGuiKey_RightArrow, ImGuiKey_Enter},                                       /* 7: Cancel, then the About page */
 };
 extern "C" void overlay_tour_start(void) {
     if (!g_ready) return;
@@ -208,7 +240,12 @@ extern "C" void overlay_tour_start(void) {
 }
 extern "C" int overlay_tour_frame(void) {
     if (g_tour < 0) return -1;
-    if (g_tour == 7) { g_tour = -1; overlay_set_open(0); return -1; }
+    if (g_tour == 8) {
+        g_tour = -1;
+        controls_set_pad(0, g_tour_cross);
+        overlay_set_open(0);
+        return -1;
+    }
     if (g_tour >= 5) {                             /* one key every 3 frames, then the capture */
         const ImGuiKey *keys = k_tour_keys[g_tour - 5];
         if (g_tour_key < 12 && keys[g_tour_key] != ImGuiKey_None) {
@@ -219,6 +256,12 @@ extern "C" int overlay_tour_frame(void) {
             }
             return -1;
         }
+        if (g_tour == 7 && g_tour_frames >= 0) {   /* the popup closed: to the About page, 3 frames */
+            g_tab_request = 4;
+            g_tour_frames = -3;
+            return -1;
+        }
+        if (g_tour_frames < 0 && ++g_tour_frames < 0) return -1;
         g_tour_frames = 0; g_tour_key = 0;
         return g_tour++;                           /* captured; next stage */
     }
@@ -226,7 +269,11 @@ extern "C" int overlay_tour_frame(void) {
     if (g_tour_frames == 4) return g_tour;        /* this frame is captured */
     g_tour_frames = 0;
     if (++g_tour < 4) g_tab_request = g_tour;
-    else if (g_tour == 4) { g_tab_request = 0; controls_set_pad(0, "RB"); }
+    else if (g_tour == 4) {
+        g_tab_request = 0;
+        snprintf(g_tour_cross, sizeof g_tour_cross, "%s", controls_pad_name(0));
+        controls_set_pad(0, "RB");
+    }
     else g_tab_request = 1;                        /* 5: Video page, keys from here */
     return -1;
 }
@@ -352,6 +399,48 @@ static void page_options(const char *section) {
     }
 }
 
+/* the program's folder + a subfolder, opened in Explorer */
+static void open_folder(const char *sub) {
+    char dir[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+    char *slash = n && n < sizeof dir ? strrchr(dir, '\\') : NULL;
+    if (!slash) return;
+    snprintf(slash + 1, sizeof dir - (size_t)(slash + 1 - dir), "%s", sub);
+    CreateDirectoryA(dir, NULL);
+    ShellExecuteA(NULL, "open", dir, NULL, NULL, SW_SHOWNORMAL);
+}
+
+/* About: the version and the credits (the licences are in the release's licenses folder) */
+static void page_about(void) {
+    ImGui::Text("%s %s", GAME_PORT_NAME, GAME_PORT_VERSION);
+    ImGui::TextWrapped("Eternal Poison for Windows: the PS2 game's own code, recompiled to run natively, "
+                       "with the PS2 hardware it needs rebuilt around it. Not an emulator.");
+    ImGui::Spacing();
+    if (ImGui::Button("Open the screenshots folder")) open_folder("screenshots");
+    note_help("Screenshots taken with F12.");
+    ImGui::SameLine();
+    if (ImGui::Button("Open the saves folder")) open_folder("saves");
+    note_help("The memory cards (mc0, mc1) and, in backups, copies made at each start.");
+    ImGui::Spacing();
+    ImGui::SeparatorText("Credits");
+    static const char *const credits[] = {
+        ("Eternal Poison (c) 2008 Flight-Plan / Namco Bandai Games, published in North America by Atlus USA. "
+         "This project is not affiliated with them or with Sony Interactive Entertainment; it needs your own "
+         "copy of the game."),
+        "16:9 widescreen: based on the PCSX2 widescreen patch by Arapapa.",
+        "Settings menu: Dear ImGui by Omar Cornut and contributors (MIT licence).",
+        "Shaders: librashader (MPL 2.0) running the RetroArch slang shaders, by their authors.",
+        "Movies: MPEG tables partly from pl_mpeg by Dominic Szablewski (MIT licence).",
+        "Icon lettering: Pirata One by Rodrigo Fuenzalida and Nicole Fally (SIL Open Font Licence).",
+        "Built with LLVM / llvm-mingw (Apache 2.0 with LLVM exception) and the mingw-w64 runtime.",
+        "PCSX2 was the reference for the PS2 hardware during development.",
+    };
+    for (const char *c : credits) {
+        ImGui::Bullet();
+        ImGui::TextWrapped("%s", c);
+    }
+}
+
 static void page_controls(void) {
     ImGui::TextWrapped("Choose a button, then press the controller button or key to use for it. "
                        "Esc cancels (or wait 5 seconds).");
@@ -421,13 +510,15 @@ static void capture_update(void) {
 static void render_to(void *rtv, int width, int height);
 extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
-    if (!g_open) {                    /* only the FPS counter */
-        if (!fps_wanted()) return;
+    if (!g_open) {                    /* only the FPS counter and a note */
+        bool fps = fps_wanted(), toast = toast_on();
+        if (!fps && !toast) return;
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);
         ImGui::NewFrame();
-        draw_fps(width, height);
+        if (fps) draw_fps(width, height);
+        if (toast) draw_toast(width, height);
         ImGui::Render();
         render_to(rtv, width, height);
         return;
@@ -455,8 +546,8 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui::Begin("Settings", NULL, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                                        ImGuiWindowFlags_NoSavedSettings);
     /* LB / RB: previous / next page */
-    static const char *const tabs[] = {"Controls", "Video", "Audio", "General"};
-    const int ntabs = 4;
+    static const char *const tabs[] = {"Controls", "Video", "Audio", "General", "About"};
+    const int ntabs = 5;
     if (g_cap_row < 0) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) g_tab_request = (g_tab + ntabs - 1) % ntabs;
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) g_tab_request = (g_tab + 1) % ntabs;
@@ -497,6 +588,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
                 g_tab = t;
                 ImGui::BeginChild("page", ImVec2(0, -fs * 4.2f), ImGuiChildFlags_NavFlattened);   /* the controller can move into the page */
                 if (t == 0) page_controls();
+                else if (t == 4) page_about();
                 else page_options(tabs[t]);
                 ImGui::EndChild();
                 ImGui::EndTabItem();

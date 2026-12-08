@@ -5,6 +5,7 @@
  */
 #include <stdlib.h>
 #include <windows.h>
+#include <dbghelp.h>
 #include <xmmintrin.h>
 #include <pmmintrin.h>
 #include "runtime.h"
@@ -87,6 +88,29 @@ void fast_forward_toggle(void) {
     ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
 }
 
+/* crash_<date time>.dmp next to game.log: the threads' stacks and registers at the
+ * crash, for a bug report (opened with WinDbg or Visual Studio together with the
+ * exe). dbghelp.dll is part of Windows; loaded here, not linked. 0: not written. */
+static int write_crash_dump(EXCEPTION_POINTERS *e, char *name, size_t n) {
+    typedef BOOL(WINAPI * DumpFn)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION,
+                                  PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
+    HMODULE dbg = LoadLibraryA("dbghelp.dll");
+    DumpFn dump = dbg ? (DumpFn)(void *)GetProcAddress(dbg, "MiniDumpWriteDump") : NULL;
+    if (!dump) return 0;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    snprintf(name, n, "crash_%04d-%02d-%02d_%02d-%02d-%02d.dmp", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+             t.wSecond);
+    HANDLE f = CreateFileA(name, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    MINIDUMP_EXCEPTION_INFORMATION mi = {GetCurrentThreadId(), e, FALSE};
+    BOOL ok = dump(GetCurrentProcess(), GetCurrentProcessId(), f,
+                   (MINIDUMP_TYPE)(MiniDumpWithThreadInfo | MiniDumpWithIndirectlyReferencedMemory), &mi, NULL, NULL);
+    CloseHandle(f);
+    if (!ok) DeleteFileA(name);
+    return ok != 0;
+}
+
 /* a crash (access violation etc.): log where, so game.log tells what happened.
  * The address is given as in the exe's symbol table (llvm-nm / profres.py). */
 static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
@@ -107,8 +131,18 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *e) {
     }
     { void wd_crash_report(void); wd_crash_report(); }
     static volatile LONG shown;
-    if (!InterlockedExchange(&shown, 1))
-        ep_error_box("The game crashed. Details are in game.log (please keep it for a bug report).");
+    if (!InterlockedExchange(&shown, 1)) {
+        char dmp[64], text[400];
+        if (write_crash_dump(e, dmp, sizeof dmp)) {
+            ep_log("crash", "crash dump written: %s", dmp);
+            snprintf(text, sizeof text, "The game crashed.\n\nFor a bug report, please keep game.log and %s "
+                     "(both in the game's folder) and say what you were doing.", dmp);
+        } else {
+            snprintf(text, sizeof text, "The game crashed.\n\nFor a bug report, please keep game.log (in the "
+                     "game's folder) and say what you were doing.");
+        }
+        ep_error_box(text);
+    }
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
