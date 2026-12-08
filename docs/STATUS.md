@@ -34,8 +34,7 @@ Current (2026-12-08): **getting version 1.0 out.**
   tools/shader_pack.py output + a licenses folder: ImGui, librashader, pl_mpeg, Pirata One OFL,
   LLVM; zip and checksum), step 5 a test on a clean PC. Button prompts in the package need
   Pillow, which the package's Python lacks (open).
-- Also waiting on the owner: the places where the plain d-pad should be the up/down one; a
-  SELECT prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
+- Also waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
 - After 1.0: rendering at 2x (docs/UPSCALING_STUDY.md, planned); PlayStation controllers
   (no test controller yet).
 - Owner's open goals (goals.md): sharper text (font decoded, "Fonts" below), widescreen for
@@ -607,8 +606,10 @@ history):
       textures moved to mods/prompts/ (prompt_paste.py writes there), loaded after mods/<path>
       only while it is on; a change shows on the next screen the game loads. Checked: deploy
       screen with 0 / 1 (PlayStation / Xbox prompts).
-  - [ ] (owner will report) places where the game shows the plain d-pad but only up/down
-      work, to use dpad_ud there (layout entries; the sheet's own cells are already mapped).
+  - [x] (owner, 2026-12-08) places where only up/down work now show dpad_ud: Save and Load
+      (sys027), Twilight's Rest menus "Move" (sys040, also Items / Equip), Character Select
+      (csl_bg1). Options' "Select" (sys009) left plain (not on the owner's list; left/right
+      change values there); Lexicon "Type" (sys021) plain. Checked in game (ws_town).
   - [ ] (owner, playing) a SELECT prompt in game has not been seen yet; check the View
       icon there when it turns up (sysicn 73,47 is the only SELECT picture found).
 - [x] **Saves usable in PCSX2 as they are** (owner, 2026-12-07): saves/mc0 has the layout of a
