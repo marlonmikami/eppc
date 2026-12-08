@@ -54,9 +54,9 @@ static const Option k_options[] = {
      "centred, every pixel the same size (the largest multiple that fits when the window is too small); stretch "
      "fills the window keeping the 4:3 shape (black bars); integer: 4:3 at the largest whole multiple of the "
      "game's height (CRT shaders: even scanlines, no bands)."},
-    {"Video", "dialog_text_fix", "true", "EP_DIALOG_FIX",
-     "Draw conversation text on top of its box (true/false). The game draws the box's dark background over "
-     "the text, which makes it grey and partly hidden; this fixes the game's order."},
+    {"Video", "flicker_filter", "true", "EP_FLICKER_FILTER",
+     "The game's anti-flicker filter (true/false): it blends every line with the one below, made for "
+     "interlaced TVs. Off: a sharper picture, as the game draws it."},
     {"Video", "show_fps", "false", "EP_SHOW_FPS",
      "Show the frames per second in the top-left corner, also in fullscreen (true/false): white at "
      "full speed, yellow below 58, red below 45; \">>\" in fast forward."},
@@ -315,6 +315,12 @@ void config_init(void) {
         char *key = line, *val = eq + 1;
         trim(key); trim(val);
         int k = find(section, key);
+        /* settings that were removed: ignored without a log line */
+        static const char *const removed[] = {"Video", "dialog_text_fix", "Video", "aspect"};
+        int gone = 0;
+        for (size_t r = 0; r < sizeof removed / sizeof removed[0]; r += 2)
+            if (!_stricmp(section, removed[r]) && !_stricmp(key, removed[r + 1])) gone = 1;
+        if (k < 0 && gone) continue;
         if (k < 0) { ep_log("config", "%s line %d: unknown setting [%s] %s", g_path, lineno, section, key); continue; }
         free(g_value[k]);
         g_value[k] = _strdup(val);

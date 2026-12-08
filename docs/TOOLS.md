@@ -41,6 +41,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TRACE_MPG=from,to` (or `0,0` = debug frames) | microcode uploads, image changes, every program start with its image | src/gs/vu1.c |
 | `tools/setup.py` | the player's setup: image -> checked executable -> C -> compiled and linked with the prebuilt runtime, data extracted beside it; `@progress` lines for the launcher | docs/STATUS.md (player package) |
 | `tools/make_package.py` | assembles the player package folder (setup/, game/, place_game_iso_here/) from the repo, a Release build and a trimmed llvm-mingw | docs/STATUS.md (player package) |
+| `tools/shader_pack.py <slang-shaders> config/shader_list.txt <out>` | copies only the listed shader presets and every file they need (passes, LUTs, includes, licences) for a release; the list is the owner's curated one (the current file is a draft) | tools/shader_pack.py header |
 | `tools/vu1_update.sh` | recompiles the VU1 programs on the disc (`vu1gen.py --elf`) plus any images the game saved | docs/VU1_RECOMPILER.md |
 | `tools/vudis.py image.bin` | VU disassembler | |
 | VU quirks checklist | what to check first when VU output is wrong | PS2_PORT_PLAYBOOK.md lessons log |
@@ -58,7 +59,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TRACE_DISPFB=1` | log each write of the displayed-buffer address (DISPFB2) with the vblank count | runtime/src/gfx.c |
 | `EP_WATCH_WRITES=addr,len` (Diag) | log every guest write into a RAM range with its writer | PS2_PORT_PLAYBOOK.md section 7 |
 | `EP_WATCH_VALUE=hex` (Diag, with EP_WATCH_WRITES) | only writes of that 32-bit value, with the guest call stack: who builds a given packet (e.g. a VIF code like DIRECT 196 = 500000c4) | runtime/src/dispatch_rt.c |
-| `EP_DIALOG_FIX=0/1` | [Video] dialog_text_fix for one run | config/code_patches.txt |
+| `EP_DIALOG_FIX=0` | the game's own (buggy) dialog draw order, for comparisons (the fix is always on for players) | config/code_patches.txt |
 | `EP_SHOW_FPS=0/1` | [Video] show_fps for one run: the FPS counter in the corner (in screenshots too) | runtime/src/overlay.cpp |
 | `EP_PROMPTS=0/1` | [Video] button_prompts for one run (mods/prompts) | runtime/src/iop_ezmidi.c |
 | `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
@@ -101,6 +102,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
 | `EP_TITLE_STATS=1` | the same numbers in the window title (as before 1.0; the title is now the name and version) | runtime/src/gfx.c |
 | `EP_IN_BACKGROUND=pause\|mute\|run`, `EP_SAVE_BACKUPS=N` | override [General] in_background / save_backups | runtime/src/config.c |
+| `EP_FLICKER_FILTER=true\|false` | overrides [Video] flicker_filter (the game's anti-flicker pass) | runtime/src/gs/gs.c |
 | `EP_TEST_BACKUPS=1` | save backups also in scripted runs (normally skipped there) | runtime/src/iop_mc.c |
 | perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |

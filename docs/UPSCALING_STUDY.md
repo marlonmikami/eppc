@@ -125,7 +125,8 @@ At a higher resolution the blur would stay one PS2 line tall, which is
 2 lines at 2x. Vertical detail is then softened about as much as it is
 now, while horizontal detail gains fully.
 
-Option: skip this one draw. It is easy to recognise (full-screen sprite,
+**Done (2026-12-08): `[Video] flicker_filter`** (default on), gs.c
+`is_deflicker_pass`. The original note: skip this one draw. It is easy to recognise (full-screen sprite,
 texture = target, alpha 48, FBMSK `ff000000`). The picture is then sharper
 vertically, at 1x as well. This makes a good setting regardless of
 upscaling ("Flicker filter", on by default). **Owner's call.**

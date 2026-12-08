@@ -138,6 +138,19 @@ it, here or in the playbook.
   command reading stdin (`cat >`) hangs the shell. Patch scripts assert that each
   text to replace occurs exactly once, so a mismatch changes nothing; check the
   change landed (grep, build) before building on it.
+- **Quote every path variable.** The project folder has a space in its name; an
+  unquoted `$T` made `mkdir -p $T/out` create folders at the drive's level
+  (`D:\Projects\Decomp`) and could as well have made an `rm -rf` hit the wrong
+  folder. Put test steps with paths in a script file with every variable quoted,
+  and look at what a delete would hit before running it.
+- **Tests that change a setting put it back.** Test runs share one settings file
+  (build/Release/game.ini); the settings menu test remapped a button and left it
+  remapped, and the next routes "stalled" for a reason unrelated to the change
+  being tested. When unrelated tests start failing after a test of settings, look
+  at the shared settings first.
+- **Log times are game time.** They stop while the game is paused (settings menu,
+  in the background) and run ahead in fast forward; measure real durations
+  explicitly (log them) when the question is about real time.
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).

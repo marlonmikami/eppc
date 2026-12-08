@@ -4,7 +4,9 @@
  * middle of the game well); a pad script "toggle" step still switches it (tests:
  * 4:3 / 16:9 shots of the same moment). The other code patch settings here stay
  * live: checked at each vblank (game thread, between frames). */
+#include <stdlib.h>
 #include "runtime.h"
+#include "gs.h"
 
 static int g_wide, g_movie;
 static volatile int g_test = -1;    /* a pad script "toggle" step: overrides the setting */
@@ -17,11 +19,24 @@ void widescreen_vblank(void) {
     static int gen = -1;
     if (gen != config_generation() || g_test >= 0) {
         gen = config_generation();
-        /* [Video] dialog_text_fix: the conversation text drawn after its box (the game's
-         * own order puts the box's dark background over the text) */
+        /* the conversation text drawn after its box (the game's own order puts the box's
+         * dark background over the text): always on since 2026-12-08 (owner: no reason to
+         * offer the bug; was [Video] dialog_text_fix). EP_DIALOG_FIX=0 shows the game's
+         * own order, for comparisons. */
         static int fix = -1;
-        int f = config_bool("Video", "dialog_text_fix");
-        if (f != fix) { code_patch_set("dialog_text", f); fix = f; }
+        if (fix < 0) {
+            const char *e = getenv("EP_DIALOG_FIX");
+            fix = !(e && e[0] == '0');
+            code_patch_set("dialog_text", fix);
+        }
+        /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
+        {
+            int off = !config_bool("Video", "flicker_filter");
+            if (off != g_gs_no_deflicker) {
+                g_gs_no_deflicker = off;
+                ep_log("gfx", "anti-flicker filter %s", off ? "off" : "on");
+            }
+        }
         static int fmc = -1; int m = config_bool("General", "fast_memory_card");
         if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }
         static int at_start = -1;

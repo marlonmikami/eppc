@@ -5,32 +5,42 @@ method and every solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root,
 committed with the code). Keep this file current: update "Where things stand" and
 "Resume here" whenever a piece lands.
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-08)
 
 | Area | State |
 | --- | --- |
 | Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; Shift+F12 / EP_EXIT_AFTER dump every thread's state |
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
-| Graphics | VIF1, VU1 recompiled (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS), graphics on its own core: locked 60 fps, the 3D attack included (60 even on one core) |
+| Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS), graphics on its own core: locked 60 fps, the 3D attack included (60 even on one core) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | "Eternal Poison Recomp.exe" (icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remap, every option, shader on/off, restart, quit), logo skip (in the game's logo sequence), fast forward (Tab), picture scale 1x/2x/4x/8x/stretch/integer, borderless fullscreen, vsync, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" 1.0 (EP icon, no console, DPI-aware, title with the version), game.ini, settings menu (F1 / Esc / Back+Start: remap incl. fast forward, every option, shader on/off, restart, quit, About page), logo skip (in the game's logo sequence), fast forward (L3 / Tab), picture scale 1x/2x/4x/8x/stretch/integer, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, mouse pointer hidden, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang shader presets through librashader (docs/SHADERS.md), HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch compiled in as switchable code patches (config/code_patches.txt, docs/WIDESCREEN.md) |
-| Game fixes / extras | dialog text over its box (the game's own bug), short memory card screens, Xbox button prompts (mods/prompts, on/off), all switchable code patches or settings |
+| Game fixes / extras | dialog text over its box (the game's own bug; always on), anti-flicker filter on/off (sharper picture), short memory card screens, Xbox button prompts (mods/prompts, on/off) |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view at 60 fps, shadows and halos fixed) |
-| Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, Diag tracing (docs/TOOLS.md) |
+| Packaging | tools/make_package.py + tools/setup.py: a player package (toolchain, prebuilt runtime libraries) that builds the exe and extracts the data from the player's disc image in about 50 s; launcher dialog and release script still to do |
+| Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, EP_GS_STUDY (GS memory use, GPU time), Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
 
-Current (2026-12-07):
-- Waiting on the owner: the places where the plain d-pad should be the up/down one; a SELECT
-  prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
-- Owner's open goals (goals.md): higher rendering resolution and sharper text (font decoded,
-  "Fonts" below), widescreen for the menus the patch leaves stretched, CRT shaders vs aspect,
-  icon tooltips, single executable / launcher (option A decided) / updater, Linux, renderer
-  choice, more than 60 fps.
+Current (2026-12-08): **getting version 1.0 out.**
+- Waiting on the owner: the player README, the curated shader list (it replaces the draft
+  config/shader_list.txt; include edge-smoothing/fsr/fsr-no-grain.slangp) and the button
+  prompt list.
+- Then: step 3 the launcher dialog (progress bar when the disc image is found, else ask for
+  it; runs tools/setup.py's @progress protocol), step 4 the release script (package +
+  tools/shader_pack.py output + a licenses folder: ImGui, librashader, pl_mpeg, Pirata One OFL,
+  LLVM; zip and checksum), step 5 a test on a clean PC. Button prompts in the package need
+  Pillow, which the package's Python lacks (open).
+- Also waiting on the owner: the places where the plain d-pad should be the up/down one; a
+  SELECT prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
+- After 1.0: rendering at 2x (docs/UPSCALING_STUDY.md, planned); PlayStation controllers
+  (no test controller yet).
+- Owner's open goals (goals.md): sharper text (font decoded, "Fonts" below), widescreen for
+  the menus the patch leaves stretched, CRT shaders vs aspect, icon tooltips, updater, Linux,
+  renderer choice, more than 60 fps.
 - Small open items: snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
   the template repository (later); optional performance steps 2a-4.
 
@@ -679,6 +689,14 @@ history):
       (2026-12-08: FSR 1.0 upscaling needs no code: the slang collection's
       edge-smoothing/fsr preset through librashader; fsr-no-grain.slangp (film grain off) made
       in dist/shaders for the curated list, docs/SHADERS.md.)
+      (2026-12-08, owner: the dialog text fix is no longer a setting (always on; the old
+      game.ini line is ignored quietly; EP_DIALOG_FIX=0 still shows the game's order for
+      comparisons). New [Video] flicker_filter (default true = the game's look): false skips the
+      game's anti-flicker pass (gs.c is_deflicker_pass: full-screen sprite of the frame buffer
+      onto itself, a line lower, (Cs-Cd)*As+Cd at alpha 48, colour only), a visibly sharper
+      picture (text, frame edges); town and battle routes with it off look right.
+      tools/shader_pack.py + config/shader_list.txt (draft list) kept for the release: they copy
+      the owner's curated presets out of the slang collection (13 drafts = 14 MB, checked).)
       (2026-12-08, owner: features for 1.0, done: save backups at start ([General] save_backups,
       saves\backups\<date time>, only when changed, newest 10 kept); a crash dump next to game.log
       with the crash message; window title "Eternal Poison Recomp 1.0" (GAME_PORT_VERSION in
@@ -696,8 +714,8 @@ history):
       from rendered pages or format reinterpretation. Two 1:1 effects: shadow volumes and a
       vertical flicker filter. GPU GS 1 ms per vblank (2.6 ms in the 3D attack). Plan: N x N
       sample planes, plane 0 stays exact; 2x fits, 4x does not; 6-9 working days. Owner: deferred
-      until after the 1.0 release; resume from docs/UPSCALING_STUDY.md (open questions there:
-      start with 2x, and whether to offer turning the flicker filter off).)
+      until after the 1.0 release; resume from docs/UPSCALING_STUDY.md (open question there:
+      start with 2x; the flicker filter setting is done, [Video] flicker_filter).)
       (2026-12-08, owner: widescreen only at the next start (not every screen took a live
       change well; a pad script "toggle" still switches it); the menu label "Xbox button
       prompts"; fast forward is a row in the Controls grid ([Controls] fast_forward = LS,

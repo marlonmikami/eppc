@@ -1,0 +1,24 @@
+# Shader presets offered in the settings menu (F1 > Video > Shader), and the only
+# ones tools/shader_pack.py copies into the shaders folder of a release.
+#
+#   name | preset (path under shaders/) | area
+#
+# area: picture = the preset draws into the game's 4:3 area (most CRT shaders);
+#       window  = the preset gets the whole window and keeps the shape itself
+#                 (bezel presets such as Mega Bezel draw the TV frame around it).
+# Choosing a preset in the menu sets both [Video] shader and [Video] shader_area.
+# Starting list (2026-12-07), to be pruned by the owner after comparing with RetroArch.
+
+CRT: zfast (light)            | crt/zfast-crt.slangp                            | picture
+CRT: easymode                 | crt/crt-easymode.slangp                         | picture
+CRT: Lottes                   | crt/crt-lottes.slangp                           | picture
+CRT: geom (curved)            | crt/crt-geom.slangp                             | picture
+CRT: Hyllian                  | crt/crt-hyllian.slangp                          | picture
+CRT: Royale                   | crt/crt-royale.slangp                           | picture
+CRT: guest advanced           | crt/crt-guest-advanced.slangp                   | picture
+CRT: guest advanced NTSC      | crt/crt-guest-advanced-ntsc.slangp              | picture
+HDR CRT: Sony Megatron        | hdr/crt-sony-megatron-v2-default.slangp         | picture
+HDR CRT: adamant              | hdr/crt-adamant-default.slangp                  | picture
+Bezel: Mega Bezel potato      | bezel/Mega_Bezel/Presets/MBZ__5__POTATO.slangp  | window
+Bezel: Mega Bezel standard    | bezel/Mega_Bezel/Presets/MBZ__3__STD.slangp     | window
+Bezel: Mega Bezel advanced    | bezel/Mega_Bezel/Presets/MBZ__1__ADV.slangp     | window

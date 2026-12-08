@@ -76,6 +76,9 @@ extern void (*gs_event_hook)(int event);        /* 0 SIGNAL, 1 FINISH, 2 LABEL *
 /* statistics for the current frame */
 extern uint32_t g_gs_prims, g_gs_pixels;
 extern int g_gs_debug;
+/* 1: skip the game's anti-flicker pass ([Video] flicker_filter = false; gs.c
+ * is_deflicker_pass): a sharper picture */
+extern volatile int g_gs_no_deflicker;
 extern int g_gs_probe_x, g_gs_probe_y;   /* trace one pixel through the pipeline */
 uint32_t gs_debug_read(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y);     /* print every primitive to stderr */
 

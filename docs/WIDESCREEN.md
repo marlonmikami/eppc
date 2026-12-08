@@ -39,8 +39,9 @@ and the conversation fix put a `jal` in its jump's delay slot (undefined on MIPS
 The three text box numbers lowered the message box (its top 312 -> 384, a row at
 415 moved away) so its dark background no longer covered the text. That covering is a
 bug in the game itself (4:3 too, on PCSX2 as well): the box is drawn after the text.
-The port fixes the order instead (`dialog_text` in the same file, `[Video]
-dialog_text_fix`), and with it the game's own box position is right in 16:9 too.
+The port fixes the order instead (`dialog_text` in the same file, always on since
+2026-12-08; it was the setting `[Video] dialog_text_fix`), and with it the game's own
+box position is right in 16:9 too.
 
 The pnach's other section, "No-Interlacing" (removes an `+8` half-pixel offset on
 alternate fields, `0032dc7c`, `0032dd04`), is not used: no shimmer was seen. It is

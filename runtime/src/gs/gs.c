@@ -17,6 +17,7 @@
 
 /* 0: software rasterizer, 1: GPU (gs_gpu.c), 2: both, comparing every displayed frame */
 int g_gs_backend;
+volatile int g_gs_no_deflicker;
 static void fb_count(uint32_t fbp);
 static int g_nworkers = -1;      /* GS worker threads (0: none; -1: not started yet) */
 void gs_set_backend(int backend) {
@@ -932,6 +933,22 @@ static void study_draw(const Setup *S, int type, const Vtx *v) {
     g_gs_study_hooks.draw(&d);
 }
 
+/* The anti-flicker pass PS2 games draw for interlaced TVs: a sprite over the whole
+ * frame buffer, textured from that same buffer shifted by about a line, blended
+ * (Cs - Cd) * As + Cd at partial alpha, colour only (FBMSK ff000000). Each line
+ * becomes a mix of itself and the next one: softer on a progressive screen.
+ * Eternal Poison: 640x448, offset (-0.5, -1.25), alpha 48 (37.5 %), every frame
+ * (docs/UPSCALING_STUDY.md 2.2). Skipped when g_gs_no_deflicker is set. */
+static int is_deflicker_pass(int type, const Setup *S, const Vtx *v) {
+    if (type != 6 || !S->tme || !S->abe || S->tbp != S->fbp || S->tpsm != S->fpsm) return 0;
+    if (S->ba != 0 || S->bb != 1 || S->bc != 0 || S->bd != 1) return 0;     /* (Cs - Cd) * As + Cd */
+    if (S->fbmsk != 0xFF000000u || v[1].a >= 128) return 0;
+    int w = (v[1].x > v[0].x ? v[1].x - v[0].x : v[0].x - v[1].x) >> 4;
+    int h = (v[1].y > v[0].y ? v[1].y - v[0].y : v[0].y - v[1].y) >> 4;
+    int fw = (int)S->fbw * 64;
+    return w >= fw - 2 && w <= fw + 2 && h >= 400 && (v[0].x & 15 || v[0].y & 15);   /* whole screen, off the grid */
+}
+
 static void draw_prim(int type, const Vtx *v) {
     if (g_skip_now) { g_skipped_cur = 1; g_frame_skipped = 1; g_gs_skipped_prims++; return; }
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
@@ -939,6 +956,11 @@ static void draw_prim(int type, const Vtx *v) {
     Setup S;
     setup(&S, ctx, attr);
     int gouraud = BITS(attr, 3, 1);
+    if (g_gs_no_deflicker && is_deflicker_pass(type, &S, v)) {
+        static int logged;
+        if (!logged) { logged = 1; fprintf(stderr, "gs: anti-flicker pass skipped (flicker_filter off)\n"); }
+        return;
+    }
     g_gs_prims++;
     if (g_gs_debug)
         fprintf(stderr, "prim %u type %d ctx %d (%d,%d)-(%d,%d) tme %d fst %d tex psm %02x tbp %05x tbw %u %ux%u "
