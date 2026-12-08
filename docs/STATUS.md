@@ -11,17 +11,32 @@ committed with the code). Keep this file current: update "Where things stand" an
 | --- | --- |
 | Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; F12 / EP_EXIT_AFTER dump every thread's state |
-| SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save), EZMIDI (files, streams, voices, SE banks) |
-| Graphics | VIF1, VU1 recompiled (jump-target labels, flag pipeline: 3D shadows correct), GS on the GPU (D3D11 compute, bit-exact with the software GS), 60 fps; heavy 3D moments still bunch frames |
+| SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
+| Graphics | VIF1, VU1 recompiled (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS), graphics on its own core: locked 60 fps, the 3D attack included (60 even on one core) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
 | Front end | "Eternal Poison Recomp.exe" (icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remap, every option, shader on/off, restart, quit), logo skip (in the game's logo sequence), fast forward (Tab), picture scale 1x/2x/4x/8x/stretch/integer, borderless fullscreen, vsync, data folder (no ISO needed) |
 | Post-processing | RetroArch slang shader presets through librashader (docs/SHADERS.md), HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch compiled in as switchable code patches (config/code_patches.txt, docs/WIDESCREEN.md) |
-| Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view: much faster, shadows fixed; a 3-4 s dip at the end of an attack) |
+| Game fixes / extras | dialog text over its box (the game's own bug), short memory card screens, Xbox button prompts (mods/prompts, on/off), all switchable code patches or settings |
+| Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view at 60 fps, shadows and halos fixed) |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
+
+Current (2026-12-07):
+- Waiting on the owner: the places where the plain d-pad should be the up/down one; a SELECT
+  prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
+- Owner's open goals (goals.md): higher rendering resolution and sharper text (font decoded,
+  "Fonts" below), widescreen for the menus the patch leaves stretched, CRT shaders vs aspect,
+  icon tooltips, single executable / launcher (option A decided) / updater, Linux, renderer
+  choice, more than 60 fps.
+- Small open items: fast forward smoothness on a 120 Hz monitor (item 5 below); DMA register
+  gaps, snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
+  the template repository (later); optional performance steps 2a-4.
+
+Earlier resume notes (2026-12-01; items 1-4 are done: performance, shadows, halos; kept as
+history):
 
 1. **3D battle attack view performance** (battle animations ON), measured 2026-12-01 with the
    user's recording (dist/recording_1.txt; replay: EP_PAD_SCRIPT=<copy> + "+16:exit", saves copied
@@ -106,19 +121,21 @@ committed with the code). Keep this file current: update "Where things stand" an
      (parser: per group tme/alpha/test/rgba/fb), game.log = VIF/VU1 trace of that frame.
    - also: software and GPU GS differ slightly on this dump (no pixel by more than 8 levels):
      a small rounding difference to find later (bit-exactness).
-3. **Flickering shadow around units inside an attack's range indicator** (battle map, user,
+3. **Flickering shadow around units inside an attack's range indicator** (FIXED 2026-12-07,
+   owner confirmed: the doubled battle-map frame, see Visual issues) (battle map, user,
    2026-12-01): a slight flicker around enemies and allies standing in the highlighted range.
    Evidence to come (PCSX2 dump / video). Possibly the same family as item 2 (shadows), or
    depth/ordering of the range overlay vs the unit shadows.
-4. Performance, next steps: VU1 timing model at generation time, XGKICK cost (see item 1).
+4. Performance, next steps: done (VU1 1a-1d, graphics thread: 60 fps); the timing model and
+   XGKICK cost were not needed.
 5. Fast forward smoothness: at 2x every other of 120 frames is shown; on a 120 Hz monitor show
    all, or pace the shown frames evenly. Also user saw fast forward switch off once at the end of
    a 3D animation (only Tab toggles it; the log says "fast forward on/off").
 3. Done 2026-12-07: the logo skip is in the game's own logo sequence (runtime/src/logo_skip.c,
    "Logo skip" below); the 32x fast boot is removed entirely, so the "fast boot misbehaves
-   with vsync on" report should be gone too: owner to confirm.
-4. Bonus goals (goals.md): brighter subtitle text (after 3D battles), upscaling + PCSX2-like
-   graphics options (GPU_RENDERER.md section 12), CRT shaders, 16:9.
+   with vsync on" report should be gone too (no report since).
+4. Bonus goals (goals.md): brighter subtitle text (done: the dialog fix), upscaling + PCSX2-like
+   graphics options (GPU_RENDERER.md section 12; open), CRT shaders (done), 16:9 (done).
 5. Test scripts and anchors: docs/TEST_SCRIPTS.md. The load list preselects the NEWEST save; after
    loading the checkpoint save, X at the door opens the menu (SAVE = 7th entry); overwriting asks
    with "No" preselected (Right, X).
@@ -473,7 +490,8 @@ committed with the code). Keep this file current: update "Where things stand" an
       in the route2_* scripts (the replay* scripts already had it): 48 of 48 runs ok. Found with
       the new tools: watchdog_shot.png (the screen a stopped run was on), the "script release"
       log line (each press's length in vblanks and game frames), EP_BREAK_TRACE (Diag).
-- [ ] **Button prompts (owner's Xbox icons)** (found 2026-12-07; tools/dat_extract.py lists and
+- [x] **Button prompts (owner's Xbox icons)** (done 2026-12-07; two owner follow-ups open at
+      the end of this entry) (found 2026-12-07; tools/dat_extract.py lists and
       extracts the DATA/*.DAT archives, tools/tim2png.py converts their TIM2 textures). All in
       DATA/STATUS.DAT, 8-bit images with one 256-colour palette:
       `sysicn.tm2` 128x128, the icon sheet (circle, cross, triangle, square, L/R, L1 R1 L2 R2,
@@ -579,9 +597,9 @@ committed with the code). Keep this file current: update "Where things stand" an
       textures moved to mods/prompts/ (prompt_paste.py writes there), loaded after mods/<path>
       only while it is on; a change shows on the next screen the game loads. Checked: deploy
       screen with 0 / 1 (PlayStation / Xbox prompts).
-      TODO (owner will report): places where the game shows the plain d-pad but only up/down
+  - [ ] (owner will report) places where the game shows the plain d-pad but only up/down
       work, to use dpad_ud there (layout entries; the sheet's own cells are already mapped).
-      TODO (owner, playing): a SELECT prompt in game has not been seen yet; check the View
+  - [ ] (owner, playing) a SELECT prompt in game has not been seen yet; check the View
       icon there when it turns up (sysicn 73,47 is the only SELECT picture found).
 - [x] **Saves usable in PCSX2 as they are** (owner, 2026-12-07): saves/mc0 has the layout of a
       PCSX2 "folder" memory card (one subfolder per save). PCSX2 (MemoryCardFolder.cpp) also
@@ -662,8 +680,8 @@ committed with the code). Keep this file current: update "Where things stand" an
     for a new game (extract, recompile, boot, IOP, graphics, sound, movies, input), and what to
     ask the owner for (PCSX2 captures, savestates, recordings);
   - scripts that work for any ISO (find the ELF from SYSTEM.CNF, checksums recorded, not fixed).
-- [ ] Later (owner's goals): upscaling, Vulkan (docs/GPU_RENDERER.md section 12), CRT shaders, 16:9,
-      brighter subtitles (the real logo skip is done, 2026-12-07).
+- [ ] Later (owner's goals): upscaling, Vulkan (docs/GPU_RENDERER.md section 12). Done: CRT shaders,
+      16:9, brighter subtitles (the dialog fix), the real logo skip (2026-12-07).
 
 Older history (title, saves, battle start, sound effects) is in the sections below and in git.
 
@@ -790,7 +808,7 @@ call. 43 more functions found (14,533 -> 14,576), the same pattern; 0x2f21d0 (fo
 run time) was one of them. Note: the runtime appends missed addresses to config/extra_functions.txt
 relative to the working directory, so a run from dist/ cannot record them (the message says so).
 
-## Open: battle freeze
+## Battle freeze (2026-11-30; not seen since 2026-12-01, closed)
 
 - User: battle (after loading the save) froze after dealing lethal damage to an enemy (not the
   first). Log: no more GIF DMAs from game ~497 s, after voice v_94 (2 KB filler clips) and loads of
@@ -838,8 +856,7 @@ Profiling the EE (`EP_PROF=1` + `EP_EXIT_AFTER=s`, then `tools/profres.py
 bottleneck (title ~15 ms/frame, battle ~17-22 ms with 8 workers). Frame skipping now drops
 primitives for a vblank interval when the GS is a frame behind (`EP_NO_FRAMESKIP=1` disables);
 the window never shows a half-drawn frame. Result: 60 fps, no black frames on the title, ~20%
-of title primitives skipped. Next for speed: a faster rasterizer (specialised span loops) or
-the GPU renderer from goals.md. One unexplained slow stretch: 300 vsyncs took 8.7 s around
+of title primitives skipped. (Since done: the GPU renderer, default from 2026-11-30.) One unexplained slow stretch: 300 vsyncs took 8.7 s around
 30-38 s after boot in one run.
 Measure with `EP_COUNT_BLACK=1` (perf line "presented N frames, M black"; note mostly-black
 screens such as the copyright count as black), `EP_TIMELINE=from,to` (vblank / FINISH /
@@ -849,7 +866,7 @@ GS handler times), `EP_DISPLAY_LOG` (perturbs timing: it drains the GS every vsy
 
 The user keeps `goals.md` (ISO picker, button remap and prompt styles, save location,
 GPU renderer, skip logos, 16:9, fast forward, Discord, Linux). Priority is still running
-correctly; when touching related code, keep these in mind (e.g. config in ep.ini).
+correctly; when touching related code, keep these in mind (e.g. settings in game.ini).
 
 ## How the title bugs were found (method worth reusing)
 
