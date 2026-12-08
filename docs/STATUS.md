@@ -40,9 +40,6 @@ Current (2026-12-08): **getting version 1.0 out.**
 - TODO (owner, 2026-12-08): **deterministic test runs** (docs/DETERMINISTIC_RUNS.md: a virtual
   clock for scripted runs, EP_LOCKSTEP; about a day). Until then the owner leaves more time
   between inputs where timing matters when recording (docs/INPUT_RECORDING.md section 3).
-- D-pad prompts (owner's full list, 2026-12-08; see the D-pad entry below): two splits open,
-  Twilight's Rest vs Items/Equip and Refugees vs the Uzaporium. Owner will record routes to
-  Character Select and the Traviata House sub-menu (not mapped yet).
 - Owner's open goals (goals.md): sharper text (font decoded, "Fonts" below), widescreen for
   the menus the patch leaves stretched, CRT shaders vs aspect, icon tooltips, updater, Linux,
   renderer choice, more than 60 fps.
@@ -612,37 +609,43 @@ history):
       textures moved to mods/prompts/ (prompt_paste.py writes there), loaded after mods/<path>
       only while it is on; a change shows on the next screen the game loads. Checked: deploy
       screen with 0 / 1 (PlayStation / Xbox prompts).
-  - [ ] (owner, 2026-12-08) **The owner's d-pad list** (their judgement, not the original's):
-      neutral: Options, Gallery, Items, Equip, the Uzaporium; up/down: Save, Load, Character
-      Select, Twilight's Rest, Lexicon, Traviata House (a sub-menu, not mapped yet); left/right:
-      Status, Refugees. By the texture map already right: Options, Gallery, Save/Load,
-      Character Select, Status and Lexicon (both are the game's own sysicn cells). Open:
-      - Twilight's Rest (up/down) vs Items/Equip (neutral): sys040 sprite 6 (rectangle 9).
-        Found with the Diag tools: the bottom prompt row is created once from static data at
-        0x00535B00 (three 32-byte entries, sprites 5, 4, 6; the 6 at 0x00535B44) by f_002bd420
-        (called from f_002bd110) -> f_00314e10 -> f_00314db8 -> f_0020c800 -> f_001ce810, which
-        stores the sprite number at +88 of the sprite node. ONE node (+76 the sys040 table
-        object, +80 the rectangle, +84 the rectangle number, +88 the sprite) stays on screen
-        for the menu, Items and Equip: its sprite never changes. So a data patch cannot tell
-        the pages apart; it needs a patch that knows the page (switch the node's sprite when
-        the sub-page changes, or choose at draw time in f_001ce8e8 from a "current sub-page"
-        variable, still to find). Drawn every frame by f_001ce8e8 -> f_001ce7e0 -> f_001ccda0
-        from a recursive UI tree walk (f_00315078 / f_00313150 / f_003133e8). The sprite
-        table: rectangles (x, y, w, h, anchor; big-endian integers) and a list of sprites,
-        each a list of (rectangle, 6) pairs ending in ffff; f_001cc588 converts it at load
-        (count of rectangles +0, sprites +2, rectangle array +4 of its object).
-      - Refugees (left/right) vs the Uzaporium (neutral): sys021 sprite 2 (rectangle 22);
-        not traced yet (the rectangle is read only twice, through f_002f6728 / f_002bb460: this
-        screen draws differently). The left/right icon is in the working copy's
-        prompt_layout.json only (not committed), so the Uzaporium shows it too for now.
-  - [ ] (owner, 2026-12-08) Refugees d-pad left/right (sys021, in the working copy, not
-      committed): the texture map shows sys021's d-pad is also on the Uzaporium menu and Buy.
-      The sys040 d-pad (up/down) is shared by the Twilight's Rest menu, Items and Equip; the
-      owner wants Items / Equip plain: a second d-pad in sys040 (free 32x32 at 184,176), a new
-      .uad entry and a code patch where the Twilight's Rest menu asks for entry 9
-      (docs/TEXTURE_MAP.md, "I need a new sprite"). Waiting on the owner (deterministic runs
-      first or not).
-  - [x] (owner, 2026-12-08) places where only up/down work now show dpad_ud: Save and Load
+  - [x] (owner, 2026-12-08) **Every d-pad prompt is the neutral d-pad** (Xbox prompts): the
+      owner's decision after the findings below; a per-page d-pad needs a page-aware code
+      patch (half a day to a day per shared sheet) for a minor gain, and some of the
+      original's d-pads are not right either. prompt_layout.json has no dpad_ud / dpad_lr
+      left (the sysicn up/down and left/right cells get the neutral picture too). Kept for
+      reference, the earlier list and what was found:
+      - (owner, 2026-12-08) **The owner's d-pad list** (their judgement, not the original's):
+          neutral: Options, Gallery, Items, Equip, the Uzaporium; up/down: Save, Load, Character
+          Select, Twilight's Rest, Lexicon, Traviata House (a sub-menu, not mapped yet); left/right:
+          Status, Refugees. By the texture map already right: Options, Gallery, Save/Load,
+          Character Select, Status and Lexicon (both are the game's own sysicn cells). Open:
+          - Twilight's Rest (up/down) vs Items/Equip (neutral): sys040 sprite 6 (rectangle 9).
+            Found with the Diag tools: the bottom prompt row is created once from static data at
+            0x00535B00 (three 32-byte entries, sprites 5, 4, 6; the 6 at 0x00535B44) by f_002bd420
+            (called from f_002bd110) -> f_00314e10 -> f_00314db8 -> f_0020c800 -> f_001ce810, which
+            stores the sprite number at +88 of the sprite node. ONE node (+76 the sys040 table
+            object, +80 the rectangle, +84 the rectangle number, +88 the sprite) stays on screen
+            for the menu, Items and Equip: its sprite never changes. So a data patch cannot tell
+            the pages apart; it needs a patch that knows the page (switch the node's sprite when
+            the sub-page changes, or choose at draw time in f_001ce8e8 from a "current sub-page"
+            variable, still to find). Drawn every frame by f_001ce8e8 -> f_001ce7e0 -> f_001ccda0
+            from a recursive UI tree walk (f_00315078 / f_00313150 / f_003133e8). The sprite
+            table: rectangles (x, y, w, h, anchor; big-endian integers) and a list of sprites,
+            each a list of (rectangle, 6) pairs ending in ffff; f_001cc588 converts it at load
+            (count of rectangles +0, sprites +2, rectangle array +4 of its object).
+          - Refugees (left/right) vs the Uzaporium (neutral): sys021 sprite 2 (rectangle 22);
+            not traced yet (the rectangle is read only twice, through f_002f6728 / f_002bb460: this
+            screen draws differently). The left/right icon is in the working copy's
+            prompt_layout.json only (not committed), so the Uzaporium shows it too for now.
+      - (owner, 2026-12-08) Refugees d-pad left/right (sys021, in the working copy, not
+          committed): the texture map shows sys021's d-pad is also on the Uzaporium menu and Buy.
+          The sys040 d-pad (up/down) is shared by the Twilight's Rest menu, Items and Equip; the
+          owner wants Items / Equip plain: a second d-pad in sys040 (free 32x32 at 184,176), a new
+          .uad entry and a code patch where the Twilight's Rest menu asks for entry 9
+          (docs/TEXTURE_MAP.md, "I need a new sprite"). Waiting on the owner (deterministic runs
+          first or not).
+  - [x] (superseded the same day: all neutral) places where only up/down work showed dpad_ud: Save and Load
       (sys027), Twilight's Rest menus "Move" (sys040, also Items / Equip), Character Select
       (csl_bg1). Options' "Select" (sys009) left plain (not on the owner's list; left/right
       change values there); Lexicon "Type" (sys021) plain. Checked in game (ws_town).
