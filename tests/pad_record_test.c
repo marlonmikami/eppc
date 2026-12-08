@@ -13,6 +13,7 @@ static SHORT g_f9;
 void (*ep_log_hook)(const char *, const char *);
 void ep_log(const char *chan, const char *fmt, ...) { (void)chan; (void)fmt; }
 double host_seconds(void) { return 0; }
+int mc_copy_saves(const char *dir) { (void)dir; return 1; }
 
 /* the made-up player: frame n -> buttons and sticks */
 static void player(int n, uint32_t *b, uint8_t st[4]) {

@@ -322,6 +322,11 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
             f = fopen(name, "w");
             if (f) {
                 ep_log("pad", "recording input into %s (F9 stops)", name);
+                /* the saves it starts from, next to it: replays use them (tools/parallel_runs.py) */
+                int mc_copy_saves(const char *dir);
+                char sv[80];
+                snprintf(sv, sizeof sv, "recording_%d_saves", n_file);
+                mc_copy_saves(sv);
                 last = human;          /* buttons already down are not recorded */
                 stick_w[0] = stick_w[1] = stick_w[2] = stick_w[3] = 128;
                 prev_press = -1;

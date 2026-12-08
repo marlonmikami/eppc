@@ -26,6 +26,8 @@ saves/
 /tests/saves*/
 shader_cache/
 recording_*.txt
+recording_*_saves/
+/tests/scripts/*_saves/
 build/
 SLUS_*
 /disc/

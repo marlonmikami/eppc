@@ -12,10 +12,18 @@ Files: `runtime/src/pad_script.c`, `runtime/src/pad_script.h` (self-contained).
 **Record** (the player): start the game, press **F9** (best before the title appears),
 play the route, press **F9** again (or close the window). The result is
 `recording_N.txt` next to the exe. **F12** during a recording adds a screenshot step.
-Fast forward during recording is fine: steps are timed in game time.
+Fast forward during recording is fine: steps are timed in game time. F9 also copies
+the saves the recording starts from to `recording_N_saves/` (mc0, mc1; never
+committed): the load list and the default slot depend on them, and the player's
+saves change as they play.
 
 **Replay**: `EP_PAD_SCRIPT=recording_0.txt "Eternal Poison Recomp.exe"`. Use a **copy of the same
 saves** the recording was made with (menus like the load list depend on them).
+`tools/parallel_runs.py --script X.txt` does this by itself: without `--saves` it
+copies `X_saves/` next to the script for each run (else `tests/saves`). To keep a
+recording as a test, copy both: `recording_N.txt` -> `tests/scripts/name.txt`,
+`recording_N_saves/` -> `tests/scripts/name_saves/`. Recordings from before
+2026-12-08 18:30 have no saves copy: they were made with `tests/saves_ws`.
 Add a last line `+2:exit` to close the game when the route is done (the thread
 states are logged first), and `EP_FAST_FORWARD=1` to run it 2x.
 

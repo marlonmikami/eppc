@@ -224,6 +224,8 @@ static void backup_cards(const char *base) {
            GetTickCount64() / 1000.0 - t0, removed ? ", oldest copies removed" : "");
 }
 
+static char g_base[MAX_PATH];
+
 static void init_roots(void) {
     static int done;
     if (done) return;
@@ -239,6 +241,7 @@ static void init_roots(void) {
         if (slash) strcpy(slash, "\\saves"); else strcpy(base, "saves");
     }
     CreateDirectoryA(base, NULL);
+    snprintf(g_base, sizeof g_base, "%s", base);
     for (int p = 0; p < 2; p++) {
         snprintf(g_root[p], sizeof g_root[p], "%s\\mc%d", base, p);
         CreateDirectoryA(g_root[p], NULL);
@@ -502,4 +505,20 @@ static void srv_mcserv(SifRpcCall *c) {
 
 void iop_mc_register(void) {
     sif_register_server(0x80000400, "mcserv", srv_mcserv);
+}
+
+/* A copy of the memory cards (mc0, mc1; not the backups) into dir: an F9 recording
+ * keeps the saves it starts from (pad_script.c), so it replays with the same load
+ * list however the player's saves change later. */
+int mc_copy_saves(const char *dir) {
+    init_roots();
+    CreateDirectoryA(dir, NULL);
+    int ok = 1;
+    for (int p = 0; p < 2; p++) {
+        char to[MAX_PATH];
+        snprintf(to, sizeof to, "%s\\mc%d", dir, p);
+        ok &= copy_tree(g_root[p], to);
+    }
+    ep_log("mc", "saves copied to %s (from %s)%s", dir, g_base, ok ? "" : ": SOME FILES FAILED");
+    return ok;
 }

@@ -9,7 +9,8 @@ parallel give a rate in one round instead of N sequential runs.
 
 Each run:
   - works in logs/runs/<label>-<time>/run<N>/ (game.log, profiles, screenshots land there);
-  - gets its own copy of the test saves (EP_SAVES; default source tests/saves),
+  - gets its own copy of the test saves (EP_SAVES; default source: the recording's own
+    <script>_saves, else tests/saves),
     so runs never touch each other's memory cards or the owner's dist/saves;
   - runs the pad script (EP_PAD_SCRIPT, absolute path) at EP_FAST_FORWARD (default 8)
     until the script's exit step (EP_EXIT_AFTER, default 600 game seconds, is a safety net), muted (EP_VOLUME, default 0),
@@ -140,8 +141,10 @@ def main():
     ap.add_argument('--script', default=os.path.join(ROOT, 'tests', 'scripts', 'route2_battle.txt'))
     ap.add_argument('--iso', default=os.environ.get('EP_ISO', ''),
                     help='disc image (EP_ISO); required when place_game_iso_here holds several')
-    ap.add_argument('--saves', default=os.path.join(ROOT, 'tests', 'saves'),
-                    help='test saves to copy for each run (never dist/saves)')
+    ap.add_argument('--saves', default=None,
+                    help='test saves to copy for each run (never dist/saves); default: the saves the '
+                         'recording started from (<script>_saves next to the script, written by F9), '
+                         'else tests/saves')
     ap.add_argument('--ff', default='8', help='EP_FAST_FORWARD')
     ap.add_argument('--exit-after', default='600', help='EP_EXIT_AFTER (game seconds): a safety net; the script exit step and the watchdog end runs')
     ap.add_argument('--volume', default='0', help='EP_VOLUME')
@@ -152,9 +155,15 @@ def main():
                     help='frame-rate summary per run (EP_FPS; runs one at a time unless --jobs)')
     a = ap.parse_args()
     a.exe = os.path.abspath(a.exe)
-    a.saves = os.path.abspath(a.saves)
-    if 'dist' in os.path.normpath(a.saves).split(os.sep):
-        sys.exit('refusing to use saves from dist/ (the owner\'s): copy them to a test folder first')
+    if a.saves is None:
+        # a recording's own copy (F9 writes recording_N_saves; it is copied again for each run)
+        own = os.path.splitext(os.path.abspath(a.script))[0] + '_saves'
+        a.saves = own if os.path.isdir(own) else os.path.join(ROOT, 'tests', 'saves')
+        print('saves: %s' % a.saves)
+    else:
+        a.saves = os.path.abspath(a.saves)
+        if 'dist' in os.path.normpath(a.saves).split(os.sep):
+            sys.exit('refusing to use saves from dist/ (the owner\'s): copy them to a test folder first')
     jobs = a.jobs or (1 if a.fps else max(1, min(a.runs, (os.cpu_count() or 4) // 3)))
     if a.fps:
         a.env.append('EP_FPS=1')
