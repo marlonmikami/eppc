@@ -357,7 +357,9 @@ PCSX2 GS dumps. Zero differing frames is the bar the Direct3D backend met.
 
 ## 13. Next steps
 
-- **Upscaling.** Render at N x: give each GS pixel N x N samples. With the
+- **Upscaling.** Studied and planned in docs/UPSCALING_STUDY.md (N x N
+  sample planes, plane 0 stays exact; 2x fits, 4x does not). Earlier note:
+  Render at N x: give each GS pixel N x N samples. With the
   memory-based design the cleanest way is a second, high-resolution colour
   (and depth) store for render targets alongside `vram`, used when a buffer
   is drawn and displayed, and resolved back into `vram` when a primitive

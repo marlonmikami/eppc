@@ -28,6 +28,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_GS_DEBUG_FRAME=<vblank>` | logs every primitive (stderr) and the VIF/VU1 trace (game.log) for two frames | docs/GPU_RENDERER.md |
 | `EP_GS_GPU_CHECK=1` | runs both renderers and compares every displayed frame | docs/GPU_RENDERER.md section 8 |
 | `EP_DISP_DIAG=1`, `EP_KEEP_BLACK=1` | late/black frame handling | docs/GPU_RENDERER.md |
+| `EP_GS_STUDY=1` | what the game does with GS memory (render targets, textures read from rendered pages, CLUTs, copies, read-backs, uploads over rendered pages, target x texture pairs with sample draws) and the GPU GS time per vblank (timestamp queries); `gsstudy]` lines in game.log, tables at exit | docs/UPSCALING_STUDY.md |
 
 ## VU1
 

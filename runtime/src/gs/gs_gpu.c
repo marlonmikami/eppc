@@ -21,6 +21,7 @@
 #include "gs.h"
 #include "gs_internal.h"
 #include "gs_gpu.h"
+#include "gs_study.h"
 
 extern const char g_gs_gpu_hlsl[];          /* gs_gpu.hlsl, embedded at build time */
 extern const unsigned g_gs_gpu_hlsl_size;
@@ -84,6 +85,62 @@ static uint32_t g_list_cap;
 static uint32_t g_tiles[NTILES * 4];
 
 static void execute(void);
+
+/* EP_GS_STUDY: GPU time per vblank from timestamp queries around each batch,
+ * read four vblanks later without waiting (g_gs_study_hooks.gpu_frame) */
+#define TQ_FRAMES 4
+#define TQ_PAIRS 1024
+static struct { ID3D11Query *disjoint, *ts[TQ_PAIRS][3]; int n, open; } g_tq[TQ_FRAMES];
+static int g_tq_cur = -1;
+static void tq_begin_batch(void) {
+    if (!g_gs_study_hooks.gpu_frame || !g_dev) return;
+    if (g_tq_cur < 0) {
+        D3D11_QUERY_DESC qd = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
+        for (int f = 0; f < TQ_FRAMES; f++) {
+            ID3D11Device_CreateQuery(g_dev, &qd, &g_tq[f].disjoint);
+            D3D11_QUERY_DESC td = {D3D11_QUERY_TIMESTAMP, 0};
+            for (int k = 0; k < TQ_PAIRS; k++) {
+                for (int j = 0; j < 3; j++) ID3D11Device_CreateQuery(g_dev, &td, &g_tq[f].ts[k][j]);
+            }
+        }
+        g_tq_cur = 0;
+    }
+    __typeof__(g_tq[0]) *q = &g_tq[g_tq_cur];
+    if (!q->open) { ID3D11DeviceContext_Begin(g_ctx, (ID3D11Asynchronous *)q->disjoint); q->open = 1; q->n = 0; }
+    if (q->n < TQ_PAIRS) ID3D11DeviceContext_End(g_ctx, (ID3D11Asynchronous *)q->ts[q->n][0]);
+}
+static void tq_mark(int j) {        /* 1: before the draw dispatch, 2: batch end */
+    if (g_tq_cur < 0 || !g_tq[g_tq_cur].open) return;
+    __typeof__(g_tq[0]) *q = &g_tq[g_tq_cur];
+    if (q->n < TQ_PAIRS) ID3D11DeviceContext_End(g_ctx, (ID3D11Asynchronous *)q->ts[q->n][j]);
+    if (j == 2) q->n++;
+}
+static void tq_vblank(void) {
+    if (g_tq_cur < 0) return;
+    __typeof__(g_tq[0]) *q = &g_tq[g_tq_cur];
+    if (!q->open) return;
+    ID3D11DeviceContext_End(g_ctx, (ID3D11Asynchronous *)q->disjoint);
+    q->open = 2;            /* ended, to be read */
+    g_tq_cur = (g_tq_cur + 1) % TQ_FRAMES;
+    __typeof__(g_tq[0]) *r = &g_tq[g_tq_cur];         /* the oldest: read it (waits only if the GPU is 4 vblanks behind) */
+    if (r->open == 2) {
+        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
+        while (ID3D11DeviceContext_GetData(g_ctx, (ID3D11Asynchronous *)r->disjoint, &dj, sizeof dj, 0) == S_FALSE) {}
+        double sum = 0, draw = 0;
+        int n = r->n < TQ_PAIRS ? r->n : TQ_PAIRS;
+        for (int k = 0; k < n; k++) {
+            UINT64 t[3] = {0, 0, 0};
+            for (int j = 0; j < 3; j++)
+                while (ID3D11DeviceContext_GetData(g_ctx, (ID3D11Asynchronous *)r->ts[k][j], &t[j], sizeof t[j], 0) ==
+                       S_FALSE) {}
+            if (t[2] > t[0]) sum += (double)(t[2] - t[0]);
+            if (t[2] > t[1] && t[1] >= t[0]) draw += (double)(t[2] - t[1]);
+        }
+        if (!dj.Disjoint && dj.Frequency)
+            g_gs_study_hooks.gpu_frame(sum * 1000.0 / (double)dj.Frequency, draw * 1000.0 / (double)dj.Frequency, r->n);
+        r->open = 0;
+    }
+}
 
 /* ---- set-up ------------------------------------------------------------------- */
 /* Compiled shaders are cached in shader_cache next to the program, named by
@@ -576,6 +633,7 @@ uint64_t g_gpu_cycles;                       /* host cycles in execute and submi
 static void execute(void) {
     if (!g_ok || batch_empty()) return;
     uint64_t c0 = __builtin_ia32_rdtsc();
+    tq_begin_batch();
     bind();
     if (B.snapshot) {
         D3D11_BOX box = {B.snap_lo * 256, 0, 0, B.snap_hi * 256, 1, 1};
@@ -633,9 +691,12 @@ static void execute(void) {
         uint32_t tile_base = ring_put(&r_tiles, g_tiles, ntouched);
         uint32_t list_base = ring_put(&r_list, g_list, total);
         params(prim_base, tile_base, list_base, 0, NULL, NULL);
+        tq_mark(1);
         ID3D11DeviceContext_CSSetShader(g_ctx, cs_draw, NULL, 0);
         ID3D11DeviceContext_Dispatch(g_ctx, ntouched, 1, 1);
     }
+    else tq_mark(1);
+    tq_mark(2);
     B.nprims = 0; B.nup = 0; B.nclut = 0; B.ndata = 0; B.snapshot = 0; B.nlist = 0;
     g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
     B.nreads = 0; B.nwrites = 0;
@@ -643,6 +704,7 @@ static void execute(void) {
 
 void gs_gpu_submit(void) {
     execute();
+    if (g_gs_study_hooks.gpu_frame && g_ok) tq_vblank();
     uint64_t c0 = __builtin_ia32_rdtsc();
     if (g_ok) ID3D11DeviceContext_Flush(g_ctx);
     g_gpu_cycles += __builtin_ia32_rdtsc() - c0;

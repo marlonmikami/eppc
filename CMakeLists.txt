@@ -79,7 +79,7 @@ target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 # headers), so the player package ships it prebuilt (libep_runtime.a with
 # libep_gs.a and libep_imgui.a) and the setup only compiles the code made from
 # the player's disc and links (tools/setup.py does what this file does).
-add_library(ep_runtime STATIC
+add_library(ep_runtime STATIC runtime/src/gs/gs_study.c
     runtime/src/main.c
     runtime/src/logo_skip.c
     runtime/src/code_patches.c

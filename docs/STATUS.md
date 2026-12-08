@@ -678,8 +678,14 @@ history):
       folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
       (2026-12-08: FSR 1.0 upscaling needs no code: the slang collection's
       edge-smoothing/fsr preset through librashader; fsr-no-grain.slangp (film grain off) made
-      in dist/shaders for the curated list, docs/SHADERS.md. Next, owner to decide: a study of
-      real higher-resolution rendering in the GPU GS (render targets at Nx, PCSX2-style).)
+      in dist/shaders for the curated list, docs/SHADERS.md.)
+      (2026-12-08: study of real higher-resolution rendering done, docs/UPSCALING_STUDY.md, with
+      the EP_GS_STUDY=1 instrument. The game draws into two 640x448 CT32 frame buffers, one
+      Z16S buffer and a CT16S shadow mask over the texture area; no copies, read-backs, CLUTs
+      from rendered pages or format reinterpretation. Two 1:1 effects: shadow volumes and a
+      vertical flicker filter. GPU GS 1 ms per vblank (2.6 ms in the 3D attack). Plan: N x N
+      sample planes, plane 0 stays exact; 2x fits, 4x does not; 6-9 working days. Waiting for
+      the owner: go ahead or not, and whether to offer turning the flicker filter off.)
       (2026-12-08, owner: widescreen only at the next start (not every screen took a live
       change well; a pad script "toggle" still switches it); the menu label "Xbox button
       prompts"; fast forward is a row in the Controls grid ([Controls] fast_forward = LS,

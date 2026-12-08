@@ -12,6 +12,7 @@
 #include "gs.h"
 #include "gs_internal.h"
 #include "gs_gpu.h"
+#include "gs_study.h"
 #include "png.h"
 
 /* 0: software rasterizer, 1: GPU (gs_gpu.c), 2: both, comparing every displayed frame */
@@ -24,6 +25,7 @@ void gs_set_backend(int backend) {
 }
 
 GsPriv g_gs_priv_regs;
+GsStudyHooks g_gs_study_hooks;
 void (*gs_event_hook)(int event);
 uint32_t g_gs_event_count[3];       /* SIGNAL, FINISH, LABEL seen (gfxrec digests) */
 uint32_t g_gs_prims, g_gs_pixels;
@@ -153,6 +155,7 @@ static void clut_load(uint64_t tex0) {
     L->cbp = cbp; L->csm = csm; L->csa = csa;
     L->cpsm_full = cpsm == 0 ? PSMCT32 : cpsm == 2 ? PSMCT16 : PSMCT16S;
     L->cbw = BITS(R.texclut, 0, 6); L->cou = BITS(R.texclut, 6, 6) * 16; L->cov = BITS(R.texclut, 12, 10);
+    if (g_gs_study_hooks.clut) g_gs_study_hooks.clut(cbp, L->cpsm_full, (int)csm, L->cbw, L->cou, L->cov);
     if (g_gs_backend) gs_gpu_clut(L->t8, L->cbp, L->cpsm_full, L->csm, L->csa, L->n, L->cbw, L->cou, L->cov);
     if (g_gs_backend == 1) { free(L); return; }
     if (g_gs_debug)
@@ -292,6 +295,9 @@ static void trx_start(void) {
     uint32_t w = BITS(r, 0, 12), h = BITS(r, 32, 12);
     static int trx_log = -1;
     if (trx_log < 0) trx_log = getenv("EP_GS_TRX") != NULL;
+    if (g_gs_study_hooks.trx)
+        g_gs_study_hooks.trx((int)dir, BITS(b, 0, 14), BITS(b, 16, 6), BITS(b, 24, 6), BITS(p, 0, 11), BITS(p, 16, 11),
+                             BITS(b, 32, 14), BITS(b, 48, 6), BITS(b, 56, 6), BITS(p, 32, 11), BITS(p, 48, 11), w, h);
     if (g_gs_debug || trx_log)
         fprintf(stderr, "transfer dir %u: %ux%u to dbp %05x dbw %u dpsm %02x at %u,%u (from sbp %05x)\n", dir, w, h,
                 BITS(b, 32, 14), BITS(b, 48, 6), BITS(b, 56, 6), BITS(p, 32, 11), BITS(p, 48, 11), BITS(b, 0, 14));
@@ -873,6 +879,59 @@ static int g_frame_skipped, g_flip_new, g_flip_ok, g_vblanks_since_flip = 100, g
 static volatile LONG g_disp_pending;
 uint32_t g_gs_skipped_prims;
 
+/* EP_GS_STUDY: what this draw writes and reads (gs_study.c) */
+static void study_draw(const Setup *S, int type, const Vtx *v) {
+    GsStudyDraw d;
+    int n = type == 0 ? 1 : type == 3 ? 3 : 2;
+    d.type = type;
+    d.fbp = S->fbp; d.fbw = S->fbw; d.fpsm = S->fpsm; d.fbmsk = S->fbmsk;
+    d.zbp = S->zbp; d.zpsm = S->zpsm; d.ztest = S->zte; d.zwrite = S->zte && !S->zmsk;
+    d.sx0 = S->scax0; d.sy0 = S->scay0; d.sx1 = S->scax1; d.sy1 = S->scay1;
+    d.x0 = d.y0 = 1 << 30; d.x1 = d.y1 = -(1 << 30);
+    float u0 = 1e30f, v0 = 1e30f, u1 = -1e30f, v1 = -1e30f;
+    for (int k = 0; k < n; k++) {
+        int x = v[k].x >> 4, y = v[k].y >> 4;
+        if (x < d.x0) d.x0 = x;
+        if (x > d.x1) d.x1 = x;
+        if (y < d.y0) d.y0 = y;
+        if (y > d.y1) d.y1 = y;
+        if (S->tme) {
+            float tu, tv;
+            tex_coords(S, v[k].s, v[k].t, type == 6 ? v[1].q : v[k].q, v[k].u, v[k].v, &tu, &tv);
+            if (tu < u0) u0 = tu;
+            if (tu > u1) u1 = tu;
+            if (tv < v0) v0 = tv;
+            if (tv > v1) v1 = tv;
+        }
+    }
+    if (type == 6 || type == 1) { d.x1--; d.y1--; }       /* end-exclusive */
+    d.rx0 = v[0].x; d.ry0 = v[0].y; d.rx1 = v[1].x; d.ry1 = v[1].y;
+    d.ru0 = d.rv0 = d.ru1 = d.rv1 = 0;
+    if (S->tme) {
+        tex_coords(S, v[0].s, v[0].t, type == 6 ? v[1].q : v[0].q, v[0].u, v[0].v, &d.ru0, &d.rv0);
+        tex_coords(S, v[1].s, v[1].t, v[1].q, v[1].u, v[1].v, &d.ru1, &d.rv1);
+    }
+    d.abe = S->abe; d.ba = S->ba; d.bb = S->bb; d.bc = S->bc; d.bd = S->bd; d.fix = S->fix;
+    d.bilinear = S->bilinear; d.tfx = S->tfx; d.tcc = S->tcc; d.ate = S->ate; d.atst = S->atst; d.aref = S->aref;
+    d.ztst = S->ztst;
+    {
+        const Vtx *l = &v[n - 1];
+        d.r = (int)l->r; d.g = (int)l->g; d.b = (int)l->b; d.a = (int)l->a;
+    }
+    d.tme = S->tme;
+    d.tbp = S->tbp; d.tbw = S->tbw; d.tpsm = S->tpsm;
+    if (S->tme) {
+        if (!(u0 >= 0)) u0 = 0;
+        if (!(v0 >= 0)) v0 = 0;
+        if (!(u1 < (float)S->tw)) u1 = (float)S->tw;
+        if (!(v1 < (float)S->th)) v1 = (float)S->th;
+        d.u0 = (int)u0; d.v0 = (int)v0; d.u1 = (int)u1 - 1; d.v1 = (int)v1 - 1;
+        if (d.u1 < d.u0) d.u1 = d.u0;
+        if (d.v1 < d.v0) d.v1 = d.v0;
+    } else d.u0 = d.v0 = d.u1 = d.v1 = 0;
+    g_gs_study_hooks.draw(&d);
+}
+
 static void draw_prim(int type, const Vtx *v) {
     if (g_skip_now) { g_skipped_cur = 1; g_frame_skipped = 1; g_gs_skipped_prims++; return; }
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
@@ -899,6 +958,7 @@ static void draw_prim(int type, const Vtx *v) {
             fprintf(stderr, "    v%d xy %.2f %.2f z %08x stq %g %g %g uv %.2f %.2f rgba %.0f %.0f %.0f %.0f\n", k,
                     v[k].x / 16.0, v[k].y / 16.0, v[k].z, v[k].s, v[k].t, v[k].q, v[k].u, v[k].v, v[k].r, v[k].g,
                     v[k].b, v[k].a);
+    if (g_gs_study_hooks.draw) study_draw(&S, type, v);
     submit(&S, type, gouraud, v);
 }
 
