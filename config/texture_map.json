@@ -1,0 +1,8297 @@
+{
+ "pages": {
+  "p001": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Town (Isapolis 3D map)",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 216,
+    "/dmap/map/20/0010/bg000tex01.tm2": 6462,
+    "/dmap/map/20/0010/bg000tex02.tm2": 6003,
+    "/dmap/map/20/0010/bg000tex03.tm2": 2262,
+    "/dmap/map/20/0010/bg000tex04.tm2": 6945,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1014,
+    "/dmap/map/20/0010/bg000tex06.tm2": 738,
+    "/dmap/map/20/0010/bg000water.tm2": 306,
+    "/system/eng.dat": 84,
+    "target:0000": 6,
+    "target:1400": 3,
+    "target:3200": 174,
+    "upload:6237fb076a65c662:128x64": 12,
+    "upload:9284450ba2cf3f00:128x128": 6,
+    "upload:b015ca2d1d1edb15:128x128": 6,
+    "upload:bbfdd81918db0f78:128x128": 6,
+    "upload:d679169f64f8ff73:128x128": 6,
+    "upload:dd4ab040931bb7f6:128x64": 12
+   },
+   "seen": [
+    "ws_town shot 0",
+    "ws_town shot 12",
+    "ws_town shot 17"
+   ],
+   "sprites": {
+    "/dmap/chr/shadow_0.tm2#0": {
+     "screen": [
+      166,
+      277,
+      191,
+      115
+     ],
+     "shots": 9
+    },
+    "/status/sys043.tm2#0": {
+     "screen": [
+      192,
+      4,
+      256,
+      64
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p002": {
+   "dirs": [
+    "/dmap/map/20/0010",
+    "/lface"
+   ],
+   "name": "Status",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/lface/L0010.tm2": 3,
+    "/system/eng.dat": 294,
+    "target:1400": 3,
+    "target:3200": 66
+   },
+   "seen": [
+    "ws_town shot 1"
+   ],
+   "sprites": {
+    "/status/sbg000.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#14": {
+     "screen": [
+      416,
+      252,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#31": {
+     "screen": [
+      376,
+      193,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#32": {
+     "screen": [
+      168,
+      193,
+      322,
+      91
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#33": {
+     "screen": [
+      540,
+      193,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#9": {
+     "screen": [
+      200,
+      252,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#0": {
+     "screen": [
+      376,
+      125,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#1": {
+     "screen": [
+      376,
+      159,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#2": {
+     "screen": [
+      458,
+      125,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#21": {
+     "screen": [
+      227,
+      193,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#22": {
+     "screen": [
+      152,
+      193,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#23": {
+     "screen": [
+      302,
+      193,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#3": {
+     "screen": [
+      540,
+      125,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#4": {
+     "screen": [
+      458,
+      159,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic001.tm2#5": {
+     "screen": [
+      540,
+      159,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#0": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#1": {
+     "screen": [
+      12,
+      18,
+      136,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#14": {
+     "screen": [
+      80,
+      248,
+      544,
+      8
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#15": {
+     "screen": [
+      216,
+      268,
+      216,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#3": {
+     "screen": [
+      52,
+      18,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#36": {
+     "screen": [
+      224,
+      232,
+      56,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sys015.tm2#37": {
+     "screen": [
+      152,
+      232,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys016.tm2@0,0,512,128": {
+     "screen": [
+      66,
+      40,
+      612,
+      198
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#0": {
+     "screen": [
+      556,
+      416,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#14": {
+     "screen": [
+      322,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#5": {
+     "screen": [
+      397,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#6": {
+     "screen": [
+      427,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#10": {
+     "screen": [
+      220,
+      111,
+      16,
+      58
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#11": {
+     "screen": [
+      236,
+      111,
+      32,
+      58
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#13": {
+     "screen": [
+      268,
+      111,
+      16,
+      58
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#131": {
+     "screen": [
+      421,
+      140,
+      180,
+      78
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      152,
+      69,
+      199,
+      96
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#21": {
+     "screen": [
+      309,
+      115,
+      29,
+      50
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#23": {
+     "screen": [
+      335,
+      115,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      165,
+      69,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#29": {
+     "screen": [
+      322,
+      149,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#30": {
+     "screen": [
+      208,
+      53,
+      417,
+      165
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#31": {
+     "screen": [
+      433,
+      140,
+      98,
+      50
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#32": {
+     "screen": [
+      422,
+      71,
+      191,
+      85
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#33": {
+     "screen": [
+      422,
+      53,
+      191,
+      165
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#34": {
+     "screen": [
+      422,
+      53,
+      156,
+      70
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#35": {
+     "screen": [
+      434,
+      53,
+      191,
+      137
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#37": {
+     "screen": [
+      434,
+      71,
+      144,
+      52
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#53": {
+     "screen": [
+      284,
+      115,
+      16,
+      50
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#68": {
+     "screen": [
+      422,
+      124,
+      98,
+      50
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#69": {
+     "screen": [
+      422,
+      124,
+      98,
+      50
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#70": {
+     "screen": [
+      586,
+      124,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#71": {
+     "screen": [
+      586,
+      158,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#72": {
+     "screen": [
+      208,
+      209,
+      166,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#73": {
+     "screen": [
+      328,
+      102,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#74": {
+     "screen": [
+      156,
+      148,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#75": {
+     "screen": [
+      328,
+      136,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#76": {
+     "screen": [
+      376,
+      55,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#77": {
+     "screen": [
+      156,
+      114,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#78": {
+     "screen": [
+      504,
+      55,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#79": {
+     "screen": [
+      376,
+      73,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#80": {
+     "screen": [
+      504,
+      91,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#81": {
+     "screen": [
+      504,
+      73,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#82": {
+     "screen": [
+      376,
+      91,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#83": {
+     "screen": [
+      376,
+      109,
+      40,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#84": {
+     "screen": [
+      216,
+      232,
+      8,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#85": {
+     "screen": [
+      504,
+      109,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#86": {
+     "screen": [
+      152,
+      53,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#87": {
+     "screen": [
+      152,
+      174,
+      72,
+      24
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p003": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Twilight's Rest menu",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/system/eng.dat": 354,
+    "target:0000": 3,
+    "target:3200": 66
+   },
+   "seen": [
+    "ws_town shot 2"
+   ],
+   "sprites": {
+    "/dmap/ev/ev000.tm2@0,0,640,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#0": {
+     "screen": [
+      531,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#1": {
+     "screen": [
+      455,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#11": {
+     "screen": [
+      47,
+      80,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#12": {
+     "screen": [
+      47,
+      104,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#14": {
+     "screen": [
+      43,
+      128,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#16": {
+     "screen": [
+      55,
+      272,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#18": {
+     "screen": [
+      39,
+      152,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#2": {
+     "screen": [
+      11,
+      76,
+      128,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#20": {
+     "screen": [
+      51,
+      176,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#22": {
+     "screen": [
+      43,
+      200,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#24": {
+     "screen": [
+      47,
+      224,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#27": {
+     "screen": [
+      51,
+      248,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#3": {
+     "screen": [
+      19,
+      80,
+      112,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#4": {
+     "screen": [
+      19,
+      104,
+      112,
+      192
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#5": {
+     "screen": [
+      151,
+      8,
+      320,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#6": {
+     "screen": [
+      191,
+      368,
+      448,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#7": {
+     "screen": [
+      0,
+      392,
+      649,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#8": {
+     "screen": [
+      0,
+      0,
+      649,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#9": {
+     "screen": [
+      453,
+      416,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      78,
+      396,
+      94,
+      36
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#22": {
+     "screen": [
+      130,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#24": {
+     "screen": [
+      117,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      156,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      143,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      130,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#88": {
+     "screen": [
+      20,
+      396,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#89": {
+     "screen": [
+      171,
+      398,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#90": {
+     "screen": [
+      20,
+      416,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#91": {
+     "screen": [
+      171,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p004": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Items",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/system/eng.dat": 867,
+    "target:1400": 3,
+    "target:3200": 66
+   },
+   "seen": [
+    "ws_town shot 3"
+   ],
+   "sprites": {
+    "/dmap/ev/ev000.tm2@0,0,640,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#23": {
+     "screen": [
+      48,
+      93,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#26": {
+     "screen": [
+      376,
+      93,
+      32,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#41": {
+     "screen": [
+      180,
+      325,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#1": {
+     "screen": [
+      159,
+      56,
+      482,
+      359
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#10": {
+     "screen": [
+      131,
+      328,
+      48,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#7": {
+     "screen": [
+      48,
+      92,
+      571,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#9": {
+     "screen": [
+      121,
+      328,
+      216,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#2": {
+     "screen": [
+      -40,
+      62,
+      192,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#3": {
+     "screen": [
+      29,
+      230,
+      304,
+      176
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#5": {
+     "screen": [
+      31,
+      94,
+      16,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#0": {
+     "screen": [
+      531,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#1": {
+     "screen": [
+      455,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#10": {
+     "screen": [
+      -156,
+      80,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#13": {
+     "screen": [
+      -156,
+      104,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#14": {
+     "screen": [
+      -160,
+      128,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#16": {
+     "screen": [
+      -148,
+      272,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#18": {
+     "screen": [
+      -164,
+      152,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#20": {
+     "screen": [
+      -152,
+      176,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#22": {
+     "screen": [
+      -160,
+      200,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#24": {
+     "screen": [
+      -156,
+      224,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#27": {
+     "screen": [
+      -152,
+      248,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#3": {
+     "screen": [
+      -184,
+      104,
+      112,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#4": {
+     "screen": [
+      -184,
+      80,
+      112,
+      216
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#5": {
+     "screen": [
+      151,
+      8,
+      320,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#7": {
+     "screen": [
+      0,
+      392,
+      649,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#8": {
+     "screen": [
+      0,
+      0,
+      649,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#9": {
+     "screen": [
+      453,
+      416,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#12": {
+     "screen": [
+      600,
+      75,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#127": {
+     "screen": [
+      280,
+      104,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#13": {
+     "screen": [
+      584,
+      75,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      78,
+      396,
+      94,
+      36
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#22": {
+     "screen": [
+      130,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#24": {
+     "screen": [
+      117,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      156,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      143,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      130,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#3": {
+     "screen": [
+      550,
+      64,
+      24,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#65": {
+     "screen": [
+      573,
+      75,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#88": {
+     "screen": [
+      20,
+      396,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#89": {
+     "screen": [
+      171,
+      398,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#90": {
+     "screen": [
+      20,
+      416,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#91": {
+     "screen": [
+      171,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#94": {
+     "screen": [
+      310,
+      102,
+      16,
+      24
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p005": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Equip",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/system/eng.dat": 543,
+    "target:1400": 3,
+    "target:3200": 66,
+    "upload:86fe24cfa7bb8fa4:256x256": 3
+   },
+   "seen": [
+    "ws_town shot 4"
+   ],
+   "sprites": {
+    "/dmap/ev/ev000.tm2@0,0,640,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#9": {
+     "screen": [
+      62,
+      304,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#1": {
+     "screen": [
+      151,
+      56,
+      192,
+      201
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#11": {
+     "screen": [
+      130,
+      270,
+      216,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#15": {
+     "screen": [
+      49,
+      243,
+      290,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#7": {
+     "screen": [
+      48,
+      92,
+      281,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#8": {
+     "screen": [
+      62,
+      303,
+      273,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#0": {
+     "screen": [
+      100,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#7": {
+     "screen": [
+      143,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#8": {
+     "screen": [
+      186,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#2": {
+     "screen": [
+      -86,
+      62,
+      192,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#3": {
+     "screen": [
+      44,
+      236,
+      592,
+      220
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#5": {
+     "screen": [
+      40,
+      94,
+      16,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#0": {
+     "screen": [
+      531,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#1": {
+     "screen": [
+      455,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#10": {
+     "screen": [
+      -156,
+      80,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#12": {
+     "screen": [
+      -156,
+      104,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#15": {
+     "screen": [
+      -160,
+      128,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#16": {
+     "screen": [
+      -148,
+      272,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#18": {
+     "screen": [
+      -164,
+      152,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#20": {
+     "screen": [
+      -152,
+      176,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#22": {
+     "screen": [
+      -160,
+      200,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#24": {
+     "screen": [
+      -156,
+      224,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#27": {
+     "screen": [
+      -152,
+      248,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#3": {
+     "screen": [
+      -184,
+      128,
+      112,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#4": {
+     "screen": [
+      -184,
+      80,
+      112,
+      216
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#5": {
+     "screen": [
+      151,
+      8,
+      320,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#7": {
+     "screen": [
+      0,
+      392,
+      649,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#8": {
+     "screen": [
+      0,
+      0,
+      649,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys040.tm2#9": {
+     "screen": [
+      453,
+      416,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#5": {
+     "screen": [
+      53,
+      243,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#6": {
+     "screen": [
+      312,
+      243,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#102": {
+     "screen": [
+      181,
+      248,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#103": {
+     "screen": [
+      135,
+      249,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#116": {
+     "screen": [
+      345,
+      299,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#117": {
+     "screen": [
+      345,
+      316,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#118": {
+     "screen": [
+      345,
+      333,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#119": {
+     "screen": [
+      345,
+      350,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#120": {
+     "screen": [
+      345,
+      367,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#121": {
+     "screen": [
+      490,
+      367,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#122": {
+     "screen": [
+      490,
+      316,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#123": {
+     "screen": [
+      490,
+      333,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#124": {
+     "screen": [
+      490,
+      299,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#125": {
+     "screen": [
+      490,
+      350,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      78,
+      396,
+      94,
+      36
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#22": {
+     "screen": [
+      130,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#24": {
+     "screen": [
+      117,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      156,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      143,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      130,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#88": {
+     "screen": [
+      20,
+      396,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#89": {
+     "screen": [
+      171,
+      398,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#90": {
+     "screen": [
+      20,
+      416,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#91": {
+     "screen": [
+      171,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#93": {
+     "screen": [
+      168,
+      248,
+      409,
+      142
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#94": {
+     "screen": [
+      396,
+      298,
+      29,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#95": {
+     "screen": [
+      408,
+      332,
+      156,
+      41
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#96": {
+     "screen": [
+      408,
+      298,
+      168,
+      92
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#97": {
+     "screen": [
+      408,
+      315,
+      169,
+      75
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#98": {
+     "screen": [
+      421,
+      315,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#99": {
+     "screen": [
+      421,
+      332,
+      156,
+      58
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p006": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Lexicon list",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 120,
+    "/system/eng.dat": 186,
+    "target:0000": 3,
+    "target:3200": 30
+   },
+   "seen": [
+    "ws_town shot 5"
+   ],
+   "sprites": {
+    "/status/dic_bg02.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt00.tm2@0,0,192,256": {
+     "screen": [
+      32,
+      133,
+      192,
+      256
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#2": {
+     "screen": [
+      256,
+      392,
+      128,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#3": {
+     "screen": [
+      -65,
+      0,
+      772,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#4": {
+     "screen": [
+      40,
+      153,
+      168,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#5": {
+     "screen": [
+      36,
+      153,
+      176,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2@0,0,256,72": {
+     "screen": [
+      0,
+      376,
+      256,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2@0,72,256,72": {
+     "screen": [
+      384,
+      376,
+      256,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2#2": {
+     "screen": [
+      256,
+      0,
+      128,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2@0,0,256,88": {
+     "screen": [
+      0,
+      0,
+      640,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2@0,88,256,56": {
+     "screen": [
+      192,
+      8,
+      256,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#0": {
+     "screen": [
+      124,
+      88,
+      104,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#10": {
+     "screen": [
+      112,
+      163,
+      80,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#11": {
+     "screen": [
+      112,
+      210,
+      88,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#12": {
+     "screen": [
+      112,
+      257,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#13": {
+     "screen": [
+      112,
+      304,
+      80,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#14": {
+     "screen": [
+      112,
+      351,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#2": {
+     "screen": [
+      191,
+      88,
+      8,
+      8
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#7": {
+     "screen": [
+      62,
+      242,
+      44,
+      12
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#9": {
+     "screen": [
+      64,
+      161,
+      40,
+      220
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2@0,160,256,96": {
+     "screen": [
+      28,
+      65,
+      576,
+      96
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#0": {
+     "screen": [
+      288,
+      91,
+      295,
+      281
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#1": {
+     "screen": [
+      301,
+      91,
+      27,
+      113
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#10": {
+     "screen": [
+      315,
+      91,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#11": {
+     "screen": [
+      256,
+      90,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#12": {
+     "screen": [
+      289,
+      154,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#13": {
+     "screen": [
+      521,
+      152,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#2": {
+     "screen": [
+      304,
+      208,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#25": {
+     "screen": [
+      272,
+      113,
+      104,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#26": {
+     "screen": [
+      449,
+      114,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#27": {
+     "screen": [
+      385,
+      152,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#3": {
+     "screen": [
+      304,
+      236,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#31": {
+     "screen": [
+      401,
+      115,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#4": {
+     "screen": [
+      304,
+      264,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#5": {
+     "screen": [
+      304,
+      292,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#6": {
+     "screen": [
+      304,
+      320,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#7": {
+     "screen": [
+      304,
+      348,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#9": {
+     "screen": [
+      338,
+      91,
+      114,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt05.tm2#0": {
+     "screen": [
+      203,
+      143,
+      448,
+      256
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#0": {
+     "screen": [
+      145,
+      186,
+      348,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#1": {
+     "screen": [
+      133,
+      170,
+      552,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#3": {
+     "screen": [
+      109,
+      170,
+      36,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#4": {
+     "screen": [
+      616,
+      169,
+      9,
+      209
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#5": {
+     "screen": [
+      616,
+      171,
+      9,
+      157
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#6": {
+     "screen": [
+      493,
+      186,
+      180,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/dic_tx04.tm2@0,0,256,256": {
+     "screen": [
+      40,
+      95,
+      320,
+      320
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#0": {
+     "screen": [
+      66,
+      210,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#1": {
+     "screen": [
+      66,
+      257,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#2": {
+     "screen": [
+      66,
+      304,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#3": {
+     "screen": [
+      66,
+      351,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#4": {
+     "screen": [
+      66,
+      163,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#5": {
+     "screen": [
+      66,
+      96,
+      44,
+      95
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#6": {
+     "screen": [
+      66,
+      210,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#7": {
+     "screen": [
+      66,
+      257,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#8": {
+     "screen": [
+      66,
+      304,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#9": {
+     "screen": [
+      66,
+      351,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#0": {
+     "screen": [
+      531,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#1": {
+     "screen": [
+      455,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#13": {
+     "screen": [
+      455,
+      416,
+      24,
+      24
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p007": {
+   "dirs": [
+    "/dmap/map/20/0010",
+    "/status"
+   ],
+   "name": "Lexicon details",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 111,
+    "/status/mz001.tm2": 3,
+    "/system/eng.dat": 576,
+    "target:0000": 3,
+    "target:3200": 39
+   },
+   "seen": [
+    "ws_town shot 6"
+   ],
+   "sprites": {
+    "/dmap/ev/dic_0600.tm2@0,0,256,384": {
+     "screen": [
+      200,
+      32,
+      256,
+      384
+     ],
+     "shots": 3
+    },
+    "/status/dic_bg02.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt00.tm2@0,0,192,256": {
+     "screen": [
+      0,
+      133,
+      192,
+      256
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#2": {
+     "screen": [
+      256,
+      392,
+      128,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#3": {
+     "screen": [
+      -65,
+      0,
+      772,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#4": {
+     "screen": [
+      -34,
+      247,
+      252,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2#5": {
+     "screen": [
+      -40,
+      247,
+      264,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2@0,0,256,72": {
+     "screen": [
+      0,
+      376,
+      256,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt01.tm2@0,72,256,72": {
+     "screen": [
+      384,
+      376,
+      256,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2#2": {
+     "screen": [
+      256,
+      0,
+      128,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2#4": {
+     "screen": [
+      412,
+      142,
+      202,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2@0,0,256,88": {
+     "screen": [
+      0,
+      0,
+      640,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt02.tm2@0,88,256,56": {
+     "screen": [
+      192,
+      8,
+      256,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#10": {
+     "screen": [
+      80,
+      163,
+      80,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#11": {
+     "screen": [
+      80,
+      210,
+      88,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#12": {
+     "screen": [
+      80,
+      257,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#13": {
+     "screen": [
+      80,
+      304,
+      80,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#14": {
+     "screen": [
+      80,
+      351,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#15": {
+     "screen": [
+      302,
+      169,
+      16,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#2": {
+     "screen": [
+      159,
+      88,
+      8,
+      8
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#3": {
+     "screen": [
+      92,
+      88,
+      104,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#7": {
+     "screen": [
+      30,
+      77,
+      57,
+      177
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2#9": {
+     "screen": [
+      32,
+      161,
+      40,
+      220
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt03.tm2@0,160,256,96": {
+     "screen": [
+      -4,
+      65,
+      576,
+      96
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#0": {
+     "screen": [
+      93,
+      96,
+      522,
+      276
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#1": {
+     "screen": [
+      383,
+      115,
+      232,
+      173
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#10": {
+     "screen": [
+      283,
+      91,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#11": {
+     "screen": [
+      224,
+      90,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#12": {
+     "screen": [
+      321,
+      154,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#13": {
+     "screen": [
+      553,
+      152,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#14": {
+     "screen": [
+      53,
+      152,
+      88,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#15": {
+     "screen": [
+      70,
+      106,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#16": {
+     "screen": [
+      543,
+      96,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#17": {
+     "screen": [
+      422,
+      118,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#18": {
+     "screen": [
+      544,
+      118,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#19": {
+     "screen": [
+      423,
+      96,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#2": {
+     "screen": [
+      256,
+      91,
+      164,
+      253
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#20": {
+     "screen": [
+      513,
+      123,
+      107,
+      207
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#21": {
+     "screen": [
+      422,
+      304,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#22": {
+     "screen": [
+      597,
+      98,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#25": {
+     "screen": [
+      240,
+      113,
+      104,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#26": {
+     "screen": [
+      417,
+      114,
+      72,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#27": {
+     "screen": [
+      417,
+      152,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#28": {
+     "screen": [
+      39,
+      242,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#29": {
+     "screen": [
+      422,
+      350,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#3": {
+     "screen": [
+      121,
+      91,
+      500,
+      281
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#30": {
+     "screen": [
+      421,
+      327,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#31": {
+     "screen": [
+      369,
+      115,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#4": {
+     "screen": [
+      269,
+      91,
+      279,
+      113
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#5": {
+     "screen": [
+      306,
+      91,
+      212,
+      141
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#6": {
+     "screen": [
+      336,
+      96,
+      201,
+      164
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#7": {
+     "screen": [
+      336,
+      264,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#8": {
+     "screen": [
+      336,
+      292,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt04.tm2#9": {
+     "screen": [
+      336,
+      96,
+      187,
+      248
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt05.tm2#0": {
+     "screen": [
+      235,
+      143,
+      448,
+      256
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#0": {
+     "screen": [
+      265,
+      186,
+      232,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#1": {
+     "screen": [
+      48,
+      160,
+      577,
+      58
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#2": {
+     "screen": [
+      142,
+      160,
+      499,
+      58
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#3": {
+     "screen": [
+      22,
+      160,
+      243,
+      58
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#6": {
+     "screen": [
+      497,
+      186,
+      120,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#7": {
+     "screen": [
+      46,
+      176,
+      96,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#8": {
+     "screen": [
+      23,
+      235,
+      136,
+      8
+     ],
+     "shots": 3
+    },
+    "/status/dic_pt06.tm2#9": {
+     "screen": [
+      421,
+      282,
+      152,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/dic_tx02.tm2@0,0,256,256": {
+     "screen": [
+      8,
+      95,
+      320,
+      320
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#0": {
+     "screen": [
+      34,
+      210,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#1": {
+     "screen": [
+      34,
+      257,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#2": {
+     "screen": [
+      34,
+      304,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#3": {
+     "screen": [
+      34,
+      351,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#4": {
+     "screen": [
+      34,
+      163,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#5": {
+     "screen": [
+      34,
+      163,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#6": {
+     "screen": [
+      34,
+      210,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#7": {
+     "screen": [
+      24,
+      96,
+      54,
+      189
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#8": {
+     "screen": [
+      34,
+      304,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#9": {
+     "screen": [
+      34,
+      351,
+      36,
+      28
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#0": {
+     "screen": [
+      455,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#5": {
+     "screen": [
+      455,
+      416,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#6": {
+     "screen": [
+      479,
+      416,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#100": {
+     "screen": [
+      498,
+      188,
+      123,
+      93
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#103": {
+     "screen": [
+      53,
+      173,
+      32,
+      68
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#117": {
+     "screen": [
+      421,
+      187,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#118": {
+     "screen": [
+      421,
+      210,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#119": {
+     "screen": [
+      422,
+      233,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#120": {
+     "screen": [
+      421,
+      256,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#121": {
+     "screen": [
+      532,
+      256,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#122": {
+     "screen": [
+      534,
+      187,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#123": {
+     "screen": [
+      536,
+      210,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#125": {
+     "screen": [
+      536,
+      233,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#127": {
+     "screen": [
+      104,
+      179,
+      16,
+      60
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#129": {
+     "screen": [
+      78,
+      200,
+      508,
+      117
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#93": {
+     "screen": [
+      78,
+      173,
+      543,
+      108
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#94": {
+     "screen": [
+      485,
+      188,
+      123,
+      93
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#95": {
+     "screen": [
+      89,
+      105,
+      412,
+      130
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#96": {
+     "screen": [
+      132,
+      173,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#97": {
+     "screen": [
+      102,
+      105,
+      519,
+      176
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#98": {
+     "screen": [
+      498,
+      211,
+      16,
+      24
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p008": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Refugees",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/system/eng.dat": 102,
+    "target:0000": 3,
+    "target:3200": 66
+   },
+   "seen": [
+    "ws_town shot 7"
+   ],
+   "sprites": {
+    "/dmap/ev/ev001.tm2@0,0,640,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/dmap/ev/hr04s.tm2@0,0,256,192": {
+     "screen": [
+      224,
+      96,
+      193,
+      257
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#20": {
+     "screen": [
+      533,
+      393,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#21": {
+     "screen": [
+      457,
+      393,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#22": {
+     "screen": [
+      455,
+      417,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#0": {
+     "screen": [
+      483,
+      392,
+      48,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#1": {
+     "screen": [
+      558,
+      393,
+      48,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#2": {
+     "screen": [
+      111,
+      0,
+      416,
+      64
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#5": {
+     "screen": [
+      0,
+      384,
+      640,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#6": {
+     "screen": [
+      191,
+      293,
+      256,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#7": {
+     "screen": [
+      200,
+      360,
+      240,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2#8": {
+     "screen": [
+      482,
+      417,
+      160,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys036.tm2@0,64,256,56": {
+     "screen": [
+      72,
+      384,
+      496,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys037.tm2#0": {
+     "screen": [
+      0,
+      -9,
+      677,
+      64
+     ],
+     "shots": 3
+    },
+    "/status/sys037.tm2#1": {
+     "screen": [
+      0,
+      392,
+      711,
+      64
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p009": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Conversation",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 216,
+    "/dmap/map/20/0010/bg000tex01.tm2": 3678,
+    "/dmap/map/20/0010/bg000tex02.tm2": 2775,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1296,
+    "/dmap/map/20/0010/bg000tex04.tm2": 3363,
+    "/dmap/map/20/0010/bg000tex05.tm2": 1197,
+    "/dmap/map/20/0010/bg000tex06.tm2": 306,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "/system/eng.dat": 174,
+    "target:0000": 3,
+    "target:1400": 207,
+    "target:3200": 96,
+    "upload:2306b1fe84ceca85:128x64": 12,
+    "upload:3b1f60b17a416f52:128x64": 12,
+    "upload:94ea6c8be4897ae9:128x128": 6,
+    "upload:bbacd90f6d992cd8:128x64": 12,
+    "upload:d7c2e144f53a9c3d:128x128": 6,
+    "upload:f4295ea71fd4a30a:128x64": 12
+   },
+   "seen": [
+    "ws_town shot 8",
+    "ws_town shot 15"
+   ],
+   "sprites": {
+    "/dmap/chr/shadow_0.tm2#0": {
+     "screen": [
+      166,
+      277,
+      191,
+      115
+     ],
+     "shots": 6
+    },
+    "/dmap/ev/bs020.tm2@0,0,384,384": {
+     "screen": [
+      -102,
+      64,
+      384,
+      384
+     ],
+     "shots": 3
+    },
+    "/dmap/ev/ev001.tm2@0,0,640,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/dmap/ev/hr04.tm2@0,0,384,512": {
+     "screen": [
+      128,
+      -64,
+      384,
+      512
+     ],
+     "shots": 3
+    },
+    "/status/ev_win0.tm2#0": {
+     "screen": [
+      -63,
+      -20,
+      793,
+      468
+     ],
+     "shots": 6
+    },
+    "/status/ev_win0.tm2#1": {
+     "screen": [
+      0,
+      367,
+      730,
+      48
+     ],
+     "shots": 6
+    },
+    "/status/ev_win0.tm2#2": {
+     "screen": [
+      0,
+      312,
+      640,
+      136
+     ],
+     "shots": 6
+    },
+    "/status/ev_win0.tm2#3": {
+     "screen": [
+      0,
+      -1,
+      640,
+      80
+     ],
+     "shots": 6
+    },
+    "/status/ev_win0.tm2#4": {
+     "screen": [
+      0,
+      315,
+      320,
+      32
+     ],
+     "shots": 6
+    },
+    "/status/ev_win0.tm2#5": {
+     "screen": [
+      570,
+      402,
+      32,
+      32
+     ],
+     "shots": 6
+    },
+    "/status/ev_win0.tm2#7": {
+     "screen": [
+      0,
+      339,
+      208,
+      8
+     ],
+     "shots": 6
+    }
+   }
+  },
+  "p010": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Options",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "target:1400": 3,
+    "target:3200": 66,
+    "vram:3dc0": 900
+   },
+   "seen": [
+    "ws_town shot 9"
+   ],
+   "sprites": {
+    "/status/sbg000.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#0": {
+     "screen": [
+      24,
+      118,
+      56,
+      216
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#1": {
+     "screen": [
+      24,
+      45,
+      56,
+      355
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#10": {
+     "screen": [
+      453,
+      106,
+      108,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#11": {
+     "screen": [
+      453,
+      232,
+      108,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#12": {
+     "screen": [
+      339,
+      228,
+      222,
+      116
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#13": {
+     "screen": [
+      335,
+      102,
+      116,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#16": {
+     "screen": [
+      442,
+      222,
+      16,
+      124
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#17": {
+     "screen": [
+      440,
+      95,
+      24,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#18": {
+     "screen": [
+      563,
+      106,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#19": {
+     "screen": [
+      563,
+      232,
+      24,
+      108
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#2": {
+     "screen": [
+      -1,
+      0,
+      641,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#20": {
+     "screen": [
+      312,
+      112,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#21": {
+     "screen": [
+      312,
+      238,
+      24,
+      100
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#3": {
+     "screen": [
+      -1,
+      0,
+      641,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#4": {
+     "screen": [
+      95,
+      0,
+      449,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#5": {
+     "screen": [
+      160,
+      0,
+      320,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#7": {
+     "screen": [
+      -1,
+      328,
+      641,
+      120
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2#9": {
+     "screen": [
+      396,
+      404,
+      104,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2@0,120,256,40": {
+     "screen": [
+      140,
+      404,
+      256,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys009.tm2@0,208,256,48": {
+     "screen": [
+      64,
+      400,
+      512,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2#1": {
+     "screen": [
+      -1,
+      0,
+      641,
+      96
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2#2": {
+     "screen": [
+      0,
+      94,
+      192,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2#4": {
+     "screen": [
+      448,
+      126,
+      192,
+      8
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2#5": {
+     "screen": [
+      595,
+      72,
+      26,
+      305
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2#6": {
+     "screen": [
+      600,
+      98,
+      16,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2#7": {
+     "screen": [
+      193,
+      26,
+      248,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2@0,0,256,96": {
+     "screen": [
+      64,
+      0,
+      512,
+      96
+     ],
+     "shots": 3
+    },
+    "/status/sys010.tm2@0,232,256,24": {
+     "screen": [
+      192,
+      111,
+      256,
+      24
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p011": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Load: memory card check",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "target:0000": 3,
+    "target:3200": 66,
+    "vram:3dc0": 456
+   },
+   "seen": [
+    "ws_town shot 10"
+   ],
+   "sprites": {
+    "/status/ev_win1.tm2#3": {
+     "screen": [
+      0,
+      100,
+      640,
+      184
+     ],
+     "shots": 3
+    },
+    "/status/sbg000.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#2": {
+     "screen": [
+      0,
+      304,
+      64,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#3": {
+     "screen": [
+      576,
+      304,
+      64,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#4": {
+     "screen": [
+      0,
+      0,
+      640,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#5": {
+     "screen": [
+      104,
+      0,
+      432,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#6": {
+     "screen": [
+      40,
+      0,
+      560,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#7": {
+     "screen": [
+      184,
+      0,
+      204,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2@0,0,256,48": {
+     "screen": [
+      64,
+      400,
+      256,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2@0,48,256,48": {
+     "screen": [
+      320,
+      400,
+      256,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2#2": {
+     "screen": [
+      256,
+      14,
+      128,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2@0,0,256,80": {
+     "screen": [
+      0,
+      14,
+      256,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2@0,80,256,80": {
+     "screen": [
+      384,
+      14,
+      256,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#2": {
+     "screen": [
+      396,
+      405,
+      104,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2@0,0,256,40": {
+     "screen": [
+      140,
+      405,
+      256,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys035.tm2@0,0,256,128": {
+     "screen": [
+      -64,
+      96,
+      768,
+      192
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p012": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Load",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 72,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2037,
+    "/dmap/map/20/0010/bg000tex02.tm2": 729,
+    "/dmap/map/20/0010/bg000tex03.tm2": 810,
+    "/dmap/map/20/0010/bg000tex04.tm2": 2910,
+    "/dmap/map/20/0010/bg000tex05.tm2": 666,
+    "/dmap/map/20/0010/bg000tex06.tm2": 258,
+    "/dmap/map/20/0010/bg000water.tm2": 84,
+    "target:1400": 3,
+    "target:3200": 66,
+    "vram:3dc0": 318
+   },
+   "seen": [
+    "ws_town shot 11"
+   ],
+   "sprites": {
+    "/status/sbg000.tm2@0,0,512,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#2": {
+     "screen": [
+      0,
+      304,
+      64,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#3": {
+     "screen": [
+      576,
+      304,
+      64,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#4": {
+     "screen": [
+      0,
+      0,
+      640,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#5": {
+     "screen": [
+      104,
+      0,
+      432,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#6": {
+     "screen": [
+      40,
+      0,
+      560,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2#7": {
+     "screen": [
+      184,
+      0,
+      204,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2@0,0,256,48": {
+     "screen": [
+      64,
+      400,
+      256,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys025.tm2@0,48,256,48": {
+     "screen": [
+      320,
+      400,
+      256,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2#2": {
+     "screen": [
+      256,
+      14,
+      128,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2@0,0,256,80": {
+     "screen": [
+      0,
+      14,
+      256,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys026.tm2@0,80,256,80": {
+     "screen": [
+      384,
+      14,
+      256,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#1": {
+     "screen": [
+      371,
+      -78,
+      216,
+      560
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#10": {
+     "screen": [
+      79,
+      400,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#12": {
+     "screen": [
+      272,
+      235,
+      104,
+      216
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#14": {
+     "screen": [
+      25,
+      111,
+      16,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#2": {
+     "screen": [
+      396,
+      405,
+      104,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#3": {
+     "screen": [
+      120,
+      16,
+      80,
+      120
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#5": {
+     "screen": [
+      43,
+      16,
+      40,
+      408
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#6": {
+     "screen": [
+      79,
+      16,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#7": {
+     "screen": [
+      79,
+      112,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#8": {
+     "screen": [
+      79,
+      208,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2#9": {
+     "screen": [
+      79,
+      304,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys027.tm2@0,0,256,40": {
+     "screen": [
+      140,
+      405,
+      256,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys028.tm2#4": {
+     "screen": [
+      547,
+      -47,
+      48,
+      528
+     ],
+     "shots": 3
+    },
+    "/status/sys028.tm2@0,0,256,48": {
+     "screen": [
+      35,
+      -47,
+      256,
+      528
+     ],
+     "shots": 3
+    },
+    "/status/sys028.tm2@0,48,256,48": {
+     "screen": [
+      291,
+      -47,
+      256,
+      528
+     ],
+     "shots": 3
+    },
+    "/status/sys029.tm2#0": {
+     "screen": [
+      371,
+      14,
+      216,
+      176
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#102": {
+     "screen": [
+      158,
+      136,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#103": {
+     "screen": [
+      121,
+      40,
+      32,
+      120
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#113": {
+     "screen": [
+      242,
+      16,
+      16,
+      120
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#93": {
+     "screen": [
+      145,
+      16,
+      120,
+      144
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#94": {
+     "screen": [
+      262,
+      16,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#95": {
+     "screen": [
+      249,
+      112,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#98": {
+     "screen": [
+      158,
+      40,
+      120,
+      96
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p013": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Uzaporium menu",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 168,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2487,
+    "/dmap/map/20/0010/bg000tex02.tm2": 2421,
+    "/dmap/map/20/0010/bg000tex03.tm2": 312,
+    "/dmap/map/20/0010/bg000tex04.tm2": 12,
+    "/dmap/map/20/0010/bg000tex05.tm2": 36,
+    "/dmap/map/20/0010/bg000tex06.tm2": 372,
+    "target:0000": 3,
+    "target:1400": 72,
+    "target:3200": 30
+   },
+   "seen": [
+    "ws_town shot 13"
+   ],
+   "sprites": {
+    "/dmap/ev/bs019.tm2@0,0,384,384": {
+     "screen": [
+      312,
+      40,
+      384,
+      384
+     ],
+     "shots": 3
+    },
+    "/dmap/ev/ev003a.tm2@0,0,640,448": {
+     "screen": [
+      -80,
+      0,
+      800,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#1": {
+     "screen": [
+      79,
+      8,
+      480,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#10": {
+     "screen": [
+      56,
+      120,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#11": {
+     "screen": [
+      497,
+      412,
+      80,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#12": {
+     "screen": [
+      56,
+      147,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#2": {
+     "screen": [
+      0,
+      384,
+      640,
+      64
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#5": {
+     "screen": [
+      56,
+      201,
+      112,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#6": {
+     "screen": [
+      56,
+      174,
+      72,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#7": {
+     "screen": [
+      56,
+      252,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#8": {
+     "screen": [
+      572,
+      388,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#9": {
+     "screen": [
+      497,
+      387,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2@0,56,256,64": {
+     "screen": [
+      64,
+      384,
+      512,
+      64
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#0": {
+     "screen": [
+      38,
+      120,
+      176,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#20": {
+     "screen": [
+      547,
+      388,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#21": {
+     "screen": [
+      472,
+      388,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#22": {
+     "screen": [
+      470,
+      412,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys022.tm2#0": {
+     "screen": [
+      -2,
+      392,
+      711,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys022.tm2#1": {
+     "screen": [
+      -8,
+      -25,
+      677,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#0": {
+     "screen": [
+      3,
+      110,
+      56,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#1": {
+     "screen": [
+      11,
+      61,
+      32,
+      145
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#2": {
+     "screen": [
+      11,
+      -67,
+      32,
+      401
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#3": {
+     "screen": [
+      11,
+      334,
+      32,
+      128
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      78,
+      396,
+      94,
+      36
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#22": {
+     "screen": [
+      130,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#24": {
+     "screen": [
+      117,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      156,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      143,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      130,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#88": {
+     "screen": [
+      20,
+      396,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#89": {
+     "screen": [
+      171,
+      398,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#90": {
+     "screen": [
+      20,
+      416,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#91": {
+     "screen": [
+      171,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p014": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Uzaporium: Buy",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 168,
+    "/dmap/map/20/0010/bg000tex01.tm2": 2487,
+    "/dmap/map/20/0010/bg000tex02.tm2": 2421,
+    "/dmap/map/20/0010/bg000tex03.tm2": 312,
+    "/dmap/map/20/0010/bg000tex04.tm2": 12,
+    "/dmap/map/20/0010/bg000tex05.tm2": 36,
+    "/dmap/map/20/0010/bg000tex06.tm2": 372,
+    "target:1400": 534,
+    "target:3200": 30,
+    "upload:86fe24cfa7bb8fa4:256x256": 3
+   },
+   "seen": [
+    "ws_town shot 14"
+   ],
+   "sprites": {
+    "/dmap/ev/bs019.tm2@0,0,384,384": {
+     "screen": [
+      312,
+      40,
+      384,
+      384
+     ],
+     "shots": 3
+    },
+    "/dmap/ev/ev003a.tm2@0,0,640,448": {
+     "screen": [
+      -80,
+      0,
+      800,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#0": {
+     "screen": [
+      48,
+      93,
+      32,
+      60
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#1": {
+     "screen": [
+      48,
+      149,
+      32,
+      60
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#2": {
+     "screen": [
+      48,
+      205,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#31": {
+     "screen": [
+      40,
+      274,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sic000.tm2#34": {
+     "screen": [
+      70,
+      274,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#1": {
+     "screen": [
+      79,
+      8,
+      480,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#10": {
+     "screen": [
+      24,
+      63,
+      66,
+      89
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#11": {
+     "screen": [
+      497,
+      412,
+      80,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#12": {
+     "screen": [
+      24,
+      147,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#2": {
+     "screen": [
+      0,
+      384,
+      640,
+      64
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#4": {
+     "screen": [
+      35,
+      308,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#5": {
+     "screen": [
+      24,
+      201,
+      112,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#6": {
+     "screen": [
+      24,
+      174,
+      72,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#7": {
+     "screen": [
+      24,
+      252,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#8": {
+     "screen": [
+      572,
+      388,
+      56,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2#9": {
+     "screen": [
+      497,
+      387,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys019.tm2@0,56,256,64": {
+     "screen": [
+      64,
+      384,
+      512,
+      64
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#0": {
+     "screen": [
+      6,
+      120,
+      176,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#1": {
+     "screen": [
+      312,
+      56,
+      192,
+      192
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#11": {
+     "screen": [
+      37,
+      241,
+      594,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#12": {
+     "screen": [
+      125,
+      277,
+      64,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#14": {
+     "screen": [
+      36,
+      277,
+      72,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#15": {
+     "screen": [
+      334,
+      238,
+      290,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#2": {
+     "screen": [
+      441,
+      76,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#3": {
+     "screen": [
+      383,
+      76,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#4": {
+     "screen": [
+      489,
+      100,
+      8,
+      141
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#5": {
+     "screen": [
+      489,
+      100,
+      8,
+      33
+     ],
+     "shots": 3
+    },
+    "/status/sys020.tm2#7": {
+     "screen": [
+      48,
+      92,
+      425,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#12": {
+     "screen": [
+      100,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#19": {
+     "screen": [
+      272,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#20": {
+     "screen": [
+      547,
+      388,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#21": {
+     "screen": [
+      472,
+      388,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#22": {
+     "screen": [
+      470,
+      412,
+      32,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#7": {
+     "screen": [
+      143,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#8": {
+     "screen": [
+      186,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys021.tm2#9": {
+     "screen": [
+      229,
+      63,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys022.tm2#0": {
+     "screen": [
+      -2,
+      392,
+      711,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys022.tm2#1": {
+     "screen": [
+      -8,
+      -25,
+      677,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys022.tm2#5": {
+     "screen": [
+      83,
+      302,
+      216,
+      52
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#0": {
+     "screen": [
+      -2,
+      82,
+      56,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#1": {
+     "screen": [
+      6,
+      33,
+      32,
+      145
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#2": {
+     "screen": [
+      6,
+      -95,
+      32,
+      401
+     ],
+     "shots": 3
+    },
+    "/status/sys023.tm2#3": {
+     "screen": [
+      6,
+      306,
+      32,
+      128
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#2": {
+     "screen": [
+      -86,
+      62,
+      192,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys024.tm2#3": {
+     "screen": [
+      29,
+      230,
+      604,
+      177
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#5": {
+     "screen": [
+      338,
+      238,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#6": {
+     "screen": [
+      597,
+      238,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#102": {
+     "screen": [
+      466,
+      243,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#103": {
+     "screen": [
+      147,
+      244,
+      305,
+      31
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#104": {
+     "screen": [
+      362,
+      102,
+      16,
+      136
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#116": {
+     "screen": [
+      342,
+      298,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#117": {
+     "screen": [
+      342,
+      315,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#118": {
+     "screen": [
+      342,
+      332,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#119": {
+     "screen": [
+      342,
+      349,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#120": {
+     "screen": [
+      342,
+      366,
+      48,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#121": {
+     "screen": [
+      487,
+      366,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#122": {
+     "screen": [
+      487,
+      315,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#123": {
+     "screen": [
+      487,
+      332,
+      40,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#124": {
+     "screen": [
+      487,
+      298,
+      64,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#125": {
+     "screen": [
+      487,
+      349,
+      32,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#127": {
+     "screen": [
+      386,
+      104,
+      68,
+      128
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      78,
+      396,
+      94,
+      36
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#22": {
+     "screen": [
+      130,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#24": {
+     "screen": [
+      117,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      156,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      143,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      130,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#88": {
+     "screen": [
+      20,
+      396,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#89": {
+     "screen": [
+      171,
+      398,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#90": {
+     "screen": [
+      20,
+      416,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#91": {
+     "screen": [
+      171,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#93": {
+     "screen": [
+      172,
+      102,
+      402,
+      287
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#94": {
+     "screen": [
+      303,
+      130,
+      127,
+      191
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#95": {
+     "screen": [
+      316,
+      102,
+      245,
+      270
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#96": {
+     "screen": [
+      185,
+      251,
+      388,
+      138
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#97": {
+     "screen": [
+      316,
+      214,
+      258,
+      175
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#98": {
+     "screen": [
+      316,
+      186,
+      118,
+      152
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#99": {
+     "screen": [
+      316,
+      102,
+      258,
+      287
+     ],
+     "shots": 3
+    }
+   }
+  },
+  "p015": {
+   "dirs": [
+    "/dmap/map/20/0010"
+   ],
+   "name": "Traviata House",
+   "other": {
+    "/dmap/map/20/0010/bg000light.tm2": 120,
+    "/dmap/map/20/0010/bg000tex01.tm2": 1341,
+    "/dmap/map/20/0010/bg000tex02.tm2": 927,
+    "/dmap/map/20/0010/bg000tex03.tm2": 1032,
+    "/dmap/map/20/0010/bg000tex04.tm2": 3168,
+    "/dmap/map/20/0010/bg000tex05.tm2": 312,
+    "/dmap/map/20/0010/bg000tex06.tm2": 66,
+    "target:0000": 3,
+    "target:1400": 426,
+    "target:3200": 30
+   },
+   "seen": [
+    "ws_town shot 16"
+   ],
+   "sprites": {
+    "/dmap/ev/bs022.tm2@0,0,256,384": {
+     "screen": [
+      376,
+      70,
+      256,
+      384
+     ],
+     "shots": 3
+    },
+    "/dmap/ev/ev004a.tm2@0,0,640,448": {
+     "screen": [
+      0,
+      0,
+      640,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#0": {
+     "screen": [
+      58,
+      64,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#2": {
+     "screen": [
+      142,
+      64,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#3": {
+     "screen": [
+      184,
+      64,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#4": {
+     "screen": [
+      16,
+      64,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys003.tm2#7": {
+     "screen": [
+      100,
+      56,
+      40,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys004.tm2#0": {
+     "screen": [
+      34,
+      222,
+      192,
+      168
+     ],
+     "shots": 3
+    },
+    "/status/sys004.tm2#1": {
+     "screen": [
+      226,
+      222,
+      80,
+      88
+     ],
+     "shots": 3
+    },
+    "/status/sys004.tm2#2": {
+     "screen": [
+      226,
+      310,
+      80,
+      80
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#0": {
+     "screen": [
+      1,
+      93,
+      48,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#1": {
+     "screen": [
+      -65,
+      0,
+      772,
+      448
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#10": {
+     "screen": [
+      272,
+      106,
+      24,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#2": {
+     "screen": [
+      48,
+      91,
+      352,
+      32
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#3": {
+     "screen": [
+      17,
+      -79,
+      17,
+      641
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#4": {
+     "screen": [
+      17,
+      49,
+      17,
+      129
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#5": {
+     "screen": [
+      380,
+      96,
+      8,
+      120
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#6": {
+     "screen": [
+      380,
+      96,
+      8,
+      120
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#7": {
+     "screen": [
+      80,
+      0,
+      240,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#8": {
+     "screen": [
+      320,
+      0,
+      240,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/sys006.tm2#9": {
+     "screen": [
+      -31,
+      57,
+      112,
+      112
+     ],
+     "shots": 3
+    },
+    "/status/sys007.tm2#1": {
+     "screen": [
+      256,
+      392,
+      128,
+      56
+     ],
+     "shots": 3
+    },
+    "/status/sys007.tm2@0,0,256,72": {
+     "screen": [
+      0,
+      376,
+      640,
+      72
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#0": {
+     "screen": [
+      424,
+      416,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#1": {
+     "screen": [
+      424,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysicn.tm2#2": {
+     "screen": [
+      496,
+      392,
+      24,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#10": {
+     "screen": [
+      176,
+      105,
+      184,
+      252
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#11": {
+     "screen": [
+      360,
+      129,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#12": {
+     "screen": [
+      273,
+      105,
+      55,
+      228
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#127": {
+     "screen": [
+      328,
+      110,
+      16,
+      40
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#128": {
+     "screen": [
+      78,
+      236,
+      194,
+      137
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#13": {
+     "screen": [
+      312,
+      105,
+      64,
+      48
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#16": {
+     "screen": [
+      224,
+      333,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#20": {
+     "screen": [
+      78,
+      396,
+      94,
+      36
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#22": {
+     "screen": [
+      130,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#24": {
+     "screen": [
+      117,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#25": {
+     "screen": [
+      156,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#26": {
+     "screen": [
+      143,
+      396,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#27": {
+     "screen": [
+      130,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#65": {
+     "screen": [
+      246,
+      309,
+      16,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#88": {
+     "screen": [
+      20,
+      396,
+      32,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#89": {
+     "screen": [
+      171,
+      398,
+      24,
+      16
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#90": {
+     "screen": [
+      20,
+      416,
+      56,
+      24
+     ],
+     "shots": 3
+    },
+    "/status/sysnum.tm2#91": {
+     "screen": [
+      171,
+      416,
+      16,
+      16
+     ],
+     "shots": 3
+    }
+   }
+  }
+ },
+ "sheets": {
+  "/dmap/chr/shadow_0.tm2": {
+   "sprites": {
+    "shadow_0.tm2#0": [
+     0,
+     0,
+     64,
+     64
+    ]
+   }
+  },
+  "/dmap/ev/bs019.tm2": {
+   "sprites": {
+    "bs019.tm2@0,0,384,384": [
+     0,
+     0,
+     384,
+     384
+    ]
+   }
+  },
+  "/dmap/ev/bs020.tm2": {
+   "sprites": {
+    "bs020.tm2@0,0,384,384": [
+     0,
+     0,
+     384,
+     384
+    ]
+   }
+  },
+  "/dmap/ev/bs022.tm2": {
+   "sprites": {
+    "bs022.tm2@0,0,256,384": [
+     0,
+     0,
+     256,
+     384
+    ]
+   }
+  },
+  "/dmap/ev/dic_0600.tm2": {
+   "sprites": {
+    "dic_0600.tm2@0,0,256,384": [
+     0,
+     0,
+     256,
+     384
+    ]
+   }
+  },
+  "/dmap/ev/ev000.tm2": {
+   "sprites": {
+    "ev000.tm2@0,0,640,448": [
+     0,
+     0,
+     640,
+     448
+    ]
+   }
+  },
+  "/dmap/ev/ev001.tm2": {
+   "sprites": {
+    "ev001.tm2@0,0,640,448": [
+     0,
+     0,
+     640,
+     448
+    ]
+   }
+  },
+  "/dmap/ev/ev003a.tm2": {
+   "sprites": {
+    "ev003a.tm2@0,0,640,448": [
+     0,
+     0,
+     640,
+     448
+    ]
+   }
+  },
+  "/dmap/ev/ev004a.tm2": {
+   "sprites": {
+    "ev004a.tm2@0,0,640,448": [
+     0,
+     0,
+     640,
+     448
+    ]
+   }
+  },
+  "/dmap/ev/hr04.tm2": {
+   "sprites": {
+    "hr04.tm2@0,0,384,512": [
+     0,
+     0,
+     384,
+     512
+    ]
+   }
+  },
+  "/dmap/ev/hr04s.tm2": {
+   "sprites": {
+    "hr04s.tm2@0,0,256,192": [
+     0,
+     0,
+     256,
+     192
+    ]
+   }
+  },
+  "/status/dic_bg02.tm2": {
+   "sprites": {
+    "dic_bg02.tm2@0,0,512,448": [
+     0,
+     0,
+     512,
+     448
+    ]
+   }
+  },
+  "/status/dic_pt00.tm2": {
+   "sprites": {
+    "dic_pt00.tm2@0,0,192,256": [
+     0,
+     0,
+     192,
+     256
+    ]
+   }
+  },
+  "/status/dic_pt01.tm2": {
+   "sprites": {
+    "dic_pt01.tm2#2": [
+     0,
+     144,
+     128,
+     56
+    ],
+    "dic_pt01.tm2#3": [
+     128,
+     144,
+     72,
+     56
+    ],
+    "dic_pt01.tm2#4": [
+     0,
+     200,
+     168,
+     48
+    ],
+    "dic_pt01.tm2#5": [
+     168,
+     200,
+     88,
+     48
+    ],
+    "dic_pt01.tm2@0,0,256,72": [
+     0,
+     0,
+     256,
+     72
+    ],
+    "dic_pt01.tm2@0,72,256,72": [
+     0,
+     72,
+     256,
+     72
+    ]
+   }
+  },
+  "/status/dic_pt02.tm2": {
+   "sprites": {
+    "dic_pt02.tm2#2": [
+     0,
+     144,
+     128,
+     88
+    ],
+    "dic_pt02.tm2#4": [
+     176,
+     144,
+     72,
+     48
+    ],
+    "dic_pt02.tm2@0,0,256,88": [
+     0,
+     0,
+     256,
+     88
+    ],
+    "dic_pt02.tm2@0,88,256,56": [
+     0,
+     88,
+     256,
+     56
+    ]
+   }
+  },
+  "/status/dic_pt03.tm2": {
+   "sprites": {
+    "dic_pt03.tm2#0": [
+     0,
+     0,
+     104,
+     40
+    ],
+    "dic_pt03.tm2#10": [
+     80,
+     96,
+     80,
+     24
+    ],
+    "dic_pt03.tm2#11": [
+     160,
+     96,
+     88,
+     24
+    ],
+    "dic_pt03.tm2#12": [
+     80,
+     120,
+     72,
+     24
+    ],
+    "dic_pt03.tm2#13": [
+     152,
+     120,
+     80,
+     24
+    ],
+    "dic_pt03.tm2#14": [
+     0,
+     136,
+     72,
+     24
+    ],
+    "dic_pt03.tm2#15": [
+     240,
+     0,
+     16,
+     40
+    ],
+    "dic_pt03.tm2#2": [
+     248,
+     152,
+     8,
+     8
+    ],
+    "dic_pt03.tm2#3": [
+     0,
+     40,
+     104,
+     40
+    ],
+    "dic_pt03.tm2#7": [
+     0,
+     80,
+     56,
+     16
+    ],
+    "dic_pt03.tm2#9": [
+     40,
+     96,
+     40,
+     32
+    ],
+    "dic_pt03.tm2@0,160,256,96": [
+     0,
+     160,
+     256,
+     96
+    ]
+   }
+  },
+  "/status/dic_pt04.tm2": {
+   "sprites": {
+    "dic_pt04.tm2#0": [
+     0,
+     0,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#1": [
+     24,
+     0,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#10": [
+     232,
+     0,
+     16,
+     24
+    ],
+    "dic_pt04.tm2#11": [
+     216,
+     24,
+     40,
+     24
+    ],
+    "dic_pt04.tm2#12": [
+     0,
+     48,
+     40,
+     24
+    ],
+    "dic_pt04.tm2#13": [
+     104,
+     48,
+     56,
+     24
+    ],
+    "dic_pt04.tm2#14": [
+     160,
+     48,
+     88,
+     24
+    ],
+    "dic_pt04.tm2#15": [
+     48,
+     72,
+     24,
+     16
+    ],
+    "dic_pt04.tm2#16": [
+     72,
+     72,
+     48,
+     24
+    ],
+    "dic_pt04.tm2#17": [
+     120,
+     72,
+     48,
+     24
+    ],
+    "dic_pt04.tm2#18": [
+     168,
+     72,
+     48,
+     24
+    ],
+    "dic_pt04.tm2#19": [
+     0,
+     96,
+     40,
+     24
+    ],
+    "dic_pt04.tm2#2": [
+     48,
+     0,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#20": [
+     40,
+     96,
+     32,
+     24
+    ],
+    "dic_pt04.tm2#21": [
+     184,
+     96,
+     40,
+     24
+    ],
+    "dic_pt04.tm2#22": [
+     216,
+     72,
+     16,
+     24
+    ],
+    "dic_pt04.tm2#25": [
+     120,
+     0,
+     104,
+     24
+    ],
+    "dic_pt04.tm2#26": [
+     120,
+     24,
+     72,
+     24
+    ],
+    "dic_pt04.tm2#27": [
+     40,
+     48,
+     56,
+     24
+    ],
+    "dic_pt04.tm2#28": [
+     0,
+     72,
+     48,
+     24
+    ],
+    "dic_pt04.tm2#29": [
+     72,
+     96,
+     48,
+     24
+    ],
+    "dic_pt04.tm2#3": [
+     72,
+     0,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#30": [
+     128,
+     96,
+     48,
+     24
+    ],
+    "dic_pt04.tm2#31": [
+     224,
+     96,
+     16,
+     24
+    ],
+    "dic_pt04.tm2#4": [
+     96,
+     0,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#5": [
+     0,
+     24,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#6": [
+     24,
+     24,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#7": [
+     48,
+     24,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#8": [
+     72,
+     24,
+     24,
+     24
+    ],
+    "dic_pt04.tm2#9": [
+     96,
+     24,
+     24,
+     24
+    ]
+   }
+  },
+  "/status/dic_pt05.tm2": {
+   "sprites": {
+    "dic_pt05.tm2#0": [
+     0,
+     0,
+     224,
+     128
+    ]
+   }
+  },
+  "/status/dic_pt06.tm2": {
+   "sprites": {
+    "dic_pt06.tm2#0": [
+     24,
+     0,
+     232,
+     16
+    ],
+    "dic_pt06.tm2#1": [
+     24,
+     16,
+     184,
+     48
+    ],
+    "dic_pt06.tm2#2": [
+     208,
+     16,
+     24,
+     48
+    ],
+    "dic_pt06.tm2#3": [
+     232,
+     16,
+     24,
+     48
+    ],
+    "dic_pt06.tm2#4": [
+     48,
+     64,
+     208,
+     8
+    ],
+    "dic_pt06.tm2#5": [
+     80,
+     72,
+     56,
+     8
+    ],
+    "dic_pt06.tm2#6": [
+     136,
+     72,
+     120,
+     16
+    ],
+    "dic_pt06.tm2#7": [
+     160,
+     88,
+     96,
+     16
+    ],
+    "dic_pt06.tm2#8": [
+     0,
+     80,
+     136,
+     8
+    ],
+    "dic_pt06.tm2#9": [
+     0,
+     88,
+     152,
+     24
+    ]
+   }
+  },
+  "/status/dic_tx02.tm2": {
+   "sprites": {
+    "dic_tx02.tm2@0,0,256,256": [
+     0,
+     0,
+     256,
+     256
+    ]
+   }
+  },
+  "/status/dic_tx04.tm2": {
+   "sprites": {
+    "dic_tx04.tm2@0,0,256,256": [
+     0,
+     0,
+     256,
+     256
+    ]
+   }
+  },
+  "/status/ev_win0.tm2": {
+   "sprites": {
+    "ev_win0.tm2#0": [
+     128,
+     40,
+     112,
+     64
+    ],
+    "ev_win0.tm2#1": [
+     128,
+     104,
+     112,
+     48
+    ],
+    "ev_win0.tm2#2": [
+     0,
+     8,
+     64,
+     136
+    ],
+    "ev_win0.tm2#3": [
+     64,
+     40,
+     64,
+     80
+    ],
+    "ev_win0.tm2#4": [
+     64,
+     8,
+     160,
+     32
+    ],
+    "ev_win0.tm2#5": [
+     224,
+     8,
+     32,
+     32
+    ],
+    "ev_win0.tm2#7": [
+     0,
+     0,
+     208,
+     8
+    ]
+   }
+  },
+  "/status/ev_win1.tm2": {
+   "sprites": {
+    "ev_win1.tm2#3": [
+     0,
+     216,
+     232,
+     8
+    ]
+   }
+  },
+  "/status/sbg000.tm2": {
+   "sprites": {
+    "sbg000.tm2@0,0,512,448": [
+     0,
+     0,
+     512,
+     448
+    ]
+   }
+  },
+  "/status/sic000.tm2": {
+   "sprites": {
+    "sic000.tm2#0": [
+     0,
+     0,
+     32,
+     32
+    ],
+    "sic000.tm2#1": [
+     32,
+     0,
+     32,
+     32
+    ],
+    "sic000.tm2#14": [
+     192,
+     32,
+     32,
+     32
+    ],
+    "sic000.tm2#2": [
+     64,
+     0,
+     32,
+     32
+    ],
+    "sic000.tm2#23": [
+     224,
+     64,
+     32,
+     32
+    ],
+    "sic000.tm2#26": [
+     64,
+     96,
+     32,
+     32
+    ],
+    "sic000.tm2#31": [
+     224,
+     96,
+     32,
+     32
+    ],
+    "sic000.tm2#32": [
+     0,
+     128,
+     32,
+     32
+    ],
+    "sic000.tm2#33": [
+     32,
+     128,
+     32,
+     32
+    ],
+    "sic000.tm2#34": [
+     64,
+     128,
+     32,
+     32
+    ],
+    "sic000.tm2#41": [
+     32,
+     160,
+     32,
+     32
+    ],
+    "sic000.tm2#9": [
+     32,
+     32,
+     32,
+     32
+    ]
+   }
+  },
+  "/status/sic001.tm2": {
+   "sprites": {
+    "sic001.tm2#0": [
+     0,
+     0,
+     32,
+     32
+    ],
+    "sic001.tm2#1": [
+     32,
+     0,
+     32,
+     32
+    ],
+    "sic001.tm2#2": [
+     64,
+     0,
+     32,
+     32
+    ],
+    "sic001.tm2#21": [
+     160,
+     64,
+     32,
+     32
+    ],
+    "sic001.tm2#22": [
+     192,
+     64,
+     32,
+     32
+    ],
+    "sic001.tm2#23": [
+     224,
+     64,
+     32,
+     32
+    ],
+    "sic001.tm2#3": [
+     96,
+     0,
+     32,
+     32
+    ],
+    "sic001.tm2#4": [
+     128,
+     0,
+     32,
+     32
+    ],
+    "sic001.tm2#5": [
+     160,
+     0,
+     32,
+     32
+    ]
+   }
+  },
+  "/status/sys003.tm2": {
+   "sprites": {
+    "sys003.tm2#0": [
+     88,
+     0,
+     40,
+     32
+    ],
+    "sys003.tm2#1": [
+     8,
+     32,
+     40,
+     32
+    ],
+    "sys003.tm2#2": [
+     48,
+     32,
+     40,
+     32
+    ],
+    "sys003.tm2#3": [
+     88,
+     32,
+     40,
+     32
+    ],
+    "sys003.tm2#4": [
+     8,
+     64,
+     40,
+     32
+    ],
+    "sys003.tm2#5": [
+     48,
+     64,
+     40,
+     32
+    ],
+    "sys003.tm2#6": [
+     88,
+     64,
+     40,
+     32
+    ],
+    "sys003.tm2#7": [
+     8,
+     96,
+     40,
+     32
+    ],
+    "sys003.tm2#8": [
+     48,
+     96,
+     40,
+     32
+    ],
+    "sys003.tm2#9": [
+     88,
+     96,
+     40,
+     32
+    ]
+   }
+  },
+  "/status/sys004.tm2": {
+   "sprites": {
+    "sys004.tm2#0": [
+     0,
+     0,
+     192,
+     168
+    ],
+    "sys004.tm2#1": [
+     0,
+     168,
+     80,
+     88
+    ],
+    "sys004.tm2#2": [
+     80,
+     168,
+     80,
+     80
+    ]
+   }
+  },
+  "/status/sys006.tm2": {
+   "sprites": {
+    "sys006.tm2#0": [
+     0,
+     0,
+     48,
+     40
+    ],
+    "sys006.tm2#1": [
+     0,
+     40,
+     72,
+     56
+    ],
+    "sys006.tm2#10": [
+     48,
+     0,
+     24,
+     24
+    ],
+    "sys006.tm2#2": [
+     80,
+     64,
+     176,
+     32
+    ],
+    "sys006.tm2#3": [
+     0,
+     96,
+     128,
+     16
+    ],
+    "sys006.tm2#4": [
+     128,
+     96,
+     128,
+     16
+    ],
+    "sys006.tm2#5": [
+     0,
+     112,
+     8,
+     120
+    ],
+    "sys006.tm2#6": [
+     8,
+     112,
+     8,
+     120
+    ],
+    "sys006.tm2#7": [
+     16,
+     112,
+     240,
+     72
+    ],
+    "sys006.tm2#8": [
+     16,
+     184,
+     240,
+     72
+    ],
+    "sys006.tm2#9": [
+     144,
+     0,
+     112,
+     56
+    ]
+   }
+  },
+  "/status/sys007.tm2": {
+   "sprites": {
+    "sys007.tm2#1": [
+     0,
+     72,
+     64,
+     56
+    ],
+    "sys007.tm2@0,0,256,72": [
+     0,
+     0,
+     256,
+     72
+    ]
+   }
+  },
+  "/status/sys009.tm2": {
+   "sprites": {
+    "sys009.tm2#0": [
+     0,
+     0,
+     56,
+     48
+    ],
+    "sys009.tm2#1": [
+     0,
+     48,
+     56,
+     72
+    ],
+    "sys009.tm2#10": [
+     216,
+     0,
+     24,
+     24
+    ],
+    "sys009.tm2#11": [
+     216,
+     24,
+     24,
+     24
+    ],
+    "sys009.tm2#12": [
+     216,
+     48,
+     24,
+     32
+    ],
+    "sys009.tm2#13": [
+     56,
+     88,
+     32,
+     32
+    ],
+    "sys009.tm2#16": [
+     240,
+     48,
+     16,
+     40
+    ],
+    "sys009.tm2#17": [
+     200,
+     160,
+     24,
+     40
+    ],
+    "sys009.tm2#18": [
+     224,
+     160,
+     24,
+     24
+    ],
+    "sys009.tm2#19": [
+     224,
+     184,
+     24,
+     24
+    ],
+    "sys009.tm2#2": [
+     56,
+     0,
+     96,
+     88
+    ],
+    "sys009.tm2#20": [
+     216,
+     80,
+     24,
+     16
+    ],
+    "sys009.tm2#21": [
+     216,
+     96,
+     24,
+     16
+    ],
+    "sys009.tm2#3": [
+     104,
+     88,
+     48,
+     32
+    ],
+    "sys009.tm2#4": [
+     32,
+     160,
+     64,
+     48
+    ],
+    "sys009.tm2#5": [
+     0,
+     160,
+     32,
+     48
+    ],
+    "sys009.tm2#7": [
+     152,
+     0,
+     64,
+     120
+    ],
+    "sys009.tm2#9": [
+     96,
+     160,
+     104,
+     40
+    ],
+    "sys009.tm2@0,120,256,40": [
+     0,
+     120,
+     256,
+     40
+    ],
+    "sys009.tm2@0,208,256,48": [
+     0,
+     208,
+     256,
+     48
+    ]
+   }
+  },
+  "/status/sys010.tm2": {
+   "sprites": {
+    "sys010.tm2#1": [
+     0,
+     96,
+     64,
+     96
+    ],
+    "sys010.tm2#2": [
+     64,
+     96,
+     192,
+     48
+    ],
+    "sys010.tm2#4": [
+     64,
+     144,
+     192,
+     8
+    ],
+    "sys010.tm2#5": [
+     64,
+     152,
+     152,
+     24
+    ],
+    "sys010.tm2#6": [
+     240,
+     152,
+     16,
+     32
+    ],
+    "sys010.tm2#7": [
+     0,
+     192,
+     248,
+     40
+    ],
+    "sys010.tm2@0,0,256,96": [
+     0,
+     0,
+     256,
+     96
+    ],
+    "sys010.tm2@0,232,256,24": [
+     0,
+     232,
+     256,
+     24
+    ]
+   }
+  },
+  "/status/sys015.tm2": {
+   "sprites": {
+    "sys015.tm2#0": [
+     0,
+     0,
+     32,
+     56
+    ],
+    "sys015.tm2#1": [
+     32,
+     0,
+     136,
+     24
+    ],
+    "sys015.tm2#14": [
+     32,
+     48,
+     136,
+     8
+    ],
+    "sys015.tm2#15": [
+     184,
+     40,
+     72,
+     16
+    ],
+    "sys015.tm2#3": [
+     32,
+     24,
+     56,
+     24
+    ],
+    "sys015.tm2#36": [
+     56,
+     224,
+     56,
+     16
+    ],
+    "sys015.tm2#37": [
+     112,
+     232,
+     64,
+     24
+    ]
+   }
+  },
+  "/status/sys016.tm2": {
+   "sprites": {
+    "sys016.tm2@0,0,512,128": [
+     0,
+     0,
+     512,
+     128
+    ]
+   }
+  },
+  "/status/sys019.tm2": {
+   "sprites": {
+    "sys019.tm2#1": [
+     16,
+     0,
+     240,
+     56
+    ],
+    "sys019.tm2#10": [
+     152,
+     216,
+     56,
+     32
+    ],
+    "sys019.tm2#11": [
+     64,
+     152,
+     80,
+     32
+    ],
+    "sys019.tm2#12": [
+     144,
+     152,
+     56,
+     32
+    ],
+    "sys019.tm2#2": [
+     0,
+     120,
+     64,
+     64
+    ],
+    "sys019.tm2#4": [
+     200,
+     120,
+     56,
+     24
+    ],
+    "sys019.tm2#5": [
+     0,
+     184,
+     112,
+     32
+    ],
+    "sys019.tm2#6": [
+     112,
+     184,
+     72,
+     32
+    ],
+    "sys019.tm2#7": [
+     0,
+     216,
+     56,
+     32
+    ],
+    "sys019.tm2#8": [
+     56,
+     216,
+     56,
+     32
+    ],
+    "sys019.tm2#9": [
+     112,
+     216,
+     40,
+     32
+    ],
+    "sys019.tm2@0,56,256,64": [
+     0,
+     56,
+     256,
+     64
+    ]
+   }
+  },
+  "/status/sys020.tm2": {
+   "sprites": {
+    "sys020.tm2#0": [
+     0,
+     120,
+     176,
+     32
+    ],
+    "sys020.tm2#1": [
+     152,
+     160,
+     96,
+     96
+    ],
+    "sys020.tm2#10": [
+     144,
+     88,
+     48,
+     32
+    ],
+    "sys020.tm2#11": [
+     0,
+     56,
+     216,
+     32
+    ],
+    "sys020.tm2#12": [
+     72,
+     216,
+     64,
+     32
+    ],
+    "sys020.tm2#14": [
+     0,
+     216,
+     72,
+     32
+    ],
+    "sys020.tm2#15": [
+     192,
+     88,
+     64,
+     24
+    ],
+    "sys020.tm2#2": [
+     200,
+     112,
+     48,
+     24
+    ],
+    "sys020.tm2#3": [
+     200,
+     136,
+     48,
+     24
+    ],
+    "sys020.tm2#4": [
+     248,
+     144,
+     8,
+     112
+    ],
+    "sys020.tm2#5": [
+     248,
+     0,
+     8,
+     80
+    ],
+    "sys020.tm2#7": [
+     0,
+     152,
+     152,
+     32
+    ],
+    "sys020.tm2#8": [
+     0,
+     184,
+     152,
+     32
+    ],
+    "sys020.tm2#9": [
+     0,
+     0,
+     216,
+     56
+    ]
+   }
+  },
+  "/status/sys021.tm2": {
+   "sprites": {
+    "sys021.tm2#0": [
+     0,
+     0,
+     40,
+     32
+    ],
+    "sys021.tm2#12": [
+     0,
+     64,
+     40,
+     32
+    ],
+    "sys021.tm2#19": [
+     40,
+     96,
+     40,
+     32
+    ],
+    "sys021.tm2#20": [
+     80,
+     96,
+     24,
+     24
+    ],
+    "sys021.tm2#21": [
+     104,
+     96,
+     24,
+     24
+    ],
+    "sys021.tm2#22": [
+     128,
+     96,
+     32,
+     32
+    ],
+    "sys021.tm2#7": [
+     40,
+     32,
+     40,
+     32
+    ],
+    "sys021.tm2#8": [
+     80,
+     32,
+     40,
+     32
+    ],
+    "sys021.tm2#9": [
+     120,
+     32,
+     40,
+     32
+    ]
+   }
+  },
+  "/status/sys022.tm2": {
+   "sprites": {
+    "sys022.tm2#0": [
+     88,
+     176,
+     72,
+     80
+    ],
+    "sys022.tm2#1": [
+     160,
+     136,
+     72,
+     80
+    ],
+    "sys022.tm2#5": [
+     0,
+     112,
+     216,
+     24
+    ]
+   }
+  },
+  "/status/sys023.tm2": {
+   "sprites": {
+    "sys023.tm2#0": [
+     0,
+     0,
+     56,
+     48
+    ],
+    "sys023.tm2#1": [
+     0,
+     48,
+     32,
+     48
+    ],
+    "sys023.tm2#2": [
+     56,
+     0,
+     32,
+     128
+    ],
+    "sys023.tm2#3": [
+     88,
+     0,
+     32,
+     128
+    ]
+   }
+  },
+  "/status/sys024.tm2": {
+   "sprites": {
+    "sys024.tm2#2": [
+     64,
+     120,
+     192,
+     32
+    ],
+    "sys024.tm2#3": [
+     64,
+     152,
+     152,
+     88
+    ],
+    "sys024.tm2#5": [
+     240,
+     176,
+     16,
+     32
+    ]
+   }
+  },
+  "/status/sys025.tm2": {
+   "sprites": {
+    "sys025.tm2#2": [
+     0,
+     96,
+     64,
+     144
+    ],
+    "sys025.tm2#3": [
+     64,
+     96,
+     64,
+     144
+    ],
+    "sys025.tm2#4": [
+     128,
+     96,
+     40,
+     144
+    ],
+    "sys025.tm2#5": [
+     168,
+     96,
+     80,
+     48
+    ],
+    "sys025.tm2#6": [
+     168,
+     144,
+     64,
+     80
+    ],
+    "sys025.tm2#7": [
+     232,
+     144,
+     24,
+     48
+    ],
+    "sys025.tm2@0,0,256,48": [
+     0,
+     0,
+     256,
+     48
+    ],
+    "sys025.tm2@0,48,256,48": [
+     0,
+     48,
+     256,
+     48
+    ]
+   }
+  },
+  "/status/sys026.tm2": {
+   "sprites": {
+    "sys026.tm2#2": [
+     0,
+     160,
+     128,
+     80
+    ],
+    "sys026.tm2@0,0,256,80": [
+     0,
+     0,
+     256,
+     80
+    ],
+    "sys026.tm2@0,80,256,80": [
+     0,
+     80,
+     256,
+     80
+    ]
+   }
+  },
+  "/status/sys027.tm2": {
+   "sprites": {
+    "sys027.tm2#1": [
+     0,
+     40,
+     216,
+     80
+    ],
+    "sys027.tm2#10": [
+     64,
+     160,
+     32,
+     24
+    ],
+    "sys027.tm2#12": [
+     128,
+     144,
+     104,
+     24
+    ],
+    "sys027.tm2#14": [
+     232,
+     144,
+     16,
+     32
+    ],
+    "sys027.tm2#2": [
+     0,
+     120,
+     104,
+     40
+    ],
+    "sys027.tm2#3": [
+     104,
+     120,
+     80,
+     24
+    ],
+    "sys027.tm2#5": [
+     216,
+     40,
+     40,
+     24
+    ],
+    "sys027.tm2#6": [
+     216,
+     64,
+     32,
+     24
+    ],
+    "sys027.tm2#7": [
+     216,
+     88,
+     32,
+     24
+    ],
+    "sys027.tm2#8": [
+     0,
+     160,
+     32,
+     24
+    ],
+    "sys027.tm2#9": [
+     32,
+     160,
+     32,
+     24
+    ],
+    "sys027.tm2@0,0,256,40": [
+     0,
+     0,
+     256,
+     40
+    ]
+   }
+  },
+  "/status/sys028.tm2": {
+   "sprites": {
+    "sys028.tm2#4": [
+     0,
+     192,
+     48,
+     48
+    ],
+    "sys028.tm2@0,0,256,48": [
+     0,
+     0,
+     256,
+     48
+    ],
+    "sys028.tm2@0,48,256,48": [
+     0,
+     48,
+     256,
+     48
+    ]
+   }
+  },
+  "/status/sys029.tm2": {
+   "sprites": {
+    "sys029.tm2#0": [
+     0,
+     0,
+     216,
+     80
+    ]
+   }
+  },
+  "/status/sys035.tm2": {
+   "sprites": {
+    "sys035.tm2@0,0,256,128": [
+     0,
+     0,
+     256,
+     128
+    ]
+   }
+  },
+  "/status/sys036.tm2": {
+   "sprites": {
+    "sys036.tm2#0": [
+     0,
+     0,
+     48,
+     32
+    ],
+    "sys036.tm2#1": [
+     0,
+     32,
+     48,
+     32
+    ],
+    "sys036.tm2#2": [
+     48,
+     0,
+     208,
+     64
+    ],
+    "sys036.tm2#5": [
+     56,
+     120,
+     72,
+     56
+    ],
+    "sys036.tm2#6": [
+     128,
+     120,
+     128,
+     56
+    ],
+    "sys036.tm2#7": [
+     0,
+     224,
+     240,
+     32
+    ],
+    "sys036.tm2#8": [
+     96,
+     192,
+     160,
+     32
+    ],
+    "sys036.tm2@0,64,256,56": [
+     0,
+     64,
+     256,
+     56
+    ]
+   }
+  },
+  "/status/sys037.tm2": {
+   "sprites": {
+    "sys037.tm2#0": [
+     0,
+     0,
+     72,
+     64
+    ],
+    "sys037.tm2#1": [
+     0,
+     64,
+     72,
+     64
+    ]
+   }
+  },
+  "/status/sys040.tm2": {
+   "sprites": {
+    "sys040.tm2#0": [
+     232,
+     0,
+     24,
+     24
+    ],
+    "sys040.tm2#1": [
+     232,
+     24,
+     24,
+     24
+    ],
+    "sys040.tm2#10": [
+     0,
+     0,
+     56,
+     24
+    ],
+    "sys040.tm2#11": [
+     0,
+     48,
+     56,
+     24
+    ],
+    "sys040.tm2#12": [
+     56,
+     0,
+     56,
+     24
+    ],
+    "sys040.tm2#13": [
+     56,
+     48,
+     56,
+     24
+    ],
+    "sys040.tm2#14": [
+     112,
+     0,
+     64,
+     24
+    ],
+    "sys040.tm2#15": [
+     112,
+     48,
+     64,
+     24
+    ],
+    "sys040.tm2#16": [
+     192,
+     24,
+     40,
+     24
+    ],
+    "sys040.tm2#18": [
+     0,
+     24,
+     72,
+     24
+    ],
+    "sys040.tm2#2": [
+     240,
+     80,
+     16,
+     32
+    ],
+    "sys040.tm2#20": [
+     176,
+     0,
+     48,
+     24
+    ],
+    "sys040.tm2#22": [
+     72,
+     24,
+     64,
+     24
+    ],
+    "sys040.tm2#24": [
+     136,
+     24,
+     56,
+     24
+    ],
+    "sys040.tm2#27": [
+     136,
+     176,
+     48,
+     24
+    ],
+    "sys040.tm2#3": [
+     0,
+     96,
+     56,
+     24
+    ],
+    "sys040.tm2#4": [
+     0,
+     120,
+     56,
+     24
+    ],
+    "sys040.tm2#5": [
+     56,
+     96,
+     160,
+     56
+    ],
+    "sys040.tm2#6": [
+     32,
+     152,
+     224,
+     24
+    ],
+    "sys040.tm2#7": [
+     0,
+     200,
+     72,
+     56
+    ],
+    "sys040.tm2#8": [
+     80,
+     200,
+     72,
+     56
+    ],
+    "sys040.tm2#9": [
+     224,
+     112,
+     32,
+     32
+    ]
+   }
+  },
+  "/status/sys043.tm2": {
+   "sprites": {
+    "sys043.tm2#0": [
+     0,
+     0,
+     128,
+     64
+    ]
+   }
+  },
+  "/status/sysicn.tm2": {
+   "sprites": {
+    "sysicn.tm2#0": [
+     0,
+     0,
+     24,
+     24
+    ],
+    "sysicn.tm2#1": [
+     24,
+     0,
+     24,
+     24
+    ],
+    "sysicn.tm2#13": [
+     0,
+     72,
+     24,
+     24
+    ],
+    "sysicn.tm2#14": [
+     24,
+     72,
+     24,
+     24
+    ],
+    "sysicn.tm2#2": [
+     48,
+     0,
+     24,
+     24
+    ],
+    "sysicn.tm2#5": [
+     0,
+     24,
+     24,
+     24
+    ],
+    "sysicn.tm2#6": [
+     24,
+     24,
+     24,
+     24
+    ]
+   }
+  },
+  "/status/sysnum.tm2": {
+   "sprites": {
+    "sysnum.tm2#10": [
+     0,
+     32,
+     16,
+     24
+    ],
+    "sysnum.tm2#100": [
+     200,
+     160,
+     16,
+     24
+    ],
+    "sysnum.tm2#102": [
+     168,
+     160,
+     16,
+     24
+    ],
+    "sysnum.tm2#103": [
+     0,
+     208,
+     32,
+     24
+    ],
+    "sysnum.tm2#104": [
+     232,
+     160,
+     16,
+     24
+    ],
+    "sysnum.tm2#11": [
+     16,
+     32,
+     16,
+     24
+    ],
+    "sysnum.tm2#113": [
+     128,
+     184,
+     16,
+     24
+    ],
+    "sysnum.tm2#116": [
+     0,
+     232,
+     32,
+     24
+    ],
+    "sysnum.tm2#117": [
+     32,
+     232,
+     40,
+     24
+    ],
+    "sysnum.tm2#118": [
+     72,
+     232,
+     40,
+     24
+    ],
+    "sysnum.tm2#119": [
+     112,
+     232,
+     48,
+     24
+    ],
+    "sysnum.tm2#12": [
+     32,
+     32,
+     16,
+     24
+    ],
+    "sysnum.tm2#120": [
+     160,
+     232,
+     48,
+     24
+    ],
+    "sysnum.tm2#121": [
+     208,
+     232,
+     40,
+     24
+    ],
+    "sysnum.tm2#122": [
+     176,
+     208,
+     40,
+     24
+    ],
+    "sysnum.tm2#123": [
+     216,
+     208,
+     40,
+     24
+    ],
+    "sysnum.tm2#124": [
+     160,
+     184,
+     64,
+     24
+    ],
+    "sysnum.tm2#125": [
+     224,
+     184,
+     32,
+     24
+    ],
+    "sysnum.tm2#127": [
+     176,
+     32,
+     16,
+     16
+    ],
+    "sysnum.tm2#128": [
+     160,
+     32,
+     16,
+     16
+    ],
+    "sysnum.tm2#129": [
+     160,
+     48,
+     16,
+     8
+    ],
+    "sysnum.tm2#13": [
+     48,
+     32,
+     16,
+     24
+    ],
+    "sysnum.tm2#131": [
+     160,
+     80,
+     16,
+     16
+    ],
+    "sysnum.tm2#16": [
+     96,
+     32,
+     16,
+     24
+    ],
+    "sysnum.tm2#20": [
+     0,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#21": [
+     16,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#22": [
+     32,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#23": [
+     48,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#24": [
+     64,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#25": [
+     80,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#26": [
+     96,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#27": [
+     112,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#29": [
+     144,
+     56,
+     16,
+     16
+    ],
+    "sysnum.tm2#3": [
+     72,
+     0,
+     24,
+     32
+    ],
+    "sysnum.tm2#30": [
+     0,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#31": [
+     16,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#32": [
+     32,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#33": [
+     48,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#34": [
+     64,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#35": [
+     80,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#37": [
+     112,
+     72,
+     16,
+     16
+    ],
+    "sysnum.tm2#53": [
+     32,
+     104,
+     16,
+     16
+    ],
+    "sysnum.tm2#65": [
+     240,
+     32,
+     16,
+     24
+    ],
+    "sysnum.tm2#68": [
+     240,
+     88,
+     16,
+     16
+    ],
+    "sysnum.tm2#69": [
+     240,
+     104,
+     16,
+     16
+    ],
+    "sysnum.tm2#70": [
+     240,
+     120,
+     16,
+     16
+    ],
+    "sysnum.tm2#71": [
+     240,
+     136,
+     16,
+     16
+    ],
+    "sysnum.tm2#72": [
+     48,
+     104,
+     16,
+     16
+    ],
+    "sysnum.tm2#73": [
+     32,
+     120,
+     40,
+     16
+    ],
+    "sysnum.tm2#74": [
+     72,
+     120,
+     40,
+     16
+    ],
+    "sysnum.tm2#75": [
+     32,
+     136,
+     40,
+     16
+    ],
+    "sysnum.tm2#76": [
+     72,
+     136,
+     40,
+     16
+    ],
+    "sysnum.tm2#77": [
+     0,
+     136,
+     32,
+     16
+    ],
+    "sysnum.tm2#78": [
+     0,
+     152,
+     32,
+     16
+    ],
+    "sysnum.tm2#79": [
+     32,
+     152,
+     40,
+     16
+    ],
+    "sysnum.tm2#80": [
+     72,
+     152,
+     40,
+     16
+    ],
+    "sysnum.tm2#81": [
+     0,
+     168,
+     32,
+     16
+    ],
+    "sysnum.tm2#82": [
+     32,
+     168,
+     40,
+     16
+    ],
+    "sysnum.tm2#83": [
+     72,
+     168,
+     40,
+     16
+    ],
+    "sysnum.tm2#84": [
+     184,
+     120,
+     8,
+     16
+    ],
+    "sysnum.tm2#85": [
+     192,
+     120,
+     32,
+     16
+    ],
+    "sysnum.tm2#86": [
+     0,
+     120,
+     32,
+     16
+    ],
+    "sysnum.tm2#87": [
+     112,
+     120,
+     72,
+     24
+    ],
+    "sysnum.tm2#88": [
+     112,
+     144,
+     32,
+     16
+    ],
+    "sysnum.tm2#89": [
+     144,
+     144,
+     24,
+     16
+    ],
+    "sysnum.tm2#90": [
+     112,
+     160,
+     56,
+     24
+    ],
+    "sysnum.tm2#91": [
+     168,
+     144,
+     16,
+     16
+    ],
+    "sysnum.tm2#93": [
+     192,
+     96,
+     16,
+     24
+    ],
+    "sysnum.tm2#94": [
+     208,
+     96,
+     16,
+     24
+    ],
+    "sysnum.tm2#95": [
+     224,
+     96,
+     16,
+     24
+    ],
+    "sysnum.tm2#96": [
+     184,
+     136,
+     16,
+     24
+    ],
+    "sysnum.tm2#97": [
+     200,
+     136,
+     16,
+     24
+    ],
+    "sysnum.tm2#98": [
+     216,
+     136,
+     16,
+     24
+    ],
+    "sysnum.tm2#99": [
+     184,
+     160,
+     16,
+     24
+    ]
+   }
+  }
+ }
+}

@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <windows.h>
 #include "runtime.h"
+#include "texmap.h"
 #include "sif.h"
 #include "iso.h"
 
@@ -106,9 +107,10 @@ static void file_request(SifRpcCall *c) {
         uint32_t n = dest_size && dest_size < size ? dest_size : size;
         uint8_t *buf = (uint8_t *)malloc(n ? n : 1);
         if (n && (mod_read(path, rd32(r, 0x0c), n, buf) ||
-                  iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf)))   /* +0x0c: byte position (chunked loads) */
+                  iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf))) {  /* +0x0c: byte position (chunked loads) */
             for (uint32_t k = 0; k < n; k++) st8(dest + k, buf[k]);
-        else if (n)
+            if (texmap_on()) texmap_file(path, rd32(r, 0x0c), buf, n);
+        } else if (n)
             ep_log("ezmidi", "load \"%s\": read failed", path);
         free(buf);
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x) -> EE %08x", path, n, offset, dest);

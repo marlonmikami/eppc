@@ -29,6 +29,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_GS_DEBUG_FRAME=<vblank>` | logs every primitive (stderr) and the VIF/VU1 trace (game.log) for two frames | docs/GPU_RENDERER.md |
 | `EP_GS_GPU_CHECK=1` | runs both renderers and compares every displayed frame | docs/GPU_RENDERER.md section 8 |
 | `EP_DISP_DIAG=1`, `EP_KEEP_BLACK=1` | late/black frame handling | docs/GPU_RENDERER.md |
+| `EP_TEXMAP=1` (`EP_TEXMAP_TRACE=1`: each new upload, GS copies) | the texture map: at each script `shot`, `texmap_shot_N.json` = every drawn texture's file and rectangle; the game's timing is unchanged (worker thread) | docs/TEXTURE_MAP.md |
 | `EP_GS_STUDY=1` | what the game does with GS memory (render targets, textures read from rendered pages, CLUTs, copies, read-backs, uploads over rendered pages, target x texture pairs with sample draws) and the GPU GS time per vblank (timestamp queries); `gsstudy]` lines in game.log, tables at exit | docs/UPSCALING_STUDY.md |
 
 ## VU1
@@ -77,6 +78,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring); `--list` shows each file's game path (= its mods/ path) | docstring |
 | `tools/icon_scan.py <repo> <out>` / `--test <tm2>` | find the game's button icons inside every texture of the archives (FFT template match, all cores) | docstring |
 | `tools/prompt_paste.py <layout> <icon set> <DATA> dist/mods/prompts` | paste a prompt style's icons into the player's own textures by the layout (config/prompt_layout.json) and write mods/prompts/ replacements (used while [Video] button_prompts is on) | docstring |
+| `tools/texmap.py collect / pages / page / uses / layout / free / name` | the texture map (config/texture_map.json): sprites per page, pages per sheet area, room for new sprites; reports known / new pages and sprites | docs/TEXTURE_MAP.md |
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
 | `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
 | `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |

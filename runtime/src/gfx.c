@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <xmmintrin.h>
 #include "runtime.h"
+#include "texmap.h"
 #include "game_info.h"
 #include "frame_prof.h"
 #include "gfxrec.h"
@@ -831,6 +832,7 @@ static void screenshots(void) {
         ep_log("gfx", "screenshot %s (%dx%d)", name, w, h);
     }
     { extern volatile int g_present_shot; g_present_shot = next + 1; }   /* the window's picture too (d3d.c) */
+    texmap_shot(next);                  /* EP_TEXMAP: the sprites of this picture */
     next++;
 }
 

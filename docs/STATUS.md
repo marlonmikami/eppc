@@ -606,6 +606,12 @@ history):
       textures moved to mods/prompts/ (prompt_paste.py writes there), loaded after mods/<path>
       only while it is on; a change shows on the next screen the game loads. Checked: deploy
       screen with 0 / 1 (PlayStation / Xbox prompts).
+  - [ ] (owner, 2026-12-08) Refugees d-pad left/right (sys021, in the working copy, not
+      committed): the texture map shows sys021's d-pad is also on the Uzaporium menu and Buy.
+      The sys040 d-pad (up/down) is shared by the Twilight's Rest menu, Items and Equip; the
+      owner wants Items / Equip plain: a second d-pad in sys040 (free 32x32 at 184,176), a new
+      .uad entry and a code patch where the Twilight's Rest menu asks for entry 9
+      (docs/TEXTURE_MAP.md, "I need a new sprite"). Next after the deterministic test mode study.
   - [x] (owner, 2026-12-08) places where only up/down work now show dpad_ud: Save and Load
       (sys027), Twilight's Rest menus "Move" (sys040, also Items / Equip), Character Select
       (csl_bg1). Options' "Select" (sys009) left plain (not on the owner's list; left/right
@@ -690,6 +696,15 @@ history):
       (2026-12-08: FSR 1.0 upscaling needs no code: the slang collection's
       edge-smoothing/fsr preset through librashader; fsr-no-grain.slangp (film grain off) made
       in dist/shaders for the curated list, docs/SHADERS.md.)
+      (2026-12-08, owner: **texture map** (docs/TEXTURE_MAP.md): EP_TEXMAP=1 records the file and
+      rectangle of every drawn texture at each script shot; tools/texmap.py builds
+      config/texture_map.json: sprites per page, pages per sheet area (side effects of a texture
+      edit), free room for new sprites, known / new pages per run. ws_town mapped: 15 pages, 357
+      sprites, 52 sheets. Found on the way: the town route only went off course with the map on
+      (the map slowed the game thread, the game drew fewer frames, timed holds walked further);
+      the map's work now runs on a worker thread and all 18 shots equal a run without it.
+      Owner's question: make scripted runs independent of host timing (lockstep vblanks, fixed
+      load times): study next.)
       (2026-12-08, owner: the dialog text fix is no longer a setting (always on; the old
       game.ini line is ignored quietly; EP_DIALOG_FIX=0 still shows the game's order for
       comparisons). New [Video] flicker_filter (default true = the game's look): false skips the

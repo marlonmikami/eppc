@@ -221,6 +221,7 @@ static void upload_do(void *arg, int part, int parts) {
 /* hands the staged pixels to the queue (the whole transfer, or what arrived) */
 static void trx_submit(void) {
     uint32_t n = T.y * T.w + T.x;
+    if (T.stage && n && g_gs_study_hooks.upload) g_gs_study_hooks.upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
     if (T.stage && n && g_gs_backend) gs_gpu_upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
     if (T.stage && n && g_gs_backend != 1) {
         Upload *u = (Upload *)malloc(sizeof(Upload) + (size_t)n * 4);

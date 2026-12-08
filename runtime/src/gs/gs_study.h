@@ -27,8 +27,11 @@ typedef struct GsStudyHooks {
     void (*trx)(int dir, uint32_t sbp, uint32_t sbw, uint32_t spsm, uint32_t ssx, uint32_t ssy, uint32_t dbp,
                 uint32_t dbw, uint32_t dpsm, uint32_t dsx, uint32_t dsy, uint32_t w, uint32_t h);
     void (*gpu_frame)(double busy_ms, double draw_ms, int batches);   /* GPU GS: one vblank's GPU time */
+    /* a host -> local upload as it lands: n pixels (w per row), one per word (texmap.c) */
+    void (*upload)(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t sx, uint32_t sy, uint32_t w, uint32_t n,
+                   const uint32_t *px);
 } GsStudyHooks;
 
-extern GsStudyHooks g_gs_study_hooks;   /* gs.c; all NULL unless EP_GS_STUDY is set */
+extern GsStudyHooks g_gs_study_hooks;   /* gs.c; all NULL unless EP_GS_STUDY or EP_TEXMAP is set */
 
 #endif

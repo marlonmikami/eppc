@@ -148,6 +148,11 @@ it, here or in the playbook.
   remapped, and the next routes "stalled" for a reason unrelated to the change
   being tested. When unrelated tests start failing after a test of settings, look
   at the shared settings first.
+- **A measuring tool must not change what it measures.** Hooks on the game's (or
+  graphics front end's) thread slow the game; timing-sensitive routes then go
+  somewhere else and the tool looks broken. Copy into a queue in the hook, do the
+  work on a worker thread, and check the run is unchanged (screenshots equal to a
+  run without the tool) before trusting its output.
 - **Log times are game time.** They stop while the game is paused (settings menu,
   in the background) and run ahead in fast forward; measure real durations
   explicitly (log them) when the question is about real time.

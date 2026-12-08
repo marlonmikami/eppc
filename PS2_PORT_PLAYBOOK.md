@@ -200,6 +200,14 @@ busy-waits let interrupts in.
 
 ## 7. Debugging tools in the runtime
 
+- **Texture map before editing any texture** (2026-12-08; docs/TEXTURE_MAP.md):
+  `EP_TEXMAP=1` traces every drawn texel back to the loaded file and picture (uploads
+  matched by content, kept as rectangles on GS memory pages; no per-byte marks, the
+  game streams textures), at each script shot. `tools/texmap.py` turns runs into a
+  map: sprites per screen, screens per sheet area, free room. Game-neutral except
+  the sprite-table reader. Its work runs on a worker thread: hooks on the game
+  thread changed the game's timing and the routes went elsewhere.
+
 - **VU1 runs offline** (`tools/vu1replay.c`, docs/VU1_RECOMPILER.md): the game saves
   selected VU1 program runs (`EP_VU1_SAVE_RUNS`, by image/entry/debug frame), the tool
   reruns them with the same core and lists kicks / traces pairs. Try a VU1 fix in
