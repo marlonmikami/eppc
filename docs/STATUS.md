@@ -741,6 +741,13 @@ history):
       visual styles. Tested from a package in build/: first run with the ISO 85 s -> setup/
       deleted -> game to the title; update (beta.2 setup copied over, ISO removed) 71 s, game.ini
       and saves unchanged, version stamp beta.2, game to the title.
+      Owner's test 2026-12-09: a wrong image (another game) left in place_game_iso_here made
+      every start fail the same way. Now setup.py marks image problems (@error-image) and the
+      launcher says why, names the file and offers "Choose another disc image?" (file dialog,
+      setup again). After a successful setup the window offers Close Setup / Launch Game
+      (owner). Also: [Video] fullscreen on by default; Shader cache shows "(Recommended ON)".
+      Tested without clicks (tools/dialog_probe.ps1): wrong image -> No / Yes -> picker;
+      real image -> 70 s -> Launch Game -> title; update -> Close Setup -> no game, beta.2.
       Still to do: the licenses folder, the player README, the release script, a clean-PC test.
       Compile time is unavoidable under option A (only the game-derived code; the runtime can
       ship prebuilt as our own library).

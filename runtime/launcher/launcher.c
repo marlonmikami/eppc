@@ -14,7 +14,10 @@
  * place_game_iso_here, else the player picks it; not needed at all when game/data
  * is a complete copy from an earlier setup (an update). The setup's output goes to
  * game/setup.log; "@progress N text" lines move the bar, "@error text" is shown if
- * it fails. The setup and everything it starts run in a job object, so stopping
+ * it fails; "@error-image text" (the disc image is wrong or unreadable) offers to
+ * choose another image and run again. When it succeeds, setup/ is deleted and the
+ * window offers "Close Setup" and "Launch Game" (owner, 2026-12-09); later starts go
+ * straight to the game. The setup and everything it starts run in a job object, so stopping
  * the launcher stops them; at below-normal priority, so the PC stays usable while
  * it compiles on every core. Our own code only: nothing from the game. */
 #define UNICODE
@@ -34,14 +37,17 @@
 #define PL 2048                          /* path buffers (the manifest allows long paths) */
 #define APP_PROGRESS (WM_APP + 1)        /* wParam percent, lParam text (malloc'd) */
 #define APP_DONE (WM_APP + 2)            /* wParam the setup's exit code */
+#define APP_CLEANED (WM_APP + 3)         /* setup/ deleted: the game is ready */
 #define ID_CANCEL 100
+#define ID_CLOSE 101
+#define ID_LAUNCH 102
 
 static wchar_t g_root[PL], g_game[PL], g_exe[PL], g_setup[PL], g_python[PL], g_script[PL];
 static const wchar_t *g_title = L"" GAME_PORT_NAME;
-static HWND g_win, g_head, g_status, g_bar, g_cancel;
+static HWND g_win, g_head, g_status, g_bar, g_cancel, g_close, g_launch;
 static HFONT g_font;
 static HANDLE g_job, g_proc, g_log = INVALID_HANDLE_VALUE;
-static int g_running, g_cancelled;
+static int g_running, g_cancelled, g_image_error, g_ready, g_launch_game;
 static DWORD g_exit = 1;
 static wchar_t g_error[2048];
 static wchar_t g_heading[512];
@@ -120,6 +126,8 @@ static int find_iso(wchar_t *out)
     return 1;
 }
 
+static int pick_iso(wchar_t *out);
+
 static int ask_iso(wchar_t *out)
 {
     if (MessageBoxW(NULL,
@@ -130,6 +138,11 @@ static int ask_iso(wchar_t *out)
             L"(With the image in place_game_iso_here, this question is skipped.)",
             g_title, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
         return 0;
+    return pick_iso(out);
+}
+
+static int pick_iso(wchar_t *out)
+{
     OPENFILENAMEW ofn = {sizeof ofn};
     out[0] = 0;
     ofn.lpstrFilter = L"Disc images (*.iso)\0*.iso\0All files (*.*)\0*.*\0";
@@ -205,6 +218,9 @@ static void handle_line(const char *s)
         PostMessageW(g_win, APP_PROGRESS, (WPARAM)p, (LPARAM)_wcsdup(end));
     } else if (!wcsncmp(w, L"@error ", 7)) {
         wcsncpy(g_error, w + 7, 2047);
+    } else if (!wcsncmp(w, L"@error-image ", 13)) {
+        wcsncpy(g_error, w + 13, 2047);
+        g_image_error = 1;
     }
 }
 
@@ -297,8 +313,8 @@ static void layout(UINT dpi)
     NONCLIENTMETRICSW ncm = {sizeof ncm};
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0, dpi);
     HFONT f = CreateFontIndirectW(&ncm.lfMessageFont);
-    HWND all[] = {g_head, g_status, g_bar, g_cancel};
-    for (int i = 0; i < 4; i++)
+    HWND all[] = {g_head, g_status, g_bar, g_cancel, g_close, g_launch};
+    for (int i = 0; i < 6; i++)
         SendMessageW(all[i], WM_SETFONT, (WPARAM)f, TRUE);
     if (g_font)
         DeleteObject(g_font);
@@ -307,6 +323,16 @@ static void layout(UINT dpi)
     MoveWindow(g_status, S(16, dpi), S(68, dpi), S(CW - 32, dpi), S(20, dpi), TRUE);
     MoveWindow(g_bar, S(16, dpi), S(92, dpi), S(CW - 32, dpi), S(18, dpi), TRUE);
     MoveWindow(g_cancel, S(CW - 16 - 90, dpi), S(122, dpi), S(90, dpi), S(26, dpi), TRUE);
+    MoveWindow(g_launch, S(CW - 16 - 110, dpi), S(122, dpi), S(110, dpi), S(26, dpi), TRUE);
+    MoveWindow(g_close, S(CW - 16 - 110 - 8 - 110, dpi), S(122, dpi), S(110, dpi), S(26, dpi), TRUE);
+}
+
+static DWORD WINAPI cleanup_thread(void *unused)
+{
+    (void)unused;
+    delete_setup();
+    PostMessageW(g_win, APP_CLEANED, 0, 0);
+    return 0;
 }
 
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
@@ -321,6 +347,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         SendMessageW(g_bar, PBM_SETRANGE32, 0, 100);
         g_cancel = CreateWindowW(L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                                  0, 0, 0, 0, h, (HMENU)(INT_PTR)ID_CANCEL, hi, NULL);
+        g_close = CreateWindowW(L"BUTTON", L"Close Setup", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
+                                0, 0, 0, 0, h, (HMENU)(INT_PTR)ID_CLOSE, hi, NULL);
+        g_launch = CreateWindowW(L"BUTTON", L"Launch Game", WS_CHILD | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                                 0, 0, 0, 0, h, (HMENU)(INT_PTR)ID_LAUNCH, hi, NULL);
         layout(GetDpiForWindow(h));
         return 0;
     }
@@ -342,11 +372,37 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     case APP_DONE:
         g_running = 0;
         g_exit = (DWORD)wp;
+        if (g_exit == 0 && !g_cancelled && exists(g_exe)) {
+            /* built: remove setup/ (a few seconds), then the two buttons */
+            SendMessageW(g_bar, PBM_SETPOS, 100, 0);
+            SetWindowTextW(g_status, L"Removing the setup files");
+            EnableWindow(g_cancel, FALSE);
+            CloseHandle(CreateThread(NULL, 0, cleanup_thread, NULL, 0, NULL));
+            return 0;
+        }
         DestroyWindow(h);
         return 0;
+    case APP_CLEANED: {
+        g_ready = 1;
+        SetWindowTextW(g_head, L"The game is ready.\nFrom now on, " GAME_LAUNCHER_EXE L" starts it straight away.");
+        SetWindowTextW(g_status, L"Setup complete.");
+        ShowWindow(g_cancel, SW_HIDE);
+        ShowWindow(g_close, SW_SHOW);
+        ShowWindow(g_launch, SW_SHOW);
+        SendMessageW(h, DM_SETDEFID, ID_LAUNCH, 0);
+        SetFocus(g_launch);
+        FLASHWINFO fw = {sizeof fw, h, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0};
+        FlashWindowEx(&fw);                       /* the player may be in another window */
+        return 0;
+    }
     case WM_COMMAND:
         if (LOWORD(wp) == ID_CANCEL)
             SendMessageW(h, WM_CLOSE, 0, 0);
+        else if (LOWORD(wp) == ID_LAUNCH && g_ready) {
+            g_launch_game = 1;
+            DestroyWindow(h);
+        } else if (LOWORD(wp) == ID_CLOSE && g_ready)
+            DestroyWindow(h);
         return 0;
     case WM_CLOSE:
         if (g_running) {
@@ -358,6 +414,8 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
             TerminateJobObject(g_job, 1);             /* the reader sees the end and posts APP_DONE */
             return 0;
         }
+        if (!g_ready && !IsWindowEnabled(g_cancel))
+            return 0;                                 /* removing the setup files: a moment */
         DestroyWindow(h);
         return 0;
     case WM_DESTROY:
@@ -367,9 +425,14 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, m, wp, lp);
 }
 
+/* 0: the game is built (g_launch_game: the player chose Launch Game); 1: failed or
+ * stopped (already told); 2: the disc image is the problem (g_error says why) */
 static int run_setup(HINSTANCE hi, const wchar_t *iso, int update, int have_data)
 {
     wchar_t p[PL];
+    g_running = g_cancelled = g_image_error = g_ready = g_launch_game = 0;
+    g_exit = 1;
+    g_error[0] = 0;
     CreateDirectoryW(g_game, NULL);
     swprintf(p, PL, L"%ls\\setup.log", g_game);
     g_log = CreateFileW(p, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -403,14 +466,16 @@ static int run_setup(HINSTANCE hi, const wchar_t *iso, int update, int have_data
 
     INITCOMMONCONTROLSEX icc = {sizeof icc, ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
-    WNDCLASSW wc = {0};
-    wc.lpfnWndProc = wndproc;
-    wc.hInstance = hi;
-    wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
-    wc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-    wc.lpszClassName = L"EPLauncher";
-    RegisterClassW(&wc);
+    static WNDCLASSW wc;
+    if (!wc.lpfnWndProc) {
+        wc.lpfnWndProc = wndproc;
+        wc.hInstance = hi;
+        wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
+        wc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+        wc.lpszClassName = L"EPLauncher";
+        RegisterClassW(&wc);
+    }
 
     UINT dpi = GetDpiForSystem();
     RECT r = {0, 0, S(CW, dpi), S(CH, dpi)};
@@ -441,8 +506,20 @@ static int run_setup(HINSTANCE hi, const wchar_t *iso, int update, int have_data
     g_win = NULL;
     CloseHandle(g_log);
     g_log = INVALID_HANDLE_VALUE;
+    if (g_job) {
+        CloseHandle(g_job);
+        g_job = NULL;
+    }
+    if (g_proc) {
+        CloseHandle(g_proc);
+        g_proc = NULL;
+    }
     if (g_cancelled)
         return 1;
+    if (g_ready)
+        return 0;
+    if (g_image_error)
+        return 2;
     if (g_exit != 0 || !exists(g_exe)) {
         static wchar_t t[4096];
         swprintf(t, 4096, L"The setup did not finish:\n\n%ls\n\nThe details are in game\\setup.log.",
@@ -505,10 +582,22 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
             return 1;
         use_iso = iso;
     }
-    if (run_setup(hi, use_iso, have_game, have_data))
-        return 1;
+    for (;;) {
+        int r = run_setup(hi, use_iso, have_game, have_data);
+        if (r == 0)
+            break;
+        if (r == 1)
+            return 1;
+        /* the disc image is wrong or unreadable: say why, offer another */
+        static wchar_t t[4096];
+        swprintf(t, 4096, L"This disc image cannot be used:\n\n%ls\n\n%ls%ls%ls"
+                 L"The game needs Eternal Poison (USA) (the undub works too). Choose another disc image?",
+                 g_error, use_iso ? L"File: " : L"", use_iso ? use_iso : L"", use_iso ? L"\n\n" : L"");
+        if (MessageBoxW(NULL, t, g_title, MB_YESNO | MB_ICONWARNING) != IDYES || !pick_iso(iso))
+            return 1;
+        use_iso = iso;
+    }
     ReleaseMutex(mtx);
     CloseHandle(mtx);
-    delete_setup();
-    return run_game();
+    return g_launch_game ? run_game() : 0;
 }

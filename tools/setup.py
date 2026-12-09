@@ -38,7 +38,8 @@ so the game's executable is taken from data/ (checked the same way) and the
 disc image is not needed.
 
 Progress: lines "@progress <percent> <text>" on stdout (for the launcher),
-errors: "@error <text>" and exit code 1. The work folder (generated code and
+errors: "@error <text>" and exit code 1 ("@error-image <text>" when the disc image is the
+problem: the launcher then offers to choose another). The work folder (generated code and
 objects, derived from the game) is deleted at the end unless --keep-work.
 The compile flags repeat CMakeLists.txt (ep_game, ep_vu1_images, the link):
 change both together.
@@ -85,8 +86,8 @@ def report(part, value, text):
 _children = []        # the data extraction: stopped when the setup fails
 
 
-def fail(text):
-    print(f"@error {text}", flush=True)
+def fail(text, image=False):
+    print(f"@error{'-image' if image else ''} {text}", flush=True)
     for p in _children:
         try:
             p.kill()
@@ -213,9 +214,9 @@ def main(argv):
     have_data = data_complete(game)
     iso = args.get("--iso") or (None if have_data else find_iso())
     if not iso and not have_data:
-        fail("no disc image found: put it in place_game_iso_here")
+        fail("no disc image found: put it in place_game_iso_here", image=True)
     if iso and not os.path.exists(iso):
-        fail(f"no such file: {iso}")
+        fail(f"no such file: {iso}", image=True)
     os.makedirs(game, exist_ok=True)
     work = os.path.join(game, "setup_work")
     os.makedirs(work, exist_ok=True)
@@ -233,7 +234,7 @@ def main(argv):
                            capture_output=True, text=True)
         if r.returncode:
             fail((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip()
-                 else "the disc image could not be read")
+                 else "the disc image could not be read", image=True)
         elf = os.path.join(disc, GAME["GAME_ELF"])
         report("code", W_ELF, "Disc image OK")
         # 4. (in the background) the game files
@@ -244,7 +245,7 @@ def main(argv):
         sha1 = hashlib.sha1(open(elf, "rb").read()).hexdigest()
         if GAME.get("GAME_ELF_SHA1") and sha1 != GAME["GAME_ELF_SHA1"]:
             fail(f"data/{GAME['GAME_ELF']} is not the expected game executable: put the disc image "
-                 "in place_game_iso_here and run the setup again")
+                 "in place_game_iso_here and run the setup again", image=True)
         report("code", W_ELF, "Game files OK")
         data = threading.Thread(target=lambda: report("data", W_DATA, "Game files already copied"))
     data.start()

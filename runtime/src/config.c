@@ -47,7 +47,7 @@ static const Option k_options[] = {
      "Master volume, 0-100."},
     {"Video", "renderer", "gpu", "EP_RENDERER",
      "gpu: the GS runs on the graphics card (fast); software: on the processor (the reference)."},
-    {"Video", "fullscreen", "false", NULL,
+    {"Video", "fullscreen", "true", NULL,
      "Start in borderless fullscreen (true/false). F11 or Alt+Enter switch between window and fullscreen."},
     {"Video", "scale", "stretch", NULL,
      "Picture size in the window: stretch = as large as fits in the TV's 4:3 shape (16:9 with widescreen); "
@@ -89,7 +89,7 @@ static const Option k_options[] = {
      "librashader.dll next to the program. Empty: none. F8 switches it off and on. Mega Bezel presets draw the "
      "whole window (the TV around the picture), the others the game's 4:3 picture."},
     {"Video", "shader_cache", "false", "EP_SHADER_CACHE",
-     "Keep compiled shaders so a preset loads much faster from its second use (Mega Bezel: 11-18 s down to "
+     "Recommended on. Keep compiled shaders so a preset loads much faster from its second use (Mega Bezel: 11-18 s down to "
      "about 1 s). Note: this creates a folder outside the game's folder, %LOCALAPPDATA%\\librashader (librashader's "
      "own place, shared with other programs that use it; about 15 MB per heavy preset). It stays there if the game "
      "is removed: delete that folder to clear it. Applies from the next shader load (true/false)."},

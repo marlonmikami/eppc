@@ -53,7 +53,8 @@ static volatile int g_cap_vk;           /* key from the window procedure */
 
 /* ---- option hints ---------------------------------------------------------- */
 enum { K_TEXT, K_BOOL, K_LIST, K_INT, K_FLOAT, K_SHADER, K_BACKGROUND, K_HIDDEN };
-struct Hint { const char *section, *key; int kind; const char *list; double lo, hi; bool live; const char *label; };
+struct Hint { const char *section, *key; int kind; const char *list; double lo, hi; bool live; const char *label;
+              const char *tag = nullptr; };   /* tag: a short grey note after the label */
 static const Hint k_hints[] = {
     {"General", "iso", K_TEXT, NULL, 0, 0, false, "Disc image"},
     {"General", "data", K_TEXT, NULL, 0, 0, false, "Extracted game files"},
@@ -77,7 +78,7 @@ static const Hint k_hints[] = {
     {"Video", "background_brightness", K_INT, NULL, 0, 100, true, "Background brightness (%)"},
     {"Video", "background_blur", K_INT, NULL, 0, 100, true, "Background blur"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
-    {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache"},
+    {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache", "(Recommended ON)"},
     {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
     {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)"},
     {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)"},
@@ -385,6 +386,7 @@ static void option_row(int k) {
     ImGui::PushID(k);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
+    if (h && h->tag) { ImGui::SameLine(); ImGui::TextDisabled("%s", h->tag); }
     if (h && !h->live) { ImGui::SameLine(); ImGui::TextDisabled("(after restart)"); }
     ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.0f + ImGui::GetFontSize() * 14);
     ImGui::SetNextItemWidth(-1);
