@@ -54,9 +54,34 @@ static wchar_t g_heading[512];
 
 static int exists(const wchar_t *p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; }
 
+/* MessageBoxW's arguments, shown as a task dialog: the same look, but silent
+ * (message boxes with an icon play the Windows sound; owner, 2026-12-09) */
+static int box(HWND owner, const wchar_t *text, const wchar_t *title, UINT flags)
+{
+    TASKDIALOGCONFIG c = {sizeof c};
+    c.hwndParent = owner;
+    c.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+    c.pszWindowTitle = title;
+    c.pszContent = text;
+    UINT type = flags & MB_TYPEMASK;
+    c.dwCommonButtons = type == MB_YESNO ? (TDCBF_YES_BUTTON | TDCBF_NO_BUTTON)
+                      : type == MB_OKCANCEL ? (TDCBF_OK_BUTTON | TDCBF_CANCEL_BUTTON) : TDCBF_OK_BUTTON;
+    if (type == MB_YESNO)
+        c.dwFlags &= ~TDF_ALLOW_DIALOG_CANCELLATION;   /* as a message box: answer Yes or No */
+    UINT icon = flags & MB_ICONMASK;
+    c.pszMainIcon = icon == MB_ICONERROR ? TD_ERROR_ICON : icon == MB_ICONWARNING ? TD_WARNING_ICON
+                  : icon ? TD_INFORMATION_ICON : NULL;
+    if (flags & MB_DEFBUTTON2)
+        c.nDefaultButton = type == MB_YESNO ? IDNO : IDCANCEL;
+    int r = 0;
+    if (FAILED(TaskDialogIndirect(&c, &r, NULL, NULL)))
+        r = MessageBoxW(owner, text, title, flags);
+    return r;
+}
+
 static void message(const wchar_t *text, UINT icon)
 {
-    MessageBoxW(g_win, text, g_title, MB_OK | icon);
+    box(g_win, text, g_title, MB_OK | icon);
 }
 
 /* the first line of a small text file, trimmed; "" when missing */
@@ -130,7 +155,7 @@ static int pick_iso(wchar_t *out);
 
 static int ask_iso(wchar_t *out)
 {
-    if (MessageBoxW(NULL,
+    if (box(NULL,
             L"The first time it starts, " GAME_PORT_NAME L" builds the game from your own copy of "
             L"Eternal Poison (USA).\n\n"
             L"No disc image was found in the place_game_iso_here folder. Choose your .iso file "
@@ -406,7 +431,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         return 0;
     case WM_CLOSE:
         if (g_running) {
-            if (MessageBoxW(h, L"Stop the setup?\n\nIt can be run again later by starting this program; "
+            if (box(h, L"Stop the setup?\n\nIt can be run again later by starting this program; "
                                L"the game files copied so far are kept.",
                             g_title, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
                 return 0;
@@ -593,7 +618,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
         swprintf(t, 4096, L"This disc image cannot be used:\n\n%ls\n\n%ls%ls%ls"
                  L"The game needs Eternal Poison (USA) (the undub works too). Choose another disc image?",
                  g_error, use_iso ? L"File: " : L"", use_iso ? use_iso : L"", use_iso ? L"\n\n" : L"");
-        if (MessageBoxW(NULL, t, g_title, MB_YESNO | MB_ICONWARNING) != IDYES || !pick_iso(iso))
+        if (box(NULL, t, g_title, MB_YESNO | MB_ICONWARNING) != IDYES || !pick_iso(iso))
             return 1;
         use_iso = iso;
     }
