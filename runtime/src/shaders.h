@@ -13,6 +13,9 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
 /* the preset has its own HDR output (shaders/hdr: Sony Megatron, crt-adamant): with an HDR10
  * swap chain, shaders_draw(..., hdr10 = 1) writes HDR10 itself into the back buffer */
 int shaders_hdr(void);
+/* after shaders_draw returned 2: the shader's picture (premultiplied alpha, the
+ * picture's size), to blend over what is in the target (the [Video] background) */
+void *shaders_picture_srv(void);
 void shaders_toggle(void);      /* F8 */
 int shaders_pending(void);        /* 1 while the [Video] shader is still compiling */
 void shaders_start(void *device); /* start compiling the [Video] shader in the background (d3d_init) */

@@ -35,6 +35,7 @@ static volatile LONG g_state;
 static volatile int g_bypass;       /* F8 */
 static size_t g_frames;
 static int g_preset_hdr;            /* the preset's final pass can write HDR (libra_preset_color_space) */
+static int g_preset_alpha;          /* the preset's alpha is coverage: blend it over the background */
 
 static void log_error(const char *what, libra_error_t err) {
     char *msg = NULL;
@@ -121,6 +122,20 @@ static void preset_passes(const char *path, char (*pass)[MAX_PATH * 2], int dept
     }
     free(s);
 }
+/* "eternal-poison: transparent-outside" in the preset file (a comment): its last
+ * pass writes alpha as coverage (0 outside a curved screen, premultiplied colour),
+ * so the picture is blended over [Video] background instead of copied. Only
+ * presets that say so: others leave anything in alpha. (owner, 2026-12-09) */
+static int preset_transparent(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return strstr(buf, "eternal-poison: transparent-outside") != NULL;
+}
+
 static int preset_reads_hdrmode(const char *path) {
     char (*pass)[MAX_PATH * 2] = calloc(MAX_PASSES, sizeof *pass);
     if (!pass) return 0;
@@ -335,7 +350,7 @@ static void params_collect(libra_shader_preset_t *preset, const char *key, const
 typedef struct {
     libra_d3d11_filter_chain_t chain;   /* NULL: no shader (none chosen, or it failed) */
     ID3D11CommandList *setup;
-    int hdr, failed;
+    int hdr, failed, alpha;
     LONG gen;
     ShaderParam *params;                /* the preset's parameters (the Shader page) */
     int nparams;
@@ -413,6 +428,7 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     if (err) { log_error(path, err); goto done; }
     snprintf(b.key, sizeof b.key, "%s", name);
     params_collect(&preset, name, path, &b.params, &b.nparams);
+    b.alpha = preset_transparent(path);
     LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
     if (g_lib.preset_color_space(&preset, &cs) == NULL && cs != LIBRA_COLOR_SPACE_SDR) {
         /* HDR10 output (10-bit final pass: Megatron v1 HDR presets) is meant as HDR;
@@ -517,6 +533,7 @@ static void install(ID3D11DeviceContext *ctx) {
     g_failed = b.failed;
     if (b.setup) { ID3D11DeviceContext_ExecuteCommandList(ctx, b.setup, FALSE); ID3D11CommandList_Release(b.setup); }
     g_preset_hdr = b.hdr;
+    g_preset_alpha = b.alpha;
     free(g_params);
     g_params = b.chain ? b.params : NULL;
     g_nparams = b.chain ? b.nparams : 0;
@@ -535,6 +552,7 @@ static void install(ID3D11DeviceContext *ctx) {
  * picture's size. */
 static ID3D11Texture2D *g_pic_tex;
 static ID3D11RenderTargetView *g_pic_rtv;
+static ID3D11ShaderResourceView *g_pic_srv;     /* for blending it in (preset_transparent) */
 static UINT g_pic_tw, g_pic_th;
 static DXGI_FORMAT g_pic_fmt;
 
@@ -543,15 +561,18 @@ static ID3D11RenderTargetView *picture_target(ID3D11Device *dev, ID3D11Texture2D
     ID3D11Texture2D_GetDesc(dst, &d);
     if (g_pic_rtv && g_pic_tw == w && g_pic_th == h && g_pic_fmt == d.Format) return g_pic_rtv;
     if (g_pic_rtv) { ID3D11RenderTargetView_Release(g_pic_rtv); g_pic_rtv = NULL; }
+    if (g_pic_srv) { ID3D11ShaderResourceView_Release(g_pic_srv); g_pic_srv = NULL; }
     if (g_pic_tex) { ID3D11Texture2D_Release(g_pic_tex); g_pic_tex = NULL; }
     D3D11_TEXTURE2D_DESC t = {0};
     t.Width = w; t.Height = h; t.MipLevels = 1; t.ArraySize = 1;
     t.Format = d.Format;                    /* the same format: CopySubresourceRegion needs it */
     t.SampleDesc.Count = 1;
     t.Usage = D3D11_USAGE_DEFAULT;
-    t.BindFlags = D3D11_BIND_RENDER_TARGET;
+    t.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
     if (FAILED(ID3D11Device_CreateTexture2D(dev, &t, NULL, &g_pic_tex)) ||
-        FAILED(ID3D11Device_CreateRenderTargetView(dev, (ID3D11Resource *)g_pic_tex, NULL, &g_pic_rtv))) {
+        FAILED(ID3D11Device_CreateRenderTargetView(dev, (ID3D11Resource *)g_pic_tex, NULL, &g_pic_rtv)) ||
+        FAILED(ID3D11Device_CreateShaderResourceView(dev, (ID3D11Resource *)g_pic_tex, NULL, &g_pic_srv))) {
+        if (g_pic_rtv) { ID3D11RenderTargetView_Release(g_pic_rtv); g_pic_rtv = NULL; }
         if (g_pic_tex) { ID3D11Texture2D_Release(g_pic_tex); g_pic_tex = NULL; }
         g_pic_rtv = NULL;
         return NULL;
@@ -590,7 +611,9 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
     libra_error_t err = g_lib.d3d11_filter_chain_frame(&g_chain, (ID3D11DeviceContext *)ctx, g_frames++,
                                                        (ID3D11ShaderResourceView *)src_srv,
                                                        target, &vp, NULL, &fo);
-    if (!err && copy)
+    int blend = 0;                      /* 2: the caller blends shaders_picture_srv() in */
+    if (!err && copy && g_preset_alpha && g_pic_srv && !hdr10) blend = 1;
+    else if (!err && copy)
         ID3D11DeviceContext_CopySubresourceRegion((ID3D11DeviceContext *)ctx, dst_res, 0, (UINT)x, (UINT)y, 0,
                                                   (ID3D11Resource *)g_pic_tex, 0, NULL);
     if (dst_res) ID3D11Resource_Release(dst_res);
@@ -603,8 +626,10 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
         g_state = -1;
         return 0;
     }
-    return 1;
+    return blend ? 2 : 1;
 }
+
+void *shaders_picture_srv(void) { return g_pic_srv; }
 
 /* ---- the menu's Shader page (on the presenting thread, as shaders_draw) ---- */
 int shaders_param_count(void) { return g_state == 1 ? g_nparams : 0; }

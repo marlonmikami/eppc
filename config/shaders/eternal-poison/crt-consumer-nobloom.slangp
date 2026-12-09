@@ -8,6 +8,9 @@
 # - Gamma Out 2.7 (was 2.25): without the glow the picture got darker with
 #   crushed shadows; 2.7 brings brightness and shadows back to the game's.
 # - Saturation 1.10: the higher gamma washes colours out a little.
+# - eternal-poison: transparent-outside (2026-12-09): the pass writes alpha 0
+#   outside the curved screen; the program then shows [Video] background there
+#   instead of black (runtime/src/shaders.c, preset_transparent).
 # - Colour Temperature stays 0: the -10 of crt-consumer-noflicker only
 #   offset the glow's warmth.
 # Title screen against the game without a shader (8-bit sRGB, centre crop):

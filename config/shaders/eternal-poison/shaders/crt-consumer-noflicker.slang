@@ -447,9 +447,16 @@ void main()
     if (global.inter < 0.5 && tex_size.y > 400.0){ fp.y = fract(pos.y * tex_size.y*1.0/Downscale);} 
 
     vec4 res = vec4(1.0);
-    
-    if (global.alloff == 1.0) 
-        res = texture(Source, pC4); 
+    /* Eternal Poison Recomp (2026-12-09), change 2: alpha = the corner factor (0 outside
+     * the curved screen) instead of 1, so the program can show its background picture
+     * there instead of black (presets marked "eternal-poison: transparent-outside").
+     * The colour is already multiplied by it (premultiplied alpha). */
+    float edge = 1.0;
+    if (global.corner != 0.0) edge = corner0(pC4);
+    else if (any(lessThan(pC4, vec2(0.0))) || any(greaterThan(pC4, vec2(1.0)))) edge = 0.0;
+
+    if (global.alloff == 1.0)
+        res = vec4(texture(Source, pC4).rgb, 1.0);
     else
     {
 
@@ -536,13 +543,15 @@ void main()
         color *= mix(1.0, global.postbr, lum);
         res = vec4(color, 1.0);
         if (global.contrast != 1.0) res = contrastMatrix(global.contrast) * res;
-        /* Eternal Poison Recomp (2026-12-08), the only change to this file: removed the
+        /* Eternal Poison Recomp (2026-12-08), change 1: removed the
          * line below; with interlacing on and more than 400 lines it dimmed every other
          * frame by 5 percent (a 30 Hz flicker on a 480i game such as this one).
         if (global.inter > 0.5 && params.SourceSize.y > 400.0 && fract(iTime) < 0.5) res = res * 0.95; */
         res.rgb *= vign(lum);
+        res.rgb *= step(0.0001, edge);      /* change 2: nothing left outside (contrast offsets) */
+        res.a = edge;
 
     }
-    
+
     FragColor = res;
 }

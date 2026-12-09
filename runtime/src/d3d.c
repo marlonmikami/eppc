@@ -33,6 +33,8 @@ static ID3D11ShaderResourceView *g_frame_srv;
 static int g_frame_w, g_frame_h;
 static ID3D11VertexShader *g_vs;
 static ID3D11PixelShader *g_ps;
+static ID3D11PixelShader *g_ps_alpha;       /* a shader's picture with its alpha (blended over the background) */
+static ID3D11BlendState *g_blend_pm;        /* premultiplied alpha: src + dst * (1 - src alpha) */
 static ID3D11SamplerState *g_samp, *g_samp_smooth;   /* sharp (point) and [Video] smooth (linear) */
 static HWND g_hwnd;
 static UINT g_bb_w, g_bb_h;
@@ -46,7 +48,8 @@ static const char k_present_hlsl[] =
     "    V o; float2 t = float2((id << 1) & 2, id & 2);\n"
     "    o.uv = t; o.pos = float4(t * float2(2, -2) + float2(-1, 1), 0, 1); return o;\n"
     "}\n"
-    "float4 ps_main(V i) : SV_Target { return float4(pic.Sample(smp, i.uv).rgb, 1); }\n";
+    "float4 ps_main(V i) : SV_Target { return float4(pic.Sample(smp, i.uv).rgb, 1); }\n"
+    "float4 ps_alpha(V i) : SV_Target { return pic.Sample(smp, i.uv); }\n";
 
 /* ---- HDR output -------------------------------------------------------------
  * [Video] hdr = auto: when the window's display is in HDR mode (Windows HDR on)
@@ -177,6 +180,24 @@ int d3d_init(HWND hwnd) {
     ID3D11Device_CreatePixelShader(g_dev, ID3D10Blob_GetBufferPointer(ps), ID3D10Blob_GetBufferSize(ps), NULL, &g_ps);
     ID3D10Blob_Release(vs);
     ID3D10Blob_Release(ps);
+    {
+        ID3DBlob *pa = d3d_compile(k_present_hlsl, sizeof k_present_hlsl - 1, "ps_alpha", "ps_5_0");
+        if (pa) {
+            ID3D11Device_CreatePixelShader(g_dev, ID3D10Blob_GetBufferPointer(pa), ID3D10Blob_GetBufferSize(pa), NULL,
+                                           &g_ps_alpha);
+            ID3D10Blob_Release(pa);
+        }
+        D3D11_BLEND_DESC pb = {0};
+        pb.RenderTarget[0].BlendEnable = TRUE;
+        pb.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+        pb.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        pb.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+        pb.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+        pb.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+        pb.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        pb.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        ID3D11Device_CreateBlendState(g_dev, &pb, &g_blend_pm);
+    }
     D3D11_SAMPLER_DESC smp = {0};
     smp.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
     smp.AddressU = smp.AddressV = smp.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -828,9 +849,29 @@ void d3d_present(void) {
         /* [Video] background around the picture (not with a window-wide shader, which
          * draws its own; not with an HDR preset, which writes the back buffer directly) */
         if (!(whole && shaders_loaded() && shaders_enabled()) && !hdr_preset) background_draw(rt, bw, bh);
-        if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
-                         whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh,
-                         hdr_preset, g_paper)) {
+        int drawn = shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
+                                 whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw,
+                                 whole ? bh : vh, hdr_preset, g_paper);
+        if (drawn == 2) {
+            /* a preset whose alpha is coverage (shaders.c preset_transparent): its picture
+             * blended over the background, which shows outside its curved screen */
+            ID3D11ShaderResourceView *ps_srv = (ID3D11ShaderResourceView *)shaders_picture_srv();
+            static const float zero[4] = {0, 0, 0, 0};
+            ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
+            ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+            ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
+            ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+            ID3D11DeviceContext_PSSetShader(g_ctx, g_ps_alpha ? g_ps_alpha : g_ps, NULL, 0);
+            ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &ps_srv);
+            ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
+            ID3D11DeviceContext_OMSetBlendState(g_ctx, g_blend_pm, zero, 0xFFFFFFFFu);
+            ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+            ID3D11DeviceContext_OMSetBlendState(g_ctx, NULL, zero, 0xFFFFFFFFu);
+            ID3D11ShaderResourceView *none = NULL;
+            ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
+        }
+        if (drawn) {
             finish(hdr_preset);
             return;
         }

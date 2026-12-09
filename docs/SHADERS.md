@@ -223,6 +223,16 @@ OutputSize fix). F12 screenshots stay the picture alone. Checked (present shots,
 title): nobloom at 1920x1080 and 3840x2160, and no shader. With integer scaling the
 top and bottom bars show the wall's middle too (where its halves meet).
 
+Curved screens (owner, 2026-12-09: black borders around nobloom's curved edge): the
+shader painted everything outside its curved, rounded screen opaque black, over the
+background. `shaders/crt-consumer-noflicker.slang` change 2 writes alpha = its corner
+factor (0 outside the screen; the colour was already multiplied by it, so it is
+premultiplied) and the preset carries the comment `eternal-poison: transparent-outside`.
+For such presets (shaders.c preset_transparent, opt-in because other shaders leave
+anything in alpha) the picture texture is blended over the target (d3d.c, ps_alpha with
+ONE / INV_SRC_ALPHA) instead of copied. Checked at 1920x1080 and 3840x2160: the wall
+shows up to the curved, rounded edge, smooth.
+
 ## How it works
 
 | Piece | File | What |
