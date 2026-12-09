@@ -187,7 +187,9 @@ background turned magenta). Use with shader_area = window.
 
 With the TV in the middle only the sides show (about 15% of the width each side, and
 thin strips at the top and bottom), so pictures with interest at the edges work best.
-Made so far (owner's dist): ga037 (red castle), ga030 (dark forest), wall. Game art:
+Owner's verdict (2026-12-08): the wall works great and is the default style; the
+gallery pictures (ga037 red castle, ga030 dark forest) are too covered by the TV to be
+worth it (removed from dist; the style stays in the tool). Game art:
 never shipped or committed; the setup step should run it like the button prompts
 (open). Mega Bezel's own background parameters (brightness, opacity, ...) stay on the
 Shader page.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backgrounds for bezel shaders (Mega Bezel) made from the game's own art.
 
-    python tools/bezel_bg.py <DATA dir> <shaders dir> [--style art|wall] [--picture ga037]
+    python tools/bezel_bg.py <DATA dir> <shaders dir> [--style wall|art] [--picture ga037]
                              [--name NAME] [--base PRESET] [--brightness 0.55] [--blur 28]
 
 Mega Bezel draws a picture behind its TV (by default a carbon-fibre texture,
@@ -13,13 +13,14 @@ Pick the preset in the settings menu (Shader). Everything else of the base prese
 is unchanged (and can be tuned on the Shader page).
 
 Styles:
+  wall  (default) the menus' stone wall with the round gold ornament (STATUS /status/sbg000.tm2),
+        mirrored so the ornament sits at both sides, where the bezel leaves the background
+        visible (the owner's pick, 2026-12-08)
   art   a picture of the gallery (DMAP /dmap/gallery/gaNNN.tm2, the art book unlocked in
         the game; 640x448 with a parchment frame): the art inside the frame, filling the
         screen, blurred, darkened and vignetted so the lit TV stands out (the source is
-        small; blurred, its softness does not show)
-  wall  the menus' stone wall with the round gold ornament (STATUS /status/sbg000.tm2),
-        mirrored so the ornament sits at both sides, where the bezel leaves the background
-        visible
+        small; blurred, its softness does not show). Tried with ga037 and ga030: the TV
+        covers most of the picture, too little shows to be worth it (owner, 2026-12-08)
 
 <DATA dir>: the game's DATA folder (e.g. dist/data/DATA). <shaders dir>: the shaders folder
 next to the program (e.g. dist/shaders). Needs Pillow. Game data never leaves the player's
@@ -110,7 +111,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("data")
     ap.add_argument("shaders")
-    ap.add_argument("--style", choices=("art", "wall"), default="art")
+    ap.add_argument("--style", choices=("art", "wall"), default="wall")
     ap.add_argument("--picture", default="ga037", help="gallery picture for --style art (ga001-ga103)")
     ap.add_argument("--name", default="", help="output name (default: the picture, or 'wall')")
     ap.add_argument("--base", default=DEFAULT_BASE, help="Mega Bezel preset to use, relative to "
