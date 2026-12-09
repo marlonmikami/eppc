@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Backgrounds for bezel shaders (Mega Bezel) made from the game's own art.
 
-    python tools/bezel_bg.py <DATA dir> <shaders dir> [--style wall|art] [--picture ga037]
-                             [--name NAME] [--base PRESET] [--brightness 0.55] [--blur 28]
+    python tools/bezel_bg.py <DATA dir> <shaders dir> [--style wall|lace|art] [--colour gold|blue]
+                             [--picture ga037] [--name NAME] [--base PRESET] [--brightness 0.55] [--blur 28]
 
 Mega Bezel draws a picture behind its TV (by default a carbon-fibre texture,
 BackgroundImage in its presets). This takes art from the player's own disc
@@ -16,6 +16,12 @@ Styles:
   wall  (default) the menus' stone wall with the round gold ornament (STATUS /status/sbg000.tm2),
         mirrored so the ornament sits at both sides, where the bezel leaves the background
         visible (the owner's pick, 2026-12-08)
+  lace  the gold lace border of the title screen (DMAP /dmap/title/tit_bg00.tm2, its top
+        edge) turned on its side: a strip down each side of the screen, points towards the
+        TV, on the title's near-black (owner's idea, 2026-12-08). Made
+        as a shape (the lace's brightness scaled up smoothly, then cut at a level) filled
+        with one colour, so it has sharp edges at 4K and no seams from the source's
+        lighting. --colour gold (the lace's own) or blue (the dialog boxes' teal)
   art   a picture of the gallery (DMAP /dmap/gallery/gaNNN.tm2, the art book unlocked in
         the game; 640x448 with a parchment frame): the art inside the frame, filling the
         screen, blurred, darkened and vignetted so the lit TV stands out (the source is
@@ -107,22 +113,49 @@ def style_wall(data_dir, brightness):
     return ImageChops.multiply(bg, Image.merge("RGB", [vignette(W, H, 0.45)] * 3))
 
 
+LACE_COLOURS = {"gold": ((64, 50, 34), (10, 9, 8)), "blue": ((34, 78, 92), (6, 10, 12))}
+
+
+def style_lace(data_dir, colour, brightness, scale=8):
+    im = load_texture(data_dir, "DMAP", "/dmap/title/tit_bg00.tm2").convert("RGB")
+    # the top edge's lace repeats every ~63.5 texture pixels (the art was scaled once):
+    # two repeats from its clean right part (no characters over it), resampled to 128
+    lum = im.crop((320, 0, 447, 44)).resize((128, 44), Image.LANCZOS).convert("L")
+    big = lum.resize((128 * scale, 44 * scale), Image.BICUBIC).filter(ImageFilter.GaussianBlur(scale * 0.35))
+    mask = big.point(lambda v: 0 if v <= 34 else 255 if v >= 52 else round(255 * (v - 34) / 18))
+    fg, back = LACE_COLOURS[colour]
+    fg = tuple(min(255, round(c * brightness)) for c in fg)
+    band = Image.composite(Image.new("RGB", mask.size, fg), Image.new("RGB", mask.size, back), mask)
+    # on its side: the outer edge (the strip's top) against the screen's edge, the points
+    # towards the TV; repeated down the screen; the right side its mirror
+    left = band.transpose(Image.ROTATE_90)
+    bg = Image.new("RGB", (W, H), back)
+    for y in range(0, H, left.height):
+        bg.paste(left, (0, y))
+        bg.paste(left.transpose(Image.FLIP_LEFT_RIGHT), (W - left.width, y))
+    return ImageChops.multiply(bg, Image.merge("RGB", [vignette(W, H, 0.3)] * 3))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("data")
     ap.add_argument("shaders")
-    ap.add_argument("--style", choices=("art", "wall"), default="wall")
+    ap.add_argument("--style", choices=("wall", "lace", "art"), default="wall")
+    ap.add_argument("--colour", choices=tuple(LACE_COLOURS), default="gold", help="lace: its colour")
     ap.add_argument("--picture", default="ga037", help="gallery picture for --style art (ga001-ga103)")
-    ap.add_argument("--name", default="", help="output name (default: the picture, or 'wall')")
+    ap.add_argument("--name", default="", help="output name (default: wall, lace-<colour> or the picture)")
     ap.add_argument("--base", default=DEFAULT_BASE, help="Mega Bezel preset to use, relative to "
                     "<shaders>/eternal-poison")
-    ap.add_argument("--brightness", type=float, default=0.0, help="0-2 (default: art 0.55, wall 1.1)")
+    ap.add_argument("--brightness", type=float, default=0.0, help="0-2 (default: art 0.55, wall 1.1, lace 1)")
     ap.add_argument("--blur", type=float, default=28, help="art: blur radius in 4K pixels")
     a = ap.parse_args()
 
     if a.style == "art":
         bg = style_art(a.data, a.picture, a.brightness or 0.55, a.blur)
         name = a.name or a.picture
+    elif a.style == "lace":
+        bg = style_lace(a.data, a.colour, a.brightness or 1.0)
+        name = a.name or "lace-" + a.colour
     else:
         bg = style_wall(a.data, a.brightness or 1.1)
         name = a.name or "wall"
@@ -135,7 +168,7 @@ def main():
     preset = os.path.join(out_dir, f"mega-bezel-{name}.slangp")
     with open(preset, "w", newline="\n") as f:
         f.write(f'# Made by tools/bezel_bg.py: {a.base} with the background from the game\'s own art\n'
-                f'# ({a.style}{" " + a.picture if a.style == "art" else ""}). shader_area = window.\n'
+                f'# ({a.style}{" " + a.picture if a.style == "art" else " " + a.colour if a.style == "lace" else ""}). shader_area = window.\n'
                 f'#reference "{a.base}"\n'
                 f'BackgroundImage = "backgrounds/{name}.png"\n')
     print(f"{png}\n{preset}")

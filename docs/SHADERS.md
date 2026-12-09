@@ -181,6 +181,13 @@ background turned magenta). Use with shader_area = window.
   640x448 in a parchment frame): the art inside the frame (found by its dark pixels;
   a fixed inset for light sketches), filling the screen, blurred (28 px at 4K: the
   sources are small, some nearly pixel art), darkened (0.55) and vignetted.
+- `--style lace --colour gold|blue`: the title screen's lace border (`/dmap/title/tit_bg00.tm2`,
+  top edge; it repeats every ~63.5 texture pixels, two repeats are resampled to a
+  128-pixel tile) turned on its side: a strip down each side of the screen, points
+  towards the TV, on near-black. Drawn as a shape (the lace's brightness scaled up 8x
+  smoothly, cut at a level, filled with one colour): sharp at 4K, no seams from the
+  source's lighting. Blue: the same lace in the dialog boxes' teal (their own blue
+  ornament in `ev_win0` is a small one-off piece that does not repeat).
 - `--style wall`: the menus' stone wall with the round gold ornament
   (`/status/sbg000.tm2`), its left half and its mirror, so an ornament sits at each
   side.
