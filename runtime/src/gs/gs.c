@@ -950,6 +950,23 @@ static int is_deflicker_pass(int type, const Setup *S, const Vtx *v) {
     return w >= fw - 2 && w <= fw + 2 && h >= 400 && (v[0].x & 15 || v[0].y & 15);   /* whole screen, off the grid */
 }
 
+/* The title screen's copyright lines (owner, 2026-12-09: "pixels off to the side of
+ * some letters"): /dmap/title/title_1.tm2, an 8-bit texture of 512x256 whose strip
+ * (0,0)-(513,64) the game draws 600x64 at the bottom of the screen, 17% wider, with
+ * nearest sampling (its TEX1 asks for no filtering, so a PS2 does the same; a TV's blur
+ * hid it). Every sixth or seventh texel column came out twice, the letters' soft grey
+ * edges included: stray pixels and uneven strokes. Drawn bilinear instead (this
+ * sprite only), the columns blend evenly. Matched by its exact shape. */
+static int is_title_copyright(const Setup *S, const Vtx *v) {
+    if (S->tpsm != PSMT8 || S->tw != 512 || S->th != 256 || S->fst) return 0;
+    int w = (v[1].x > v[0].x ? v[1].x - v[0].x : v[0].x - v[1].x), h = (v[1].y > v[0].y ? v[1].y - v[0].y : v[0].y - v[1].y);
+    if (w != 600 * 16 || h != 64 * 16) return 0;
+    float u0, v0t, u1, v1t;
+    tex_coords(S, v[0].s, v[0].t, v[1].q, v[0].u, v[0].v, &u0, &v0t);
+    tex_coords(S, v[1].s, v[1].t, v[1].q, v[1].u, v[1].v, &u1, &v1t);
+    return fabsf(u0) < 0.5f && fabsf(v0t) < 0.5f && fabsf(u1 - 513.0f) < 0.5f && fabsf(v1t - 64.0f) < 0.5f;
+}
+
 static void draw_prim(int type, const Vtx *v) {
     if (g_skip_now) { g_skipped_cur = 1; g_frame_skipped = 1; g_gs_skipped_prims++; return; }
     uint64_t attr = BITS(R.prmodecont, 0, 1) ? R.prim : R.prmode;
@@ -963,6 +980,7 @@ static void draw_prim(int type, const Vtx *v) {
         return;
     }
     g_gs_prims++;
+    if (type == 6 && S.tme && !S.bilinear && is_title_copyright(&S, v)) S.bilinear = 1;
     if (g_gs_debug)
         fprintf(stderr, "prim %u type %d ctx %d (%d,%d)-(%d,%d) tme %d fst %d tex psm %02x tbp %05x tbw %u %ux%u "
                 "tfx %d tcc %d cpsm %u csa %u cld %u | abe %d alpha %d%d%d%d fix %d | test %08x | fb %05x psm %02x "

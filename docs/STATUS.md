@@ -853,9 +853,19 @@ next two (same script); not disc reads (none logged). Ask the user for game.log 
 `game.ini` next to the exe (runtime/src/config.c): options table with defaults and
 help text; the settings menu (overlay.cpp) lists the table and changes values in place (config_set); written with defaults when missing, new options appended to an existing file,
 unknown keys and bad values logged and replaced by the default. Environment variables override
-it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_HDR, EP_SHADER, EP_SHADER_AREA, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches
+it (EP_ISO, EP_SAVES, EP_SKIP_LOGOS, EP_HDR, EP_SHADER, EP_NO_FRAMESKIP, EP_VOLUME as raw gain); debug switches
 stay environment-only. The old ep.ini (`iso =`, written by build_from_iso.sh) is still read as
 a fallback. To add an option: a row in `k_options`, then `config_bool/num/str` where it is used.
+
+## Title copyright lines drawn smooth (2026-12-09)
+
+Owner: the copyright lines at the bottom of the title screen had stray pixels beside some
+letters. The texture (/dmap/title/title_1.tm2) is clean; the game draws its 513x64 strip
+600x64 (17% wider) with nearest sampling (TEX1 0x00000fce00000000: no filtering, so a PS2
+shows the same, hidden by a TV's blur), doubling every sixth or seventh texel column. gs.c
+is_title_copyright matches that one sprite by its exact shape and draws it bilinear; GPU and
+software renderers give identical pixels. A general "smooth every stretched sprite" was
+turned down (other UI could blur or bleed).
 
 ## Logo skip (2026-12-07)
 
