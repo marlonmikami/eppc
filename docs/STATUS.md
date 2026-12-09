@@ -20,21 +20,22 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch compiled in as switchable code patches (config/code_patches.txt, docs/WIDESCREEN.md) |
 | Game fixes / extras | dialog text over its box (the game's own bug; always on), anti-flicker filter on/off (sharper picture), short memory card screens, Xbox button prompts (mods/prompts, on/off, after restart), the title's copyright lines drawn smooth |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view at 60 fps, shadows and halos fixed) |
-| Packaging | tools/make_package.py + tools/setup.py: a player package (toolchain, prebuilt runtime libraries) that builds the exe and extracts the data from the player's disc image in about 50 s; launcher dialog and release script still to do |
+| Packaging | tools/make_package.py + tools/setup.py: a player package (toolchain, prebuilt runtime libraries) that builds the exe and extracts the data from the player's disc image in about 50 s, plus the Xbox prompts and backgrounds; the launcher (runtime/launcher) runs it the first time and after updates, then starts the game; release script still to do |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, EP_GS_STUDY (GS memory use, GPU time), Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
 
 Current (2026-12-09): **getting version 1.0 out.**
-- Waiting on the owner: the player README and the button prompt list. The shader list is
-  decided (2026-12-09: five presets, config/shader_list.txt; make_package.py packs them from
-  build/slang-shaders, 9.9 MB).
-- Then: step 3 the launcher dialog (progress bar when the disc image is found, else ask for
-  it; runs tools/setup.py's @progress protocol), step 4 the release script (package +
-  tools/shader_pack.py output + a licenses folder: ImGui, librashader, pl_mpeg, Pirata One OFL,
-  LLVM; zip and checksum), step 5 a test on a clean PC. Button prompts and background
-  pictures (tools/prompt_paste.py, tools/bezel_bg.py --all) are made by the setup from the
-  player's disc and need Pillow, which the package's Python lacks (open).
+- Waiting on the owner: the player README structure. The shader list is decided
+  (2026-12-09: five presets, config/shader_list.txt; make_package.py packs them from
+  build/slang-shaders, 9.9 MB). Button prompts ship (Arks' pack, CC BY 4.0).
+- Done 2026-12-09: the setup makes the prompts and backgrounds (package Python = python.org
+  embeddable + Pillow), rebuilds from data/ on updates; **the launcher** (step 3,
+  runtime/launcher/launcher.c, "Eternal Poison Recomp Launcher.exe" at the package top).
+- Next: step 4 the release script (package + a licenses folder: ImGui, librashader, pl_mpeg,
+  Pirata One OFL, LLVM, Python, Pillow, the prompts' CC BY; zip and checksum), step 5 a test
+  on a clean PC. The launcher's no-ISO question and Cancel were not tried by a script
+  (they need clicks): the owner, or the clean-PC test.
 - Also waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
 - After 1.0: rendering at 2x (docs/UPSCALING_STUDY.md, planned); PlayStation controllers
   (no test controller yet).
@@ -727,8 +728,20 @@ history):
       incl. the old 83 s prompts; the exe equal but for the PE timestamp). **Delete setup/
       after a successful setup** (owner agreed): the launcher's job (the setup's Python runs
       from setup/ and cannot delete itself); setup/ present again = an update to build.
-      Still to do: the launcher, the licenses folder, the player README, the release script,
-      a clean-PC test.
+      **Launcher done 2026-12-09** (runtime/launcher/launcher.c, CMake target `launcher`,
+      GAME_LAUNCHER_EXE "Eternal Poison Recomp Launcher.exe", 190 KB, only Windows DLLs; the
+      package's top). Plain Win32: built = game/GAME_EXE exists and game/port_version.txt
+      equals setup/'s GAME_PORT_VERSION -> delete setup/ if left, start the game (cwd game/,
+      arguments passed on). Else the setup in a window (heading, status line, progress bar,
+      Cancel with a question): the image = first .iso in place_game_iso_here, else a message
+      and a file dialog; none needed when game/data is complete. Setup output -> game/setup.log;
+      @error shown in a message box; setup and its children in a job object (closing kills
+      them), below-normal priority. Checks: folder writable (not Program Files), free space
+      (4 GB first run, 1 GB rebuild), one setup at a time (mutex). Per-monitor DPI manifest,
+      visual styles. Tested from a package in build/: first run with the ISO 85 s -> setup/
+      deleted -> game to the title; update (beta.2 setup copied over, ISO removed) 71 s, game.ini
+      and saves unchanged, version stamp beta.2, game to the title.
+      Still to do: the licenses folder, the player README, the release script, a clean-PC test.
       Compile time is unavoidable under option A (only the game-derived code; the runtime can
       ship prebuilt as our own library).
       Step 1 done (2026-12-07): the VU1 programs are in the executable's .vutext section

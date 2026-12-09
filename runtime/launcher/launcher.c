@@ -1,0 +1,514 @@
+/* The launcher: the one program players start, at the top of the player package
+ * (GAME_LAUNCHER_EXE, tools/make_package.py):
+ *
+ *     <package>/GAME_LAUNCHER_EXE      this
+ *     <package>/place_game_iso_here/   the player's disc image
+ *     <package>/game/                  the game: GAME_EXE, data/, saves, settings
+ *     <package>/setup/                 what builds the game (tools/setup.py); deleted after
+ *                                      a successful setup, brought back by an update
+ *
+ * The game is built when game/GAME_EXE exists and game/port_version.txt equals the
+ * version setup/ would build (setup/runtime/src/game_info.h): then setup/ is
+ * deleted (if still there) and the game started. Otherwise the setup runs, in a
+ * window with a progress bar: the disc image is the first .iso in
+ * place_game_iso_here, else the player picks it; not needed at all when game/data
+ * is a complete copy from an earlier setup (an update). The setup's output goes to
+ * game/setup.log; "@progress N text" lines move the bar, "@error text" is shown if
+ * it fails. The setup and everything it starts run in a job object, so stopping
+ * the launcher stops them; at below-normal priority, so the PC stays usable while
+ * it compiles on every core. Our own code only: nothing from the game. */
+#define UNICODE
+#define _UNICODE
+#define _WIN32_WINNT 0x0A00
+#include <windows.h>
+#include <commctrl.h>
+#include <commdlg.h>
+#include <shellapi.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#include "../src/game_info.h"
+
+#define PL 2048                          /* path buffers (the manifest allows long paths) */
+#define APP_PROGRESS (WM_APP + 1)        /* wParam percent, lParam text (malloc'd) */
+#define APP_DONE (WM_APP + 2)            /* wParam the setup's exit code */
+#define ID_CANCEL 100
+
+static wchar_t g_root[PL], g_game[PL], g_exe[PL], g_setup[PL], g_python[PL], g_script[PL];
+static const wchar_t *g_title = L"" GAME_PORT_NAME;
+static HWND g_win, g_head, g_status, g_bar, g_cancel;
+static HFONT g_font;
+static HANDLE g_job, g_proc, g_log = INVALID_HANDLE_VALUE;
+static int g_running, g_cancelled;
+static DWORD g_exit = 1;
+static wchar_t g_error[2048];
+static wchar_t g_heading[512];
+
+static int exists(const wchar_t *p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; }
+
+static void message(const wchar_t *text, UINT icon)
+{
+    MessageBoxW(g_win, text, g_title, MB_OK | icon);
+}
+
+/* the first line of a small text file, trimmed; "" when missing */
+static void read_line(const wchar_t *path, char *out, int n)
+{
+    out[0] = 0;
+    FILE *f = _wfopen(path, L"rb");
+    if (!f)
+        return;
+    if (!fgets(out, n, f))
+        out[0] = 0;
+    fclose(f);
+    size_t l = strlen(out);
+    while (l && (out[l - 1] == '\n' || out[l - 1] == '\r' || out[l - 1] == ' '))
+        out[--l] = 0;
+}
+
+/* the version setup/ builds: GAME_PORT_VERSION in its copy of game_info.h */
+static void setup_version(char *out, int n)
+{
+    wchar_t p[PL];
+    out[0] = 0;
+    swprintf(p, PL, L"%ls\\runtime\\src\\game_info.h", g_setup);
+    FILE *f = _wfopen(p, L"rb");
+    if (!f)
+        return;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char *k = strstr(line, "#define GAME_PORT_VERSION");
+        char *q = k ? strchr(k, '"') : NULL;
+        char *e = q ? strchr(q + 1, '"') : NULL;
+        if (e) {
+            int l = (int)(e - q - 1) < n - 1 ? (int)(e - q - 1) : n - 1;
+            memcpy(out, q + 1, l);
+            out[l] = 0;
+            break;
+        }
+    }
+    fclose(f);
+}
+
+static int data_complete(void)
+{
+    wchar_t a[PL], b[PL];
+    swprintf(a, PL, L"%ls\\data\\disc_index.txt", g_game);
+    swprintf(b, PL, L"%ls\\data\\" GAME_ELF, g_game);
+    return exists(a) && exists(b);
+}
+
+/* the first .iso in place_game_iso_here by name (as tools/setup.py and the game do) */
+static int find_iso(wchar_t *out)
+{
+    wchar_t pat[PL], best[MAX_PATH] = L"";
+    WIN32_FIND_DATAW fd;
+    swprintf(pat, PL, L"%ls\\place_game_iso_here\\*.iso", g_root);
+    HANDLE h = FindFirstFileW(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE)
+        return 0;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (!best[0] || wcscmp(fd.cFileName, best) < 0))
+            wcscpy(best, fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (!best[0])
+        return 0;
+    swprintf(out, PL, L"%ls\\place_game_iso_here\\%ls", g_root, best);
+    return 1;
+}
+
+static int ask_iso(wchar_t *out)
+{
+    if (MessageBoxW(NULL,
+            L"The first time it starts, " GAME_PORT_NAME L" builds the game from your own copy of "
+            L"Eternal Poison (USA).\n\n"
+            L"No disc image was found in the place_game_iso_here folder. Choose your .iso file "
+            L"in the next window.\n\n"
+            L"(With the image in place_game_iso_here, this question is skipped.)",
+            g_title, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+        return 0;
+    OPENFILENAMEW ofn = {sizeof ofn};
+    out[0] = 0;
+    ofn.lpstrFilter = L"Disc images (*.iso)\0*.iso\0All files (*.*)\0*.*\0";
+    ofn.lpstrFile = out;
+    ofn.nMaxFile = PL;
+    ofn.lpstrTitle = L"Choose your Eternal Poison (USA) disc image";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+    return GetOpenFileNameW(&ofn);
+}
+
+/* the command line after the program's own name (passed on to the game) */
+static const wchar_t *args_after_exe(void)
+{
+    const wchar_t *c = GetCommandLineW();
+    if (*c == L'"') {
+        c++;
+        while (*c && *c != L'"')
+            c++;
+        if (*c)
+            c++;
+    } else {
+        while (*c && *c != L' ' && *c != L'\t')
+            c++;
+    }
+    while (*c == L' ' || *c == L'\t')
+        c++;
+    return c;
+}
+
+static int run_game(void)
+{
+    static wchar_t cmd[PL * 2];
+    STARTUPINFOW si = {sizeof si};
+    PROCESS_INFORMATION pi;
+    swprintf(cmd, PL * 2, L"\"%ls\" %ls", g_exe, args_after_exe());
+    AllowSetForegroundWindow(ASFW_ANY);
+    if (!CreateProcessW(g_exe, cmd, NULL, NULL, FALSE, 0, NULL, g_game, &si, &pi)) {
+        wchar_t t[PL + 128];
+        swprintf(t, PL + 128, L"The game could not be started (error %lu):\n%ls", GetLastError(), g_exe);
+        message(t, MB_ICONERROR);
+        return 1;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return 0;
+}
+
+/* setup/ is no longer needed once the game is built (an update brings a new one) */
+static void delete_setup(void)
+{
+    static wchar_t from[PL + 2];
+    memset(from, 0, sizeof from);
+    wcsncpy(from, g_setup, PL);                     /* double-NUL terminated */
+    SHFILEOPSTRUCTW op = {0};
+    op.wFunc = FO_DELETE;
+    op.pFrom = from;
+    op.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+    SHFileOperationW(&op);                          /* if it fails, the next start tries again */
+}
+
+/* ---- the setup's output ---- */
+
+static void handle_line(const char *s)
+{
+    static wchar_t w[8192];
+    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, 8192))
+        return;
+    if (!wcsncmp(w, L"@progress ", 10)) {
+        wchar_t *end;
+        long p = wcstol(w + 10, &end, 10);
+        while (*end == L' ')
+            end++;
+        PostMessageW(g_win, APP_PROGRESS, (WPARAM)p, (LPARAM)_wcsdup(end));
+    } else if (!wcsncmp(w, L"@error ", 7)) {
+        wcsncpy(g_error, w + 7, 2047);
+    }
+}
+
+static DWORD WINAPI reader(void *pipe)
+{
+    static char buf[4096], line[16384];
+    size_t ln = 0;
+    DWORD got;
+    while (ReadFile(pipe, buf, sizeof buf, &got, NULL) && got) {
+        if (g_log != INVALID_HANDLE_VALUE) {
+            DWORD w;
+            WriteFile(g_log, buf, got, &w, NULL);
+        }
+        for (DWORD i = 0; i < got; i++) {
+            char c = buf[i];
+            if (c == '\n') {
+                line[ln] = 0;
+                handle_line(line);
+                ln = 0;
+            } else if (c != '\r' && ln < sizeof line - 1) {
+                line[ln++] = c;
+            }
+        }
+    }
+    if (ln) {
+        line[ln] = 0;
+        handle_line(line);
+    }
+    CloseHandle(pipe);
+    DWORD code = 1;
+    WaitForSingleObject(g_proc, INFINITE);
+    GetExitCodeProcess(g_proc, &code);
+    PostMessageW(g_win, APP_DONE, code, 0);
+    return 0;
+}
+
+static int start_setup(const wchar_t *iso)
+{
+    static wchar_t cmd[PL * 4];
+    /* -X utf8: the output is UTF-8 (paths in messages); -I ignores the player's
+     * own Python settings; -u: progress lines arrive as they are printed */
+    swprintf(cmd, PL * 4, L"\"%ls\" -I -u -X utf8 \"%ls\" --game \"%ls\"%ls%ls%ls", g_python, g_script, g_game,
+             iso ? L" --iso \"" : L"", iso ? iso : L"", iso ? L"\"" : L"");
+
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+    HANDLE rd, wr;
+    if (!CreatePipe(&rd, &wr, &sa, 0))
+        return 0;
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+
+    g_job = CreateJobObjectW(NULL, NULL);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim = {0};
+    lim.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &lim, sizeof lim);
+
+    STARTUPINFOW si = {sizeof si};
+    PROCESS_INFORMATION pi;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = nul;
+    si.hStdOutput = wr;
+    si.hStdError = wr;
+    BOOL ok = CreateProcessW(g_python, cmd, NULL, NULL, TRUE,
+                             CREATE_NO_WINDOW | CREATE_SUSPENDED | BELOW_NORMAL_PRIORITY_CLASS,
+                             NULL, g_root, &si, &pi);
+    CloseHandle(wr);
+    if (nul != INVALID_HANDLE_VALUE)
+        CloseHandle(nul);
+    if (!ok) {
+        CloseHandle(rd);
+        return 0;
+    }
+    AssignProcessToJobObject(g_job, pi.hProcess);
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    g_proc = pi.hProcess;
+    g_running = 1;
+    CloseHandle(CreateThread(NULL, 0, reader, rd, 0, NULL));
+    return 1;
+}
+
+/* ---- the window ---- */
+
+static int S(int v, UINT dpi) { return MulDiv(v, (int)dpi, 96); }
+
+enum { CW = 460, CH = 160 };             /* client size at 96 dpi */
+
+static void layout(UINT dpi)
+{
+    NONCLIENTMETRICSW ncm = {sizeof ncm};
+    SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0, dpi);
+    HFONT f = CreateFontIndirectW(&ncm.lfMessageFont);
+    HWND all[] = {g_head, g_status, g_bar, g_cancel};
+    for (int i = 0; i < 4; i++)
+        SendMessageW(all[i], WM_SETFONT, (WPARAM)f, TRUE);
+    if (g_font)
+        DeleteObject(g_font);
+    g_font = f;
+    MoveWindow(g_head, S(16, dpi), S(14, dpi), S(CW - 32, dpi), S(48, dpi), TRUE);
+    MoveWindow(g_status, S(16, dpi), S(68, dpi), S(CW - 32, dpi), S(20, dpi), TRUE);
+    MoveWindow(g_bar, S(16, dpi), S(92, dpi), S(CW - 32, dpi), S(18, dpi), TRUE);
+    MoveWindow(g_cancel, S(CW - 16 - 90, dpi), S(122, dpi), S(90, dpi), S(26, dpi), TRUE);
+}
+
+static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    switch (m) {
+    case WM_CREATE: {
+        HINSTANCE hi = ((CREATESTRUCTW *)lp)->hInstance;
+        g_head = CreateWindowW(L"STATIC", g_heading, WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 0, 0, h, NULL, hi, NULL);
+        g_status = CreateWindowW(L"STATIC", L"Starting", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_ENDELLIPSIS,
+                                 0, 0, 0, 0, h, NULL, hi, NULL);
+        g_bar = CreateWindowW(PROGRESS_CLASSW, NULL, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, h, NULL, hi, NULL);
+        SendMessageW(g_bar, PBM_SETRANGE32, 0, 100);
+        g_cancel = CreateWindowW(L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                 0, 0, 0, 0, h, (HMENU)(INT_PTR)ID_CANCEL, hi, NULL);
+        layout(GetDpiForWindow(h));
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        RECT *r = (RECT *)lp;
+        SetWindowPos(h, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+        layout(HIWORD(wp));
+        return 0;
+    }
+    case APP_PROGRESS: {
+        wchar_t *t = (wchar_t *)lp;
+        SendMessageW(g_bar, PBM_SETPOS, wp, 0);
+        if (t) {
+            SetWindowTextW(g_status, t);
+            free(t);
+        }
+        return 0;
+    }
+    case APP_DONE:
+        g_running = 0;
+        g_exit = (DWORD)wp;
+        DestroyWindow(h);
+        return 0;
+    case WM_COMMAND:
+        if (LOWORD(wp) == ID_CANCEL)
+            SendMessageW(h, WM_CLOSE, 0, 0);
+        return 0;
+    case WM_CLOSE:
+        if (g_running) {
+            if (MessageBoxW(h, L"Stop the setup?\n\nIt can be run again later by starting this program; "
+                               L"the game files copied so far are kept.",
+                            g_title, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
+                return 0;
+            g_cancelled = 1;
+            TerminateJobObject(g_job, 1);             /* the reader sees the end and posts APP_DONE */
+            return 0;
+        }
+        DestroyWindow(h);
+        return 0;
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+static int run_setup(HINSTANCE hi, const wchar_t *iso, int update, int have_data)
+{
+    wchar_t p[PL];
+    CreateDirectoryW(g_game, NULL);
+    swprintf(p, PL, L"%ls\\setup.log", g_game);
+    g_log = CreateFileW(p, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (g_log == INVALID_HANDLE_VALUE) {
+        swprintf(p, PL, L"This folder cannot be written to:\n%ls\n\nMove the " GAME_PORT_NAME
+                 L" folder somewhere you can write to (for example Documents or another drive; "
+                 L"not Program Files) and start it again.", g_root);
+        message(p, MB_ICONERROR);
+        return 1;
+    }
+
+    /* space: the game files (~2.6 GB) and the work folder (~1 GB) */
+    ULARGE_INTEGER avail;
+    double need = have_data ? 1.0 : 4.0;
+    if (GetDiskFreeSpaceExW(g_root, &avail, NULL, NULL) && avail.QuadPart / 1073741824.0 < need) {
+        swprintf(p, PL, L"Not enough free space on this drive: the setup needs about %.0f GB, "
+                 L"%.1f GB are free.", need, avail.QuadPart / 1073741824.0);
+        message(p, MB_ICONERROR);
+        return 1;
+    }
+
+    if (update) {
+        char v[64];
+        setup_version(v, sizeof v);
+        swprintf(g_heading, 512, L"Updating " GAME_PORT_NAME L" to version %hs.\n"
+                 L"Your saves and settings are kept. This takes a few minutes.", v);
+    } else {
+        swprintf(g_heading, 512, L"Building the game from your disc image. This takes a few minutes "
+                 L"and is needed only once.");
+    }
+
+    INITCOMMONCONTROLSEX icc = {sizeof icc, ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES};
+    InitCommonControlsEx(&icc);
+    WNDCLASSW wc = {0};
+    wc.lpfnWndProc = wndproc;
+    wc.hInstance = hi;
+    wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
+    wc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"EPLauncher";
+    RegisterClassW(&wc);
+
+    UINT dpi = GetDpiForSystem();
+    RECT r = {0, 0, S(CW, dpi), S(CH, dpi)};
+    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    AdjustWindowRectExForDpi(&r, style, FALSE, 0, dpi);
+    int w = r.right - r.left, h = r.bottom - r.top;
+    g_win = CreateWindowExW(0, wc.lpszClassName, update ? L"" GAME_PORT_NAME L" update" : L"" GAME_PORT_NAME L" setup",
+                            style, (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2,
+                            w, h, NULL, NULL, hi, NULL);
+    if (!g_win)
+        return 1;
+    ShowWindow(g_win, SW_SHOW);
+
+    if (!start_setup(iso)) {
+        swprintf(p, PL, L"The setup could not be started (error %lu). The setup folder may be incomplete: "
+                 L"download the package again.", GetLastError());
+        message(p, MB_ICONERROR);
+        DestroyWindow(g_win);
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        if (!IsDialogMessageW(g_win, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    g_win = NULL;
+    CloseHandle(g_log);
+    g_log = INVALID_HANDLE_VALUE;
+    if (g_cancelled)
+        return 1;
+    if (g_exit != 0 || !exists(g_exe)) {
+        static wchar_t t[4096];
+        swprintf(t, 4096, L"The setup did not finish:\n\n%ls\n\nThe details are in game\\setup.log.",
+                 g_error[0] ? g_error : L"it stopped unexpectedly.");
+        message(t, MB_ICONERROR);
+        return 1;
+    }
+    return 0;
+}
+
+int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
+{
+    (void)prev; (void)cmdline; (void)show;
+    wchar_t self[PL];
+    DWORD n = GetModuleFileNameW(NULL, self, PL);
+    if (!n || n >= PL)
+        return 1;
+    wcscpy(g_root, self);
+    *wcsrchr(g_root, L'\\') = 0;
+    swprintf(g_game, PL, L"%ls\\game", g_root);
+    swprintf(g_exe, PL, L"%ls\\" GAME_EXE, g_game);
+    swprintf(g_setup, PL, L"%ls\\setup", g_root);
+    swprintf(g_python, PL, L"%ls\\python\\python.exe", g_setup);
+    swprintf(g_script, PL, L"%ls\\tools\\setup.py", g_setup);
+
+    int have_setup = exists(g_python) && exists(g_script);
+    int have_game = exists(g_exe);
+    if (!have_setup) {
+        if (have_game)
+            return run_game();
+        message(L"The game is not set up yet, and the setup folder is missing.\n\n"
+                L"Extract the whole " GAME_PORT_NAME L" package again (keep the game folder: "
+                L"it has your saves) and start this program.", MB_ICONERROR);
+        return 1;
+    }
+
+    /* setup/ present: is the game already built from this version? */
+    char built[64], want[64];
+    wchar_t vf[PL];
+    swprintf(vf, PL, L"%ls\\port_version.txt", g_game);
+    read_line(vf, built, sizeof built);
+    setup_version(want, sizeof want);
+    if (have_game && want[0] && !strcmp(built, want)) {
+        delete_setup();                               /* left over (an earlier delete failed) */
+        return run_game();
+    }
+
+    /* one setup at a time */
+    HANDLE mtx = CreateMutexW(NULL, TRUE, L"Local\\EternalPoisonRecompSetup");
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        message(L"The setup is already running.", MB_ICONINFORMATION);
+        return 1;
+    }
+
+    int have_data = data_complete();               /* an update, or a setup stopped after the copy */
+    static wchar_t iso[PL];
+    const wchar_t *use_iso = NULL;
+    if (!have_data) {
+        if (!find_iso(iso) && !ask_iso(iso))
+            return 1;
+        use_iso = iso;
+    }
+    if (run_setup(hi, use_iso, have_game, have_data))
+        return 1;
+    ReleaseMutex(mtx);
+    CloseHandle(mtx);
+    delete_setup();
+    return run_game();
+}

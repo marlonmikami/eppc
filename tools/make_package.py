@@ -7,6 +7,7 @@
 Run tools/build.sh Release first (it makes lib*.a). The package holds only
 our own code and third-party tools, never anything from the game:
 
+    <out>/<GAME_LAUNCHER_EXE>    the launcher (runtime/launcher): runs the setup, then the game
     <out>/place_game_iso_here/   README.txt (the player puts the image here)
     <out>/game/                  librashader.dll + librashader.txt; shaders/ (the presets
                                  of config/shader_list.txt and what they need, by
@@ -33,7 +34,7 @@ our own code and third-party tools, never anything from the game:
 Setup from the package (the launcher does this, then deletes setup/):
     setup\\python\\python.exe -I setup\\tools\\setup.py --game game
 
-Not yet in it: the launcher, the player README.
+Not yet in it: the player README, the licenses folder.
 """
 import glob
 import os
@@ -43,6 +44,8 @@ import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
+from game_info import info  # noqa: E402
 
 
 def copy(src, dst):
@@ -142,6 +145,9 @@ def main(argv):
                     os.path.join(REPO, "config", "shader_list.txt"), os.path.join(game, "shaders"),
                     "--overlay", os.path.join(REPO, "config", "shaders")], check=True)
     copy(os.path.join(REPO, "place_game_iso_here", "README.txt"), os.path.join(out, "place_game_iso_here", "README.txt"))
+    # the launcher players start (runtime/launcher; our own code, prebuilt)
+    launcher = info()["GAME_LAUNCHER_EXE"]
+    copy(os.path.join(build, launcher), os.path.join(out, launcher))
     size = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)
     print(f"package in {out}: {size / 1048576:.0f} MB")
 

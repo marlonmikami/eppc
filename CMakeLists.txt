@@ -142,6 +142,23 @@ if(EXISTS "${EP_ICON}")
 endif()
 target_link_libraries(eternal-poison PRIVATE xinput ep_gs gdi32 winmm d3d11 dxgi d3dcompiler dxguid dwmapi)
 
+# The launcher at the top of the player package (runtime/launcher/launcher.c): runs the
+# setup the first time and after updates, then starts the game. Our own code, shipped
+# prebuilt. Its name is GAME_LAUNCHER_EXE in game_info.h.
+enable_language(RC)
+set(EP_LAUNCHER_RC "${CMAKE_BINARY_DIR}/launcher.rc")
+set(EP_LAUNCHER_RC_TEXT "1 24 \"${CMAKE_SOURCE_DIR}/runtime/launcher/launcher.manifest\"\n")
+if(EXISTS "${EP_ICON}")
+    string(APPEND EP_LAUNCHER_RC_TEXT "1 ICON \"${EP_ICON}\"\n")
+endif()
+file(WRITE "${EP_LAUNCHER_RC}" "${EP_LAUNCHER_RC_TEXT}")
+add_executable(launcher WIN32 runtime/launcher/launcher.c "${EP_LAUNCHER_RC}")
+set_source_files_properties("${EP_LAUNCHER_RC}" PROPERTIES OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/runtime/launcher/launcher.manifest")
+target_compile_options(launcher PRIVATE -O2 -Wall -Wextra -Wno-missing-field-initializers)
+target_link_options(launcher PRIVATE -static -municode)
+target_link_libraries(launcher PRIVATE comctl32 comdlg32 shell32 user32)
+set_target_properties(launcher PROPERTIES OUTPUT_NAME "Eternal Poison Recomp Launcher")
+
 # the input recorder's round-trip test (tests/pad_record_test.c): run it in an empty folder
 add_executable(pad_record_test tests/pad_record_test.c)
 target_include_directories(pad_record_test PRIVATE runtime/include runtime/src)
