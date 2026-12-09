@@ -157,7 +157,9 @@ set_source_files_properties("${EP_LAUNCHER_RC}" PROPERTIES OBJECT_DEPENDS "${CMA
 target_compile_options(launcher PRIVATE -O2 -Wall -Wextra -Wno-missing-field-initializers)
 target_link_options(launcher PRIVATE -static -municode)
 target_link_libraries(launcher PRIVATE comctl32 comdlg32 shell32 user32)
-set_target_properties(launcher PROPERTIES OUTPUT_NAME "Eternal Poison Recomp Launcher")
+# the same name as the game it builds (players see one program): its own output folder
+set_target_properties(launcher PROPERTIES OUTPUT_NAME "Eternal Poison Recomp"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/launcher")
 
 # the input recorder's round-trip test (tests/pad_record_test.c): run it in an empty folder
 add_executable(pad_record_test tests/pad_record_test.c)

@@ -31,7 +31,7 @@ Current (2026-12-09): **getting version 1.0 out.**
   build/slang-shaders, 9.9 MB). Button prompts ship (Arks' pack, CC BY 4.0).
 - Done 2026-12-09: the setup makes the prompts and backgrounds (package Python = python.org
   embeddable + Pillow), rebuilds from data/ on updates; **the launcher** (step 3,
-  runtime/launcher/launcher.c, "Eternal Poison Recomp Launcher.exe" at the package top).
+  runtime/launcher/launcher.c, "Eternal Poison Recomp.exe" at the package top: the one program players start; owner 2026-12-09).
 - Next: step 4 the release script (package + a licenses folder: ImGui, librashader, pl_mpeg,
   Pirata One OFL, LLVM, Python, Pillow, the prompts' CC BY; zip and checksum), step 5 a test
   on a clean PC. The launcher's no-ISO question and Cancel were not tried by a script
@@ -729,7 +729,7 @@ history):
       after a successful setup** (owner agreed): the launcher's job (the setup's Python runs
       from setup/ and cannot delete itself); setup/ present again = an update to build.
       **Launcher done 2026-12-09** (runtime/launcher/launcher.c, CMake target `launcher`,
-      GAME_LAUNCHER_EXE "Eternal Poison Recomp Launcher.exe", 190 KB, only Windows DLLs; the
+      GAME_LAUNCHER_EXE "Eternal Poison Recomp.exe" like the game it builds (owner: one executable; CMake puts it in <build>/launcher/), 190 KB, only Windows DLLs; the
       package's top). Plain Win32: built = game/GAME_EXE exists and game/port_version.txt
       equals setup/'s GAME_PORT_VERSION -> delete setup/ if left, start the game (cwd game/,
       arguments passed on). Else the setup in a window (heading, status line, progress bar,

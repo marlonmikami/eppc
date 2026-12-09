@@ -17,6 +17,6 @@
 #define GAME_CRC          0x2BE55519u             /* PCSX2's CRC of the executable (GS dump header, PCSX2 patches) */
 #define GAME_WINDOW_CLASS "PS2PortWindow"         /* Win32 window class */
 #define GAME_EXE          "Eternal Poison Recomp.exe"   /* the program's file name (CMake OUTPUT_NAME, tools/setup.py) */
-#define GAME_LAUNCHER_EXE "Eternal Poison Recomp Launcher.exe"   /* the package's launcher (runtime/launcher, CMake OUTPUT_NAME, tools/make_package.py) */
+#define GAME_LAUNCHER_EXE "Eternal Poison Recomp.exe"   /* the package's top program: builds the game if needed, then starts it (runtime/launcher; CMake: <build>/launcher/; tools/make_package.py) */
 
 #endif

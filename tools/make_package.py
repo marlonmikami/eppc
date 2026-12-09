@@ -147,7 +147,7 @@ def main(argv):
     copy(os.path.join(REPO, "place_game_iso_here", "README.txt"), os.path.join(out, "place_game_iso_here", "README.txt"))
     # the launcher players start (runtime/launcher; our own code, prebuilt)
     launcher = info()["GAME_LAUNCHER_EXE"]
-    copy(os.path.join(build, launcher), os.path.join(out, launcher))
+    copy(os.path.join(build, "launcher", launcher), os.path.join(out, launcher))
     size = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)
     print(f"package in {out}: {size / 1048576:.0f} MB")
 
