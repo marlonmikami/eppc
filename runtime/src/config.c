@@ -76,7 +76,14 @@ static const Option k_options[] = {
     {"Video", "background", "", "EP_BACKGROUND",
      "A picture around the game's picture instead of black bars: a PNG, relative to the program's folder (e.g. "
      "shaders/eternal-poison/backgrounds/wall.png, made by tools/bezel_bg.py) or a full path. It fills the window. "
-     "Empty: black. Not shown with shader_area = window (bezel presets draw their own)."},
+     "Empty: black. With a Mega Bezel preset it becomes the preset's own background (the preset reloads when "
+     "this changes)."},
+    {"Video", "background_brightness", "100", "EP_BACKGROUND_BRIGHTNESS",
+     "Brightness of the background picture, 0-100 percent (lower: darker, so the game's picture stands out). "
+     "Mega Bezel: its background Brightness."},
+    {"Video", "background_blur", "0", "EP_BACKGROUND_BLUR",
+     "Blur of the background picture, 0 (sharp) to 100 (very soft). Mega Bezel: its background gets softer "
+     "(blurred through its mipmaps; close to, not the same as, the blur here)."},
     {"Video", "shader", "", "EP_SHADER",
      "Post-processing shader (CRT effects and others): a RetroArch slang preset (.slangp) inside the shaders folder "
      "next to the program, e.g. crt/crt-royale.slangp. Needs librashader.dll next to the program. Empty: none. "

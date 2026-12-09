@@ -74,9 +74,11 @@ static const Hint k_hints[] = {
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, true, "Smooth scaling"},
     {"Video", "background", K_BACKGROUND, NULL, 0, 0, true, "Background"},
+    {"Video", "background_brightness", K_INT, NULL, 0, 100, true, "Background brightness (%)"},
+    {"Video", "background_blur", K_INT, NULL, 0, 100, true, "Background blur"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
     {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, true, "Shader area"},
-    {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache (creates a folder in AppData)"},
+    {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache"},
     {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
     {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)"},
     {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)"},
@@ -388,7 +390,13 @@ static void option_row(int k) {
             labels.push_back(eq == std::string::npos ? it : it.substr(eq + 1));
             if (eq != std::string::npos) it.resize(eq);
         }
-        if (std::find(items.begin(), items.end(), cur) == items.end()) { items.push_back(cur); labels.push_back(cur); }
+        if (std::find(items.begin(), items.end(), cur) == items.end()) {
+            /* a path set by hand: show its file name without the extension */
+            size_t s = cur.find_last_of("/\\"), d = cur.find_last_of('.');
+            std::string name = cur.substr(s == std::string::npos ? 0 : s + 1);
+            if (d != std::string::npos && (s == std::string::npos || d > s)) name.resize(name.size() - (cur.size() - d));
+            items.push_back(cur); labels.push_back(kind == K_LIST ? cur : name);
+        }
         size_t ci = std::find(items.begin(), items.end(), cur) - items.begin();
         if (ImGui::BeginCombo("##v", cur.empty() ? "(none)" : labels[ci].c_str())) {
             for (size_t i = 0; i < items.size(); i++) {
@@ -421,6 +429,7 @@ static void option_row(int k) {
         config_set(sec, key, val.c_str());
         if (!_stricmp(sec, "Audio") && !_stricmp(key, "volume")) audio_set_volume(atoi(val.c_str()));
         if (!_stricmp(sec, "Video") && !_stricmp(key, "shader")) shaders_reload();
+        if (!_stricmp(sec, "Video") && !_stricmp(key, "background")) shaders_background_changed();
         if (!h || !h->live) g_restart_note = true;
     }
     ImGui::PopID();
@@ -433,6 +442,55 @@ static void page_options(const char *section) {
         if (!_stricmp(sec, section)) option_row(k);
     }
 }
+
+/* Grouped pages (owner, 2026-12-09: the Video page had grown cluttered): headings,
+ * each with its options in this order. An option of the section in no group comes
+ * at the end under "Other", so a new one is never lost. */
+struct Group { const char *title; const char *keys[8]; };
+static int option_index(const char *section, const char *key) {
+    for (int k = 0; k < config_count(); k++) {
+        const char *sec, *ky, *def, *help;
+        config_info(k, &sec, &ky, &def, &help);
+        if (!_stricmp(sec, section) && !_stricmp(ky, key)) return k;
+    }
+    return -1;
+}
+static void page_groups(const char *section, const Group *groups, int ngroups, bool others) {
+    for (int g = 0; g < ngroups; g++) {
+        ImGui::SeparatorText(groups[g].title);
+        for (int i = 0; i < 8 && groups[g].keys[i]; i++) {
+            int k = option_index(section, groups[g].keys[i]);
+            if (k >= 0) option_row(k);
+        }
+    }
+    if (!others) return;
+    bool head = false;
+    for (int k = 0; k < config_count(); k++) {
+        const char *sec, *key, *def, *help;
+        config_info(k, &sec, &key, &def, &help);
+        if (_stricmp(sec, section)) continue;
+        bool listed = false;
+        for (int g = 0; g < ngroups && !listed; g++)
+            for (int i = 0; i < 8 && groups[g].keys[i] && !listed; i++) listed = !_stricmp(groups[g].keys[i], key);
+        for (const char *sh : {"shader", "shader_area", "shader_cache", "background", "background_brightness",
+                               "background_blur"})
+            if (!_stricmp(sh, key)) listed = true;            /* on the Shader page */
+        const Hint *h = hint_of(sec, key);
+        if (listed || (h && h->kind == K_HIDDEN)) continue;
+        if (!head) { ImGui::SeparatorText("Other"); head = true; }
+        option_row(k);
+    }
+}
+static const Group k_video_groups[] = {
+    {"Display", {"fullscreen", "scale", "widescreen", "smooth", "vsync", "show_fps"}},
+    {"Game picture", {"flicker_filter", "button_prompts"}},
+    {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}},
+    {"Performance", {"renderer", "graphics_thread", "frame_skip"}},
+};
+static const Group k_shader_groups[] = {
+    {"Shader", {"shader", "shader_area", "shader_cache"}},
+    {"Background", {"background", "background_brightness", "background_blur"}},
+};
 
 /* the program's folder + a subfolder, opened in Explorer */
 static void open_folder(const char *sub) {
@@ -480,10 +538,12 @@ static void page_about(void) {
  * 2026-12-08: tune them in the menu). The page shows as a side panel without the
  * dark backdrop, so the picture can be seen while tuning. */
 static void page_shader(void) {
+    page_groups("Video", k_shader_groups, 2, false);
+    ImGui::SeparatorText("Shader parameters");
     int n = shaders_param_count();
     if (!n) {
         ImGui::TextWrapped("%s", shaders_compiling() ? "Compiling shader..."
-                                                     : "No shader is running. Choose one in Video > Shader.");
+                                                     : "No shader is running. Choose one above.");
         return;
     }
     ImGui::TextWrapped("%s", shaders_param_preset());
@@ -703,6 +763,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
                 g_tab = t;
                 ImGui::BeginChild("page", ImVec2(0, -fs * 4.2f), ImGuiChildFlags_NavFlattened);   /* the controller can move into the page */
                 if (t == 0) page_controls();
+                else if (t == 1) page_groups("Video", k_video_groups, 4, true);
                 else if (t == 2) page_shader();
                 else if (t == 5) page_about();
                 else page_options(tabs[t]);

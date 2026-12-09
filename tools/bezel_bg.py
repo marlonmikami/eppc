@@ -1,36 +1,42 @@
 #!/usr/bin/env python3
-"""Backgrounds for bezel shaders (Mega Bezel) made from the game's own art.
+"""Background pictures made from the game's own art, for [Video] background.
 
-    python tools/bezel_bg.py <DATA dir> <shaders dir> [--style wall|lace|art] [--colour gold|blue]
-                             [--picture ga037] [--name NAME] [--base PRESET] [--brightness 0.55] [--blur 28]
+    python tools/bezel_bg.py <DATA dir> <shaders dir> --all
+    python tools/bezel_bg.py <DATA dir> <shaders dir> --style scene --picture ev002
+    python tools/bezel_bg.py <DATA dir> <shaders dir> --style wall|lace|art [--colour gold|blue]
+                             [--picture ga037] [--name NAME] [--preset] [--base PRESET]
 
-Mega Bezel draws a picture behind its TV (by default a carbon-fibre texture,
-BackgroundImage in its presets). This takes art from the player's own disc
-files, makes a 3840x2160 background of it and writes, in <shaders dir>/eternal-poison:
-    backgrounds/<name>.png         the picture (game art: made on the player's machine, never shipped)
-    mega-bezel-<name>.slangp       a preset: <base> with BackgroundImage = that picture
-Pick the preset in the settings menu (Shader). Everything else of the base preset
-is unchanged (and can be tuned on the Shader page).
+The game draws [Video] background around its picture (settings menu, Shader page:
+Background, with live Brightness and Blur), and swaps it into Mega Bezel presets as
+their BackgroundImage (shaders.c). This makes those pictures from the player's own
+disc files, into <shaders dir>/eternal-poison/backgrounds/<name>.png (game art: made on
+the player's machine, never shipped). --all makes the standard set: the wall and the
+owner's scene picks (SCENES below).
 
 Styles:
-  wall  (default) the menus' stone wall with the round gold ornament (STATUS /status/sbg000.tm2),
+  scene a picture the game shows by name (DMAP: story scene backdrops /dmap/ev/evNNN.tm2,
+        battle-map skies such as /dmap/map/02/0020/m020020sky02b.tm2): scaled with
+        Lanczos to fill 1920x1080 (the 640x448 sources gain nothing above that; the
+        game's Blur and Brightness do the rest live). Transparent parts on black.
+  wall  the menus' stone wall with the round gold ornament (STATUS /status/sbg000.tm2),
         mirrored so the ornament sits at both sides, where the bezel leaves the background
-        visible (the owner's pick, 2026-12-08)
+        visible (the owner's pick, 2026-12-08). 3840x2160.
   lace  the gold lace border of the title screen (DMAP /dmap/title/tit_bg00.tm2, its top
         edge) turned on its side: a strip down each side of the screen, points towards the
-        TV, on the title's near-black (owner's idea, 2026-12-08). Made
+        TV, on the title's near-black (owner's idea, 2026-12-08; not kept). Made
         as a shape (the lace's brightness scaled up smoothly, then cut at a level) filled
         with one colour, so it has sharp edges at 4K and no seams from the source's
         lighting. --colour gold (the lace's own) or blue (the dialog boxes' teal)
-  art   a picture of the gallery (DMAP /dmap/gallery/gaNNN.tm2, the art book unlocked in
-        the game; 640x448 with a parchment frame): the art inside the frame, filling the
-        screen, blurred, darkened and vignetted so the lit TV stands out (the source is
-        small; blurred, its softness does not show). Tried with ga037 and ga030: the TV
-        covers most of the picture, too little shows to be worth it (owner, 2026-12-08)
+  art   a picture of the gallery (DMAP /dmap/gallery/gaNNN.tm2; 640x448 with a parchment
+        frame): the art inside the frame, blurred, darkened and vignetted. Tried with ga037
+        and ga030: the TV covers most of it and most pages are sketches on white (owner,
+        2026-12-08/09); the scene backdrops replaced it.
+
+--preset also writes mega-bezel-<name>.slangp (<base> with BackgroundImage = the picture);
+not needed any more: the game puts [Video] background into any Mega Bezel preset itself.
 
 <DATA dir>: the game's DATA folder (e.g. dist/data/DATA). <shaders dir>: the shaders folder
-next to the program (e.g. dist/shaders). Needs Pillow. Game data never leaves the player's
-machine: the output stays in their shaders folder (git-ignored here: dist/).
+next to the program (e.g. dist/shaders). Needs Pillow.
 """
 import argparse
 import os
@@ -45,6 +51,8 @@ from tim2png import decode  # noqa: E402
 
 W, H = 3840, 2160
 DEFAULT_BASE = "../bezel/Mega_Bezel/Presets/MBZ__0__SMOOTH-ADV.slangp"
+# the owner's picks (2026-12-09) from the scene backdrops and the battle-map skies
+SCENES = ["ev000", "ev001", "ev002", "ev004", "ev102b", "ev103", "ev109", "ev113", "m020020sky02b"]
 
 
 def load_texture(data_dir, archive, path):
@@ -58,10 +66,19 @@ def load_texture(data_dir, archive, path):
     raise SystemExit(f"{path} not found in {archive}.DAT")
 
 
+def find_texture(data_dir, name):
+    """A DMAP texture by its file name (ev002, m020020sky02b): the first path ending so."""
+    hed = open(os.path.join(data_dir, "DMAP.HED"), "rb").read()
+    for p in sorted(dat_extract.read_paths(hed, "DMAP").values()):
+        if p.lower().endswith("/" + name.lower() + ".tm2"):
+            return load_texture(data_dir, "DMAP", p)
+    raise SystemExit(f"no picture called {name} in DMAP.DAT")
+
+
 def art_box(im):
     """The art inside a gallery picture's parchment frame: the rows and columns
-    where at least half the pixels are darker than parchment. None when the
-    art is light (a sketch on white paper): then a fixed frame inset."""
+    where at least half the pixels are darker than parchment; a fixed frame inset
+    when the art is light (a sketch on white paper)."""
     g = im.convert("L")
     w, h = g.size
     px = g.load()
@@ -88,6 +105,13 @@ def vignette(w, h, strength):
         v = round(255 * (1 - strength * (1 - i / 71) ** 2))
         d.ellipse((i * 1.6 - 60, i - 40, 256 - i * 1.6 + 60, 144 - i + 40), fill=v)
     return small.resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(40))
+
+
+def style_scene(data_dir, name):
+    im = find_texture(data_dir, name)
+    flat = Image.new("RGBA", im.size, (0, 0, 0, 255))
+    flat.alpha_composite(im)
+    return cover(flat.convert("RGB"), 1920, 1080)
 
 
 def style_art(data_dir, picture, brightness, blur):
@@ -136,42 +160,57 @@ def style_lace(data_dir, colour, brightness, scale=8):
     return ImageChops.multiply(bg, Image.merge("RGB", [vignette(W, H, 0.3)] * 3))
 
 
+def write(shaders, name, bg, preset, base, what):
+    out_dir = os.path.join(shaders, "eternal-poison")
+    os.makedirs(os.path.join(out_dir, "backgrounds"), exist_ok=True)
+    png = os.path.join(out_dir, "backgrounds", name + ".png")
+    bg.save(png)
+    print(png)
+    if preset:
+        if not os.path.exists(os.path.normpath(os.path.join(out_dir, base))):
+            print(f"warning: {base} not found next to {out_dir}")
+        path = os.path.join(out_dir, f"mega-bezel-{name}.slangp")
+        with open(path, "w", newline="\n") as f:
+            f.write(f"# Made by tools/bezel_bg.py: {base} with the background from the game's own art\n"
+                    f"# ({what}). shader_area = window.\n"
+                    f'#reference "{base}"\n'
+                    f'BackgroundImage = "backgrounds/{name}.png"\n')
+        print(path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("data")
     ap.add_argument("shaders")
-    ap.add_argument("--style", choices=("wall", "lace", "art"), default="wall")
+    ap.add_argument("--all", action="store_true", help="the standard set: the wall and the scene picks")
+    ap.add_argument("--style", choices=("wall", "scene", "lace", "art"), default="wall")
     ap.add_argument("--colour", choices=tuple(LACE_COLOURS), default="gold", help="lace: its colour")
-    ap.add_argument("--picture", default="ga037", help="gallery picture for --style art (ga001-ga103)")
+    ap.add_argument("--picture", default="", help="scene: a game picture's name (ev002); art: ga001-ga103")
     ap.add_argument("--name", default="", help="output name (default: wall, lace-<colour> or the picture)")
-    ap.add_argument("--base", default=DEFAULT_BASE, help="Mega Bezel preset to use, relative to "
+    ap.add_argument("--preset", action="store_true", help="also write a Mega Bezel preset using it")
+    ap.add_argument("--base", default=DEFAULT_BASE, help="--preset: the Mega Bezel preset, relative to "
                     "<shaders>/eternal-poison")
     ap.add_argument("--brightness", type=float, default=0.0, help="0-2 (default: art 0.55, wall 1.1, lace 1)")
     ap.add_argument("--blur", type=float, default=28, help="art: blur radius in 4K pixels")
     a = ap.parse_args()
 
-    if a.style == "art":
-        bg = style_art(a.data, a.picture, a.brightness or 0.55, a.blur)
-        name = a.name or a.picture
+    if a.all:
+        write(a.shaders, "wall", style_wall(a.data, 1.1), a.preset, a.base, "wall")
+        for n in SCENES:
+            write(a.shaders, n, style_scene(a.data, n), a.preset, a.base, "scene " + n)
+        return
+    if a.style == "scene":
+        if not a.picture:
+            raise SystemExit("--style scene needs --picture (e.g. ev002)")
+        write(a.shaders, a.name or a.picture, style_scene(a.data, a.picture), a.preset, a.base, "scene " + a.picture)
+    elif a.style == "art":
+        p = a.picture or "ga037"
+        write(a.shaders, a.name or p, style_art(a.data, p, a.brightness or 0.55, a.blur), a.preset, a.base, "art " + p)
     elif a.style == "lace":
-        bg = style_lace(a.data, a.colour, a.brightness or 1.0)
-        name = a.name or "lace-" + a.colour
+        write(a.shaders, a.name or "lace-" + a.colour, style_lace(a.data, a.colour, a.brightness or 1.0), a.preset,
+              a.base, "lace " + a.colour)
     else:
-        bg = style_wall(a.data, a.brightness or 1.1)
-        name = a.name or "wall"
-    out_dir = os.path.join(a.shaders, "eternal-poison")
-    os.makedirs(os.path.join(out_dir, "backgrounds"), exist_ok=True)
-    png = os.path.join(out_dir, "backgrounds", name + ".png")
-    bg.save(png)
-    if not os.path.exists(os.path.normpath(os.path.join(out_dir, a.base))):
-        print(f"warning: {a.base} not found next to {out_dir}")
-    preset = os.path.join(out_dir, f"mega-bezel-{name}.slangp")
-    with open(preset, "w", newline="\n") as f:
-        f.write(f'# Made by tools/bezel_bg.py: {a.base} with the background from the game\'s own art\n'
-                f'# ({a.style}{" " + a.picture if a.style == "art" else " " + a.colour if a.style == "lace" else ""}). shader_area = window.\n'
-                f'#reference "{a.base}"\n'
-                f'BackgroundImage = "backgrounds/{name}.png"\n')
-    print(f"{png}\n{preset}")
+        write(a.shaders, a.name or "wall", style_wall(a.data, a.brightness or 1.1), a.preset, a.base, "wall")
 
 
 if __name__ == "__main__":

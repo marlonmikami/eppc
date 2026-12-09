@@ -46,9 +46,10 @@ What the port does beyond running the game:
 - **Readable conversation text**: the game draws the message box over its own text
   (grey, partly hidden, on a PS2 too); the port draws the text on top.
 - **Background picture** (optional): instead of black bars around the picture, a picture made
-  from the game's own art (the menus' ornament wall; `tools/bezel_bg.py` makes it from your
-  game files, then pick it in the settings, Video, Background). Mega Bezel gets the same wall
-  as its backdrop (`mega-bezel-wall` preset).
+  from the game's own art (the menus' ornament wall and nine scene backdrops;
+  `tools/bezel_bg.py --all` makes them from your game files). Pick one in the settings,
+  Shader page, Background, with sliders to darken and blur it. Mega Bezel presets use the
+  same picture behind their TV and follow both sliders.
 - **Sharper picture option**: the game blends every line with the one below (an
   anti-flicker filter for interlaced TVs, part of the original look, on by default);
   "Original anti-flicker filter" off in the settings (Video) gives a visibly sharper picture.

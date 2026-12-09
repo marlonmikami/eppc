@@ -18,6 +18,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <d3d11.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +37,13 @@ static volatile int g_bypass;       /* F8 */
 static size_t g_frames;
 static int g_preset_hdr;            /* the preset's final pass can write HDR (libra_preset_color_space) */
 static int g_preset_alpha;          /* the preset's alpha is coverage: blend it over the background */
+/* Mega Bezel and [Video] background (owner, 2026-12-09): the background picture goes
+ * into the preset as its BackgroundImage (a small wrapper preset, made for the compile
+ * and deleted after), and background_brightness / background_blur drive its
+ * HSM_BG_BRIGHTNESS / HSM_BG_MIPMAPPING_BLEND_BIAS live. */
+static int g_mbz;                   /* the running chain is Mega Bezel (has HSM_BG_BRIGHTNESS) */
+static int g_mbz_bg;                /* ... with [Video] background in it */
+static int g_mbz_applied[2] = {-1, -1};   /* brightness, blur last given to it */
 
 static void log_error(const char *what, libra_error_t err) {
     char *msg = NULL;
@@ -350,7 +358,7 @@ static void params_collect(libra_shader_preset_t *preset, const char *key, const
 typedef struct {
     libra_d3d11_filter_chain_t chain;   /* NULL: no shader (none chosen, or it failed) */
     ID3D11CommandList *setup;
-    int hdr, failed, alpha;
+    int hdr, failed, alpha, mbz, mbz_bg;
     LONG gen;
     ShaderParam *params;                /* the preset's parameters (the Shader page) */
     int nparams;
@@ -401,7 +409,45 @@ static int lib_loaded(void) {
     return g_lib.instance_loaded;
 }
 
-typedef struct { LONG gen; char name[MAX_PATH * 2]; } Request;
+typedef struct { LONG gen; char name[MAX_PATH * 2]; char bg[MAX_PATH * 2]; } Request;
+
+/* a Mega Bezel preset: its path, or its text (our wrappers #reference one), names Mega_Bezel */
+static int preset_is_mega_bezel(const char *path) {
+    if (strstr(path, "Mega_Bezel")) return 1;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    char buf[8192];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return strstr(buf, "Mega_Bezel") != NULL;
+}
+
+/* shaders\_background\background-<gen>.slangp: path with the background as its
+ * BackgroundImage (absolute paths, forward slashes). 1: written to out. */
+static int write_bg_wrapper(const char *path, const char *bg, LONG gen, char *out, size_t outn) {
+    char dir[MAX_PATH];
+    DWORD len = GetModuleFileNameA(NULL, dir, sizeof dir);
+    char *slash = len ? strrchr(dir, '\\') : NULL;
+    if (slash) *slash = 0; else strcpy(dir, ".");
+    char folder[MAX_PATH * 2];
+    snprintf(folder, sizeof folder, "%s\\shaders", dir);
+    CreateDirectoryA(folder, NULL);
+    snprintf(folder, sizeof folder, "%s\\shaders\\_background", dir);
+    CreateDirectoryA(folder, NULL);
+    snprintf(out, outn, "%s\\background-%ld.slangp", folder, (long)gen);
+    char ref[MAX_PATH * 2], pic[MAX_PATH * 2];
+    snprintf(ref, sizeof ref, "%s", path);
+    snprintf(pic, sizeof pic, "%s", bg);
+    for (char *c = ref; *c; c++) if (*c == '\\') *c = '/';
+    for (char *c = pic; *c; c++) if (*c == '\\') *c = '/';
+    FILE *f = fopen(out, "wb");
+    if (!f) { ep_log("shader", "cannot write %s: Mega Bezel keeps its own background", out); return 0; }
+    fprintf(f, "# made by the program for one compile ([Video] background in a Mega Bezel preset)\n"
+               "#reference \"%s\"\nBackgroundImage = \"%s\"\nBackgroundImage_mipmap = 1\n", ref, pic);
+    fclose(f);
+    return 1;
+}
 
 static DWORD WINAPI compile_thread(LPVOID arg) {
     Request *rq = (Request *)arg;
@@ -424,11 +470,23 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     ID3D11DeviceContext *dc = NULL;
     libra_error_t err;
     if (!lib_loaded()) goto done;
-    err = g_lib.preset_create(path, &preset);
-    if (err) { log_error(path, err); goto done; }
+    char wrapper[MAX_PATH * 2] = "";
+    if (rq->bg[0] && preset_is_mega_bezel(path) &&
+        write_bg_wrapper(path, rq->bg, rq->gen, wrapper, sizeof wrapper)) {
+        err = g_lib.preset_create(wrapper, &preset);
+        DeleteFileA(wrapper);
+        if (err) { log_error("Mega Bezel with [Video] background", err); preset = NULL; wrapper[0] = 0; }
+        else { b.mbz_bg = 1; ep_log("shader", "Mega Bezel background: %s", rq->bg); }
+    }
+    if (!preset) {
+        err = g_lib.preset_create(path, &preset);
+        if (err) { log_error(path, err); goto done; }
+    }
     snprintf(b.key, sizeof b.key, "%s", name);
     params_collect(&preset, name, path, &b.params, &b.nparams);
     b.alpha = preset_transparent(path);
+    for (int i = 0; i < b.nparams; i++)
+        if (!strcmp(b.params[i].name, "HSM_BG_BRIGHTNESS")) b.mbz = 1;
     LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
     if (g_lib.preset_color_space(&preset, &cs) == NULL && cs != LIBRA_COLOR_SPACE_SDR) {
         /* HDR10 output (10-bit final pass: Megatron v1 HDR presets) is meant as HDR;
@@ -492,6 +550,21 @@ static void request(const char *name) {
     if (!rq) return;
     rq->gen = gen;
     snprintf(rq->name, sizeof rq->name, "%s", name);
+    {   /* [Video] background, absolute (for Mega Bezel presets) */
+        const char *bg = config_str("Video", "background");
+        if (bg && *bg) {
+            if (bg[0] == '\\' || bg[0] == '/' || (bg[0] && bg[1] == ':')) {
+                snprintf(rq->bg, sizeof rq->bg, "%s", bg);
+            } else {
+                char dir[MAX_PATH];
+                DWORD len = GetModuleFileNameA(NULL, dir, sizeof dir);
+                char *slash = len ? strrchr(dir, '\\') : NULL;
+                if (slash) *slash = 0; else strcpy(dir, ".");
+                snprintf(rq->bg, sizeof rq->bg, "%s\\%s", dir, bg);
+            }
+            if (GetFileAttributesA(rq->bg) == INVALID_FILE_ATTRIBUTES) rq->bg[0] = 0;
+        }
+    }
     InterlockedIncrement(&g_compiling);
     HANDLE t = CreateThread(NULL, 0, compile_thread, rq, 0, NULL);
     if (t) { CloseHandle(t); return; }
@@ -534,6 +607,9 @@ static void install(ID3D11DeviceContext *ctx) {
     if (b.setup) { ID3D11DeviceContext_ExecuteCommandList(ctx, b.setup, FALSE); ID3D11CommandList_Release(b.setup); }
     g_preset_hdr = b.hdr;
     g_preset_alpha = b.alpha;
+    g_mbz = b.chain && b.mbz;
+    g_mbz_bg = g_mbz && b.mbz_bg;
+    g_mbz_applied[0] = g_mbz_applied[1] = -1;
     free(g_params);
     g_params = b.chain ? b.params : NULL;
     g_nparams = b.chain ? b.nparams : 0;
@@ -598,6 +674,18 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
         ID3D11RenderTargetView *pic = picture_target((ID3D11Device *)dev, dst, (UINT)w, (UINT)h);
         if (pic) { target = pic; copy = 1; }
     }
+    if (g_mbz_bg) {     /* the background sliders, live (only when they change) */
+        int v[2] = {(int)config_num("Video", "background_brightness", 0, 100),
+                    (int)config_num("Video", "background_blur", 0, 100)};
+        /* its brightness works on linear light (before its gamma): our percentage of the
+         * shown value is (b/100)^2.2 there (measured: its 50 showed 70%, ours 50%) */
+        if (v[0] != g_mbz_applied[0])
+            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_BG_BRIGHTNESS", 100.0f * powf(v[0] / 100.0f, 2.2f));
+        /* its mipmap bias: 0 sharp .. 5 (a level 32 times coarser), roughly our blur's range */
+        if (v[1] != g_mbz_applied[1])
+            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_BG_MIPMAPPING_BLEND_BIAS", v[1] / 100.0f * 5.0f);
+        g_mbz_applied[0] = v[0]; g_mbz_applied[1] = v[1];
+    }
     libra_viewport_t vp = {copy ? 0.0f : (float)x, copy ? 0.0f : (float)y, (uint32_t)w, (uint32_t)h};
     frame_d3d11_opt_t fo = {0};
     fo.version = LIBRASHADER_CURRENT_VERSION;
@@ -630,6 +718,11 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
 }
 
 void *shaders_picture_srv(void) { return g_pic_srv; }
+
+/* [Video] background changed (settings menu): a Mega Bezel chain is built again with it */
+void shaders_background_changed(void) {
+    if (g_device && g_state > 0 && g_mbz) shaders_reload();
+}
 
 /* ---- the menu's Shader page (on the presenting thread, as shaders_draw) ---- */
 int shaders_param_count(void) { return g_state == 1 ? g_nparams : 0; }

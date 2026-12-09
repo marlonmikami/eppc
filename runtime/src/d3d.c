@@ -718,21 +718,126 @@ static void background_load(const char *setting) {
     else ep_log("d3d", "background %s: could not be read (black instead)", path);
 }
 
+/* [Video] background_blur and background_brightness (owner, 2026-12-09; both live):
+ * the picture is blurred and darkened on the GPU into a texture once, whenever the
+ * picture, either slider or the window's size changes; each frame only draws that.
+ * Blur: a Gaussian in two passes (across, then down), its width 0-4% of the window's
+ * height (100: about 43 pixels at 1080p). The passes read a smaller mip level of the
+ * picture (from mipmaps made at load), so the kernel stays under 40 taps for any blur
+ * and a 4K picture is not sampled sparsely in a small window. */
+static const char k_blur_hlsl[] =
+    "Texture2D<float4> src : register(t0);\n"
+    "SamplerState smp : register(s0);\n"
+    "cbuffer B : register(b0) { float2 stp; float lod; float sigma; float bright; float radius; float2 pad; };\n"
+    "struct V { float4 pos : SV_Position; float2 uv : TEXCOORD0; };\n"
+    "float4 ps_blur(V i) : SV_Target {\n"
+    "    float3 acc = 0; float wsum = 0; int r = (int)radius;\n"
+    "    [loop] for (int k = -r; k <= r; k++) {\n"
+    "        float w = sigma > 0 ? exp(-0.5 * k * k / (sigma * sigma)) : (k == 0 ? 1.0 : 0.0);\n"
+    "        acc += w * src.SampleLevel(smp, i.uv + stp * k, lod).rgb; wsum += w;\n"
+    "    }\n"
+    "    return float4(acc / wsum * bright, 1);\n"
+    "}\n";
+static ID3D11PixelShader *g_ps_blur;
+static ID3D11Buffer *g_blur_cb;
+static ID3D11Texture2D *g_bgp_tex[2];
+static ID3D11RenderTargetView *g_bgp_rtv[2];
+static ID3D11ShaderResourceView *g_bgp_srv[2];
+static int g_bgp_w, g_bgp_h;                 /* the size of the processed textures */
+static int g_bgp_key[5] = {-1};              /* what they were made for: window w h, blur, brightness, load count */
+static int g_bg_loads;                       /* counts background_load calls (a new picture) */
+
+static int background_targets(int w, int h) {
+    if (g_bgp_tex[0] && g_bgp_w == w && g_bgp_h == h) return 1;
+    for (int i = 0; i < 2; i++) {
+        if (g_bgp_srv[i]) { ID3D11ShaderResourceView_Release(g_bgp_srv[i]); g_bgp_srv[i] = NULL; }
+        if (g_bgp_rtv[i]) { ID3D11RenderTargetView_Release(g_bgp_rtv[i]); g_bgp_rtv[i] = NULL; }
+        if (g_bgp_tex[i]) { ID3D11Texture2D_Release(g_bgp_tex[i]); g_bgp_tex[i] = NULL; }
+    }
+    D3D11_TEXTURE2D_DESC td = {0};
+    td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM; td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+    for (int i = 0; i < 2; i++)
+        if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &td, NULL, &g_bgp_tex[i])) ||
+            FAILED(ID3D11Device_CreateRenderTargetView(g_dev, (ID3D11Resource *)g_bgp_tex[i], NULL, &g_bgp_rtv[i])) ||
+            FAILED(ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_bgp_tex[i], NULL, &g_bgp_srv[i])))
+            return 0;
+    g_bgp_w = w; g_bgp_h = h;
+    return 1;
+}
+
+/* one blur pass: src (at mip level lod) -> target i, along stp (uv per tap) */
+static void blur_pass(ID3D11ShaderResourceView *src, float lod, int i, float sx, float sy, float sigma, float radius,
+                      float bright) {
+    float cb[8] = {sx, sy, lod, sigma, bright, radius, 0, 0};
+    ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)g_blur_cb, 0, NULL, cb, 0, 0);
+    D3D11_VIEWPORT vp = {0, 0, (float)g_bgp_w, (float)g_bgp_h, 0, 1};
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_bgp_rtv[i], NULL);
+    ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+    ID3D11DeviceContext_PSSetShader(g_ctx, g_ps_blur, NULL, 0);
+    ID3D11DeviceContext_PSSetConstantBuffers(g_ctx, 0, 1, &g_blur_cb);
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &src);
+    ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp_smooth);
+    ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+    ID3D11ShaderResourceView *none = NULL;
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
+}
+
 static void background_draw(ID3D11RenderTargetView *rt, int bw, int bh) {
     const char *s = config_str("Video", "background");
-    if (strcmp(s, g_bg_setting) != 0) background_load(s);
+    if (strcmp(s, g_bg_setting) != 0) { background_load(s); g_bg_loads++; }
     if (!g_bg_srv || g_bg_w <= 0 || g_bg_h <= 0) return;
     /* cover: the smallest size with the picture's shape that fills the window */
     float sc = (float)bw / g_bg_w > (float)bh / g_bg_h ? (float)bw / g_bg_w : (float)bh / g_bg_h;
     float cw = g_bg_w * sc, ch = g_bg_h * sc;
-    D3D11_VIEWPORT vp = {(bw - cw) / 2, (bh - ch) / 2, cw, ch, 0, 1};
-    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
-    ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
     ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
     ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+    ID3D11ShaderResourceView *show = g_bg_srv;
+    int blur = (int)config_num("Video", "background_blur", 0, 100);
+    int bright = (int)config_num("Video", "background_brightness", 0, 100);
+    if (!g_ps_blur) {
+        ID3DBlob *pb = d3d_compile(k_blur_hlsl, sizeof k_blur_hlsl - 1, "ps_blur", "ps_5_0");
+        if (pb) {
+            ID3D11Device_CreatePixelShader(g_dev, ID3D10Blob_GetBufferPointer(pb), ID3D10Blob_GetBufferSize(pb), NULL,
+                                           &g_ps_blur);
+            ID3D10Blob_Release(pb);
+        }
+        D3D11_BUFFER_DESC bd = {0};
+        bd.ByteWidth = 32; bd.Usage = D3D11_USAGE_DEFAULT; bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        ID3D11Device_CreateBuffer(g_dev, &bd, NULL, &g_blur_cb);
+    }
+    if (g_ps_blur && g_blur_cb && g_samp_smooth) {
+        int key[5] = {bw, bh, blur, bright, g_bg_loads};
+        /* the mip level to work at: no finer than the size it is shown at, and coarse
+         * enough that the blur is at most 6 texels there */
+        float sigma0 = blur / 100.0f * 0.04f * bh / sc;          /* in the picture's own pixels */
+        int levels = 1;
+        while ((g_bg_w >> levels) > 0 || (g_bg_h >> levels) > 0) levels++;
+        int lv = 0;
+        while (lv + 1 < levels && (g_bg_w >> (lv + 1)) >= cw && (g_bg_h >> (lv + 1)) >= ch) lv++;
+        while (lv + 1 < levels && sigma0 / (float)(1 << lv) > 6.0f) lv++;
+        int tw = g_bg_w >> lv, th = g_bg_h >> lv;
+        if (tw < 1) tw = 1;
+        if (th < 1) th = 1;
+        int ready = memcmp(key, g_bgp_key, sizeof key) == 0 && g_bgp_w == tw && g_bgp_h == th;
+        if (!ready && background_targets(tw, th)) {
+            float sg = sigma0 / (float)(1 << lv);
+            float r = ceilf(3.0f * sg);
+            if (r > 40) r = 40;
+            blur_pass(g_bg_srv, (float)lv, 0, 1.0f / tw, 0, sg, r, 1.0f);
+            blur_pass(g_bgp_srv[0], 0, 1, 0, 1.0f / th, sg, r, bright / 100.0f);
+            memcpy(g_bgp_key, key, sizeof key);
+            ready = 1;
+        }
+        if (ready && g_bgp_srv[1]) show = g_bgp_srv[1];
+    }
+    D3D11_VIEWPORT vp = {(bw - cw) / 2, (bh - ch) / 2, cw, ch, 0, 1};
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
+    ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
     ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
-    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_bg_srv);
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &show);
     ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, g_samp_smooth ? &g_samp_smooth : &g_samp);
     ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     ID3D11ShaderResourceView *none = NULL;

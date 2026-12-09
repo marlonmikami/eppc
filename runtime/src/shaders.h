@@ -16,6 +16,7 @@ int shaders_hdr(void);
 /* after shaders_draw returned 2: the shader's picture (premultiplied alpha, the
  * picture's size), to blend over what is in the target (the [Video] background) */
 void *shaders_picture_srv(void);
+void shaders_background_changed(void);   /* [Video] background changed: Mega Bezel presets take it in */
 void shaders_toggle(void);      /* F8 */
 int shaders_pending(void);        /* 1 while the [Video] shader is still compiling */
 void shaders_start(void *device); /* start compiling the [Video] shader in the background (d3d_init) */

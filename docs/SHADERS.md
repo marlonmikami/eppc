@@ -211,7 +211,7 @@ the same day; the owner kept only the wall (2026-12-09).
 ### A background with any shader: [Video] background (2026-12-09)
 
 For presets without a bezel (crt-consumer-nobloom) the bars around the picture were
-black. `[Video] background` (settings menu, Video: a list of the PNGs in
+black. `[Video] background` (settings menu, Shader page: a list of the PNGs in
 `shaders/eternal-poison/backgrounds`) names a picture the presenter draws over the
 whole window before the picture or the shader's picture (d3d.c background_draw):
 scaled to cover the window, centred, linear with mipmaps (GenerateMips: the 4K wall
@@ -232,6 +232,32 @@ For such presets (shaders.c preset_transparent, opt-in because other shaders lea
 anything in alpha) the picture texture is blended over the target (d3d.c, ps_alpha with
 ONE / INV_SRC_ALPHA) instead of copied. Checked at 1920x1080 and 3840x2160: the wall
 shows up to the curved, rounded edge, smooth.
+
+### Scene backgrounds, brightness, blur, Mega Bezel (2026-12-09)
+
+- **Pictures**: `tools/bezel_bg.py --all` makes the wall plus the owner's nine scene picks
+  (`--style scene`: ev000 ev001 ev002 ev004 ev102b ev103 ev109 ev113 from `/dmap/ev/`,
+  640x448 event backdrops, and the map sky m020020sky02b; flattened on black, Lanczos
+  cover-scaled to 1920x1080). The Shader page's Background list shows every PNG in
+  `backgrounds/` by name.
+- **`background_brightness`** (0-100 %) and **`background_blur`** (0-100), sliders on the
+  Shader page, live. d3d.c: a two-pass Gaussian (`ps_blur`) into two cached textures,
+  redone only when the window size, a slider or the picture changes. It works at the mip
+  level that is still at least the shown size, sigma = blur/100 x 4% of the window
+  height (at most 6 texels at that level, radius at most 40), so 4K costs no more
+  than 1080p.
+- **Mega Bezel follows the setting**: when a background is set and the preset is Mega
+  Bezel (its parameters include HSM_BG_BRIGHTNESS), shaders.c writes a wrapper preset
+  (`shaders/_background/background-N.slangp`: `#reference` to the chosen preset by
+  absolute path + `BackgroundImage` = the picture), compiles that and deletes it.
+  Changing the background reloads the chain (one compile; ~1.5 s with the shader
+  cache). The sliders are set each time they change: HSM_BG_BRIGHTNESS = 100 x
+  (b/100)^2.2 (Mega Bezel scales in linear light; at 50 its side strips measure 28.4
+  against our 28.5) and HSM_BG_MIPMAPPING_BLEND_BIAS = blur/100 x 5 (a mipmap blur,
+  softer and blockier than ours at high values). Without a background setting Mega
+  Bezel keeps its own picture (or the one its preset names, as mega-bezel-wall does).
+- Checked at 1920x1080 on the title: nobloom sharp, at 50 % / blur 60, Mega Bezel sharp
+  (identical picture) and at blur 100.
 
 ## How it works
 

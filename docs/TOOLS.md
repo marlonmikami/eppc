@@ -78,7 +78,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_VU1_SAVE_RUNS=n` + `EP_VU1_SAVE_FROM=<s>` / `EP_VU1_SAVE_EVERY=<k>` | capture VU1 runs (a sample across a scene) for vu1replay | runtime/src/gs/vu1.c |
 | `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring); `--list` shows each file's game path (= its mods/ path) | docstring |
 | `tools/icon_scan.py <repo> <out>` / `--test <tm2>` | find the game's button icons inside every texture of the archives (FFT template match, all cores) | docstring |
-| `tools/bezel_bg.py <DATA> <shaders> [--style wall|lace|art] [--colour gold|blue]` | a Mega Bezel background from the game's own art (the menus' ornament wall, the title's lace border as side strips, or a gallery picture) and a preset using it, in shaders/eternal-poison | docs/SHADERS.md |
+| `tools/bezel_bg.py <DATA> <shaders> --all` (or `--style wall\|scene\|lace\|art`, `--picture evNNN`, `--preset`) | background pictures from the game's own art for [Video] background (the menus' ornament wall and the nine picked scene backdrops; also the title's lace or a gallery picture), into shaders/eternal-poison/backgrounds; `--preset` also writes a Mega Bezel preset naming it | docs/SHADERS.md |
 | `tools/prompt_paste.py <layout> <icon set> <DATA> dist/mods/prompts [--icons <pack>]` | paste a prompt style's icons (config/prompts/xbox.json: Arks' Xbox pack, not shipped, README) into the player's own textures by the layout (config/prompt_layout.json) and write mods/prompts/ replacements (used while [Video] button_prompts is on) | docstring |
 | `tools/texmap.py collect / pages / page / uses / layout / free / name` | the texture map (config/texture_map.json): sprites per page, pages per sheet area, room for new sprites; reports known / new pages and sprites | docs/TEXTURE_MAP.md |
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
@@ -90,6 +90,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_RESTART_WAIT=<pid>` | set by the menu's Restart for the new copy: wait for that process to exit before starting | runtime/src/main.c |
 | `EP_HDR=on/off/auto` | [Video] hdr for one run; `on` forces HDR10 output on an SDR display (present_shot then decodes it back and logs peak nits) | runtime/src/d3d.c, docs/HDR.md |
 | `EP_BACKGROUND=<png>` | [Video] background for one run (the picture around the game's, absolute or relative to the exe) | runtime/src/d3d.c background_draw |
+| `EP_BACKGROUND_BRIGHTNESS=0-100`, `EP_BACKGROUND_BLUR=0-100` | [Video] background_brightness / background_blur for one run | runtime/src/d3d.c, shaders.c (Mega Bezel) |
 | `EP_SHADER=<preset>`, `EP_SHADER_AREA=picture/window` | [Video] shader / shader_area for one run (absolute path or under shaders/) | runtime/src/shaders.c, docs/SHADERS.md |
 | `EP_WIDESCREEN=0/1`, script step `toggle` | [Video] widescreen for one run; `toggle` switches it mid-run (4:3 / 16:9 shots of the same moment) | docs/WIDESCREEN.md |
 | `config/code_patches.txt` + `codegen.py --patches` | switchable instruction / data patches compiled into the recompiled code (from a pnach) | docs/WIDESCREEN.md |
