@@ -15,21 +15,25 @@ our own code and third-party tools, never anything from the game:
                                  data/ here
     <out>/setup/                 what the setup needs (tools/setup.py):
         recomp/                  the recompiler (Python)
-        tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py
-        config/code_patches.txt
+        tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py;
+                                 prompt_paste.py, bezel_bg.py, png2tim2.py, tim2png.py,
+                                 dat_extract.py (the pictures made from the player's disc)
+        config/                  code_patches.txt; prompt_layout.json and prompts/ (the Xbox
+                                 icon set: Arks' pictures, CC BY 4.0, prompts/xbox/LICENSE.txt)
         runtime/include, runtime/src/game_info.h, runtime/src/gs/*.h
                                  headers the generated code includes
         lib/                     libep_runtime.a, libep_gs.a, libep_imgui.a (prebuilt runtime),
                                  icon.o (assets/ep_icon.ico as a resource)
-        toolchain/               llvm-mingw trimmed to x86_64 C compiling and
-                                 linking, with its Python (runs the setup)
+        toolchain/               llvm-mingw trimmed to x86_64 C compiling and linking
+        python/                  python.org's embeddable Python with Pillow unpacked into it
+                                 (runs the setup; default tools/toolchain/python-*-embed-amd64).
+                                 Not llvm-mingw's own Python: it is a MinGW build, and
+                                 Pillow's Windows wheels only load in python.org's.
 
-Setup from the package (the launcher does this):
-    setup\\toolchain\\python\\bin\\python.exe -I setup\\tools\\setup.py --game game
+Setup from the package (the launcher does this, then deletes setup/):
+    setup\\python\\python.exe -I setup\\tools\\setup.py --game game
 
-Not yet in it: the launcher, the player README, the button prompt files and the
-background pictures (tools/prompt_paste.py, tools/bezel_bg.py: made from the player's
-disc, they need Pillow; STATUS: player package).
+Not yet in it: the launcher, the player README.
 """
 import glob
 import os
@@ -59,8 +63,8 @@ def copy_tree(src, dst, skip_dirs=(), skip=lambda rel: False):
 def toolchain(src, dst):
     """llvm-mingw for x86_64 C: the clang driver and its target wrappers, lld,
     their DLLs, the x86_64 configs, headers (no C++ / DDK / IDL), the x86_64
-    import and runtime libraries, clang's own headers and x86_64 builtins,
-    and the Python without its tests, IDLE, Tk, pip and lldb."""
+    import and runtime libraries, clang's own headers and x86_64 builtins
+    (not its Python or lldb)."""
     b = os.path.join(src, "bin")
     for f in ["clang.exe", "clang++.exe", "clang-23.exe", "ld.lld.exe",
               "x86_64-w64-mingw32-clang.exe", "x86_64-w64-mingw32-clang++.exe",
@@ -76,15 +80,7 @@ def toolchain(src, dst):
     copy_tree(os.path.join(clang, "include"), os.path.join(dst, "lib", "clang", ver, "include"))
     copy(os.path.join(clang, "lib", "windows", "libclang_rt.builtins-x86_64.a"),
          os.path.join(dst, "lib", "clang", ver, "lib", "windows", "libclang_rt.builtins-x86_64.a"))
-    py = os.path.join(src, "python")
-    copy_tree(os.path.join(py, "bin"), os.path.join(dst, "python", "bin"),
-              skip=lambda rel: not (rel.endswith(".exe") or rel.endswith(".dll")) or "idle" in rel)
-    copy_tree(os.path.join(py, "lib", "python3.14"), os.path.join(dst, "python", "lib", "python3.14"),
-              skip_dirs=("test", "idlelib", "tkinter", "turtledemo", "ensurepip", "site-packages", "pydoc_data"),
-              skip=lambda rel: rel.startswith("lib-dynload/_test") or rel.startswith("lib-dynload/_tkinter"))
     copy(os.path.join(src, "LICENSE.TXT"), os.path.join(dst, "LICENSE.TXT"))
-    if os.path.exists(os.path.join(py, "LICENSE.txt")):
-        copy(os.path.join(py, "LICENSE.txt"), os.path.join(dst, "python", "LICENSE.txt"))
 
 
 def main(argv):
@@ -100,6 +96,11 @@ def main(argv):
         shaders = os.path.abspath(argv[argv.index("--shaders") + 1])
     if not os.path.isdir(shaders):
         sys.exit(f"{shaders}: the libretro slang-shaders collection is needed (--shaders)")
+    pydir = argv[argv.index("--python") + 1] if "--python" in argv else \
+        (sorted(glob.glob(os.path.join(TOOLS, "toolchain", "python-*-embed-amd64"))) or [""])[-1]
+    if not os.path.exists(os.path.join(pydir, "python.exe")) or not os.path.isdir(os.path.join(pydir, "PIL")):
+        sys.exit("python.org's embeddable Python with Pillow unpacked into it is needed (--python; "
+                 "docs/TOOLS.md: tools/toolchain/python-*-embed-amd64)")
     if "--toolchain" in argv:
         tc = os.path.abspath(argv[argv.index("--toolchain") + 1])
     else:
@@ -109,9 +110,12 @@ def main(argv):
     setup = os.path.join(out, "setup")
     for f in glob.glob(os.path.join(REPO, "recomp", "*.py")):
         copy(f, os.path.join(setup, "recomp", os.path.basename(f)))
-    for f in ["setup.py", "extract_disc.py", "extract_iso.py", "vu1gen.py", "game_info.py"]:
+    for f in ["setup.py", "extract_disc.py", "extract_iso.py", "vu1gen.py", "game_info.py",
+              "prompt_paste.py", "bezel_bg.py", "png2tim2.py", "tim2png.py", "dat_extract.py"]:
         copy(os.path.join(TOOLS, f), os.path.join(setup, "tools", f))
-    copy(os.path.join(REPO, "config", "code_patches.txt"), os.path.join(setup, "config", "code_patches.txt"))
+    for f in ["code_patches.txt", "prompt_layout.json"]:
+        copy(os.path.join(REPO, "config", f), os.path.join(setup, "config", f))
+    copy_tree(os.path.join(REPO, "config", "prompts"), os.path.join(setup, "config", "prompts"))
     copy_tree(os.path.join(REPO, "runtime", "include"), os.path.join(setup, "runtime", "include"))
     copy(os.path.join(REPO, "runtime", "src", "game_info.h"), os.path.join(setup, "runtime", "src", "game_info.h"))
     for f in glob.glob(os.path.join(REPO, "runtime", "src", "gs", "*.h")):
@@ -126,6 +130,7 @@ def main(argv):
                     "-o", os.path.join(setup, "lib", "icon.o")], check=True)
     os.remove(rc)
     toolchain(tc, os.path.join(setup, "toolchain"))
+    copy_tree(os.path.abspath(pydir), os.path.join(setup, "python"))
     game = os.path.join(out, "game")
     os.makedirs(game)
     for f, where in [("librashader.dll", build), ("librashader.txt", os.path.join(REPO, "dist"))]:

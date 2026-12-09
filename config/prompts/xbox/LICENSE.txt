@@ -1,0 +1,15 @@
+Xbox button pictures
+
+"Xbox Buttons" (c) 2020 by ArksDigital - Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks)
+https://arks.itch.io/xbox-buttons
+UI Elements: Mikkel Julian 'Arks' Petersen (https://arks.itch.io, @ScissorMarks on Twitter)
+
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+The pictures in this folder are 12 of the pack's PNG files, unchanged. When the game is
+set up, they are adapted to the game's prompt textures: the light outer ring removed,
+cropped, scaled down, the LB / RB lettering redrawn, and MENU / VIEW captions added.
+
+Xbox and the Xbox logo are registered trademarks of Microsoft. This project is not
+affiliated with or endorsed by Microsoft.

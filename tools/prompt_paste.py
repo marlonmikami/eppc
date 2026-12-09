@@ -58,15 +58,18 @@ icon set.json (per prompt style; paths relative to the file):
   remove_outline: make each icon's light outer ring transparent (remove_outline())
   Icons are cropped to their visible part (alpha) before fitting.
 
---icons DIR: the folder the icon set's paths are relative to instead (the unzipped
-pack, e.g. config/prompts/xbox.json with --icons "XBOX BUTTONS - Premium Assets").
---work DIR keeps the edited PNGs there for checking (default: a temp folder).
+--icons DIR: the folder the icon set's paths are relative to instead of the set's own
+(config/prompts/xbox.json uses the pictures in config/prompts/xbox/: Arks' pack, CC BY 4.0,
+shipped; the setup runs this). The conversions run in parallel, one process per core.
+--work DIR keeps the edited PNGs there for checking (default: a temp folder, deleted at the end).
 Game-neutral: archive reading comes from dat_extract.py (replace for another
 game's archive format). Needs Pillow.
 """
 import argparse
+import concurrent.futures
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -335,6 +338,7 @@ def main():
     work = a.work or tempfile.mkdtemp(prefix="prompts_")
     os.makedirs(work, exist_ok=True)
     done = 0
+    jobs = []
     for gpath, places in layout["textures"].items():
         if gpath.lower() not in files:
             print(f"{gpath}: not in the archives, skipped")
@@ -396,16 +400,30 @@ def main():
         open(src, "wb").write(orig)
         out = os.path.join(a.mods, *gpath.strip("/").split("/"))
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        r = subprocess.run([sys.executable, os.path.join(HERE, "png2tim2.py"), png, src, out],
+        jobs.append((gpath, used, png, src, out, size))
+
+    # the conversions (png2tim2.py, pure Python, ~2 s each) are independent: one
+    # process each, as many at once as there are cores
+    def convert(job):
+        gpath, used, png, src, out, size = job
+        r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "png2tim2.py"), png, src, out],
                            capture_output=True, text=True)
         if r.returncode:
-            print(f"{gpath}: conversion failed: {r.stderr.strip()}")
-            continue
+            return 0, f"{gpath}: conversion failed: {r.stderr.strip()}"
+        msg = f"{gpath}: {used} icons -> {out}"
         if os.path.getsize(out) != size:
-            print(f"{gpath}: converted size {os.path.getsize(out)} differs from the original {size}")
-        print(f"{gpath}: {used} icons -> {out}")
-        done += 1
-    print(f"{done} textures written; edited pictures in {work}")
+            msg = f"{gpath}: converted size {os.path.getsize(out)} differs from the original {size}\n" + msg
+        return 1, msg
+
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        for ok, msg in pool.map(convert, jobs):
+            print(msg)
+            done += ok
+    if a.work:
+        print(f"{done} textures written; edited pictures in {work}")
+    else:
+        shutil.rmtree(work, ignore_errors=True)
+        print(f"{done} textures written")
 
 
 if __name__ == "__main__":

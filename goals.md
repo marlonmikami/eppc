@@ -64,6 +64,8 @@ partial progress is noted on the item.
       2026-12-07: every texture with icons found (tools/icon_scan.py: 36 textures), Xbox A/B/X/Y
       pasted by layout (tools/prompt_paste.py), owner checked in game. Since done: shoulder buttons,
       START/SELECT (Menu/View), d-pad, borders removed, on/off setting (Xbox / the game's own).
+      2026-12-09: the pack is CC BY 4.0, so the 12 pictures used ship with the package
+      (config/prompts/xbox/, credited); the setup pastes them.
 - [x] HDR on HDR displays (Windows Auto HDR did not pick the game up on the owner's OLED TV; an SDR-to-HDR
       expansion in the presenter, with brightness settings, like Auto HDR does). Built 2026-12-07
       (docs/HDR.md): [Video] hdr = auto switches to HDR10 when the display is in HDR mode;

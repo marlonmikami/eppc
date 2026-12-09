@@ -2,6 +2,8 @@
 """The player's setup: build the game from their own disc image.
 
     python tools/setup.py --iso <image.iso> --game <game folder> [--jobs N] [--keep-work]
+    python tools/setup.py --game <game folder>     (rebuild after an update: no image needed
+                                                    when <game folder>/data is complete)
     python tools/setup.py --find            (prints the image found, or nothing)
 
 Runs from the player package (tools/make_package.py) or from the repository.
@@ -18,7 +20,22 @@ runs this). Nothing from the game is in it. The steps:
   3. compile that C (all cores) and link it with the prebuilt runtime into
      <game folder>/<GAME_EXE>; meanwhile
   4. extract the disc's files into <game folder>/data (resumable), so the
-     image is not needed afterwards.
+     image is not needed afterwards;
+  5. make the pictures that come from the player's own disc files (Pillow,
+     in the package's Python): the Xbox button prompts (tools/prompt_paste.py:
+     config/prompts/xbox/, CC BY 4.0, pasted into the game's prompt textures ->
+     <game folder>/mods/prompts) and the background pictures (tools/bezel_bg.py
+     -> <game folder>/shaders/eternal-poison/backgrounds). Not fatal: the game
+     runs without them;
+  6. write <game folder>/port_version.txt (GAME_PORT_VERSION).
+
+Updates: the player extracts the new package over the old folder. Nothing in
+the package is a player file (saves/, game.ini, shader_params.ini,
+screenshots/, mods/ are made by the game), so those stay. The launcher runs
+the setup again (it finds setup/ again: it deletes setup/ after a
+successful setup); data/ is complete (data/disc_index.txt is written last),
+so the game's executable is taken from data/ (checked the same way) and the
+disc image is not needed.
 
 Progress: lines "@progress <percent> <text>" on stdout (for the launcher),
 errors: "@error <text>" and exit code 1. The work folder (generated code and
@@ -27,6 +44,7 @@ The compile flags repeat CMakeLists.txt (ep_game, ep_vu1_images, the link):
 change both together.
 """
 import concurrent.futures
+import hashlib
 import os
 import shutil
 import subprocess
@@ -144,6 +162,35 @@ def extract_data(iso, out, err):
         err.append("FAILED")
 
 
+def data_complete(game):
+    """data/ from an earlier setup: extract_iso.py writes disc_index.txt last"""
+    d = os.path.join(game, "data")
+    return (os.path.exists(os.path.join(d, "disc_index.txt"))
+            and os.path.exists(os.path.join(d, GAME["GAME_ELF"])))
+
+
+def make_pictures(game):
+    """the Xbox prompts and the backgrounds, from the game's own textures; returns
+    warnings (a missing Pillow or a failed step leaves the game without them)"""
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        return ["Pillow is missing: no button prompts or backgrounds made"]
+    data = os.path.join(game, "data", "DATA")
+    cfg = os.path.join(ROOT, "config")
+    warn = []
+    for what, cmd in [
+        ("the button prompts", [os.path.join(TOOLS, "prompt_paste.py"), os.path.join(cfg, "prompt_layout.json"),
+                                os.path.join(cfg, "prompts", "xbox.json"), data,
+                                os.path.join(game, "mods", "prompts")]),
+        ("the backgrounds", [os.path.join(TOOLS, "bezel_bg.py"), data, os.path.join(game, "shaders"), "--all"])]:
+        r = subprocess.run([PY, "-I"] + cmd, capture_output=True, text=True)
+        if r.returncode:
+            tail = (r.stdout + r.stderr).strip().splitlines()[-3:]
+            warn.append(f"making {what} failed: " + " | ".join(tail))
+    return warn
+
+
 def main(argv):
     args = {"--jobs": str(os.cpu_count() or 4)}
     flags = set()
@@ -158,13 +205,17 @@ def main(argv):
     if "--find" in flags:
         print(find_iso() or "")
         return
-    iso = args.get("--iso") or find_iso()
     game = args.get("--game")
-    if not iso or not game:
+    if not game:
         sys.exit(__doc__)
-    if not os.path.exists(iso):
-        fail(f"no such file: {iso}")
     game = os.path.abspath(game)
+    # an update: the data copied by an earlier setup is complete -> no image needed
+    have_data = data_complete(game)
+    iso = args.get("--iso") or (None if have_data else find_iso())
+    if not iso and not have_data:
+        fail("no disc image found: put it in place_game_iso_here")
+    if iso and not os.path.exists(iso):
+        fail(f"no such file: {iso}")
     os.makedirs(game, exist_ok=True)
     work = os.path.join(game, "setup_work")
     os.makedirs(work, exist_ok=True)
@@ -174,19 +225,28 @@ def main(argv):
     jobs = max(1, int(args["--jobs"]))
 
     # 1. the executable, checked (extract_disc.py exits with the reason)
-    report("code", 0, "Checking the disc image")
-    disc = os.path.join(work, "disc")
-    r = subprocess.run([PY, "-I", os.path.join(TOOLS, "extract_disc.py"), iso, disc, "--elf-only"],
-                       capture_output=True, text=True)
-    if r.returncode:
-        fail((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip()
-             else "the disc image could not be read")
-    elf = os.path.join(disc, GAME["GAME_ELF"])
-    report("code", W_ELF, "Disc image OK")
-
-    # 4. (in the background) the game files
     data_err = []
-    data = threading.Thread(target=extract_data, args=(iso, os.path.join(game, "data"), data_err))
+    if iso:
+        report("code", 0, "Checking the disc image")
+        disc = os.path.join(work, "disc")
+        r = subprocess.run([PY, "-I", os.path.join(TOOLS, "extract_disc.py"), iso, disc, "--elf-only"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            fail((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip()
+                 else "the disc image could not be read")
+        elf = os.path.join(disc, GAME["GAME_ELF"])
+        report("code", W_ELF, "Disc image OK")
+        # 4. (in the background) the game files
+        data = threading.Thread(target=extract_data, args=(iso, os.path.join(game, "data"), data_err))
+    else:
+        report("code", 0, "Checking the game files")
+        elf = os.path.join(game, "data", GAME["GAME_ELF"])
+        sha1 = hashlib.sha1(open(elf, "rb").read()).hexdigest()
+        if GAME.get("GAME_ELF_SHA1") and sha1 != GAME["GAME_ELF_SHA1"]:
+            fail(f"data/{GAME['GAME_ELF']} is not the expected game executable: put the disc image "
+                 "in place_game_iso_here and run the setup again")
+        report("code", W_ELF, "Game files OK")
+        data = threading.Thread(target=lambda: report("data", W_DATA, "Game files already copied"))
     data.start()
 
     # 2. recompile
@@ -252,8 +312,14 @@ def main(argv):
     data.join()
     if "FAILED" in data_err:
         fail("copying the game files failed: " + " | ".join(data_err[-3:]))
+    # 5. pictures from the player's own files (not fatal)
+    report("data", W_DATA, "Making the button prompts and backgrounds")
+    for msg in make_pictures(game):
+        print(f"@warning {msg}", flush=True)
     # the program last: its presence means the setup is complete
     os.replace(exe_tmp, os.path.join(game, GAME["GAME_EXE"]))
+    with open(os.path.join(game, "port_version.txt"), "w") as f:
+        f.write(GAME.get("GAME_PORT_VERSION", "") + "\n")
     if "--keep-work" not in flags:
         shutil.rmtree(work, ignore_errors=True)
     print(f"@progress 100 Done ({t_code:.0f} s to build the program, {time.time() - t0:.0f} s in all)", flush=True)

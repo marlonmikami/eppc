@@ -714,6 +714,21 @@ history):
       faster loads); a 200-300 MB download (bundled compiler) is fine; VU1 programs: find them on
       the disc at setup and compile them in the same build (no slow first battles); button
       prompts: the README links the icon pack, the player supplies it (setup pastes if present).
+      **Changed 2026-12-09 (owner):** the icons are shipped (Arks' pack is CC BY 4.0: credit,
+      licence link, changes noted): 12 PNGs unchanged in config/prompts/xbox/ with LICENSE.txt;
+      the setup pastes them (tools/prompt_paste.py, conversions in parallel: 83 -> 19 s) and makes
+      the backgrounds (tools/bezel_bg.py, 4 s), not fatal, then writes game/port_version.txt.
+      Pillow: llvm-mingw's Python is a MinGW build and cannot load Pillow's wheels, so the package
+      runs the setup with python.org's embeddable Python 3.14.11 + the Pillow 13.0.0 wheel
+      unpacked into it (setup/python, 38 MB; llvm-mingw's Python dropped; package 349 MB).
+      **Updates** (owner: saves and configs must survive): extract the new zip over the old
+      folder; the zip holds no player files. The setup, run again, takes the ELF from game/data
+      (SHA-1 checked) when data/disc_index.txt shows a complete copy: no ISO needed (tested: 148 s
+      incl. the old 83 s prompts; the exe equal but for the PE timestamp). **Delete setup/
+      after a successful setup** (owner agreed): the launcher's job (the setup's Python runs
+      from setup/ and cannot delete itself); setup/ present again = an update to build.
+      Still to do: the launcher, the licenses folder, the player README, the release script,
+      a clean-PC test.
       Compile time is unavoidable under option A (only the game-derived code; the runtime can
       ship prebuilt as our own library).
       Step 1 done (2026-12-07): the VU1 programs are in the executable's .vutext section
