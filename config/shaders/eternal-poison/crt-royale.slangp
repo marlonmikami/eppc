@@ -1,3 +1,0 @@
-# crt-royale as the collection has it (owner, 2026-12-09). Interlacing stays on (its
-# default, 1): off looks good only above 1080p, so it is left to the Shader page.
-#reference "../crt/crt-royale.slangp"

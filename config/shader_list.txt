@@ -10,7 +10,7 @@
 # picture (runtime/src/shaders.c).
 
 CRT Consumer                         | eternal-poison/crt-consumer.slangp
-CRT Royale                           | eternal-poison/crt-royale.slangp
+CRT Lottes                           | eternal-poison/crt-lottes.slangp
 Mega Bezel (smooth, advanced)        | eternal-poison/mega-bezel-smooth-adv.slangp
 Mega Bezel (standard, no reflection) | eternal-poison/mega-bezel-std.slangp
 FSR (sharp upscaling)                | eternal-poison/fsr.slangp

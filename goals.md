@@ -43,7 +43,7 @@ partial progress is noted on the item.
       any RetroArch slang preset through librashader, [Video] shader, F8 or the menu's
       "Shader: on/off" button, picked in the settings menu, compiled before the game starts
       (docs/SHADERS.md). [Video] scale = integer for even scanlines. Curated list decided
-      2026-12-09: CRT Consumer, CRT Royale, two Mega Bezel presets, FSR, with the owner's settings
+      2026-12-09: CRT Consumer, CRT Lottes (replaced CRT Royale the same day), two Mega Bezel presets, FSR, with the owner's settings
       as defaults (config/shader_list.txt; tools/shader_pack.py packs them, 9.9 MB). Also: a
       background picture from the game's art around the picture, with brightness and blur
       ([Video] background; Mega Bezel gets the same picture).

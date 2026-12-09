@@ -19,7 +19,7 @@ the presets of `shaders/list.txt` by name and has a "Shader: on/off" button (sho
 when a preset is loaded).
 
 - **The five presets** (owner's choice, 2026-12-09; config/shader_list.txt): CRT
-  Consumer (ours, best at 1080p), CRT Royale, Mega Bezel SMOOTH-ADV (its 0) and
+  Consumer (ours, best at 1080p), CRT Lottes (default settings; replaced CRT Royale 2026-12-09), Mega Bezel SMOOTH-ADV (its 0) and
   STD-NO-REFLECT (its 4; both best at 4K), FSR without grain. Each is a preset in
   `config/shaders/eternal-poison/` carrying the owner's settings as its defaults (a
   `#reference` to the collection's preset plus values; CRT Consumer is a full preset).

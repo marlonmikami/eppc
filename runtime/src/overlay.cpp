@@ -594,9 +594,9 @@ static void page_about(void) {
         "16:9 widescreen: based on the PCSX2 widescreen patch by Arapapa.",
         "Settings menu: Dear ImGui by Omar Cornut and contributors (MIT licence).",
         ("Shaders: librashader (MPL 2.0) running RetroArch slang shaders by their authors: Mega Bezel by "
-         "HyperspaceMadness, CRT Royale by TroggleMonkey, FSR by AMD, CRT Consumer and the shaders they build on "
+         "HyperspaceMadness, CRT Lottes by Timothy Lottes, FSR by AMD, CRT Consumer and the shaders they build on "
          "(licences in the shaders folder)."),
-        ("Xbox button prompts (optional, downloaded separately): \"UI Elements\" by Mikkel 'Arks' Petersen."),
+        ("Xbox button prompts: \"UI Elements\" by Mikkel 'Arks' Petersen (CC BY 4.0)."),
         "Movies: MPEG tables partly from pl_mpeg by Dominic Szablewski (MIT licence).",
         "Icon lettering: Pirata One by Rodrigo Fuenzalida and Nicole Fally (SIL Open Font Licence).",
         "Built with LLVM / llvm-mingw (Apache 2.0 with LLVM exception) and the mingw-w64 runtime.",

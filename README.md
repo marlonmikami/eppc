@@ -29,7 +29,7 @@ What the port does beyond running the game:
   beside the game, as on the console; the heaviest 3D scenes hold 60 fps.
   ([performance](docs/PERFORMANCE.md))
 - **CRT and other shaders**: five RetroArch shader presets come with the game, tuned
-  for it: CRT Consumer (best at 1080p), CRT Royale, two Mega Bezel presets with a TV
+  for it: CRT Consumer (best at 1080p), CRT Lottes, two Mega Bezel presets with a TV
   around the picture (best at 4K) and FSR sharp upscaling. Pick one in the settings
   menu; F8 (or the menu's Shader button) switches it off and on. Other RetroArch
   presets can be set in game.ini. For CRT presets, picture scale "integer" gives even
