@@ -103,6 +103,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_FEED_CHECK` / `EP_FEED_SERIAL` / `EP_FEED_INLINE` / `EP_FEED_FRAMES=n` | graphics feed thread diagnosis: checksum ring items / never overlap the EE / process ring items on the EE / max frames of lag | runtime/src/gfx.c |
 | `EP_FRAME_PROFILE=from,to` | per-frame time per component (game code, VU1, VIF1, GS kick, waiting, ...) into `frameprof.csv` + a slow-frame summary | docs/FRAME_PROFILER.md |
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |
+| `EP_WINDOW_SIZE=WxH` | test window client size (default 1280x896), e.g. 3840x2160 to check shaders at 4K | runtime/src/gfx.c window_open |
 | `EP_TITLE_STATS=1` | the same numbers in the window title (as before 1.0; the title is now the name and version) | runtime/src/gfx.c |
 | `EP_IN_BACKGROUND=pause\|mute\|run`, `EP_SAVE_BACKUPS=N` | override [General] in_background / save_backups | runtime/src/config.c |
 | `EP_FLICKER_FILTER=true\|false` | overrides [Video] flicker_filter (the game's anti-flicker pass) | runtime/src/gs/gs.c |

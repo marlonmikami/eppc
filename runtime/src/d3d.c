@@ -206,7 +206,8 @@ int d3d_init(HWND hwnd) {
         ID3D11Device_CreateBlendState(g_dev, &bl, &g_blend_ui);
         if (!g_ps_hdr || !g_hdr_cb || !g_blend_ui) g_hdr_failed = 1;
     }
-    ep_log("d3d", "presenting with Direct3D 11 (flip model%s)", g_tearing ? ", tearing allowed" : "");
+    ep_log("d3d", "presenting with Direct3D 11 (flip model%s), picture %ux%u", g_tearing ? ", tearing allowed" : "",
+           g_bb_w, g_bb_h);
     shaders_start(g_dev);               /* compiles while the game boots */
     return 1;
 }
@@ -218,8 +219,14 @@ static void resize_if_needed(void) {
     if (!w || !h || (w == g_bb_w && h == g_bb_h)) return;
     ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 0, NULL, NULL);
     if (g_rtv) { ID3D11RenderTargetView_Release(g_rtv); g_rtv = NULL; }
-    IDXGISwapChain1_ResizeBuffers(g_swap, 0, w, h, DXGI_FORMAT_UNKNOWN, g_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+    HRESULT hr = IDXGISwapChain1_ResizeBuffers(g_swap, 0, w, h, DXGI_FORMAT_UNKNOWN,
+                                               g_tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
     make_rtv();
+    /* logged: a back buffer smaller than the window is stretched by Windows, which
+     * blurs fine shader masks into colour bands (owner's 4K report, 2026-12-08) */
+    if (FAILED(hr)) ep_log("d3d", "resizing the picture to %ux%u failed (%08lx): it stays %ux%u", w, h, (unsigned long)hr,
+                           g_bb_w, g_bb_h);
+    else ep_log("d3d", "picture %ux%u", g_bb_w, g_bb_h);
 }
 
 /* the display holding most of the window: 1 in HDR mode, 0 not, -1 unknown (minimized) */

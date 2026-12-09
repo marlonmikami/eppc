@@ -526,13 +526,58 @@ static void install(ID3D11DeviceContext *ctx) {
     g_state = b.chain ? 1 : -1;
 }
 
+/* The chain draws into a texture of exactly the picture's size, copied into
+ * place, whenever the picture is smaller than the target: librashader gives the
+ * final pass the whole target's size as OutputSize, not the viewport's, so masks
+ * and scanlines were laid out for the window (4:3 picture in a 16:9 window: the
+ * mask stretched by 4/3, a 2-pixel mask drawn every 3, and at 4K a green band
+ * where rounding flipped it; owner, 2026-12-08). RetroArch's OutputSize is the
+ * picture's size. */
+static ID3D11Texture2D *g_pic_tex;
+static ID3D11RenderTargetView *g_pic_rtv;
+static UINT g_pic_tw, g_pic_th;
+static DXGI_FORMAT g_pic_fmt;
+
+static ID3D11RenderTargetView *picture_target(ID3D11Device *dev, ID3D11Texture2D *dst, UINT w, UINT h) {
+    D3D11_TEXTURE2D_DESC d;
+    ID3D11Texture2D_GetDesc(dst, &d);
+    if (g_pic_rtv && g_pic_tw == w && g_pic_th == h && g_pic_fmt == d.Format) return g_pic_rtv;
+    if (g_pic_rtv) { ID3D11RenderTargetView_Release(g_pic_rtv); g_pic_rtv = NULL; }
+    if (g_pic_tex) { ID3D11Texture2D_Release(g_pic_tex); g_pic_tex = NULL; }
+    D3D11_TEXTURE2D_DESC t = {0};
+    t.Width = w; t.Height = h; t.MipLevels = 1; t.ArraySize = 1;
+    t.Format = d.Format;                    /* the same format: CopySubresourceRegion needs it */
+    t.SampleDesc.Count = 1;
+    t.Usage = D3D11_USAGE_DEFAULT;
+    t.BindFlags = D3D11_BIND_RENDER_TARGET;
+    if (FAILED(ID3D11Device_CreateTexture2D(dev, &t, NULL, &g_pic_tex)) ||
+        FAILED(ID3D11Device_CreateRenderTargetView(dev, (ID3D11Resource *)g_pic_tex, NULL, &g_pic_rtv))) {
+        if (g_pic_tex) { ID3D11Texture2D_Release(g_pic_tex); g_pic_tex = NULL; }
+        g_pic_rtv = NULL;
+        return NULL;
+    }
+    g_pic_tw = w; g_pic_th = h; g_pic_fmt = d.Format;
+    return g_pic_rtv;
+}
+
 int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void *dst_rtv, int x, int y, int w,
                  int h, int hdr10, float paper_white_nits) {
-    (void)dev;
     if (g_next_set) install((ID3D11DeviceContext *)ctx);
     if (g_state != 1 || g_bypass || !src_srv || w <= 0 || h <= 0) return 0;
     (void)src_w; (void)src_h;
-    libra_viewport_t vp = {(float)x, (float)y, (uint32_t)w, (uint32_t)h};
+    ID3D11Resource *dst_res = NULL;
+    ID3D11View_GetResource((ID3D11View *)dst_rtv, &dst_res);
+    ID3D11Texture2D *dst = (ID3D11Texture2D *)dst_res;
+    D3D11_TEXTURE2D_DESC dd = {0};
+    if (dst) ID3D11Texture2D_GetDesc(dst, &dd);
+    ID3D11RenderTargetView *target = (ID3D11RenderTargetView *)dst_rtv;
+    int copy = 0;
+    if (dst && (x != 0 || y != 0 || (UINT)w != dd.Width || (UINT)h != dd.Height) && x >= 0 && y >= 0 &&
+        (UINT)(x + w) <= dd.Width && (UINT)(y + h) <= dd.Height) {
+        ID3D11RenderTargetView *pic = picture_target((ID3D11Device *)dev, dst, (UINT)w, (UINT)h);
+        if (pic) { target = pic; copy = 1; }
+    }
+    libra_viewport_t vp = {copy ? 0.0f : (float)x, copy ? 0.0f : (float)y, (uint32_t)w, (uint32_t)h};
     frame_d3d11_opt_t fo = {0};
     fo.version = LIBRASHADER_CURRENT_VERSION;
     fo.total_subframes = 1;
@@ -544,7 +589,11 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
     }
     libra_error_t err = g_lib.d3d11_filter_chain_frame(&g_chain, (ID3D11DeviceContext *)ctx, g_frames++,
                                                        (ID3D11ShaderResourceView *)src_srv,
-                                                       (ID3D11RenderTargetView *)dst_rtv, &vp, NULL, &fo);
+                                                       target, &vp, NULL, &fo);
+    if (!err && copy)
+        ID3D11DeviceContext_CopySubresourceRegion((ID3D11DeviceContext *)ctx, dst_res, 0, (UINT)x, (UINT)y, 0,
+                                                  (ID3D11Resource *)g_pic_tex, 0, NULL);
+    if (dst_res) ID3D11Resource_Release(dst_res);
     if (err) {
         log_error("drawing with the shader (turned off)", err);
         g_lib.d3d11_filter_chain_free(&g_chain);

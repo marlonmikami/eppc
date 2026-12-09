@@ -555,6 +555,12 @@ static void window_open(void) {
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);     /* never a white window */
     RegisterClassA(&wc);
     RECT r = {0, 0, 1280, 896};
+    /* tests: EP_WINDOW_SIZE=WxH, e.g. 3840x2160 for shaders at 4K (the back buffer
+     * keeps the size the window was created with while it is minimised) */
+    if (getenv("EP_WINDOW_SIZE")) {
+        int w, h;
+        if (sscanf(getenv("EP_WINDOW_SIZE"), "%dx%d", &w, &h) == 2 && w > 0 && h > 0) { r.right = w; r.bottom = h; }
+    }
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     /* created hidden, shown by window_show once Direct3D has presented a black
      * picture: shown at once, it was white for a moment at start (owner, 2026-12-07).

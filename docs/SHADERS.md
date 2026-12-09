@@ -93,7 +93,10 @@ picture as 224 lines (4 pixels per scanline at 896):
   the old integer, height only), not at 4x: the mask's RGB stripes repeat every 3
   screen pixels, and with 2.25 screen pixels per game pixel (1440/640 at 1080p
   stretch) the columns are 2,2,2,3 pixels wide and beat against them. A whole
-  multiple in width (integer) or no mask avoids it. `integer` makes the width a
+  multiple in width (integer) or no mask avoids it. (Later finding, same day: the
+  presenter gave the shader the window's width as its output size, see "Pitfalls
+  met"; that stretched every mask by 4/3 at stretch, likely most of these bands.
+  Fixed; worth re-checking easymode-224 at stretch.) `integer` makes the width a
   whole multiple too (1280x896 at 1080p, a little wider than 4:3). Picture size
   now has three modes (owner: the ones that matter for shaders): Stretch (4:3)
   1440x1080 at 1080p, Stretch (keep aspect ratio, square pixels) 1543x1080,
@@ -223,6 +226,25 @@ Decisions:
    calls change.
 
 ## Pitfalls met
+
+- **The shader's OutputSize was the window's, not the picture's** (owner's 4K
+  report, 2026-12-08: a green band down the right of the picture with
+  crt-consumer-nobloom, Mask Type 4). librashader gives the final pass the size
+  of the whole render target as OutputSize even when the viewport is smaller, and
+  masks are laid out from `vTexCoord * OutputSize`: with a 4:3 picture in a 16:9
+  window every mask was stretched by 4/3 (a 2-pixel magenta/green mask drawn
+  m-m-G, every 3 pixels), and at 3840x2160 (exactly 4/3) every third pixel sat on
+  a rounding edge that flipped part-way across, turning that strip green.
+  RetroArch's OutputSize is the picture's. Fix (`shaders_draw`): when the picture
+  is smaller than the target, the chain draws into a texture of the picture's size
+  (the target's format) and it is copied into place (CopySubresourceRegion);
+  `shader_area = window` draws straight into the target as before. Checked with
+  the column pattern at 1920x1080 and 3840x2160: m-G-m-G everywhere. Colour and
+  brightness measurements made before (crt-consumer-nobloom at 1280x896, picture
+  1195 wide, OutputSize 1280: a 7% stretch) are close but not exact.
+- Reproducing a resolution: `EP_WINDOW_SIZE=3840x2160` opens the (minimised) test
+  window at that client size (Windows may cut it to the screen: 3840x2130 here);
+  present_shot_N.png is then that size.
 
 - Test runs with a heavy preset: the start-up wait for the compile (Mega Bezel
   11-18 s without the cache) trips the watchdog's HOST_HUNG (10 s); pass
