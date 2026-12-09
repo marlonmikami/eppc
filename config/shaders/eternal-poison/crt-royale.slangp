@@ -1,4 +1,3 @@
-# crt-royale with the owner's settings (2026-12-09), the defaults:
-# Interlacing off (the game's 448 lines are progressive here; on, it combs).
+# crt-royale as the collection has it (owner, 2026-12-09). Interlacing stays on (its
+# default, 1): off looks good only above 1080p, so it is left to the Shader page.
 #reference "../crt/crt-royale.slangp"
-interlace_detect_toggle = "0.000000"
