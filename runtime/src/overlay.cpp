@@ -75,6 +75,7 @@ static const Hint k_hints[] = {
     {"Video", "smooth", K_BOOL, NULL, 0, 0, true, "Smooth scaling"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
     {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, true, "Shader area"},
+    {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache (creates a folder in AppData)"},
     {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
     {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)"},
     {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)"},

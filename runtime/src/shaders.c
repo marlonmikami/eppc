@@ -9,9 +9,10 @@
  * librashader.dll (MPL-2.0, https://github.com/SnowflakePowered/librashader)
  * sits next to the program and is loaded only when a shader is set; without it,
  * or when the preset fails to load, the picture is drawn as before and the
- * reason goes to game.log. Its shader cache is off: it would live in AppData
- * (goals.md: nothing outside the game's folder); presets compile in the
- * background, at start and when the settings menu switches them.
+ * reason goes to game.log. Its shader cache is off unless [Video] shader_cache
+ * is on: it lives in AppData (goals.md: nothing outside the game's folder);
+ * presets compile in the background, at start and when the settings menu
+ * switches them.
  */
 #define COBJMACROS
 #define WIN32_LEAN_AND_MEAN
@@ -429,7 +430,9 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     }
     filter_chain_d3d11_opt_t opt = {0};
     opt.version = LIBRASHADER_CURRENT_VERSION;
-    opt.disable_cache = true;       /* the cache would go to AppData */
+    /* [Video] shader_cache (owner 2026-12-08: optional, off by default): librashader's
+     * cache lives in %LOCALAPPDATA%\librashader, a fixed place (no setting moves it) */
+    opt.disable_cache = !config_bool("Video", "shader_cache");
     err = g_lib.d3d11_filter_chain_create_deferred(&preset, g_device, dc, &opt, &b.chain);
     if (err) { log_error("compiling the shader", err); b.chain = NULL; free(b.params); b.params = NULL; b.nparams = 0; goto done; }
     ID3D11DeviceContext_FinishCommandList(dc, FALSE, &b.setup);
@@ -441,7 +444,8 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
                         b.params[i].preset);
         }
     b.failed = 0;
-    ep_log("shader", "%s ready (%.1f s to compile, in the background)", path, (GetTickCount64() - t0) / 1000.0);
+    ep_log("shader", "%s ready (%.1f s to compile, in the background%s)", path, (GetTickCount64() - t0) / 1000.0,
+           opt.disable_cache ? "" : ", shader cache on");
 done:
     if (preset) g_lib.preset_free(&preset);
     if (dc) ID3D11DeviceContext_Release(dc);

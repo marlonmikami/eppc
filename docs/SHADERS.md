@@ -177,10 +177,18 @@ combing; the 224-line halving gives the 240p-like look without it.
 | Checking output | `present_shot_N.png` | with every screenshot (script `shot` step, `EP_SHOT`): the swap chain's picture, shader included, next to `shot_N.png` (the GS picture) |
 
 Decisions:
-- **Shader cache off** (`disable_cache`): librashader keeps it in
-  `%LOCALAPPDATA%\librashader`, against the "nothing outside the game folder"
-  goal. Compiling at each start costs 0.2-1.5 s and happens before the game
-  starts.
+- **Shader cache optional, off by default** (`[Video] shader_cache`,
+  `EP_SHADER_CACHE`; owner 2026-12-08): librashader keeps it in
+  `%LOCALAPPDATA%\librashader\librashader.db.1`, against the "nothing outside
+  the game folder" goal, so the player chooses; the menu row says "creates a
+  folder in AppData" and the help text gives the path. The place is fixed in
+  librashader (librashader-cache `get_cache_dir`: platform_dirs AppDirs, no
+  setting, nothing new in 0.12.1); moving it would need our own build of the
+  DLL. The file is shared with any other program using librashader (on the
+  owner's PC one from 2025 already existed). Measured (title, start-up compile):
+  MBZ__3__STD 18.5 s without, 1.1 s from the second load; MBZ__0__SMOOTH-ADV-GLASS
+  11.2 s -> 1.1 s; about 15 MB of cache per Mega Bezel preset. Light presets
+  compile in 0.2 s either way.
 - **Runtime loading only when a shader is set**: no DLL needed otherwise;
   an ABI mismatch is detected by `librashader_ld.h` and logged.
 - The source is the game's whole output picture at its native size
@@ -215,6 +223,10 @@ Decisions:
    calls change.
 
 ## Pitfalls met
+
+- Test runs with a heavy preset: the start-up wait for the compile (Mega Bezel
+  11-18 s without the cache) trips the watchdog's HOST_HUNG (10 s); pass
+  `-e EP_WATCHDOG=0` for such runs.
 
 - librashader 0.12 parameters: `libra_preset_param_t.initial` is already the
   preset's value (or the pragma default); `preset_get_param` returns success

@@ -80,6 +80,11 @@ static const Option k_options[] = {
     {"Video", "shader_area", "picture", "EP_SHADER_AREA",
      "Where the shader draws: picture = the game's 4:3 area (as the scale setting places it); window = the whole "
      "window, for presets that keep the shape themselves and draw around it (bezels, e.g. Mega Bezel)."},
+    {"Video", "shader_cache", "false", "EP_SHADER_CACHE",
+     "Keep compiled shaders so a preset loads much faster from its second use (Mega Bezel: 11-18 s down to "
+     "about 1 s). Note: this creates a folder outside the game's folder, %LOCALAPPDATA%\\librashader (librashader's "
+     "own place, shared with other programs that use it; about 15 MB per heavy preset). It stays there if the game "
+     "is removed: delete that folder to clear it. Applies from the next shader load (true/false)."},
     {"Video", "hdr", "auto", "EP_HDR",
      "HDR output: auto = when the window's display is in HDR mode (Windows HDR on); off = never; on = always "
      "(testing). The game's picture is expanded to HDR: whites at the brightness below, highlights up to the peak."},
