@@ -577,3 +577,15 @@ is now handled.
 - 2026-12-07 Eternal Poison: declare DPI awareness (SetProcessDpiAwarenessContext per-monitor
   v2) from day one. Without it Windows scaling (150% on 4K) renders the game at a virtual
   resolution and stretches it: CRT shader scanlines band, integer scaling picks wrong sizes.
+- 2026-12-09 Eternal Poison: **2D art stretched with nearest sampling looks broken on a sharp
+  display, and is authentic.** The title's copyright lines (a clean texture) were drawn 17% wider
+  with TEX1 asking for no filtering: every sixth or seventh texel column doubled, stray pixels
+  beside letters. A PS2 on a TV hid it. Method: decode the texture first, then log that one
+  draw's parameters (rectangle, UV range, TEX1), then fix only that draw (bilinear, matched by
+  its exact shape); smoothing every stretched sprite would blur or bleed other UI.
+- 2026-12-08/09 Eternal Poison: **post-processing through librashader: two traps.** The final
+  pass's OutputSize is the whole render target, not the viewport, so masks and scanlines are laid
+  out for the window: render into a texture of the picture's size and copy it in. And a preset's
+  output alpha is not necessarily coverage (Mega Bezel's layer pass sets it to 1): to put your own
+  background behind a bezel preset, give it the picture as its texture (a #reference wrapper
+  preset) instead of blending under it. docs/SHADERS.md has the details.

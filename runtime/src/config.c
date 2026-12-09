@@ -329,7 +329,7 @@ void config_init(void) {
         trim(key); trim(val);
         int k = find(section, key);
         /* settings that were removed: ignored without a log line */
-        static const char *const removed[] = {"Video", "dialog_text_fix", "Video", "aspect"};
+        static const char *const removed[] = {"Video", "dialog_text_fix", "Video", "aspect", "Video", "shader_area"};
         int gone = 0;
         for (size_t r = 0; r < sizeof removed / sizeof removed[0]; r += 2)
             if (!_stricmp(section, removed[r]) && !_stricmp(key, removed[r + 1])) gone = 1;

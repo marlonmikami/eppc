@@ -38,7 +38,7 @@ when a preset is loaded).
 - F8 switches the shader off and on while playing.
 - At start the window shows "Compiling shader..." until the preset is ready
   (0.2 s for light presets, ~1.5 s for Mega Bezel); the game starts after.
-- Shader and shader area change **while playing** (2026-12-08, owner): a new
+- The shader changes **while playing** (2026-12-08, owner): a new
   preset compiles in the background, the old one keeps drawing until it is
   ready, then they swap (the menu shows "Compiling shader..." under the row).
   A preset that fails leaves no shader, and the menu says so. Checked with a
@@ -65,8 +65,8 @@ It upscales the finished 640x448 picture to the window, sharper than bilinear;
 it adds no detail the PS2 picture does not have (that needs rendering at a
 higher resolution, a renderer change). The collection's preset adds film grain
 (`FSR_FILMGRAIN = 0.3`), visible as noise on flat areas; the copy with 0.0,
-`edge-smoothing/fsr/fsr-no-grain.slangp` (one line changed; source in
-config/shaders), is the one to ship in the curated list. Compiles in 0.3 s. One
+`edge-smoothing/fsr/fsr-no-grain.slangp` (one line changed), is the one shipped:
+now `config/shaders/eternal-poison/fsr.slangp`. Compiles in 0.3 s. One
 preset runs at a time, so FSR and a CRT preset do not combine (a chain of both
 would be a new preset listing the passes of each).
 
@@ -227,8 +227,8 @@ black. `[Video] background` (settings menu, Shader page: a list of the PNGs in
 `shaders/eternal-poison/backgrounds`) names a picture the presenter draws over the
 whole window before the picture or the shader's picture (d3d.c background_draw):
 scaled to cover the window, centred, linear with mipmaps (GenerateMips: the 4K wall
-stays clean at 1080p), loaded with WIC when the setting changes (live). Not drawn with
-shader_area = window and an active shader (the preset covers the window), nor with an
+stays clean at 1080p), loaded with WIC when the setting changes (live). Not drawn under
+a Mega Bezel preset (it covers the window; it gets the picture as its own, below), nor with an
 HDR preset (it writes the back buffer directly; the background would be in the wrong
 colour space). Works because shaders_draw only touches the picture's area (the
 OutputSize fix). F12 screenshots stay the picture alone. Checked (present shots,
@@ -354,7 +354,7 @@ Decisions:
   RetroArch's OutputSize is the picture's. Fix (`shaders_draw`): when the picture
   is smaller than the target, the chain draws into a texture of the picture's size
   (the target's format) and it is copied into place (CopySubresourceRegion);
-  `shader_area = window` draws straight into the target as before. Checked with
+  a whole-window preset (Mega Bezel) draws straight into the target as before. Checked with
   the column pattern at 1920x1080 and 3840x2160: m-G-m-G everywhere. Colour and
   brightness measurements made before (crt-consumer-nobloom at 1280x896, picture
   1195 wide, OutputSize 1280: a 7% stretch) are close but not exact.

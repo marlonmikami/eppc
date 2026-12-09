@@ -93,5 +93,5 @@ instructions to see what they amount to.
 - The stretched menus: each needs its own fix (find where the window or text is
   placed and scale x by 0.75 around the centre), the same way as the patch's 2D
   fixes. A list of the screens and their draw code would come first.
-- Shaders with 16:9 (owner: check later): presets get the 16:9 area with
-  `shader_area = picture`.
+- Shaders with 16:9 (owner: check later): presets other than Mega Bezel get the 16:9
+  picture area (Mega Bezel draws the whole window).

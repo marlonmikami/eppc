@@ -45,12 +45,14 @@ change what these ports can do; it waits until the rest is settled.
    (texture cache) -> depth formats -> the game's post effects. Validate against gsreplay dumps.
 9. Upscaling (render at 2x/3x/4x) once the GPU renderer works.
 9b. CRT shaders: done 2026-12-07 (docs/SHADERS.md): any RetroArch slang preset through
-    librashader in the Direct3D 11 presenter. HDR output: built (docs/HDR.md).
+    librashader in the Direct3D 11 presenter; five curated presets shipped (2026-12-09), a
+    background picture around the game's. HDR output: built (docs/HDR.md).
 
 ## C. PC port features (goals.md)
 10. Configuration file (done: game.ini, runtime/src/config.c; add new options to its
     table) and the in-game settings menu (done 2026-12-07: runtime/src/overlay.cpp, Dear ImGui).
-11. Input: button remapping (done: settings menu), controller prompt styles (needs the user's button art), keyboard
+11. Input: button remapping (done: settings menu), controller prompt styles (done 2026-12-07: Xbox, pasted
+    into the player's own textures by the setup; the art is a free download), keyboard
     layout.
 12. Skip logos (done 2026-12-07, runtime/src/logo_skip.c), 16:9 widescreen (done 2026-12-07: the PCSX2
     patch as code patches, docs/WIDESCREEN.md; menus still stretched), fast forward (done: decoupled game clock and audio).

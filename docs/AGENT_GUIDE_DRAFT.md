@@ -87,6 +87,15 @@ it, here or in the playbook.
    turn out wrong.
 6. Fix at the cause; verify the fix (screenshots, EP_VU1_CHECK, regression replay);
    record the cause and the method in STATUS and the playbook.
+7. A visual flaw: look at the source asset first (decode the texture), then at the
+   draw's own parameters (size, sampling, flags), before suspecting the renderer.
+   Some flaws are the console's own, hidden by a TV's blur and exposed on a sharp
+   display; then a targeted improvement (one draw, matched exactly) beats a global
+   change.
+8. Before building a design on a third-party component's output (a shader chain's
+   alpha, a library's output size), read the path to its final output, or test that
+   one property first: a design resting on Mega Bezel's premultiplied alpha failed
+   because its last layer pass sets alpha to 1.
 
 **Performance work**
 - Use the hardware, do not brute-force: design so the port runs the console's
@@ -165,6 +174,15 @@ it, here or in the playbook.
   and a comparison measured nothing (2026-12-08). Note the settings file's values
   before such a test and put them back after; check the first run's log for what
   it actually started with.
+- **The owner's program folder is in use.** Before replacing or moving anything the
+  owner's copy runs from (the exe, its data or shader folders), check that it is not
+  running (`tasklist`), and stop when it is: a folder was once moved from under the
+  running game (2026-12-09; nothing broke, by luck). When a rename changes files the
+  owner's settings point to, update those settings or say exactly what to change.
+- **Screenshots as seen by the agent can lie about colour.** The image viewer may
+  reduce a large picture to a palette: smooth gradients look posterized and colours
+  shift. Before calling banding or a tint a bug, check the pixels (counts of distinct
+  colours, values along a row, a difference against a reference).
 - **Log times are game time.** They stop while the game is paused (settings menu,
   in the background) and run ahead in fast forward; measure real durations
   explicitly (log them) when the question is about real time.

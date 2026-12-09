@@ -12,9 +12,11 @@ partial progress is noted on the item.
 - [x] Borderless fullscreen (F11 / Alt+Enter, and a setting to start in it)
 - [x] Settings interface: remap buttons, choose ini options (owner confirmed 2026-12-07). In-game
       overlay (Dear ImGui): F1 / Esc / Back+Start (Select+Start) pause the game and open it; Controls
-      page remaps the controller and keyboard per PS2 button, Video / Audio / General pages set the
-      game.ini options (written at once; volume live, the rest after restart).
-      Later (owner): trim the menus, fewer options.
+      page remaps the controller and keyboard per PS2 button, Video / Shader / Audio / General pages
+      set the game.ini options (written at once; most live, the rest marked "after restart").
+      Later (owner): trim the menus, fewer options. Progress 2026-12-09: Video and Shader pages
+      grouped under headings, shader_area dropped (automatic), shader parameters behind
+      "Show advanced".
 - [x] Run at 60 fps at least (owner, 2026-12-07: battles, 3D attacks and the battle map hold 60;
       VU1 recompiler + the doubled battle-map frame fix)
 - [x] Save location: the `saves` folder next to the program, no user choice (owner, 2026-12-07).
@@ -29,18 +31,23 @@ partial progress is noted on the item.
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
 - [x] 16:9 widescreen (2026-12-07, docs/WIDESCREEN.md): the PCSX2 patch (Arapapa) compiled in as code patches, [Video] widescreen live, movies 4:3. Checked with the owner's recordings.
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar)
-- [ ] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
+- [x] Shaders vs aspect: some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader
+      (2026-12-09, owner: the five shipped presets decided; Mega Bezel draws the whole window, the
+      others the 4:3 picture, chosen by the program, no setting)
 - [x] Fast forward (don't mess with the music): Tab, music keeps its speed
 - [x] 2x fast forward (without messing with the music): speed set in game.ini
 - [ ] More than 60 fps (maybe?)
 - [ ] Discord integration? On hold (owner, 2026-12-07: later, given the grey area). Route when wanted: Rich Presence over the local IPC pipe (no SDK), needs an application the owner registers in the Discord Developer Portal (its ID; name = what "Playing" shows); no-code option: Discord's Registered Games list.
 - [ ] Look into running on Linux
 - [x] CRT shaders (like RetroArch's: scanlines, shadow mask, curvature) (owner, 2026-12-07):
-      any RetroArch slang preset through librashader, [Video] shader / shader_area, F8 or the
-      menu's "Shader: on/off" button, picked in the settings menu, compiled before the game starts
-      (docs/SHADERS.md). [Video] scale = integer for even scanlines. On hold (owner): a curated
-      preset list for releases (config/shader_list.txt, tools/shader_pack.py, uncommitted).
-- [x] Readable conversation text (2026-12-07): it was grey because the game draws the message box over it (a bug in the game, PCSX2 too); [Video] dialog_text_fix draws the box first. docs/STATUS.md
+      any RetroArch slang preset through librashader, [Video] shader, F8 or the menu's
+      "Shader: on/off" button, picked in the settings menu, compiled before the game starts
+      (docs/SHADERS.md). [Video] scale = integer for even scanlines. Curated list decided
+      2026-12-09: CRT Consumer, CRT Royale, two Mega Bezel presets, FSR, with the owner's settings
+      as defaults (config/shader_list.txt; tools/shader_pack.py packs them, 9.9 MB). Also: a
+      background picture from the game's art around the picture, with brightness and blur
+      ([Video] background; Mega Bezel gets the same picture).
+- [x] Readable conversation text (2026-12-07): it was grey because the game draws the message box over it (a bug in the game, PCSX2 too); a code patch draws the box first (a setting at first, always on since 2026-12-08). docs/STATUS.md
 - [ ] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
       upscaling, glyphs from a high-resolution font or replaced font textures. The English font is found

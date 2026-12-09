@@ -5,7 +5,7 @@ method and every solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root,
 committed with the code). Keep this file current: update "Where things stand" and
 "Resume here" whenever a piece lands.
 
-## Where things stand (2026-12-08)
+## Where things stand (2026-12-09)
 
 | Area | State |
 | --- | --- |
@@ -15,25 +15,26 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS), graphics on its own core: locked 60 fps, the 3D attack included (60 even on one core) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | "Eternal Poison Recomp.exe" 1.0 (EP icon, no console, DPI-aware, title with the version), game.ini, settings menu (F1 / Esc / Back+Start: remap incl. fast forward, every option, shader on/off; shader, shader area, picture size and smooth scaling change while playing; Shader page: the preset's parameters as live sliders, saved per preset in shader_params.ini; optional shader cache (in AppData, off by default: Mega Bezel 11-18 s -> 1 s); restart, quit, About page), logo skip (in the game's logo sequence), fast forward (L3 / Tab), picture size stretch 4:3 / stretch keep aspect / integer (live), borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, mouse pointer hidden, save backups at start, crash dump, data folder (no ISO needed) |
-| Post-processing | RetroArch slang shader presets through librashader (docs/SHADERS.md), HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
+| Front end | "Eternal Poison Recomp.exe" 1.0 (EP icon, no console, DPI-aware, title with the version), game.ini, settings menu (F1 / Esc / Back+Start: remap incl. fast forward, every option, shader on/off; Video and Shader pages grouped under headings; shader, background, picture size and smooth scaling change while playing; Shader page: the preset's parameters as live sliders behind "Show advanced", saved per preset in shader_params.ini; optional shader cache (in AppData, off by default: Mega Bezel 11-18 s -> 1 s); restart, quit, About page), logo skip (in the game's logo sequence), fast forward (L3 / Tab), picture size stretch 4:3 / stretch keep aspect / integer (live), borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, mouse pointer hidden, save backups at start, crash dump, data folder (no ISO needed) |
+| Post-processing | RetroArch slang shader presets through librashader: five curated presets with the owner's settings (CRT Consumer, CRT Royale, Mega Bezel x2, FSR; Mega Bezel draws the whole window, automatic); a background picture from the game's art around the picture with brightness and blur, also inside Mega Bezel (docs/SHADERS.md); HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch compiled in as switchable code patches (config/code_patches.txt, docs/WIDESCREEN.md) |
-| Game fixes / extras | dialog text over its box (the game's own bug; always on), anti-flicker filter on/off (sharper picture), short memory card screens, Xbox button prompts (mods/prompts, on/off) |
+| Game fixes / extras | dialog text over its box (the game's own bug; always on), anti-flicker filter on/off (sharper picture), short memory card screens, Xbox button prompts (mods/prompts, on/off, after restart), the title's copyright lines drawn smooth |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view at 60 fps, shadows and halos fixed) |
 | Packaging | tools/make_package.py + tools/setup.py: a player package (toolchain, prebuilt runtime libraries) that builds the exe and extracts the data from the player's disc image in about 50 s; launcher dialog and release script still to do |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, EP_GS_STUDY (GS memory use, GPU time), Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
 
-Current (2026-12-08): **getting version 1.0 out.**
+Current (2026-12-09): **getting version 1.0 out.**
 - Waiting on the owner: the player README and the button prompt list. The shader list is
   decided (2026-12-09: five presets, config/shader_list.txt; make_package.py packs them from
   build/slang-shaders, 9.9 MB).
 - Then: step 3 the launcher dialog (progress bar when the disc image is found, else ask for
   it; runs tools/setup.py's @progress protocol), step 4 the release script (package +
   tools/shader_pack.py output + a licenses folder: ImGui, librashader, pl_mpeg, Pirata One OFL,
-  LLVM; zip and checksum), step 5 a test on a clean PC. Button prompts in the package need
-  Pillow, which the package's Python lacks (open).
+  LLVM; zip and checksum), step 5 a test on a clean PC. Button prompts and background
+  pictures (tools/prompt_paste.py, tools/bezel_bg.py --all) are made by the setup from the
+  player's disc and need Pillow, which the package's Python lacks (open).
 - Also waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
 - After 1.0: rendering at 2x (docs/UPSCALING_STUDY.md, planned); PlayStation controllers
   (no test controller yet).
@@ -41,8 +42,9 @@ Current (2026-12-08): **getting version 1.0 out.**
   clock for scripted runs, EP_LOCKSTEP; about a day). Until then the owner leaves more time
   between inputs where timing matters when recording (docs/INPUT_RECORDING.md section 3).
 - Owner's open goals (goals.md): sharper text (font decoded, "Fonts" below), widescreen for
-  the menus the patch leaves stretched, CRT shaders vs aspect, icon tooltips, updater, Linux,
-  renderer choice, more than 60 fps.
+  the menus the patch leaves stretched, icon tooltips, updater, Linux, renderer choice, more
+  than 60 fps. Version number for the first release: 1.0.0-beta.1 suggested (owner to decide;
+  GAME_PORT_VERSION is "1.0").
 - Small open items: snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
   the template repository (later); optional performance steps 2a-4.
 
@@ -380,6 +382,7 @@ history):
       that expect 240p (interlace detection), HDR presets with the HDR goal.
       [Video] shader_area = window (owner, 2026-12-07): the preset gets the whole window, for
       bezel presets that keep the shape themselves (Mega Bezel MBZ__5__POTATO checked).
+      (Replaced 2026-12-09: no setting, Mega Bezel presets get the window automatically.)
       Heavy presets compiled on the first presented frame showed nothing for seconds while the
       game ran (menu music on a black screen, owner). Now compiled on a thread from d3d_init
       (librashader's deferred creation: its GPU set-up recorded on a deferred context, submitted
@@ -401,7 +404,8 @@ history):
       text's DIRECT code: the writer's guest stack) and EP_BREAK_TRACE on both functions: the
       conversation loop f_00268ef8 runs the event script (f_00218638 -> f_0024b490 ->
       f_00267808, the text) before queuing the box (f_00267880). Code patch set dialog_text
-      queues the box before the event script; [Video] dialog_text_fix (default on). The
+      queues the box before the event script; [Video] dialog_text_fix (default on; the setting
+      was dropped 2026-12-08, always on). The
       widescreen patch's three text box words (a workaround: box lowered) dropped. Checked:
       the dialog in 4:3 and 16:9, ws_town / ws_battle (conversations, menus, battle box).
       codegen: a code patch on a jump now replaces the jump with its delay slot.
@@ -730,7 +734,8 @@ history):
       folder, 60 fps, nothing interpreted (first start: shader cache compile stutters once).
       (2026-12-08: FSR 1.0 upscaling needs no code: the slang collection's
       edge-smoothing/fsr preset through librashader; fsr-no-grain.slangp (film grain off) made
-      in dist/shaders for the curated list, docs/SHADERS.md.)
+      in dist/shaders for the curated list, docs/SHADERS.md; now
+      config/shaders/eternal-poison/fsr.slangp.)
       (2026-12-08, owner: **texture map** (docs/TEXTURE_MAP.md): EP_TEXMAP=1 records the file and
       rectangle of every drawn texture at each script shot; tools/texmap.py builds
       config/texture_map.json: sprites per page, pages per sheet area (side effects of a texture
@@ -756,7 +761,8 @@ history):
       onto itself, a line lower, (Cs-Cd)*As+Cd at alpha 48, colour only), a visibly sharper
       picture (text, frame edges); town and battle routes with it off look right.
       tools/shader_pack.py + config/shader_list.txt (draft list) kept for the release: they copy
-      the owner's curated presets out of the slang collection (13 drafts = 14 MB, checked).)
+      the owner's curated presets out of the slang collection (13 drafts = 14 MB, checked; the
+      list was decided 2026-12-09: five presets, 9.9 MB).)
       (2026-12-08, owner: features for 1.0, done: save backups at start ([General] save_backups,
       saves\backups\<date time>, only when changed, newest 10 kept); a crash dump next to game.log
       with the crash message; window title "Eternal Poison Recomp 1.0" (GAME_PORT_VERSION in
