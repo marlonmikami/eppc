@@ -71,5 +71,7 @@ partial progress is noted on the item.
       shaders and with most; Mega Bezel fixed (was taken for an HDR preset). Left open until the
       owner calls it done.
 - [ ] Auto updater?
+- [ ] Import saves from PCSX2 memory cards (after the beta; for the README's planned features;
+      docs/STATUS.md)
 - [x] Supports the undubbed version ("Eternal Poison (USA)(Undub v1.1a)": Japanese voices and movie
       audio; same game executable, only the sound and movie archives differ; tested 2026-12-06)

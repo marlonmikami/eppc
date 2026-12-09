@@ -667,6 +667,9 @@ history):
       deleted with a save, so a card copied back from PCSX2 works too. PCSX2 filters folder
       cards by serial: SLUS-21779 is in BASLUS-21779. Not yet tried in PCSX2 (owner).
       tools/mcd.py still reads .ps2 image cards (the other direction).
+- [ ] (future; owner 2026-12-09: after the beta, list it in the README's planned features)
+      **Import saves from PCSX2**: copy the game's saves from a PCSX2 .ps2 card image (tools/mcd.py
+      reads them) or folder card into saves/mc0, from the settings menu or the launcher.
 - [x] **Memory card screens** (owner asked, 2026-12-07: shorter?). Measured (Load, game time):
       "Checking the memory card" ~1.4 s, "Loading from the memory card" ~1 s for one 40 KB file.
       The card itself answers at once; the time is the game's: the Load menu shows the message
