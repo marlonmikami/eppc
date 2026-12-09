@@ -55,7 +55,8 @@ static volatile int g_cap_vk;           /* key from the window procedure */
 /* ---- option hints ---------------------------------------------------------- */
 enum { K_TEXT, K_BOOL, K_LIST, K_INT, K_FLOAT, K_SHADER, K_BACKGROUND, K_HIDDEN };
 struct Hint { const char *section, *key; int kind; const char *list; double lo, hi; bool live; const char *label;
-              const char *tag = nullptr; };   /* tag: a short grey note after the label */
+              const char *tag = nullptr;   /* a short grey note after the label */
+              int step = 0; };             /* K_INT: values in steps of this (0: 1, or 1% of a range over 100) */
 static const Hint k_hints[] = {
     {"General", "iso", K_TEXT, NULL, 0, 0, false, "Disc image"},
     {"General", "data", K_TEXT, NULL, 0, 0, false, "Extracted game files"},
@@ -81,8 +82,8 @@ static const Hint k_hints[] = {
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
     {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache", "(Recommended ON)"},
     {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
-    {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)"},
-    {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)"},
+    {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)", nullptr, 5},
+    {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)", nullptr, 5},
     {"Video", "hdr_saturation", K_FLOAT, NULL, 0.5, 2, true, "HDR saturation"},
     {"Video", "graphics_thread", K_BOOL, NULL, 0, 0, false, "Graphics on its own core"},
     {"Video", "frame_skip", K_BOOL, NULL, 0, 0, false, "Frame skip"},
@@ -451,11 +452,21 @@ static void option_row(int k) {
         int v = atoi(cur.c_str());
         /* NoInput: Enter does not open a text box (owner, 2026-12-09); Left / Right change it */
         if (ImGui::SliderInt("##v", &v, (int)h->lo, (int)h->hi, "%d", ImGuiSliderFlags_NoInput)) {
+            if (h->step > 1) v = (int)h->lo + (v - (int)h->lo + h->step / 2) / h->step * h->step;   /* dragging snaps */
+            if (v > (int)h->hi) v = (int)h->hi;
             val = std::to_string(v); changed = true;
         }
         float fv = (float)v, range = (float)(h->hi - h->lo);
-        if (nav_nudge(&fv, range > 100 ? (float)(int)(range / 100) : 1.0f, (float)h->lo, (float)h->hi)) {
-            val = std::to_string((int)fv); changed = true;
+        float step = h->step > 0 ? (float)h->step : range > 100 ? (float)(int)(range / 100) : 1.0f;
+        if (nav_nudge(&fv, step, (float)h->lo, (float)h->hi)) {
+            int n = (int)fv;
+            if (h->step > 1) {          /* onto the grid (a hand-set 203 goes to 200 / 205) */
+                int lo = (int)h->lo, below = lo + (v - lo) / h->step * h->step;   /* grid point at or under v */
+                if (fv > (float)v) n = below == v ? v + h->step : below + h->step;
+                else n = below == v ? v - h->step : below;
+                n = n < lo ? lo : n > (int)h->hi ? (int)h->hi : n;
+            }
+            val = std::to_string(n); changed = true;
         }
     } else if (kind == K_FLOAT) {
         float v = (float)atof(cur.c_str());
