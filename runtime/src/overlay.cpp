@@ -52,7 +52,7 @@ static int g_cap_armed;                 /* the controller was seen with no butto
 static volatile int g_cap_vk;           /* key from the window procedure */
 
 /* ---- option hints ---------------------------------------------------------- */
-enum { K_TEXT, K_BOOL, K_LIST, K_INT, K_FLOAT, K_SHADER, K_HIDDEN };
+enum { K_TEXT, K_BOOL, K_LIST, K_INT, K_FLOAT, K_SHADER, K_BACKGROUND, K_HIDDEN };
 struct Hint { const char *section, *key; int kind; const char *list; double lo, hi; bool live; const char *label; };
 static const Hint k_hints[] = {
     {"General", "iso", K_TEXT, NULL, 0, 0, false, "Disc image"},
@@ -73,6 +73,7 @@ static const Hint k_hints[] = {
     {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, true, "Smooth scaling"},
+    {"Video", "background", K_BACKGROUND, NULL, 0, 0, true, "Background"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
     {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, true, "Shader area"},
     {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache (creates a folder in AppData)"},
@@ -91,6 +92,9 @@ static const Hint *hint_of(const char *sec, const char *key) {
 /* presets for the shader list: shaders/eternal-poison (ours), shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr,
  * shaders/hdr, Mega Bezel's presets */
 static std::vector<std::string> g_presets;
+/* [Video] background choices: the pictures in shaders/eternal-poison/backgrounds
+ * (tools/bezel_bg.py), "path=name" */
+static std::vector<std::string> g_backgrounds;
 static void scan_dir(const std::string &base, const std::string &rel) {
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA((base + rel + "*.slangp").c_str(), &fd);
@@ -114,6 +118,17 @@ static void scan_presets(void) {
     scan_dir(base, "bezel\\Mega_Bezel\\Presets\\");
     for (std::string &p : g_presets)
         for (char &c : p) if (c == '\\') c = '/';
+    g_backgrounds.clear();
+    g_backgrounds.push_back("");
+    WIN32_FIND_DATAA fd;
+    HANDLE fh = FindFirstFileA((base + "eternal-poison\\backgrounds\\*.png").c_str(), &fd);
+    if (fh != INVALID_HANDLE_VALUE) {
+        do {
+            std::string name = fd.cFileName;
+            g_backgrounds.push_back("shaders/eternal-poison/backgrounds/" + name + "=" + name.substr(0, name.size() - 4));
+        } while (FindNextFileA(fh, &fd));
+        FindClose(fh);
+    }
 }
 
 /* ---- C interface ----------------------------------------------------------- */
@@ -362,10 +377,11 @@ static void option_row(int k) {
     if (kind == K_BOOL) {
         bool b = !_stricmp(cur.c_str(), "true") || cur == "1" || !_stricmp(cur.c_str(), "on") || !_stricmp(cur.c_str(), "yes");
         if (ImGui::Checkbox("##v", &b)) { val = b ? "true" : "false"; changed = true; }
-    } else if (kind == K_LIST || kind == K_SHADER) {
+    } else if (kind == K_LIST || kind == K_SHADER || kind == K_BACKGROUND) {
         /* list entries "value" or "value=Label" (the label is what the menu shows) */
         std::vector<std::string> items, labels;
         if (kind == K_SHADER) items = g_presets;
+        else if (kind == K_BACKGROUND) items = g_backgrounds;
         else for (const char *p = h->list; *p; p += strlen(p) + 1) items.push_back(p);
         for (std::string &it : items) {
             size_t eq = it.find('=');

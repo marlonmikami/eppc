@@ -73,6 +73,10 @@ static const Option k_options[] = {
      "false: slightly less delay, with tearing (true/false)."},
     {"Video", "smooth", "true", NULL,
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
+    {"Video", "background", "", "EP_BACKGROUND",
+     "A picture around the game's picture instead of black bars: a PNG, relative to the program's folder (e.g. "
+     "shaders/eternal-poison/backgrounds/wall.png, made by tools/bezel_bg.py) or a full path. It fills the window. "
+     "Empty: black. Not shown with shader_area = window (bezel presets draw their own)."},
     {"Video", "shader", "", "EP_SHADER",
      "Post-processing shader (CRT effects and others): a RetroArch slang preset (.slangp) inside the shaders folder "
      "next to the program, e.g. crt/crt-royale.slangp. Needs librashader.dll next to the program. Empty: none. "

@@ -627,6 +627,97 @@ static void make_message(const char *text) {
     DeleteDC(dc);
 }
 
+/* ---- [Video] background ------------------------------------------------------
+ * A picture around the game's picture instead of black bars (owner, 2026-12-09:
+ * the ornament wall of tools/bezel_bg.py behind crt-consumer-nobloom). A PNG (or
+ * any format Windows reads), the path relative to the program's folder or absolute;
+ * empty: black. It fills the window (scaled to cover it, centred), with mipmaps so a
+ * 4K picture stays clean in a small window. Read every frame (the settings menu
+ * changes it live); loaded again only when the setting changes. Not drawn when a
+ * shader draws the whole window (shader_area = window: bezels bring their own). */
+static ID3D11ShaderResourceView *g_bg_srv;
+static int g_bg_w, g_bg_h;
+static char g_bg_setting[MAX_PATH] = "\x01";        /* what is loaded ("\x01": nothing tried yet) */
+
+static void background_load(const char *setting) {
+    if (g_bg_srv) { ID3D11ShaderResourceView_Release(g_bg_srv); g_bg_srv = NULL; }
+    snprintf(g_bg_setting, sizeof g_bg_setting, "%s", setting);
+    if (!*setting) return;
+    char path[MAX_PATH * 2];
+    if (setting[0] == '\\' || setting[0] == '/' || (setting[0] && setting[1] == ':')) {
+        snprintf(path, sizeof path, "%s", setting);
+    } else {
+        char dir[MAX_PATH];
+        DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+        char *slash = n ? strrchr(dir, '\\') : NULL;
+        if (slash) *slash = 0; else strcpy(dir, ".");
+        snprintf(path, sizeof path, "%s\\%s", dir, setting);
+    }
+    wchar_t wpath[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, MAX_PATH * 2)) return;
+    HRESULT co = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    IWICImagingFactory *f = NULL;
+    IWICBitmapDecoder *dec = NULL;
+    IWICBitmapFrameDecode *fr = NULL;
+    IWICFormatConverter *cv = NULL;
+    UINT w = 0, h = 0;
+    uint8_t *px = NULL;
+    if (SUCCEEDED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory,
+                                   (void **)&f)) &&
+        SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(f, wpath, NULL, GENERIC_READ,
+                                                               WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &fr)) &&
+        SUCCEEDED(IWICImagingFactory_CreateFormatConverter(f, &cv)) &&
+        SUCCEEDED(IWICFormatConverter_Initialize(cv, (IWICBitmapSource *)fr, &GUID_WICPixelFormat32bppRGBA,
+                                                 WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom)) &&
+        SUCCEEDED(IWICFormatConverter_GetSize(cv, &w, &h)) && w && h && w <= 16384 && h <= 16384 &&
+        (px = (uint8_t *)malloc((size_t)w * h * 4)) != NULL &&
+        SUCCEEDED(IWICFormatConverter_CopyPixels(cv, NULL, w * 4, w * h * 4, px))) {
+        D3D11_TEXTURE2D_DESC td = {0};
+        td.Width = w; td.Height = h; td.MipLevels = 0; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM; td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        td.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+        ID3D11Texture2D *tex = NULL;
+        if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &td, NULL, &tex))) {
+            ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)tex, 0, NULL, px, w * 4, 0);
+            if (SUCCEEDED(ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)tex, NULL, &g_bg_srv)))
+                ID3D11DeviceContext_GenerateMips(g_ctx, g_bg_srv);
+            ID3D11Texture2D_Release(tex);
+        }
+    }
+    free(px);
+    if (cv) IWICFormatConverter_Release(cv);
+    if (fr) IWICBitmapFrameDecode_Release(fr);
+    if (dec) IWICBitmapDecoder_Release(dec);
+    if (f) IWICImagingFactory_Release(f);
+    if (SUCCEEDED(co)) CoUninitialize();
+    g_bg_w = (int)w; g_bg_h = (int)h;
+    if (g_bg_srv) ep_log("d3d", "background %s (%ux%u)", path, w, h);
+    else ep_log("d3d", "background %s: could not be read (black instead)", path);
+}
+
+static void background_draw(ID3D11RenderTargetView *rt, int bw, int bh) {
+    const char *s = config_str("Video", "background");
+    if (strcmp(s, g_bg_setting) != 0) background_load(s);
+    if (!g_bg_srv || g_bg_w <= 0 || g_bg_h <= 0) return;
+    /* cover: the smallest size with the picture's shape that fills the window */
+    float sc = (float)bw / g_bg_w > (float)bh / g_bg_h ? (float)bw / g_bg_w : (float)bh / g_bg_h;
+    float cw = g_bg_w * sc, ch = g_bg_h * sc;
+    D3D11_VIEWPORT vp = {(bw - cw) / 2, (bh - ch) / 2, cw, ch, 0, 1};
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
+    ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+    ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
+    ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+    ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_bg_srv);
+    ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, g_samp_smooth ? &g_samp_smooth : &g_samp);
+    ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+    ID3D11ShaderResourceView *none = NULL;
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
+}
+
 /* the end of every frame: the HDR passes, the settings menu, the test capture, present.
  * scene_in_bb: an HDR preset already wrote the picture as HDR10 into the back buffer. */
 static void finish(int scene_in_bb) {
@@ -734,6 +825,9 @@ void d3d_present(void) {
         int whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;   /* live (settings menu) */
         if (whole && shaders_loaded() && shaders_enabled()) { g_pic_x = g_pic_y = 0; g_pic_w = bw; g_pic_h = bh; }
         int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
+        /* [Video] background around the picture (not with a window-wide shader, which
+         * draws its own; not with an HDR preset, which writes the back buffer directly) */
+        if (!(whole && shaders_loaded() && shaders_enabled()) && !hdr_preset) background_draw(rt, bw, bh);
         if (shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
                          whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw, whole ? bh : vh,
                          hdr_preset, g_paper)) {

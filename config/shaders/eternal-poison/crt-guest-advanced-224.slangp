@@ -1,8 +1,0 @@
-# crt-guest-advanced with the picture treated as 224 lines (Eternal Poison Recomp).
-# The game draws 448 lines; at 1080p (integer scale: 896 lines) each would be 2
-# pixels tall and the scanlines a fine grille. "Internal Resolution Y" = 2 halves
-# the line count inside the shader: 224 scanlines, about 4 pixels each, like a
-# 480i game on a TV (240 lines per field). Use with Picture size = integer.
-#reference "../crt/crt-guest-advanced.slangp"
-
-intres = "2.000000"

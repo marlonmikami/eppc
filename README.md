@@ -45,6 +45,10 @@ What the port does beyond running the game:
   (copy it into PCSX2's memcards folder, e.g. as `Mcd001.ps2`, and pick it as a folder card).
 - **Readable conversation text**: the game draws the message box over its own text
   (grey, partly hidden, on a PS2 too); the port draws the text on top.
+- **Background picture** (optional): instead of black bars around the picture, a picture made
+  from the game's own art (the menus' ornament wall; `tools/bezel_bg.py` makes it from your
+  game files, then pick it in the settings, Video, Background). Mega Bezel gets the same wall
+  as its backdrop (`mega-bezel-wall` preset).
 - **Sharper picture option**: the game blends every line with the one below (an
   anti-flicker filter for interlaced TVs, part of the original look, on by default);
   "Original anti-flicker filter" off in the settings (Video) gives a visibly sharper picture.

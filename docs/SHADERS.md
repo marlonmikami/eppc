@@ -67,6 +67,12 @@ in the settings menu; they reach the collection with `../crt/...`,
 `../scanlines/...` paths. `edge-smoothing/fsr/fsr-no-grain.slangp` stays beside
 the FSR presets.
 
+**2026-12-09, owner: only two of ours stay**, to build on: `crt-consumer-nobloom`
+(with its pass `shaders/crt-consumer-noflicker.slang`) and `mega-bezel-wall`
+(made by tools/bezel_bg.py, not in config). The 224-line presets, the scanline
+presets and crt-consumer-for-comparison were removed (git history has them); the
+sections below keep what was learned making them.
+
 ### CRT at 1080p: 448 lines as 224 (2026-12-08, owner)
 
 The game draws 448 lines. At 1080p with Picture size = integer the picture is
@@ -199,7 +205,23 @@ gallery pictures (ga037 red castle, ga030 dark forest) are too covered by the TV
 worth it (removed from dist; the style stays in the tool). Game art:
 never shipped or committed; the setup step should run it like the button prompts
 (open). Mega Bezel's own background parameters (brightness, opacity, ...) stay on the
-Shader page.
+Shader page. The lace style (the title's border as side strips, gold or blue) was made
+the same day; the owner kept only the wall (2026-12-09).
+
+### A background with any shader: [Video] background (2026-12-09)
+
+For presets without a bezel (crt-consumer-nobloom) the bars around the picture were
+black. `[Video] background` (settings menu, Video: a list of the PNGs in
+`shaders/eternal-poison/backgrounds`) names a picture the presenter draws over the
+whole window before the picture or the shader's picture (d3d.c background_draw):
+scaled to cover the window, centred, linear with mipmaps (GenerateMips: the 4K wall
+stays clean at 1080p), loaded with WIC when the setting changes (live). Not drawn with
+shader_area = window and an active shader (the preset covers the window), nor with an
+HDR preset (it writes the back buffer directly; the background would be in the wrong
+colour space). Works because shaders_draw only touches the picture's area (the
+OutputSize fix). F12 screenshots stay the picture alone. Checked (present shots,
+title): nobloom at 1920x1080 and 3840x2160, and no shader. With integer scaling the
+top and bottom bars show the wall's middle too (where its halves meet).
 
 ## How it works
 
