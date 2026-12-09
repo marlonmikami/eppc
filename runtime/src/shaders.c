@@ -37,13 +37,29 @@ static volatile int g_bypass;       /* F8 */
 static size_t g_frames;
 static int g_preset_hdr;            /* the preset's final pass can write HDR (libra_preset_color_space) */
 static int g_preset_alpha;          /* the preset's alpha is coverage: blend it over the background */
-/* Mega Bezel and [Video] background (owner, 2026-12-09): the background picture goes
- * into the preset as its BackgroundImage (a small wrapper preset, made for the compile
- * and deleted after), and background_brightness / background_blur drive its
- * HSM_BG_BRIGHTNESS / HSM_BG_MIPMAPPING_BLEND_BIAS live. */
+/* Mega Bezel and [Video] background (owner, 2026-12-09): Mega Bezel gets the picture
+ * as its BackgroundImage through a small wrapper preset (#reference + the texture, in
+ * %TEMP%, deleted after the compile). The picture is the presenter's own, already
+ * blurred and darkened (d3d.c background_feed writes it once the sliders rest), so it
+ * looks the same as behind any other shader; each such change compiles the chain
+ * again (the old one draws meanwhile). Until then the sliders are previewed with Mega
+ * Bezel's own HSM_BG_BRIGHTNESS and mipmap bias, relative to what its picture has.
+ * Tried and dropped: switching its background off and blending it over ours (its
+ * layer pass sets alpha to 1, so its output has no coverage: black around the TV);
+ * brightness and blur through its parameters alone (never quite ours: a mipmap blur).
+ * POTATO draws its picture over the screen by default (a baked frame with a hole):
+ * HSM_POTATO_SHOW_BG_OVER_SCREEN is set to 0 for ours. */
 static int g_mbz;                   /* the running chain is Mega Bezel (has HSM_BG_BRIGHTNESS) */
-static int g_mbz_bg;                /* ... with [Video] background in it */
-static int g_mbz_applied[2] = {-1, -1};   /* brightness, blur last given to it */
+static int g_mbz_bg;                /* ... with [Video] background as its BackgroundImage */
+static int g_mbz_b0, g_mbz_blur0;   /* the brightness and blur already in that picture */
+static int g_mbz_applied[2] = {-1, -1};   /* preview brightness, blur last given to it */
+/* what the next compile gives Mega Bezel (d3d.c background_feed); "" with g_feed_set:
+ * nothing (its own picture) */
+static SRWLOCK g_feed_lock = SRWLOCK_INIT;
+static int g_feed_set, g_feed_b = 100, g_feed_blur;
+static char g_feed[MAX_PATH * 2];
+static char g_req_bg[MAX_PATH * 2] = "\x01";   /* what the last request asked for */
+static int g_req_b = -1, g_req_blur = -1;
 
 static void log_error(const char *what, libra_error_t err) {
     char *msg = NULL;
@@ -358,7 +374,7 @@ static void params_collect(libra_shader_preset_t *preset, const char *key, const
 typedef struct {
     libra_d3d11_filter_chain_t chain;   /* NULL: no shader (none chosen, or it failed) */
     ID3D11CommandList *setup;
-    int hdr, failed, alpha, mbz, mbz_bg;
+    int hdr, failed, alpha, mbz, mbz_bg, bg_b0, bg_blur0;
     LONG gen;
     ShaderParam *params;                /* the preset's parameters (the Shader page) */
     int nparams;
@@ -409,9 +425,9 @@ static int lib_loaded(void) {
     return g_lib.instance_loaded;
 }
 
-typedef struct { LONG gen; char name[MAX_PATH * 2]; char bg[MAX_PATH * 2]; } Request;
+typedef struct { LONG gen; char name[MAX_PATH * 2]; char bg[MAX_PATH * 2]; int bg_b0, bg_blur0; } Request;
 
-/* a Mega Bezel preset: its path, or its text (our wrappers #reference one), names Mega_Bezel */
+/* a Mega Bezel preset: its path, or its text, names Mega_Bezel */
 static int preset_is_mega_bezel(const char *path) {
     if (strstr(path, "Mega_Bezel")) return 1;
     FILE *f = fopen(path, "rb");
@@ -423,19 +439,12 @@ static int preset_is_mega_bezel(const char *path) {
     return strstr(buf, "Mega_Bezel") != NULL;
 }
 
-/* shaders\_background\background-<gen>.slangp: path with the background as its
- * BackgroundImage (absolute paths, forward slashes). 1: written to out. */
+/* %TEMP%\eternal-poison-bg-<pid>-<gen>.slangp: path with bg as its BackgroundImage
+ * (absolute paths, forward slashes). 1: written to out. */
 static int write_bg_wrapper(const char *path, const char *bg, LONG gen, char *out, size_t outn) {
-    char dir[MAX_PATH];
-    DWORD len = GetModuleFileNameA(NULL, dir, sizeof dir);
-    char *slash = len ? strrchr(dir, '\\') : NULL;
-    if (slash) *slash = 0; else strcpy(dir, ".");
-    char folder[MAX_PATH * 2];
-    snprintf(folder, sizeof folder, "%s\\shaders", dir);
-    CreateDirectoryA(folder, NULL);
-    snprintf(folder, sizeof folder, "%s\\shaders\\_background", dir);
-    CreateDirectoryA(folder, NULL);
-    snprintf(out, outn, "%s\\background-%ld.slangp", folder, (long)gen);
+    char tmp[MAX_PATH];
+    if (!GetTempPathA(sizeof tmp, tmp)) strcpy(tmp, ".\\");
+    snprintf(out, outn, "%seternal-poison-bg-%lu-%ld.slangp", tmp, GetCurrentProcessId(), (long)gen);
     char ref[MAX_PATH * 2], pic[MAX_PATH * 2];
     snprintf(ref, sizeof ref, "%s", path);
     snprintf(pic, sizeof pic, "%s", bg);
@@ -470,13 +479,18 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     ID3D11DeviceContext *dc = NULL;
     libra_error_t err;
     if (!lib_loaded()) goto done;
-    char wrapper[MAX_PATH * 2] = "";
-    if (rq->bg[0] && preset_is_mega_bezel(path) &&
-        write_bg_wrapper(path, rq->bg, rq->gen, wrapper, sizeof wrapper)) {
-        err = g_lib.preset_create(wrapper, &preset);
-        DeleteFileA(wrapper);
-        if (err) { log_error("Mega Bezel with [Video] background", err); preset = NULL; wrapper[0] = 0; }
-        else { b.mbz_bg = 1; ep_log("shader", "Mega Bezel background: %s", rq->bg); }
+    if (rq->bg[0] && preset_is_mega_bezel(path)) {
+        char wrapper[MAX_PATH * 2];
+        if (write_bg_wrapper(path, rq->bg, rq->gen, wrapper, sizeof wrapper)) {
+            err = g_lib.preset_create(wrapper, &preset);
+            DeleteFileA(wrapper);
+            if (err) { log_error("Mega Bezel with [Video] background", err); preset = NULL; }
+            else {
+                b.mbz_bg = 1; b.bg_b0 = rq->bg_b0; b.bg_blur0 = rq->bg_blur0;
+                ep_log("shader", "Mega Bezel background: %s (brightness %d, blur %d in it)", rq->bg, rq->bg_b0,
+                       rq->bg_blur0);
+            }
+        }
     }
     if (!preset) {
         err = g_lib.preset_create(path, &preset);
@@ -550,7 +564,11 @@ static void request(const char *name) {
     if (!rq) return;
     rq->gen = gen;
     snprintf(rq->name, sizeof rq->name, "%s", name);
-    {   /* [Video] background, absolute (for Mega Bezel presets) */
+    AcquireSRWLockExclusive(&g_feed_lock);
+    if (g_feed_set) {           /* the presenter's own picture (blurred, darkened) */
+        snprintf(rq->bg, sizeof rq->bg, "%s", g_feed);
+        rq->bg_b0 = g_feed_b; rq->bg_blur0 = g_feed_blur;
+    } else {                    /* not drawn yet (start-up): the file as it is, previewed */
         const char *bg = config_str("Video", "background");
         if (bg && *bg) {
             if (bg[0] == '\\' || bg[0] == '/' || (bg[0] && bg[1] == ':')) {
@@ -564,7 +582,11 @@ static void request(const char *name) {
             }
             if (GetFileAttributesA(rq->bg) == INVALID_FILE_ATTRIBUTES) rq->bg[0] = 0;
         }
+        rq->bg_b0 = 100; rq->bg_blur0 = 0;
     }
+    snprintf(g_req_bg, sizeof g_req_bg, "%s", rq->bg);
+    g_req_b = rq->bg_b0; g_req_blur = rq->bg_blur0;
+    ReleaseSRWLockExclusive(&g_feed_lock);
     InterlockedIncrement(&g_compiling);
     HANDLE t = CreateThread(NULL, 0, compile_thread, rq, 0, NULL);
     if (t) { CloseHandle(t); return; }
@@ -609,6 +631,7 @@ static void install(ID3D11DeviceContext *ctx) {
     g_preset_alpha = b.alpha;
     g_mbz = b.chain && b.mbz;
     g_mbz_bg = g_mbz && b.mbz_bg;
+    g_mbz_b0 = b.bg_b0; g_mbz_blur0 = b.bg_blur0;
     g_mbz_applied[0] = g_mbz_applied[1] = -1;
     free(g_params);
     g_params = b.chain ? b.params : NULL;
@@ -668,23 +691,30 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
     D3D11_TEXTURE2D_DESC dd = {0};
     if (dst) ID3D11Texture2D_GetDesc(dst, &dd);
     ID3D11RenderTargetView *target = (ID3D11RenderTargetView *)dst_rtv;
+    if (g_mbz_bg) {     /* the sliders, previewed until its picture has them (see g_mbz) */
+        int v[2] = {(int)config_num("Video", "background_brightness", 0, 100),
+                    (int)config_num("Video", "background_blur", 0, 100)};
+        if (v[0] != g_mbz_applied[0] || v[1] != g_mbz_applied[1]) {
+            /* its brightness works on linear light (before its gamma): a share of the
+             * shown value is that share ^2.2 there (measured: 50 -> 28.4 against our 28.5) */
+            float rel = g_mbz_b0 > 0 ? v[0] / (float)g_mbz_b0 : (v[0] > 0 ? 4.0f : 1.0f);
+            float bright = 100.0f * powf(rel, 2.2f);
+            if (bright > 200.0f) bright = 200.0f;
+            /* its mipmap bias: 0 sharp .. 5 (a level 32 times coarser), about our range */
+            float bias = v[1] > g_mbz_blur0 ? (v[1] - g_mbz_blur0) / 100.0f * 5.0f : 0.0f;
+            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_BG_BRIGHTNESS", bright);
+            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_BG_MIPMAPPING_BLEND_BIAS", bias);
+            /* POTATO: ours is a whole picture, under the screen (no effect on others) */
+            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_POTATO_SHOW_BG_OVER_SCREEN", 0.0f);
+            g_mbz_applied[0] = v[0]; g_mbz_applied[1] = v[1];
+        }
+    }
+    int alpha = g_preset_alpha && !hdr10;
     int copy = 0;
     if (dst && (x != 0 || y != 0 || (UINT)w != dd.Width || (UINT)h != dd.Height) && x >= 0 && y >= 0 &&
         (UINT)(x + w) <= dd.Width && (UINT)(y + h) <= dd.Height) {
         ID3D11RenderTargetView *pic = picture_target((ID3D11Device *)dev, dst, (UINT)w, (UINT)h);
         if (pic) { target = pic; copy = 1; }
-    }
-    if (g_mbz_bg) {     /* the background sliders, live (only when they change) */
-        int v[2] = {(int)config_num("Video", "background_brightness", 0, 100),
-                    (int)config_num("Video", "background_blur", 0, 100)};
-        /* its brightness works on linear light (before its gamma): our percentage of the
-         * shown value is (b/100)^2.2 there (measured: its 50 showed 70%, ours 50%) */
-        if (v[0] != g_mbz_applied[0])
-            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_BG_BRIGHTNESS", 100.0f * powf(v[0] / 100.0f, 2.2f));
-        /* its mipmap bias: 0 sharp .. 5 (a level 32 times coarser), roughly our blur's range */
-        if (v[1] != g_mbz_applied[1])
-            g_lib.d3d11_filter_chain_set_param(&g_chain, "HSM_BG_MIPMAPPING_BLEND_BIAS", v[1] / 100.0f * 5.0f);
-        g_mbz_applied[0] = v[0]; g_mbz_applied[1] = v[1];
     }
     libra_viewport_t vp = {copy ? 0.0f : (float)x, copy ? 0.0f : (float)y, (uint32_t)w, (uint32_t)h};
     frame_d3d11_opt_t fo = {0};
@@ -700,7 +730,7 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
                                                        (ID3D11ShaderResourceView *)src_srv,
                                                        target, &vp, NULL, &fo);
     int blend = 0;                      /* 2: the caller blends shaders_picture_srv() in */
-    if (!err && copy && g_preset_alpha && g_pic_srv && !hdr10) blend = 1;
+    if (!err && copy && alpha && g_pic_srv) blend = 1;
     else if (!err && copy)
         ID3D11DeviceContext_CopySubresourceRegion((ID3D11DeviceContext *)ctx, dst_res, 0, (UINT)x, (UINT)y, 0,
                                                   (ID3D11Resource *)g_pic_tex, 0, NULL);
@@ -719,9 +749,19 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
 
 void *shaders_picture_srv(void) { return g_pic_srv; }
 
-/* [Video] background changed (settings menu): a Mega Bezel chain is built again with it */
-void shaders_background_changed(void) {
-    if (g_device && g_state > 0 && g_mbz) shaders_reload();
+int shaders_takes_background(void) { return g_state == 1 && g_mbz; }
+
+/* the presenter's [Video] background as Mega Bezel should have it (a file, and the
+ * brightness and blur already in it; "" for none): compiled in when it differs from
+ * what the last compile was asked for */
+void shaders_feed_background(const char *path, int bright, int blur) {
+    AcquireSRWLockExclusive(&g_feed_lock);
+    g_feed_set = 1;
+    snprintf(g_feed, sizeof g_feed, "%s", path);
+    g_feed_b = bright; g_feed_blur = blur;
+    int same = !strcmp(g_req_bg, g_feed) && (!g_feed[0] || (g_req_b == bright && g_req_blur == blur));
+    ReleaseSRWLockExclusive(&g_feed_lock);
+    if (!same && g_device && g_state > 0 && g_mbz) shaders_reload();
 }
 
 /* ---- the menu's Shader page (on the presenting thread, as shaders_draw) ---- */

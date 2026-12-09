@@ -784,13 +784,16 @@ static void blur_pass(ID3D11ShaderResourceView *src, float lod, int i, float sx,
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
 }
 
-static void background_draw(ID3D11RenderTargetView *rt, int bw, int bh) {
+/* the picture to show for a bw x bh window (loaded, blurred, darkened as set), its
+ * shown size in cw x ch; NULL: none */
+static ID3D11ShaderResourceView *background_prepare(int bw, int bh, float *cw_out, float *ch_out) {
     const char *s = config_str("Video", "background");
     if (strcmp(s, g_bg_setting) != 0) { background_load(s); g_bg_loads++; }
-    if (!g_bg_srv || g_bg_w <= 0 || g_bg_h <= 0) return;
+    if (!g_bg_srv || g_bg_w <= 0 || g_bg_h <= 0) return NULL;
     /* cover: the smallest size with the picture's shape that fills the window */
     float sc = (float)bw / g_bg_w > (float)bh / g_bg_h ? (float)bw / g_bg_w : (float)bh / g_bg_h;
     float cw = g_bg_w * sc, ch = g_bg_h * sc;
+    *cw_out = cw; *ch_out = ch;
     ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
     ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
@@ -833,6 +836,13 @@ static void background_draw(ID3D11RenderTargetView *rt, int bw, int bh) {
         }
         if (ready && g_bgp_srv[1]) show = g_bgp_srv[1];
     }
+    return show;
+}
+
+static int background_draw(ID3D11RenderTargetView *rt, int bw, int bh) {
+    float cw, ch;
+    ID3D11ShaderResourceView *show = background_prepare(bw, bh, &cw, &ch);
+    if (!show) return 0;
     D3D11_VIEWPORT vp = {(bw - cw) / 2, (bh - ch) / 2, cw, ch, 0, 1};
     ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
     ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
@@ -842,6 +852,101 @@ static void background_draw(ID3D11RenderTargetView *rt, int bw, int bh) {
     ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     ID3D11ShaderResourceView *none = NULL;
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
+    return 1;
+}
+
+/* Mega Bezel's copy of the background (shaders.c g_mbz): once the picture, the sliders
+ * and the window size have rested for half a second, the processed picture is read
+ * back and written as a PNG in %TEMP% (on its own thread), then handed to shaders.c,
+ * which compiles it in. Unprocessed (brightness 100, blur 0): the file itself. */
+typedef struct { char path[MAX_PATH * 2]; uint32_t *px; int w, h, bright, blur; } BgJob;
+static volatile LONG g_feed_busy;           /* a PNG is being written */
+static BgJob *volatile g_feed_done;         /* ... and is ready to hand over */
+static int g_feed_seq;
+static char g_feed_old[2][MAX_PATH * 2];    /* the last two written (deleted in turn, at exit) */
+
+static DWORD WINAPI feed_thread(LPVOID arg) {
+    BgJob *j = (BgJob *)arg;
+    HRESULT co = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    int ok = write_png_wic(j->path, j->px, j->w, j->h);
+    if (SUCCEEDED(co)) CoUninitialize();
+    free(j->px); j->px = NULL;
+    if (!ok) { ep_log("d3d", "could not write %s (Mega Bezel keeps its picture)", j->path); free(j); j = NULL; }
+    InterlockedExchangePointer((PVOID volatile *)&g_feed_done, j);
+    InterlockedExchange(&g_feed_busy, 0);
+    return 0;
+}
+
+static void feed_cleanup(void) {
+    for (int i = 0; i < 2; i++) if (g_feed_old[i][0]) DeleteFileA(g_feed_old[i]);
+}
+
+static void background_feed(int bw, int bh) {
+    static int fed[5] = {-1}, pend[5] = {-2};
+    static ULONGLONG since;
+    BgJob *done = (BgJob *)InterlockedExchangePointer((PVOID volatile *)&g_feed_done, NULL);
+    if (done) {
+        shaders_feed_background(done->path, done->bright, done->blur);
+        free(done);
+    }
+    const char *set = config_str("Video", "background");
+    int blur = (int)config_num("Video", "background_blur", 0, 100);
+    int bright = (int)config_num("Video", "background_brightness", 0, 100);
+    float cw, ch;
+    ID3D11ShaderResourceView *show = *set ? background_prepare(bw, bh, &cw, &ch) : NULL;
+    if (!show) {
+        if (fed[0] != 0) { shaders_feed_background("", 100, 0); memset(fed, 0, sizeof fed); }
+        return;
+    }
+    int key[5] = {bw, bh, blur, bright, g_bg_loads};
+    if (!memcmp(key, fed, sizeof key) || g_feed_busy) return;
+    ULONGLONG now = GetTickCount64();
+    if (memcmp(key, pend, sizeof key)) { memcpy(pend, key, sizeof key); since = now; return; }
+    if (now - since < 500) return;
+    memcpy(fed, key, sizeof key);
+    if (show == g_bg_srv) {                 /* as it is: the file */
+        char path[MAX_PATH * 2];
+        if (set[0] == '\\' || set[0] == '/' || (set[0] && set[1] == ':')) snprintf(path, sizeof path, "%s", set);
+        else {
+            char dir[MAX_PATH];
+            DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+            char *slash = n ? strrchr(dir, '\\') : NULL;
+            if (slash) *slash = 0; else strcpy(dir, ".");
+            snprintf(path, sizeof path, "%s\\%s", dir, set);
+        }
+        shaders_feed_background(path, 100, 0);
+        return;
+    }
+    /* the processed texture (g_bgp_tex[1], RGBA8) read back */
+    D3D11_TEXTURE2D_DESC d;
+    ID3D11Texture2D_GetDesc(g_bgp_tex[1], &d);
+    d.Usage = D3D11_USAGE_STAGING; d.BindFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ; d.MiscFlags = 0;
+    ID3D11Texture2D *st = NULL;
+    if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &st))) return;
+    ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)st, (ID3D11Resource *)g_bgp_tex[1]);
+    D3D11_MAPPED_SUBRESOURCE m;
+    BgJob *j = (BgJob *)calloc(1, sizeof *j);
+    if (j && SUCCEEDED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m))) {
+        j->w = (int)d.Width; j->h = (int)d.Height; j->bright = bright; j->blur = blur;
+        j->px = (uint32_t *)malloc((size_t)j->w * j->h * 4);
+        for (int y = 0; j->px && y < j->h; y++)
+            memcpy(j->px + (size_t)y * j->w, (const uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)j->w * 4);
+        ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)st, 0);
+    }
+    ID3D11Texture2D_Release(st);
+    if (!j || !j->px) { if (j) free(j->px); free(j); return; }
+    char tmp[MAX_PATH];
+    if (!GetTempPathA(sizeof tmp, tmp)) strcpy(tmp, ".\\");
+    int slot = g_feed_seq & 1;
+    snprintf(j->path, sizeof j->path, "%seternal-poison-bg-%lu-%d.png", tmp, GetCurrentProcessId(), g_feed_seq++);
+    if (g_feed_old[slot][0]) DeleteFileA(g_feed_old[slot]);
+    snprintf(g_feed_old[slot], sizeof g_feed_old[slot], "%s", j->path);
+    static int once;
+    if (!once) { once = 1; atexit(feed_cleanup); }
+    InterlockedExchange(&g_feed_busy, 1);
+    HANDLE t = CreateThread(NULL, 0, feed_thread, j, 0, NULL);
+    if (t) CloseHandle(t);
+    else { free(j->px); free(j); InterlockedExchange(&g_feed_busy, 0); }
 }
 
 /* the end of every frame: the HDR passes, the settings menu, the test capture, present.
@@ -952,8 +1057,10 @@ void d3d_present(void) {
         if (whole && shaders_loaded() && shaders_enabled()) { g_pic_x = g_pic_y = 0; g_pic_w = bw; g_pic_h = bh; }
         int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
         /* [Video] background around the picture (not with a window-wide shader, which
-         * draws its own; not with an HDR preset, which writes the back buffer directly) */
-        if (!(whole && shaders_loaded() && shaders_enabled()) && !hdr_preset) background_draw(rt, bw, bh);
+         * draws its own: Mega Bezel gets ours as its own; not with an HDR preset, which
+         * writes the back buffer directly) */
+        if (!hdr_preset && !(whole && shaders_loaded() && shaders_enabled())) background_draw(rt, bw, bh);
+        if (shaders_takes_background()) background_feed(bw, bh);    /* Mega Bezel: its own copy */
         int drawn = shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
                                  whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw,
                                  whole ? bh : vh, hdr_preset, g_paper);
@@ -962,8 +1069,9 @@ void d3d_present(void) {
              * blended over the background, which shows outside its curved screen */
             ID3D11ShaderResourceView *ps_srv = (ID3D11ShaderResourceView *)shaders_picture_srv();
             static const float zero[4] = {0, 0, 0, 0};
+            D3D11_VIEWPORT pvp = {(float)g_pic_x, (float)g_pic_y, (float)g_pic_w, (float)g_pic_h, 0, 1};
             ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &rt, NULL);
-            ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+            ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &pvp);
             ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
             ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);

@@ -429,7 +429,6 @@ static void option_row(int k) {
         config_set(sec, key, val.c_str());
         if (!_stricmp(sec, "Audio") && !_stricmp(key, "volume")) audio_set_volume(atoi(val.c_str()));
         if (!_stricmp(sec, "Video") && !_stricmp(key, "shader")) shaders_reload();
-        if (!_stricmp(sec, "Video") && !_stricmp(key, "background")) shaders_background_changed();
         if (!h || !h->live) g_restart_note = true;
     }
     ImGui::PopID();

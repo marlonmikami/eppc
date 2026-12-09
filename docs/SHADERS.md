@@ -69,7 +69,8 @@ the FSR presets.
 
 **2026-12-09, owner: only two of ours stay**, to build on: `crt-consumer-nobloom`
 (with its pass `shaders/crt-consumer-noflicker.slang`) and `mega-bezel-wall`
-(made by tools/bezel_bg.py, not in config). The 224-line presets, the scanline
+(made by tools/bezel_bg.py, not in config; removed the same day once every Mega Bezel
+preset took [Video] background itself). The 224-line presets, the scanline
 presets and crt-consumer-for-comparison were removed (git history has them); the
 sections below keep what was learned making them.
 
@@ -176,12 +177,12 @@ combing; the 224-line halving gives the 240p-like look without it.
 ### Mega Bezel backgrounds from the game's art
 
 Mega Bezel draws a carbon-fibre picture behind its TV (`BackgroundImage` in its
-presets). `tools/bezel_bg.py` makes one from the player's own disc files and writes,
-in `shaders/eternal-poison/`, the picture (`backgrounds/<name>.png`, 3840x2160) and a
-preset `mega-bezel-<name>.slangp`: `#reference` to a Mega Bezel preset (default
-MBZ__0__SMOOTH-ADV) plus `BackgroundImage = "backgrounds/<name>.png"`. librashader
-takes the override (checked 2026-12-08 with a plain magenta picture: the whole
-background turned magenta). Use with shader_area = window.
+presets). `tools/bezel_bg.py` makes pictures from the player's own disc files, in
+`shaders/eternal-poison/backgrounds/<name>.png`. At first it also wrote a preset
+`mega-bezel-<name>.slangp` (`#reference` to a Mega Bezel preset plus `BackgroundImage
+= "backgrounds/<name>.png"`; librashader takes the override, checked 2026-12-08 with a
+plain magenta picture); since [Video] background reaches every Mega Bezel preset (below)
+that option is gone.
 
 - `--style art --picture gaNNN`: a gallery picture (`/dmap/gallery/ga001-103.tm2`,
   640x448 in a parchment frame): the art inside the frame (found by its dark pixels;
@@ -246,18 +247,30 @@ shows up to the curved, rounded edge, smooth.
   level that is still at least the shown size, sigma = blur/100 x 4% of the window
   height (at most 6 texels at that level, radius at most 40), so 4K costs no more
   than 1080p.
-- **Mega Bezel follows the setting**: when a background is set and the preset is Mega
-  Bezel (its parameters include HSM_BG_BRIGHTNESS), shaders.c writes a wrapper preset
-  (`shaders/_background/background-N.slangp`: `#reference` to the chosen preset by
-  absolute path + `BackgroundImage` = the picture), compiles that and deletes it.
-  Changing the background reloads the chain (one compile; ~1.5 s with the shader
-  cache). The sliders are set each time they change: HSM_BG_BRIGHTNESS = 100 x
-  (b/100)^2.2 (Mega Bezel scales in linear light; at 50 its side strips measure 28.4
-  against our 28.5) and HSM_BG_MIPMAPPING_BLEND_BIAS = blur/100 x 5 (a mipmap blur,
-  softer and blockier than ours at high values). Without a background setting Mega
-  Bezel keeps its own picture (or the one its preset names, as mega-bezel-wall does).
-- Checked at 1920x1080 on the title: nobloom sharp, at 50 % / blur 60, Mega Bezel sharp
-  (identical picture) and at blur 100.
+- **Mega Bezel gets the same picture** (owner, 2026-12-09: its brightness and blur were
+  "quite offset" from ours; POTATO drew the picture over the game). When the preset is
+  Mega Bezel (its parameters include HSM_BG_BRIGHTNESS) and a background is set, d3d.c
+  background_feed waits until the picture, both sliders and the window size have rested
+  for 0.5 s, reads back our processed picture (blurred, darkened) and writes it as a PNG
+  in %TEMP% (its own thread; the last two kept, deleted at exit). shaders.c then compiles
+  the chain again through a wrapper preset (`%TEMP%\eternal-poison-bg-<pid>-<gen>.slangp`:
+  `#reference` to the chosen preset by absolute path + `BackgroundImage` = that PNG,
+  deleted after the compile); the old chain draws until the new one is ready (~1.3 s
+  with the shader cache, 11-18 s without). Unprocessed (100 %, blur 0): the file itself,
+  no extra compile. Measured: its side strips within 0.4/255 of nobloom's at 50 % / blur
+  60 (the rest is its own edge vignette).
+  - Until then the sliders are previewed with its own parameters, relative to what its
+    picture already has: HSM_BG_BRIGHTNESS = 100 x (b/b0)^2.2 (it scales linear light)
+    and HSM_BG_MIPMAPPING_BLEND_BIAS = (blur - blur0)/100 x 5 (a coarser mip level).
+  - POTATO's picture is a baked frame with a hole for the screen, drawn over it
+    (HSM_POTATO_SHOW_BG_OVER_SCREEN 1): set to 0, so ours lies under the screen.
+  - Tried first: Mega Bezel's own background off (HSM_BG_OPACITY 0) and its picture
+    blended over ours. Its layer pass composites premultiplied but then sets alpha to 1
+    (bezel-images.inc, or a reflection mask), so its output has no coverage: black
+    around the TV. Before that: only its brightness and mipmap-bias parameters, never
+    quite ours.
+- Checked at 1920x1080 on the title: nobloom sharp and at 50 % / blur 60; Mega Bezel
+  SMOOTH-ADV and POTATO at 50 % / blur 60 (POTATO: the whole picture, ours under it).
 
 ## How it works
 

@@ -4,7 +4,7 @@
     python tools/bezel_bg.py <DATA dir> <shaders dir> --all
     python tools/bezel_bg.py <DATA dir> <shaders dir> --style scene --picture ev002
     python tools/bezel_bg.py <DATA dir> <shaders dir> --style wall|lace|art [--colour gold|blue]
-                             [--picture ga037] [--name NAME] [--preset] [--base PRESET]
+                             [--picture ga037] [--name NAME]
 
 The game draws [Video] background around its picture (settings menu, Shader page:
 Background, with live Brightness and Blur), and swaps it into Mega Bezel presets as
@@ -32,9 +32,6 @@ Styles:
         and ga030: the TV covers most of it and most pages are sketches on white (owner,
         2026-12-08/09); the scene backdrops replaced it.
 
---preset also writes mega-bezel-<name>.slangp (<base> with BackgroundImage = the picture);
-not needed any more: the game puts [Video] background into any Mega Bezel preset itself.
-
 <DATA dir>: the game's DATA folder (e.g. dist/data/DATA). <shaders dir>: the shaders folder
 next to the program (e.g. dist/shaders). Needs Pillow.
 """
@@ -50,7 +47,6 @@ import dat_extract  # noqa: E402
 from tim2png import decode  # noqa: E402
 
 W, H = 3840, 2160
-DEFAULT_BASE = "../bezel/Mega_Bezel/Presets/MBZ__0__SMOOTH-ADV.slangp"
 # the owner's picks (2026-12-09) from the scene backdrops and the battle-map skies
 SCENES = ["ev000", "ev001", "ev002", "ev004", "ev102b", "ev103", "ev109", "ev113", "m020020sky02b"]
 
@@ -160,22 +156,12 @@ def style_lace(data_dir, colour, brightness, scale=8):
     return ImageChops.multiply(bg, Image.merge("RGB", [vignette(W, H, 0.3)] * 3))
 
 
-def write(shaders, name, bg, preset, base, what):
+def write(shaders, name, bg):
     out_dir = os.path.join(shaders, "eternal-poison")
     os.makedirs(os.path.join(out_dir, "backgrounds"), exist_ok=True)
     png = os.path.join(out_dir, "backgrounds", name + ".png")
     bg.save(png)
     print(png)
-    if preset:
-        if not os.path.exists(os.path.normpath(os.path.join(out_dir, base))):
-            print(f"warning: {base} not found next to {out_dir}")
-        path = os.path.join(out_dir, f"mega-bezel-{name}.slangp")
-        with open(path, "w", newline="\n") as f:
-            f.write(f"# Made by tools/bezel_bg.py: {base} with the background from the game's own art\n"
-                    f"# ({what}). shader_area = window.\n"
-                    f'#reference "{base}"\n'
-                    f'BackgroundImage = "backgrounds/{name}.png"\n')
-        print(path)
 
 
 def main():
@@ -187,30 +173,26 @@ def main():
     ap.add_argument("--colour", choices=tuple(LACE_COLOURS), default="gold", help="lace: its colour")
     ap.add_argument("--picture", default="", help="scene: a game picture's name (ev002); art: ga001-ga103")
     ap.add_argument("--name", default="", help="output name (default: wall, lace-<colour> or the picture)")
-    ap.add_argument("--preset", action="store_true", help="also write a Mega Bezel preset using it")
-    ap.add_argument("--base", default=DEFAULT_BASE, help="--preset: the Mega Bezel preset, relative to "
-                    "<shaders>/eternal-poison")
     ap.add_argument("--brightness", type=float, default=0.0, help="0-2 (default: art 0.55, wall 1.1, lace 1)")
     ap.add_argument("--blur", type=float, default=28, help="art: blur radius in 4K pixels")
     a = ap.parse_args()
 
     if a.all:
-        write(a.shaders, "wall", style_wall(a.data, 1.1), a.preset, a.base, "wall")
+        write(a.shaders, "wall", style_wall(a.data, 1.1))
         for n in SCENES:
-            write(a.shaders, n, style_scene(a.data, n), a.preset, a.base, "scene " + n)
+            write(a.shaders, n, style_scene(a.data, n))
         return
     if a.style == "scene":
         if not a.picture:
             raise SystemExit("--style scene needs --picture (e.g. ev002)")
-        write(a.shaders, a.name or a.picture, style_scene(a.data, a.picture), a.preset, a.base, "scene " + a.picture)
+        write(a.shaders, a.name or a.picture, style_scene(a.data, a.picture))
     elif a.style == "art":
         p = a.picture or "ga037"
-        write(a.shaders, a.name or p, style_art(a.data, p, a.brightness or 0.55, a.blur), a.preset, a.base, "art " + p)
+        write(a.shaders, a.name or p, style_art(a.data, p, a.brightness or 0.55, a.blur))
     elif a.style == "lace":
-        write(a.shaders, a.name or "lace-" + a.colour, style_lace(a.data, a.colour, a.brightness or 1.0), a.preset,
-              a.base, "lace " + a.colour)
+        write(a.shaders, a.name or "lace-" + a.colour, style_lace(a.data, a.colour, a.brightness or 1.0))
     else:
-        write(a.shaders, a.name or "wall", style_wall(a.data, a.brightness or 1.1), a.preset, a.base, "wall")
+        write(a.shaders, a.name or "wall", style_wall(a.data, a.brightness or 1.1))
 
 
 if __name__ == "__main__":
