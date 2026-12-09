@@ -195,7 +195,7 @@ int main(int argc, char **argv) {
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
     host_seconds();
-    ep_log("boot", GAME_PORT_NAME ", %u recompiled functions", g_function_count);
+    ep_log("boot", GAME_PORT_NAME " " GAME_PORT_VERSION ", %u recompiled functions", g_function_count);
     config_init();
     frame_prof_init("ee");     /* EP_FRAME_PROFILE: per-frame time per component */
     wd_init();                 /* watchdog: scripted runs that get stuck end with a report */

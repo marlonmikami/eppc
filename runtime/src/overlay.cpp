@@ -525,10 +525,17 @@ static void open_folder(const char *sub) {
 
 /* About: the version and the credits (the licences are in the release's licenses folder) */
 static void page_about(void) {
-    ImGui::Text("%s %s", GAME_PORT_NAME, GAME_PORT_VERSION);
+    ImGui::Text("%s", GAME_PORT_NAME);
+    ImGui::TextDisabled("Version %s", GAME_PORT_VERSION);
     ImGui::TextWrapped("Eternal Poison for Windows: the PS2 game's own code, recompiled to run natively, "
                        "with the PS2 hardware it needs rebuilt around it. Not an emulator.");
+    if (strstr(GAME_PORT_VERSION, "beta"))
+        ImGui::TextWrapped("This is a beta. If something goes wrong, please report it with the game.log file "
+                           "from the program's folder (it says what happened).");
     ImGui::Spacing();
+    if (ImGui::Button("Open the program folder")) open_folder("");
+    note_help("game.log (for problem reports) and game.ini (the settings) are here.");
+    ImGui::SameLine();
     if (ImGui::Button("Open the screenshots folder")) open_folder("screenshots");
     note_help("Screenshots taken with F12.");
     ImGui::SameLine();
@@ -542,7 +549,10 @@ static void page_about(void) {
          "copy of the game."),
         "16:9 widescreen: based on the PCSX2 widescreen patch by Arapapa.",
         "Settings menu: Dear ImGui by Omar Cornut and contributors (MIT licence).",
-        "Shaders: librashader (MPL 2.0) running the RetroArch slang shaders, by their authors.",
+        ("Shaders: librashader (MPL 2.0) running RetroArch slang shaders by their authors: Mega Bezel by "
+         "HyperspaceMadness, CRT Royale by TroggleMonkey, FSR by AMD, CRT Consumer and the shaders they build on "
+         "(licences in the shaders folder)."),
+        ("Xbox button prompts (optional, downloaded separately): \"UI Elements\" by Mikkel 'Arks' Petersen."),
         "Movies: MPEG tables partly from pl_mpeg by Dominic Szablewski (MIT licence).",
         "Icon lettering: Pirata One by Rodrigo Fuenzalida and Nicole Fally (SIL Open Font Licence).",
         "Built with LLVM / llvm-mingw (Apache 2.0 with LLVM exception) and the mingw-w64 runtime.",

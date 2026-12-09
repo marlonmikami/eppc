@@ -44,7 +44,7 @@ Current (2026-12-09): **getting version 1.0 out.**
 - Owner's open goals (goals.md): sharper text (font decoded, "Fonts" below), widescreen for
   the menus the patch leaves stretched, icon tooltips, updater, Linux, renderer choice, more
   than 60 fps. Version number for the first release: 1.0.0-beta.1 suggested (owner to decide;
-  GAME_PORT_VERSION is "1.0").
+  GAME_PORT_VERSION is now "1.0.0-beta.1", 2026-12-09).
 - Small open items: snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
   the template repository (later); optional performance steps 2a-4.
 
@@ -765,7 +765,7 @@ history):
       list was decided 2026-12-09: five presets, 9.9 MB).)
       (2026-12-08, owner: features for 1.0, done: save backups at start ([General] save_backups,
       saves\backups\<date time>, only when changed, newest 10 kept); a crash dump next to game.log
-      with the crash message; window title "Eternal Poison Recomp 1.0" (GAME_PORT_VERSION in
+      with the crash message; window title "Eternal Poison Recomp 1.0" (since 2026-12-09 the title is the name only; the version, 1.0.0-beta.1, is on the About page and in game.log) (GAME_PORT_VERSION in
       game_info.h; EP_TITLE_STATS=1 for the old numbers); an About page (version, credits,
       open the screenshots / saves folder); F12 = player screenshot (as shown, no bars or overlay,
       compressed PNG via WIC, screenshots\), Shift+F12 = the old developer dump; [General]

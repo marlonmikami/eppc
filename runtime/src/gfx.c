@@ -567,7 +567,7 @@ static void window_open(void) {
      * Scripted test runs open minimised and without taking the focus;
      * EP_SHOW_WINDOW=1 shows them */
     DWORD style = WS_OVERLAPPEDWINDOW;
-    g_wnd = CreateWindowA(wc.lpszClassName, GAME_PORT_NAME " " GAME_PORT_VERSION, style, CW_USEDEFAULT,
+    g_wnd = CreateWindowA(wc.lpszClassName, GAME_PORT_NAME, style, CW_USEDEFAULT,
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
 }
 
@@ -919,13 +919,14 @@ static void fps_counter(void) {
              flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_active() ? "  |  FAST FORWARD" : "");
     g_fps_shown = (float)((shown - shown0) / dt * sp);
     g_fps_game = (float)(flips / dt * sp);
-    /* the window title is the program's name and version; EP_TITLE_STATS=1 adds these
+    /* the window title is the program's name (the version is on the About page; owner,
+     * 2026-12-09); EP_TITLE_STATS=1 adds these
      * numbers (the FPS counter in the settings shows the frame rate to players) */
     static int title_stats = -1;
     if (title_stats < 0) title_stats = getenv("EP_TITLE_STATS") != NULL;
     if (g_wnd && title_stats) {
         char title[192];
-        snprintf(title, sizeof title, GAME_PORT_NAME " " GAME_PORT_VERSION "  |  %s", stats);
+        snprintf(title, sizeof title, GAME_PORT_NAME "  |  %s", stats);
         SetWindowTextA(g_wnd, title);
     }
     if (log_fps) ep_log("fps", "%s", stats);
