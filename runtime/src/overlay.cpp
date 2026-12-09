@@ -33,7 +33,7 @@ extern "C" {
 #include "overlay.h"
 #include "shaders.h"
 #include "game_info.h"
-void audio_set_volume(int percent);
+void audio_set_volume(int level);
 }
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -64,7 +64,7 @@ static const Hint k_hints[] = {
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"General", "in_background", K_LIST, "pause\0mute\0run\0", 0, 0, true, "When another window is in front"},
     {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},
-    {"Audio", "volume", K_INT, NULL, 0, 100, true, "Volume"},
+    {"Audio", "volume", K_INT, NULL, 0, 10, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},

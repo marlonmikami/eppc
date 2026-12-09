@@ -212,7 +212,15 @@ static volatile int g_audio_paused;  /* the settings menu is open */
 static volatile int g_audio_muted;   /* [General] in_background = mute: silent, the game goes on */
 void audio_pause(int on) { g_audio_paused = on; }
 void audio_mute(int on) { g_audio_muted = on; }
-void audio_set_volume(int percent) { g_master = 0.8f * (float)percent / 100.0f; }
+/* [Audio] volume 0-10 -> gain: 0 silent, 10 the full 0.8, each step 3 dB (hearing
+ * judges loudness by ratios: equal gain steps made the low end jump and the top
+ * barely change; owner, 2026-12-09). Level 1 is -27 dB. */
+static float audio_level_gain(int level) {
+    if (level <= 0) return 0.0f;
+    if (level > 10) level = 10;
+    return 0.8f * powf(10.0f, -3.0f * (float)(10 - level) / 20.0f);
+}
+void audio_set_volume(int level) { g_master = audio_level_gain(level); }
 
 static void mix(int16_t *out, int frames) {
     if (g_audio_paused) { memset(out, 0, (size_t)frames * 4); return; }
@@ -392,7 +400,7 @@ void audio_init(void) {
     InitializeCriticalSection(&g_lock);
     if (getenv("EP_NO_AUDIO")) return;
     if (!iso_ready()) { ep_log("audio", "no game data: no sound"); return; }
-    g_master = 0.8f * (float)config_num("Audio", "volume", 0, 100) / 100.0f;
+    g_master = audio_level_gain((int)config_num("Audio", "volume", 0, 10));
     if (getenv("EP_VOLUME")) g_master = (float)atof(getenv("EP_VOLUME"));     /* raw gain, for tests */
     g_ready = 1;
     CreateThread(NULL, 0, audio_thread, NULL, 0, NULL);

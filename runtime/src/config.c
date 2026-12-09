@@ -11,6 +11,7 @@
  * Debug switches stay environment-only (see docs/STATUS.md).
  */
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,8 +44,9 @@ static const Option k_options[] = {
     {"General", "save_backups", "10", "EP_SAVE_BACKUPS",
      "At each start the memory cards (saves\\mc0, mc1) are copied to saves\\backups\\<date time> when they changed "
      "since the last copy; this many copies are kept (0: no copies)."},
-    {"Audio", "volume", "100", "EP_VOLUME",
-     "Master volume, 0-100."},
+    {"Audio", "volume", "10", "EP_VOLUME",
+     "Master volume, 0-10: 0 is silent, each step is the same change in loudness (3 dB). "
+     "Older values 11-100 (percent) are converted at the start."},
     {"Video", "renderer", "gpu", "EP_RENDERER",
      "gpu: the GS runs on the graphics card (fast); software: on the processor (the reference)."},
     {"Video", "fullscreen", "true", NULL,
@@ -339,6 +341,20 @@ void config_init(void) {
         g_value[k] = _strdup(val);
     }
     fclose(f);
+    /* [Audio] volume was a percentage of the gain until 2026-12-09, now 0-10 in 3 dB
+     * steps (audio.c audio_level_gain): convert to the step of about the same loudness */
+    int kv = find("Audio", "volume");
+    if (kv >= 0 && g_value[kv]) {
+        double p = atof(g_value[kv]);
+        if (p > 10 && p <= 100) {
+            int level = (int)floor(10 + 20 * log10(p / 100) / 3 + 0.5);
+            if (level < 1) level = 1;
+            char v[8];
+            snprintf(v, sizeof v, "%d", level);
+            ep_log("config", "[Audio] volume %s (percent) -> %s (0-10 scale)", g_value[kv], v);
+            config_set("Audio", "volume", v);
+        }
+    }
     append_missing();
 }
 
