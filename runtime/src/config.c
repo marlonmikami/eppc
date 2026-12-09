@@ -44,7 +44,7 @@ static const Option k_options[] = {
     {"General", "save_backups", "10", "EP_SAVE_BACKUPS",
      "At each start the memory cards (saves\\mc0, mc1) are copied to saves\\backups\\<date time> when they changed "
      "since the last copy; this many copies are kept (0: no copies)."},
-    {"Audio", "volume", "10", "EP_VOLUME",
+    {"Audio", "volume", "8", "EP_VOLUME",
      "Master volume, 0-10: 0 is silent, each step is the same change in loudness (3 dB). "
      "Older values 11-100 (percent) are converted at the start."},
     {"Video", "renderer", "gpu", "EP_RENDERER",

@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include "imgui.h"
+#include "imgui_internal.h"      /* SetKeyOwner: a highlighted slider keeps Left / Right */
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include <shellapi.h>
@@ -376,6 +377,29 @@ static void note_help(const char *help) {
     if (ImGui::IsItemFocused() || ImGui::IsItemHovered()) g_help = help ? help : "";
 }
 
+/* Left / Right (keyboard, d-pad, left stick) change the slider just drawn while it is
+ * highlighted, without activating it first (ImGui only tweaks an active slider: Space,
+ * then the arrows); held, they repeat. Returns true when *v changed. */
+static bool nav_nudge(float *v, float step, float lo, float hi) {
+    if (!ImGui::IsItemFocused() || ImGui::IsItemActive()) return false;
+    /* the keys belong to this slider while it is highlighted: navigation (which reads
+     * only unowned keys) does not also move the highlight left or right */
+    for (ImGuiKey key : {ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_GamepadDpadLeft,
+                         ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight})
+        ImGui::SetKeyOwner(key, ImGui::GetItemID());
+    int dir = 0;
+    for (ImGuiKey key : {ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft})
+        if (ImGui::IsKeyPressed(key, true)) dir = -1;
+    for (ImGuiKey key : {ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight})
+        if (ImGui::IsKeyPressed(key, true)) dir = 1;
+    if (!dir) return false;
+    float n = *v + dir * step;
+    n = n < lo ? lo : n > hi ? hi : n;
+    if (n == *v) return false;
+    *v = n;
+    return true;
+}
+
 static void option_row(int k) {
     const char *sec, *key, *def, *help;
     config_info(k, &sec, &key, &def, &help);
@@ -425,12 +449,19 @@ static void option_row(int k) {
         }
     } else if (kind == K_INT) {
         int v = atoi(cur.c_str());
-        if (ImGui::SliderInt("##v", &v, (int)h->lo, (int)h->hi)) { val = std::to_string(v); changed = true; }
+        /* NoInput: Enter does not open a text box (owner, 2026-12-09); Left / Right change it */
+        if (ImGui::SliderInt("##v", &v, (int)h->lo, (int)h->hi, "%d", ImGuiSliderFlags_NoInput)) {
+            val = std::to_string(v); changed = true;
+        }
+        float fv = (float)v, range = (float)(h->hi - h->lo);
+        if (nav_nudge(&fv, range > 100 ? (float)(int)(range / 100) : 1.0f, (float)h->lo, (float)h->hi)) {
+            val = std::to_string((int)fv); changed = true;
+        }
     } else if (kind == K_FLOAT) {
         float v = (float)atof(cur.c_str());
-        if (ImGui::SliderFloat("##v", &v, (float)h->lo, (float)h->hi, "%.1f")) {
-            char b[32]; snprintf(b, sizeof b, "%.1f", v); val = b; changed = true;
-        }
+        bool moved = ImGui::SliderFloat("##v", &v, (float)h->lo, (float)h->hi, "%.1f", ImGuiSliderFlags_NoInput);
+        moved |= nav_nudge(&v, 0.1f, (float)h->lo, (float)h->hi);
+        if (moved) { char b[32]; snprintf(b, sizeof b, "%.1f", v); val = b; changed = true; }
     } else {
         char buf[512];
         snprintf(buf, sizeof buf, "%s", cur.c_str());
@@ -628,6 +659,8 @@ static void page_shader(void) {
             if (st > 0) nv = lo + (float)(int)((nv - lo) / st + 0.5f) * st;
             shaders_param_set(i, nv, 0);
         }
+        if (nav_nudge(&nv, st > 0 ? st : (hi - lo) / 100, lo, hi))
+            shaders_param_set(i, nv, 1);                    /* one step: saved at once */
         if (ImGui::IsItemDeactivatedAfterEdit()) {          /* saved when let go, not on every step */
             float cur;
             shaders_param_info(i, NULL, NULL, &cur, NULL, NULL, NULL, NULL);
