@@ -28,14 +28,16 @@ What the port does beyond running the game:
 - **Graphics on its own core**: the PS2's graphics units (VIF1, VU1, GS) work
   beside the game, as on the console; the heaviest 3D scenes hold 60 fps.
   ([performance](docs/PERFORMANCE.md))
-- **CRT and other shaders**: any RetroArch shader preset (CRT effects, bezels)
-  can be applied to the picture, picked in the settings menu or game.ini; F8 (or
-  the menu's Shader button) switches it off and on. For CRT presets, picture
-  scale "integer" gives even scanlines.
+- **CRT and other shaders**: five RetroArch shader presets come with the game, tuned
+  for it: CRT Consumer (best at 1080p), CRT Royale, two Mega Bezel presets with a TV
+  around the picture (best at 4K) and FSR sharp upscaling. Pick one in the settings
+  menu; F8 (or the menu's Shader button) switches it off and on. Other RetroArch
+  presets can be set in game.ini. For CRT presets, picture scale "integer" gives even
+  scanlines.
   ([how it works](docs/SHADERS.md))
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set
   brightness, highlights up to the TV's peak), adjustable live in the settings
-  menu; HDR shader presets (Sony Megatron) write HDR themselves.
+  menu.
   ([how it works](docs/HDR.md))
 - **FPS counter**: "Show FPS" in the settings (Video) puts the frame rate in the top-left
   corner, in fullscreen too.
@@ -142,7 +144,7 @@ Video). To make them:
    python tools/prompt_paste.py config/prompt_layout.json config/prompts/xbox.json \
        "<game folder>/data/DATA" "<game folder>/mods/prompts" --icons "path/to/XBOX BUTTONS - Premium Assets"
    ```
-3. Turn "Xbox button prompts" on. It shows from the next screen the game loads.
+3. Turn "Xbox button prompts" on and restart the game.
 
 With the setting on but no `mods/prompts` folder, the game keeps its own
 prompts (`game.log` says so). Button pictures: "UI Elements" by Mikkel Julian

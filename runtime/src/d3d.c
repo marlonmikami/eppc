@@ -655,7 +655,7 @@ static void make_message(const char *text) {
  * empty: black. It fills the window (scaled to cover it, centred), with mipmaps so a
  * 4K picture stays clean in a small window. Read every frame (the settings menu
  * changes it live); loaded again only when the setting changes. Not drawn when a
- * shader draws the whole window (shader_area = window: bezels bring their own). */
+ * shader draws the whole window (Mega Bezel: it gets ours, background_feed). */
 static ID3D11ShaderResourceView *g_bg_srv;
 static int g_bg_w, g_bg_h;
 static char g_bg_setting[MAX_PATH] = "\x01";        /* what is loaded ("\x01": nothing tried yet) */
@@ -1051,9 +1051,9 @@ void d3d_present(void) {
             }
         }
         /* [Video] shader (shaders.c): the preset draws the picture into the same area */
-        /* [Video] shader_area = window: the preset gets the whole window and keeps
+        /* Mega Bezel presets (shaders_whole_window) get the whole window and keep
          * the shape itself (bezel presets such as Mega Bezel draw the frame around it) */
-        int whole = _stricmp(config_str("Video", "shader_area"), "window") == 0;   /* live (settings menu) */
+        int whole = shaders_whole_window();
         if (whole && shaders_loaded() && shaders_enabled()) { g_pic_x = g_pic_y = 0; g_pic_w = bw; g_pic_h = bh; }
         int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
         /* [Video] background around the picture (not with a window-wide shader, which

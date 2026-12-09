@@ -62,8 +62,8 @@ static const Option k_options[] = {
      "full speed, yellow below 58, red below 45; \">>\" in fast forward."},
     {"Video", "button_prompts", "false", "EP_PROMPTS",
      "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "
-     "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). A change shows on the next "
-     "screen the game loads."},
+     "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). Takes effect after a "
+     "restart (the game keeps the prompts it has loaded)."},
     {"Video", "widescreen", "false", "EP_WIDESCREEN",
      "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
      "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched. "
@@ -75,22 +75,19 @@ static const Option k_options[] = {
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
     {"Video", "background", "", "EP_BACKGROUND",
      "A picture around the game's picture instead of black bars: a PNG, relative to the program's folder (e.g. "
-     "shaders/eternal-poison/backgrounds/wall.png, made by tools/bezel_bg.py) or a full path. It fills the window. "
-     "Empty: black. With a Mega Bezel preset it becomes the preset's own background (the preset reloads when "
-     "this changes)."},
+     "shaders/eternal-poison/backgrounds/ornament-wall.png, made by tools/bezel_bg.py) or a full path. It fills "
+     "the window. Empty: black. With a Mega Bezel preset it becomes the preset's own background (the preset "
+     "reloads when this or the two settings below change)."},
     {"Video", "background_brightness", "100", "EP_BACKGROUND_BRIGHTNESS",
      "Brightness of the background picture, 0-100 percent (lower: darker, so the game's picture stands out). "
-     "Mega Bezel: its background Brightness."},
-    {"Video", "background_blur", "0", "EP_BACKGROUND_BLUR",
-     "Blur of the background picture, 0 (sharp) to 100 (very soft). Mega Bezel: its background gets softer "
-     "(blurred through its mipmaps; close to, not the same as, the blur here)."},
+     "The same with Mega Bezel presets."},
+    {"Video", "background_blur", "10", "EP_BACKGROUND_BLUR",
+     "Blur of the background picture, 0 (sharp) to 100 (very soft). The same with Mega Bezel presets."},
     {"Video", "shader", "", "EP_SHADER",
      "Post-processing shader (CRT effects and others): a RetroArch slang preset (.slangp) inside the shaders folder "
-     "next to the program, e.g. crt/crt-royale.slangp. Needs librashader.dll next to the program. Empty: none. "
-     "F8 switches it off and on."},
-    {"Video", "shader_area", "picture", "EP_SHADER_AREA",
-     "Where the shader draws: picture = the game's 4:3 area (as the scale setting places it); window = the whole "
-     "window, for presets that keep the shape themselves and draw around it (bezels, e.g. Mega Bezel)."},
+     "next to the program, e.g. eternal-poison/crt-consumer.slangp (the menu lists shaders/list.txt). Needs "
+     "librashader.dll next to the program. Empty: none. F8 switches it off and on. Mega Bezel presets draw the "
+     "whole window (the TV around the picture), the others the game's 4:3 picture."},
     {"Video", "shader_cache", "false", "EP_SHADER_CACHE",
      "Keep compiled shaders so a preset loads much faster from its second use (Mega Bezel: 11-18 s down to "
      "about 1 s). Note: this creates a folder outside the game's folder, %LOCALAPPDATA%\\librashader (librashader's "

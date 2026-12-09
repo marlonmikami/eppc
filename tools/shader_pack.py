@@ -2,10 +2,13 @@
 """Copy only the shader presets of a list (and everything they need) out of the
 libretro slang-shaders collection: a small shaders folder for a release.
 
-    python tools/shader_pack.py <slang-shaders> config/shader_list.txt <out dir>
+    python tools/shader_pack.py <slang-shaders> config/shader_list.txt <out dir> [--overlay config/shaders]
 
-The list (config/shader_list.txt): "name | preset | area" lines, preset paths
-relative to the collection. For each preset it follows, transitively:
+The list (config/shader_list.txt): "name | preset" lines, preset paths relative to
+the collection. --overlay: a folder laid over the collection (our own presets and
+passes, config/shaders): a path is looked up there first, then in the collection, so
+our presets can #reference the collection's ("../crt/crt-royale.slangp"). For each
+preset it follows, transitively:
   - `#reference "x"` lines (presets built on other presets, Mega Bezel's .params files);
   - every `key = value` whose value is a file next to the preset file (shaderN passes,
     textures, LUTs);
@@ -35,18 +38,28 @@ def read_lines(path):
         return f.read().splitlines()
 
 
-def closure(start):
-    """all files one preset needs (absolute, normalised)"""
-    seen, todo = set(), [os.path.normpath(start)]
+def closure(start, roots):
+    """all files one preset needs: {path relative to the roots: absolute file}. A
+    relative path is looked up in each root in turn (the overlay first)."""
+    def find(rel):
+        for r in roots:
+            f = os.path.join(r, rel)
+            if os.path.isfile(f):
+                return f
+        return None
+    seen, todo = {}, [os.path.normpath(start)]
     while todo:
-        path = todo.pop()
-        if path in seen or not os.path.isfile(path):
+        rel = todo.pop()
+        if rel in seen or rel.startswith('..'):
             continue
-        seen.add(path)
-        ext = os.path.splitext(path)[1].lower()
+        path = find(rel)
+        if not path:
+            continue
+        seen[rel] = path
+        ext = os.path.splitext(rel)[1].lower()
         if ext not in TEXT_EXT:
             continue                                   # a texture: nothing inside
-        here = os.path.dirname(path)
+        here = os.path.dirname(rel)
         for line in read_lines(path):
             m = REFERENCE.match(line) or INCLUDE.match(line)
             if m:
@@ -56,7 +69,7 @@ def closure(start):
                 m = KEY_VALUE.match(line)
                 if m and m.group(2):
                     cand = os.path.normpath(os.path.join(here, m.group(2).strip()))
-                    if os.path.isfile(cand):
+                    if find(cand):
                         todo.append(cand)
     return seen
 
@@ -84,39 +97,37 @@ def main():
     ap.add_argument('collection')
     ap.add_argument('list')
     ap.add_argument('out')
+    ap.add_argument('--overlay', help='a folder laid over the collection (our presets)')
     a = ap.parse_args()
     root = os.path.normpath(os.path.abspath(a.collection))
+    roots = ([os.path.normpath(os.path.abspath(a.overlay))] if a.overlay else []) + [root]
     entries = []
     for line in read_lines(a.list):
         line = line.strip()
         if not line or line.startswith('#'):
             continue
         parts = [p.strip() for p in line.split('|')]
-        if len(parts) != 3:
+        if len(parts) != 2:
             sys.exit(f'bad line in {a.list}: {line}')
         entries.append(parts)
-    files = set()
-    for name, preset, area in entries:
-        p = os.path.join(root, preset)
-        if not os.path.isfile(p):
-            sys.exit(f'{name}: {preset} not found in {root}')
-        need = closure(p)
-        outside = [f for f in need if not f.startswith(root + os.sep)]
-        if outside:
-            sys.exit(f'{name}: needs files outside the collection: {outside[:3]}')
-        size = sum(os.path.getsize(f) for f in need)
-        print(f'{name:32} {len(need):5} files {size / 1e6:7.1f} MB')
-        files |= need
-    files |= licence_files(files, root)
+    files = {}
+    for name, preset in entries:
+        need = closure(preset, roots)
+        if os.path.normpath(preset) not in need:
+            sys.exit(f'{name}: {preset} not found in {roots}')
+        size = sum(os.path.getsize(f) for f in need.values())
+        print(f'{name:38} {len(need):5} files {size / 1e6:7.1f} MB')
+        files.update(need)
+    for f in licence_files([f for f in files.values() if f.startswith(root + os.sep)], root):
+        files[os.path.relpath(f, root)] = f
     total = 0
-    for f in sorted(files):
-        dst = os.path.join(a.out, os.path.relpath(f, root))
+    for rel, f in sorted(files.items()):
+        dst = os.path.join(a.out, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(f, dst)
         total += os.path.getsize(f)
     shutil.copy2(a.list, os.path.join(a.out, 'list.txt'))
     print(f'{len(files)} files, {total / 1e6:.1f} MB -> {a.out}')
-
 
 if __name__ == '__main__':
     main()

@@ -49,6 +49,8 @@ static int g_preset_alpha;          /* the preset's alpha is coverage: blend it 
  * brightness and blur through its parameters alone (never quite ours: a mipmap blur).
  * POTATO draws its picture over the screen by default (a baked frame with a hole):
  * HSM_POTATO_SHOW_BG_OVER_SCREEN is set to 0 for ours. */
+static int g_window;                /* the running preset draws the whole window (Mega Bezel; the owner's
+                                     * choice, 2026-12-09, instead of the [Video] shader_area setting) */
 static int g_mbz;                   /* the running chain is Mega Bezel (has HSM_BG_BRIGHTNESS) */
 static int g_mbz_bg;                /* ... with [Video] background as its BackgroundImage */
 static int g_mbz_b0, g_mbz_blur0;   /* the brightness and blur already in that picture */
@@ -374,7 +376,7 @@ static void params_collect(libra_shader_preset_t *preset, const char *key, const
 typedef struct {
     libra_d3d11_filter_chain_t chain;   /* NULL: no shader (none chosen, or it failed) */
     ID3D11CommandList *setup;
-    int hdr, failed, alpha, mbz, mbz_bg, bg_b0, bg_blur0;
+    int hdr, failed, alpha, mbz, mbz_bg, bg_b0, bg_blur0, window;
     LONG gen;
     ShaderParam *params;                /* the preset's parameters (the Shader page) */
     int nparams;
@@ -499,6 +501,7 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     snprintf(b.key, sizeof b.key, "%s", name);
     params_collect(&preset, name, path, &b.params, &b.nparams);
     b.alpha = preset_transparent(path);
+    b.window = preset_is_mega_bezel(path);  /* draws the TV around the picture: the whole window */
     for (int i = 0; i < b.nparams; i++)
         if (!strcmp(b.params[i].name, "HSM_BG_BRIGHTNESS")) b.mbz = 1;
     LIBRA_COLOR_SPACE cs = LIBRA_COLOR_SPACE_SDR;
@@ -629,6 +632,7 @@ static void install(ID3D11DeviceContext *ctx) {
     if (b.setup) { ID3D11DeviceContext_ExecuteCommandList(ctx, b.setup, FALSE); ID3D11CommandList_Release(b.setup); }
     g_preset_hdr = b.hdr;
     g_preset_alpha = b.alpha;
+    g_window = b.chain && b.window;
     g_mbz = b.chain && b.mbz;
     g_mbz_bg = g_mbz && b.mbz_bg;
     g_mbz_b0 = b.bg_b0; g_mbz_blur0 = b.bg_blur0;
@@ -749,6 +753,7 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
 
 void *shaders_picture_srv(void) { return g_pic_srv; }
 
+int shaders_whole_window(void) { return g_state == 1 && g_window; }
 int shaders_takes_background(void) { return g_state == 1 && g_mbz; }
 
 /* the presenter's [Video] background as Mega Bezel should have it (a file, and the

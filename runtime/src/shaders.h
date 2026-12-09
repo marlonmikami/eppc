@@ -16,6 +16,7 @@ int shaders_hdr(void);
 /* after shaders_draw returned 2: the shader's picture (premultiplied alpha, the
  * picture's size), to blend over what is in the target (the [Video] background) */
 void *shaders_picture_srv(void);
+int shaders_whole_window(void);         /* the running preset draws the whole window (Mega Bezel) */
 int shaders_takes_background(void);     /* the running preset is Mega Bezel (it shows [Video] background) */
 void shaders_feed_background(const char *path, int bright, int blur);  /* ... this picture (d3d.c) */
 void shaders_toggle(void);      /* F8 */

@@ -68,7 +68,7 @@ static const Hint k_hints[] = {
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
-    {"Video", "button_prompts", K_BOOL, NULL, 0, 0, true, "Xbox button prompts"},
+    {"Video", "button_prompts", K_BOOL, NULL, 0, 0, false, "Xbox button prompts"},
     {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker filter (softer)"},
     {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
@@ -77,7 +77,6 @@ static const Hint k_hints[] = {
     {"Video", "background_brightness", K_INT, NULL, 0, 100, true, "Background brightness (%)"},
     {"Video", "background_blur", K_INT, NULL, 0, 100, true, "Background blur"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
-    {"Video", "shader_area", K_LIST, "picture\0window\0", 0, 0, true, "Shader area"},
     {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache"},
     {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
     {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)"},
@@ -91,8 +90,7 @@ static const Hint *hint_of(const char *sec, const char *key) {
     return NULL;
 }
 
-/* presets for the shader list: shaders/eternal-poison (ours), shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr,
- * shaders/hdr, Mega Bezel's presets */
+/* presets for the shader list: shaders/list.txt, "path=name" */
 static std::vector<std::string> g_presets;
 /* [Video] background choices: the pictures in shaders/eternal-poison/backgrounds
  * (tools/bezel_bg.py), "path=name" */
@@ -112,12 +110,26 @@ static void scan_presets(void) {
     std::string base = std::string(dir) + "\\shaders\\";
     g_presets.clear();
     g_presets.push_back("");
-    scan_dir(base, "eternal-poison\\");          /* our own presets (config/shaders), first */
-    scan_dir(base, "crt\\");
-    scan_dir(base, "scanlines\\");
-    scan_dir(base, "edge-smoothing\\fsr\\");
-    scan_dir(base, "hdr\\");
-    scan_dir(base, "bezel\\Mega_Bezel\\Presets\\");
+    /* shaders/list.txt (config/shader_list.txt, put there by tools/shader_pack.py):
+     * "name | preset" lines, the menu's names and order; without it, the presets in
+     * shaders/eternal-poison by file name */
+    if (FILE *f = fopen((base + "list.txt").c_str(), "r")) {
+        char line[512];
+        auto trim = [](std::string t) {
+            while (!t.empty() && isspace((unsigned char)t.back())) t.pop_back();
+            while (!t.empty() && isspace((unsigned char)t[0])) t.erase(0, 1);
+            return t;
+        };
+        while (fgets(line, sizeof line, f)) {
+            std::string l = line;
+            size_t bar = l.find('|');
+            if (l.empty() || l[0] == '#' || bar == std::string::npos) continue;
+            std::string name = trim(l.substr(0, bar)), preset = trim(l.substr(bar + 1));
+            if (!preset.empty()) g_presets.push_back(preset + "=" + name);
+        }
+        fclose(f);
+    }
+    if (g_presets.size() == 1) scan_dir(base, "eternal-poison\\");
     for (std::string &p : g_presets)
         for (char &c : p) if (c == '\\') c = '/';
     g_backgrounds.clear();
@@ -127,7 +139,10 @@ static void scan_presets(void) {
     if (fh != INVALID_HANDLE_VALUE) {
         do {
             std::string name = fd.cFileName;
-            g_backgrounds.push_back("shaders/eternal-poison/backgrounds/" + name + "=" + name.substr(0, name.size() - 4));
+            std::string label = name.substr(0, name.size() - 4);      /* "town-gate" -> "Town gate" */
+            for (char &c : label) if (c == '-' || c == '_') c = ' ';
+            if (!label.empty()) label[0] = (char)toupper((unsigned char)label[0]);
+            g_backgrounds.push_back("shaders/eternal-poison/backgrounds/" + name + "=" + label);
         } while (FindNextFileA(fh, &fd));
         FindClose(fh);
     }
@@ -445,7 +460,7 @@ static void page_options(const char *section) {
 /* Grouped pages (owner, 2026-12-09: the Video page had grown cluttered): headings,
  * each with its options in this order. An option of the section in no group comes
  * at the end under "Other", so a new one is never lost. */
-struct Group { const char *title; const char *keys[8]; };
+struct Group { const char *title; const char *keys[8]; const char *note; };   /* note: a line under the title */
 static int option_index(const char *section, const char *key) {
     for (int k = 0; k < config_count(); k++) {
         const char *sec, *ky, *def, *help;
@@ -457,6 +472,11 @@ static int option_index(const char *section, const char *key) {
 static void page_groups(const char *section, const Group *groups, int ngroups, bool others) {
     for (int g = 0; g < ngroups; g++) {
         ImGui::SeparatorText(groups[g].title);
+        if (groups[g].note) {
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextDisabled("%s", groups[g].note);
+            ImGui::PopTextWrapPos();
+        }
         for (int i = 0; i < 8 && groups[g].keys[i]; i++) {
             int k = option_index(section, groups[g].keys[i]);
             if (k >= 0) option_row(k);
@@ -471,7 +491,7 @@ static void page_groups(const char *section, const Group *groups, int ngroups, b
         bool listed = false;
         for (int g = 0; g < ngroups && !listed; g++)
             for (int i = 0; i < 8 && groups[g].keys[i] && !listed; i++) listed = !_stricmp(groups[g].keys[i], key);
-        for (const char *sh : {"shader", "shader_area", "shader_cache", "background", "background_brightness",
+        for (const char *sh : {"shader", "shader_cache", "background", "background_brightness",
                                "background_blur"})
             if (!_stricmp(sh, key)) listed = true;            /* on the Shader page */
         const Hint *h = hint_of(sec, key);
@@ -481,14 +501,15 @@ static void page_groups(const char *section, const Group *groups, int ngroups, b
     }
 }
 static const Group k_video_groups[] = {
-    {"Display", {"fullscreen", "scale", "widescreen", "smooth", "vsync", "show_fps"}},
-    {"Game picture", {"flicker_filter", "button_prompts"}},
-    {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}},
-    {"Performance", {"renderer", "graphics_thread", "frame_skip"}},
+    {"Display", {"fullscreen", "scale", "widescreen", "smooth", "vsync", "show_fps"}, NULL},
+    {"Game picture", {"flicker_filter", "button_prompts"}, NULL},
+    {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}, NULL},
+    {"Performance", {"renderer", "graphics_thread", "frame_skip"}, NULL},
 };
 static const Group k_shader_groups[] = {
-    {"Shader", {"shader", "shader_area", "shader_cache"}},
-    {"Background", {"background", "background_brightness", "background_blur"}},
+    {"Shader", {"shader", "shader_cache"},
+     "Some shaders look best at certain resolutions: CRT Consumer at 1080p, the Mega Bezel presets at 4K."},
+    {"Background", {"background", "background_brightness", "background_blur"}, NULL},
 };
 
 /* the program's folder + a subfolder, opened in Explorer */
@@ -539,6 +560,10 @@ static void page_about(void) {
 static void page_shader(void) {
     page_groups("Video", k_shader_groups, 2, false);
     ImGui::SeparatorText("Shader parameters");
+    static bool advanced;               /* owner, 2026-12-09: the parameters behind a switch */
+    ImGui::Checkbox("Show advanced", &advanced);
+    note_help("The running shader's own parameters (curvature, mask, glow...). The presets come with good values.");
+    if (!advanced) return;
     int n = shaders_param_count();
     if (!n) {
         ImGui::TextWrapped("%s", shaders_compiling() ? "Compiling shader..."

@@ -1,24 +1,16 @@
-# Shader presets offered in the settings menu (F1 > Video > Shader), and the only
-# ones tools/shader_pack.py copies into the shaders folder of a release.
+# The shader presets offered in the settings menu (Shader page), in this order, and
+# the only ones tools/shader_pack.py puts in a release's shaders folder (with every
+# file they need from the libretro slang-shaders collection).
 #
-#   name | preset (path under shaders/) | area
+#   name in the menu | preset (path under shaders/)
 #
-# area: picture = the preset draws into the game's 4:3 area (most CRT shaders);
-#       window  = the preset gets the whole window and keeps the shape itself
-#                 (bezel presets such as Mega Bezel draw the TV frame around it).
-# Choosing a preset in the menu sets both [Video] shader and [Video] shader_area.
-# Starting list (2026-12-07), to be pruned by the owner after comparing with RetroArch.
+# Our presets (config/shaders/eternal-poison) carry the owner's settings as their
+# defaults (2026-12-09). Where each draws is the program's choice: Mega Bezel presets
+# the whole window (they draw the TV around the picture), the others the game's 4:3
+# picture (runtime/src/shaders.c).
 
-CRT: zfast (light)            | crt/zfast-crt.slangp                            | picture
-CRT: easymode                 | crt/crt-easymode.slangp                         | picture
-CRT: Lottes                   | crt/crt-lottes.slangp                           | picture
-CRT: geom (curved)            | crt/crt-geom.slangp                             | picture
-CRT: Hyllian                  | crt/crt-hyllian.slangp                          | picture
-CRT: Royale                   | crt/crt-royale.slangp                           | picture
-CRT: guest advanced           | crt/crt-guest-advanced.slangp                   | picture
-CRT: guest advanced NTSC      | crt/crt-guest-advanced-ntsc.slangp              | picture
-HDR CRT: Sony Megatron        | hdr/crt-sony-megatron-v2-default.slangp         | picture
-HDR CRT: adamant              | hdr/crt-adamant-default.slangp                  | picture
-Bezel: Mega Bezel potato      | bezel/Mega_Bezel/Presets/MBZ__5__POTATO.slangp  | window
-Bezel: Mega Bezel standard    | bezel/Mega_Bezel/Presets/MBZ__3__STD.slangp     | window
-Bezel: Mega Bezel advanced    | bezel/Mega_Bezel/Presets/MBZ__1__ADV.slangp     | window
+CRT Consumer                         | eternal-poison/crt-consumer.slangp
+CRT Royale                           | eternal-poison/crt-royale.slangp
+Mega Bezel (smooth, advanced)        | eternal-poison/mega-bezel-smooth-adv.slangp
+Mega Bezel (standard, no reflection) | eternal-poison/mega-bezel-std.slangp
+FSR (sharp upscaling)                | eternal-poison/fsr.slangp

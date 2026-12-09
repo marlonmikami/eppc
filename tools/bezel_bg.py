@@ -20,7 +20,7 @@ Styles:
         game's Blur and Brightness do the rest live). Transparent parts on black.
   wall  the menus' stone wall with the round gold ornament (STATUS /status/sbg000.tm2),
         mirrored so the ornament sits at both sides, where the bezel leaves the background
-        visible (the owner's pick, 2026-12-08). 3840x2160.
+        visible (the owner's pick, 2026-12-08; brightened 2026-12-09: 1.7, vignette 0.15). 3840x2160.
   lace  the gold lace border of the title screen (DMAP /dmap/title/tit_bg00.tm2, its top
         edge) turned on its side: a strip down each side of the screen, points towards the
         TV, on the title's near-black (owner's idea, 2026-12-08; not kept). Made
@@ -48,7 +48,11 @@ from tim2png import decode  # noqa: E402
 
 W, H = 3840, 2160
 # the owner's picks (2026-12-09) from the scene backdrops and the battle-map skies
-SCENES = ["ev000", "ev001", "ev002", "ev004", "ev102b", "ev103", "ev109", "ev113", "m020020sky02b"]
+# the owner's scene picks (2026-12-09), with names saying what they show (the menu
+# shows the file name: "town-gate" as "Town gate")
+SCENES = {"ev000": "fireplace-room", "ev001": "velvet-parlour", "ev002": "town-gate", "ev004": "apothecary",
+          "ev102b": "chapel", "ev103": "country-road", "ev109": "misty-ruins", "ev113": "forest-ruins",
+          "m020020sky02b": "crimson-sky"}
 
 
 def load_texture(data_dir, archive, path):
@@ -130,7 +134,7 @@ def style_wall(data_dir, brightness):
     bg.paste(half.transpose(Image.FLIP_LEFT_RIGHT), (W // 2, 0))
     bg = bg.filter(ImageFilter.GaussianBlur(2))
     bg = bg.point(lambda v: min(255, round(v * brightness)))
-    return ImageChops.multiply(bg, Image.merge("RGB", [vignette(W, H, 0.45)] * 3))
+    return ImageChops.multiply(bg, Image.merge("RGB", [vignette(W, H, 0.15)] * 3))
 
 
 LACE_COLOURS = {"gold": ((64, 50, 34), (10, 9, 8)), "blue": ((34, 78, 92), (6, 10, 12))}
@@ -173,14 +177,14 @@ def main():
     ap.add_argument("--colour", choices=tuple(LACE_COLOURS), default="gold", help="lace: its colour")
     ap.add_argument("--picture", default="", help="scene: a game picture's name (ev002); art: ga001-ga103")
     ap.add_argument("--name", default="", help="output name (default: wall, lace-<colour> or the picture)")
-    ap.add_argument("--brightness", type=float, default=0.0, help="0-2 (default: art 0.55, wall 1.1, lace 1)")
+    ap.add_argument("--brightness", type=float, default=0.0, help="0-2 (default: art 0.55, wall 1.7, lace 1)")
     ap.add_argument("--blur", type=float, default=28, help="art: blur radius in 4K pixels")
     a = ap.parse_args()
 
     if a.all:
-        write(a.shaders, "wall", style_wall(a.data, 1.1))
-        for n in SCENES:
-            write(a.shaders, n, style_scene(a.data, n))
+        write(a.shaders, "ornament-wall", style_wall(a.data, 1.7))
+        for pic, name in SCENES.items():
+            write(a.shaders, name, style_scene(a.data, pic))
         return
     if a.style == "scene":
         if not a.picture:
@@ -192,7 +196,7 @@ def main():
     elif a.style == "lace":
         write(a.shaders, a.name or "lace-" + a.colour, style_lace(a.data, a.colour, a.brightness or 1.0))
     else:
-        write(a.shaders, a.name or "wall", style_wall(a.data, a.brightness or 1.1))
+        write(a.shaders, a.name or "ornament-wall", style_wall(a.data, a.brightness or 1.7))
 
 
 if __name__ == "__main__":

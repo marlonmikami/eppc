@@ -1,0 +1,5 @@
+# Mega Bezel SMOOTH-ADV (its preset 0) with the owner's settings (2026-12-09), the
+# defaults: Viewport Zoom 102.6. Draws the whole window (TV and bezel); best at 4K.
+# [Video] background goes in as its BackgroundImage (runtime/src/shaders.c).
+#reference "../bezel/Mega_Bezel/Presets/MBZ__0__SMOOTH-ADV.slangp"
+HSM_VIEWPORT_ZOOM = "102.600000"

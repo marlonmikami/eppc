@@ -2,13 +2,17 @@
 """Assemble the player package (a folder) from the repository and a build.
 
     python tools/make_package.py <out folder> [--build build/Release] [--toolchain <llvm-mingw dir>]
+                                 [--shaders <slang-shaders collection>]
 
 Run tools/build.sh Release first (it makes lib*.a). The package holds only
 our own code and third-party tools, never anything from the game:
 
     <out>/place_game_iso_here/   README.txt (the player puts the image here)
-    <out>/game/                  librashader.dll + librashader.txt; the setup
-                                 writes the program and data/ here
+    <out>/game/                  librashader.dll + librashader.txt; shaders/ (the presets
+                                 of config/shader_list.txt and what they need, by
+                                 tools/shader_pack.py from the collection, default
+                                 build/slang-shaders); the setup writes the program and
+                                 data/ here
     <out>/setup/                 what the setup needs (tools/setup.py):
         recomp/                  the recompiler (Python)
         tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py
@@ -23,8 +27,9 @@ our own code and third-party tools, never anything from the game:
 Setup from the package (the launcher does this):
     setup\\toolchain\\python\\bin\\python.exe -I setup\\tools\\setup.py --game game
 
-Not yet in it: the launcher, the player README, the shader selection
-(config/shader_list.txt), the button prompt files (STATUS: player package).
+Not yet in it: the launcher, the player README, the button prompt files and the
+background pictures (tools/prompt_paste.py, tools/bezel_bg.py: made from the player's
+disc, they need Pillow; STATUS: player package).
 """
 import glob
 import os
@@ -90,6 +95,11 @@ def main(argv):
     tc = None
     if "--build" in argv:
         build = os.path.abspath(argv[argv.index("--build") + 1])
+    shaders = os.path.join(REPO, "build", "slang-shaders")
+    if "--shaders" in argv:
+        shaders = os.path.abspath(argv[argv.index("--shaders") + 1])
+    if not os.path.isdir(shaders):
+        sys.exit(f"{shaders}: the libretro slang-shaders collection is needed (--shaders)")
     if "--toolchain" in argv:
         tc = os.path.abspath(argv[argv.index("--toolchain") + 1])
     else:
@@ -123,6 +133,9 @@ def main(argv):
             copy(os.path.join(where, f), os.path.join(game, f))
         else:
             print(f"warning: {f} not found in {where}")
+    subprocess.run([sys.executable, os.path.join(TOOLS, "shader_pack.py"), shaders,
+                    os.path.join(REPO, "config", "shader_list.txt"), os.path.join(game, "shaders"),
+                    "--overlay", os.path.join(REPO, "config", "shaders")], check=True)
     copy(os.path.join(REPO, "place_game_iso_here", "README.txt"), os.path.join(out, "place_game_iso_here", "README.txt"))
     size = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)
     print(f"package in {out}: {size / 1048576:.0f} MB")

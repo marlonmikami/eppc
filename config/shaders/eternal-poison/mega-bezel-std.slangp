@@ -1,0 +1,5 @@
+# Mega Bezel STD-NO-REFLECT (its preset 4; lighter) with the owner's settings
+# (2026-12-09), the defaults: Viewport Zoom 102.6. Draws the whole window (TV and
+# bezel); best at 4K. [Video] background goes in as its BackgroundImage.
+#reference "../bezel/Mega_Bezel/Presets/MBZ__4__STD-NO-REFLECT.slangp"
+HSM_VIEWPORT_ZOOM = "102.600000"

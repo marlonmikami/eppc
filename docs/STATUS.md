@@ -26,9 +26,9 @@ committed with the code). Keep this file current: update "Where things stand" an
 ## Resume here
 
 Current (2026-12-08): **getting version 1.0 out.**
-- Waiting on the owner: the player README, the curated shader list (it replaces the draft
-  config/shader_list.txt; include edge-smoothing/fsr/fsr-no-grain.slangp) and the button
-  prompt list.
+- Waiting on the owner: the player README and the button prompt list. The shader list is
+  decided (2026-12-09: five presets, config/shader_list.txt; make_package.py packs them from
+  build/slang-shaders, 9.9 MB).
 - Then: step 3 the launcher dialog (progress bar when the disc image is found, else ask for
   it; runs tools/setup.py's @progress protocol), step 4 the release script (package +
   tools/shader_pack.py output + a licenses folder: ImGui, librashader, pl_mpeg, Pirata One OFL,

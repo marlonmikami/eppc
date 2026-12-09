@@ -10,17 +10,30 @@ Eternal Poison; copy it as is for another port.
 
 ```ini
 [Video]
-shader = crt/crt-royale.slangp     ; a preset inside the shaders folder; empty = none
-shader_area = picture              ; window: for bezel presets (they get the whole window)
+shader = eternal-poison/crt-consumer.slangp   ; a preset inside the shaders folder; empty = none
 scale = integer                    ; even scanlines and mask: the largest whole multiple that fits
 ```
 
-All three are also in the settings menu (F1 / Esc / Back+Start), which lists the
-presets it finds (shaders/crt, shaders/scanlines, shaders/edge-smoothing/fsr, shaders/hdr, the Mega Bezel presets) and has a
-"Shader: on/off" button (shown when a preset is loaded).
+Both are also in the settings menu (F1 / Esc / Back+Start), whose Shader page lists
+the presets of `shaders/list.txt` by name and has a "Shader: on/off" button (shown
+when a preset is loaded).
 
-- `shaders/` next to the program holds the presets in the layout of the
-  libretro collection (presets refer to files elsewhere in it: keep it whole).
+- **The five presets** (owner's choice, 2026-12-09; config/shader_list.txt): CRT
+  Consumer (ours, best at 1080p), CRT Royale, Mega Bezel SMOOTH-ADV (its 0) and
+  STD-NO-REFLECT (its 4; both best at 4K), FSR without grain. Each is a preset in
+  `config/shaders/eternal-poison/` carrying the owner's settings as its defaults (a
+  `#reference` to the collection's preset plus values; CRT Consumer is a full preset).
+- **Where a preset draws is chosen by the program** (owner, 2026-12-09, replacing the
+  `[Video] shader_area` setting): Mega Bezel presets get the whole window (they draw
+  the TV around the picture), the others the game's 4:3 picture (shaders.c
+  preset_is_mega_bezel, `shaders_whole_window`).
+- The parameters are behind "Show advanced" on the Shader page; a line under the
+  Shader heading says which resolution suits which preset.
+- `shaders/` next to the program holds only what those presets need, in the layout
+  of the libretro collection (9.9 MB instead of 103 MB): `tools/shader_pack.py
+  build/slang-shaders config/shader_list.txt <out>/shaders --overlay config/shaders`
+  (tools/make_package.py runs it for a release). The whole collection is kept in
+  `build/slang-shaders` (not in git; from libretro/slang-shaders).
 - `librashader.dll` next to the program runs them.
 - F8 switches the shader off and on while playing.
 - At start the window shows "Compiling shader..." until the preset is ready
@@ -57,17 +70,15 @@ config/shaders), is the one to ship in the curated list. Compiles in 0.3 s. One
 preset runs at a time, so FSR and a CRT preset do not combine (a chain of both
 would be a new preset listing the passes of each).
 
-### Our presets (config/shaders, copied into dist/shaders)
+### Our presets (config/shaders, packed into dist/shaders)
 
 `config/shaders` holds the presets made for this game, in the folder layout of
-the collection (they refer to its files by relative path): copy them into
-`shaders/` next to the program. The release script must do the same (open).
-The 224-line presets live in `eternal-poison/` (owner: mark ours), listed first
-in the settings menu; they reach the collection with `../crt/...`,
-`../scanlines/...` paths. `edge-smoothing/fsr/fsr-no-grain.slangp` stays beside
-the FSR presets.
+the collection (they refer to its files by relative path, `../crt/...`): all in
+`eternal-poison/` (owner: mark ours). tools/shader_pack.py lays the folder over
+the collection (`--overlay`). The FSR one moved there as `fsr.slangp` (2026-12-09).
 
-**2026-12-09, owner: only two of ours stay**, to build on: `crt-consumer-nobloom`
+**2026-12-09, owner: only two of ours stay** (later that day: the five presets above;
+crt-consumer-nobloom renamed back to `crt-consumer`), to build on: `crt-consumer-nobloom`
 (with its pass `shaders/crt-consumer-noflicker.slang`) and `mega-bezel-wall`
 (made by tools/bezel_bg.py, not in config; removed the same day once every Mega Bezel
 preset took [Video] background itself). The 224-line presets, the scanline
@@ -281,7 +292,7 @@ shows up to the curved, rounded edge, smooth.
 | Shader page | `runtime/src/overlay.cpp` `page_shader` | sliders, Reset, Reset all; side-panel layout while it is open |
 | Presenter | `runtime/src/d3d.c` | calls `shaders_start` at the end of `d3d_init`; in `d3d_present`: while pending, black + "Compiling shader..." (GDI text in a texture); else `shaders_draw` into the picture's area (or the whole back buffer with `shader_area = window`), falling back to its own blit |
 | Start-up wait | `runtime/src/gfx.c` `gfx_wait_shader`, called in `main.c` after `gfx_init` | keeps the window alive and the message on screen until the shader is ready, before the game is loaded and its clock started (otherwise the title music played behind the message) |
-| Settings | `runtime/src/config.c` | `[Video] shader` (`EP_SHADER`), `[Video] shader_area` (`EP_SHADER_AREA`) |
+| Settings | `runtime/src/config.c` | `[Video] shader` (`EP_SHADER`); the area follows the preset (Mega Bezel: window) |
 | Checking output | `present_shot_N.png` | with every screenshot (script `shot` step, `EP_SHOT`): the swap chain's picture, shader included, next to `shot_N.png` (the GS picture) |
 
 Decisions:
@@ -325,7 +336,7 @@ Decisions:
    `shaders_pending()`.
 3. Before the game starts: wait while `shaders_pending()`, presenting and
    pumping window messages (`gfx_wait_shader`).
-4. Two settings (`shader`, `shader_area`) and a toggle key.
+4. A setting (`shader`) and a toggle key; bezel presets get the whole window.
 5. Another graphics API: librashader has Vulkan, OpenGL, D3D12 and Metal
    runtimes with the same preset handling; only `shaders.c`'s create/frame
    calls change.
@@ -366,7 +377,7 @@ Decisions:
 | symptom | cause | fix |
 | --- | --- | --- |
 | seconds of black screen with the menu music playing | compiling on the first presented frame blocks presenting; the game runs on | compile on a thread from start-up (deferred creation), wait before starting the game |
-| bezel presets squeezed into the 4:3 area | they want the whole window and keep the shape themselves | `shader_area = window` |
+| bezel presets squeezed into the 4:3 area | they want the whole window and keep the shape themselves | the program gives Mega Bezel presets the window |
 | bands and vertical stripes with CRT shaders on a 4K screen, picture smaller than expected | the program was not DPI-aware: with Windows scaling at 150% it got a 2560x1440 virtual screen and Windows stretched the result to 3840x2160, so the shader's scanlines and mask were resampled (RetroArch is DPI-aware) | main.c: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) at start; game.log "picture:" line gives game size, shown size, window size |
 | bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (width and height whole multiples); bezel presets (`shader_area = window`) have their own integer-scale parameters |
 | Mega Bezel oversaturated with HDR on | librashader reports float final passes as HDR (scRGB); Mega Bezel's output is SDR | HDR preset only with HDR10 output or a pass reading `HDRMode` (docs/HDR.md) |

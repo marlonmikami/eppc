@@ -13,6 +13,8 @@
 #   instead of black (runtime/src/shaders.c, preset_transparent).
 # - Colour Temperature stays 0: the -10 of crt-consumer-noflicker only
 #   offset the glow's warmth.
+# - Owner's settings (2026-12-09), the defaults: Curvature X 0.02, Y 0.03, Corner
+#   Size 0.01, Mask Type 4, Mask Strength 0.6, Vignette on. Best at 1080p.
 # Title screen against the game without a shader (8-bit sRGB, centre crop):
 #   mean 107.6 (game 107.7), at full white 2.2% (2.4%), near black 14.2%
 #   (14.2%), red/blue 1.41 (1.41), green/blue 1.22 (1.21).
@@ -25,7 +27,13 @@ float_framebuffer0 = "false"
 srgb_framebuffer0 = "false"
 scale_type0 = viewport
 
-parameters = "glow_str;GAMMA_OUT;sat"
+parameters = "glow_str;GAMMA_OUT;sat;warpx;warpy;corner;Shadowmask;MaskDark;vignette"
 glow_str = "0.000000"
 GAMMA_OUT = "2.700000"
 sat = "1.100000"
+warpx = "0.020000"
+warpy = "0.030000"
+corner = "0.010000"
+Shadowmask = "4.000000"
+MaskDark = "0.600000"
+vignette = "1.000000"

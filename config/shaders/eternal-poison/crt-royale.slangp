@@ -1,0 +1,4 @@
+# crt-royale with the owner's settings (2026-12-09), the defaults:
+# Interlacing off (the game's 448 lines are progressive here; on, it combs).
+#reference "../crt/crt-royale.slangp"
+interlace_detect_toggle = "0.000000"

@@ -42,7 +42,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TRACE_MPG=from,to` (or `0,0` = debug frames) | microcode uploads, image changes, every program start with its image | src/gs/vu1.c |
 | `tools/setup.py` | the player's setup: image -> checked executable -> C -> compiled and linked with the prebuilt runtime, data extracted beside it; `@progress` lines for the launcher | docs/STATUS.md (player package) |
 | `tools/make_package.py` | assembles the player package folder (setup/, game/, place_game_iso_here/) from the repo, a Release build and a trimmed llvm-mingw | docs/STATUS.md (player package) |
-| `tools/shader_pack.py <slang-shaders> config/shader_list.txt <out>` | copies only the listed shader presets and every file they need (passes, LUTs, includes, licences) for a release; the list is the owner's curated one (the current file is a draft) | tools/shader_pack.py header |
+| `tools/shader_pack.py <slang-shaders> config/shader_list.txt <out> --overlay config/shaders` | copies only the listed shader presets (the owner's five, 2026-12-09) and every file they need (passes, LUTs, includes, licences), our presets laid over the collection; writes list.txt (the menu's names); make_package.py runs it | tools/shader_pack.py header |
 | `tools/vu1_update.sh` | recompiles the VU1 programs on the disc (`vu1gen.py --elf`) plus any images the game saved | docs/VU1_RECOMPILER.md |
 | `tools/vudis.py image.bin` | VU disassembler | |
 | VU quirks checklist | what to check first when VU output is wrong | PS2_PORT_PLAYBOOK.md lessons log |
@@ -91,7 +91,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_HDR=on/off/auto` | [Video] hdr for one run; `on` forces HDR10 output on an SDR display (present_shot then decodes it back and logs peak nits) | runtime/src/d3d.c, docs/HDR.md |
 | `EP_BACKGROUND=<png>` | [Video] background for one run (the picture around the game's, absolute or relative to the exe) | runtime/src/d3d.c background_draw |
 | `EP_BACKGROUND_BRIGHTNESS=0-100`, `EP_BACKGROUND_BLUR=0-100` | [Video] background_brightness / background_blur for one run | runtime/src/d3d.c, shaders.c (Mega Bezel) |
-| `EP_SHADER=<preset>`, `EP_SHADER_AREA=picture/window` | [Video] shader / shader_area for one run (absolute path or under shaders/) | runtime/src/shaders.c, docs/SHADERS.md |
+| `EP_SHADER=<preset>` | [Video] shader for one run (absolute path or under shaders/; Mega Bezel presets draw the whole window) | runtime/src/shaders.c |
 | `EP_WIDESCREEN=0/1`, script step `toggle` | [Video] widescreen for one run; `toggle` switches it mid-run (4:3 / 16:9 shots of the same moment) | docs/WIDESCREEN.md |
 | `config/code_patches.txt` + `codegen.py --patches` | switchable instruction / data patches compiled into the recompiled code (from a pnach) | docs/WIDESCREEN.md |
 | `pad_record_test` (built with the program) | input recorder round trip: made-up buttons, sticks and shots recorded, replayed, compared frame by frame; run in an empty folder, exit 0 = exact | tests/pad_record_test.c |
