@@ -78,6 +78,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_VU1_SAVE_RUNS=n` + `EP_VU1_SAVE_FROM=<s>` / `EP_VU1_SAVE_EVERY=<k>` | capture VU1 runs (a sample across a scene) for vu1replay | runtime/src/gs/vu1.c |
 | `tools/dat_extract.py <DATA dir>` | list / extract the files in the game's DATA/*.DAT archives (HED index format in the docstring); `--list` shows each file's game path (= its mods/ path) | docstring |
 | `tools/icon_scan.py <repo> <out>` / `--test <tm2>` | find the game's button icons inside every texture of the archives (FFT template match, all cores) | docstring |
+| `tools/bezel_bg.py <DATA> <shaders> [--style art|wall] [--picture gaNNN]` | a Mega Bezel background from the game's own art (gallery picture blurred, or the menus' ornament wall) and a preset using it, in shaders/eternal-poison | docs/SHADERS.md |
 | `tools/prompt_paste.py <layout> <icon set> <DATA> dist/mods/prompts [--icons <pack>]` | paste a prompt style's icons (config/prompts/xbox.json: Arks' Xbox pack, not shipped, README) into the player's own textures by the layout (config/prompt_layout.json) and write mods/prompts/ replacements (used while [Video] button_prompts is on) | docstring |
 | `tools/texmap.py collect / pages / page / uses / layout / free / name` | the texture map (config/texture_map.json): sprites per page, pages per sheet area, room for new sprites; reports known / new pages and sprites | docs/TEXTURE_MAP.md |
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |

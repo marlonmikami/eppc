@@ -167,6 +167,31 @@ Interlace simulation (showing the odd and even lines on alternate frames, as a
 Mode, crt-royale, this toggle), but on a 60 Hz flat panel it shows as flicker or
 combing; the 224-line halving gives the 240p-like look without it.
 
+### Mega Bezel backgrounds from the game's art
+
+Mega Bezel draws a carbon-fibre picture behind its TV (`BackgroundImage` in its
+presets). `tools/bezel_bg.py` makes one from the player's own disc files and writes,
+in `shaders/eternal-poison/`, the picture (`backgrounds/<name>.png`, 3840x2160) and a
+preset `mega-bezel-<name>.slangp`: `#reference` to a Mega Bezel preset (default
+MBZ__0__SMOOTH-ADV) plus `BackgroundImage = "backgrounds/<name>.png"`. librashader
+takes the override (checked 2026-12-08 with a plain magenta picture: the whole
+background turned magenta). Use with shader_area = window.
+
+- `--style art --picture gaNNN`: a gallery picture (`/dmap/gallery/ga001-103.tm2`,
+  640x448 in a parchment frame): the art inside the frame (found by its dark pixels;
+  a fixed inset for light sketches), filling the screen, blurred (28 px at 4K: the
+  sources are small, some nearly pixel art), darkened (0.55) and vignetted.
+- `--style wall`: the menus' stone wall with the round gold ornament
+  (`/status/sbg000.tm2`), its left half and its mirror, so an ornament sits at each
+  side.
+
+With the TV in the middle only the sides show (about 15% of the width each side, and
+thin strips at the top and bottom), so pictures with interest at the edges work best.
+Made so far (owner's dist): ga037 (red castle), ga030 (dark forest), wall. Game art:
+never shipped or committed; the setup step should run it like the button prompts
+(open). Mega Bezel's own background parameters (brightness, opacity, ...) stay on the
+Shader page.
+
 ## How it works
 
 | Piece | File | What |
