@@ -68,12 +68,20 @@ static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
         have = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
         if (have) ep_log("mods", "replacement files from %s", dir);
     }
-    if (!have) return 0;
-    if (mod_read_from(dir, path, pos, n, buf)) return 1;
+    if (have > 0 && mod_read_from(dir, path, pos, n, buf)) return 1;
     if (!config_bool("Video", "button_prompts")) return 0;
+    /* on without the prompts made (they are not shipped: README, Button prompts):
+     * the game's own prompts, said once in the log */
+    static int prompts_have = -1;
     char prompts[MAX_PATH + 16];
     snprintf(prompts, sizeof prompts, "%s\\prompts", dir);
-    return mod_read_from(prompts, path, pos, n, buf);
+    if (prompts_have < 0) {
+        DWORD attr = GetFileAttributesA(prompts);
+        prompts_have = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+        if (!prompts_have)
+            ep_log("mods", "button_prompts is on but %s is missing: the game's own prompts (see the README)", prompts);
+    }
+    return prompts_have && mod_read_from(prompts, path, pos, n, buf);
 }
 
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {

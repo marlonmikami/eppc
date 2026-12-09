@@ -60,7 +60,7 @@ static const Option k_options[] = {
     {"Video", "show_fps", "false", "EP_SHOW_FPS",
      "Show the frames per second in the top-left corner, also in fullscreen (true/false): white at "
      "full speed, yellow below 58, red below 45; \">>\" in fast forward."},
-    {"Video", "button_prompts", "true", "EP_PROMPTS",
+    {"Video", "button_prompts", "false", "EP_PROMPTS",
      "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "
      "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). A change shows on the next "
      "screen the game loads."},
@@ -71,7 +71,7 @@ static const Option k_options[] = {
     {"Video", "vsync", "true", NULL,
      "Change the picture only between screen refreshes: no tearing (a line through the picture during movement). "
      "false: slightly less delay, with tearing (true/false)."},
-    {"Video", "smooth", "false", NULL,
+    {"Video", "smooth", "true", NULL,
      "Smooth (bilinear) scaling of the picture to the window size; false keeps sharp pixels (true/false)."},
     {"Video", "shader", "", "EP_SHADER",
      "Post-processing shader (CRT effects and others): a RetroArch slang preset (.slangp) inside the shaders folder "

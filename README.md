@@ -65,7 +65,7 @@ What the port does beyond running the game:
 - **Settings file** (`game.ini`): changed by the settings menu, or edited with the game closed;
   delete it to get the defaults back. Renderer, graphics thread, logo skipping,
   volume, frame skipping, picture size (Stretch (4:3): as large as fits in the TV's shape;
-  Stretch (keep aspect ratio): as large as fits with square pixels; Integer Scaling: the largest whole multiple that fits, best with CRT shaders), vsync (no tearing, without ever slowing the game), smoothing, paths.
+  Stretch (keep aspect ratio): as large as fits with square pixels; Integer Scaling: the largest whole multiple that fits, best with CRT shaders), vsync (no tearing, without ever slowing the game), smoothing (on by default: even pixels at any window size), paths.
 - **Saves as plain folders** (`saves\mc0`, one folder per save, as on a PS2
   memory card); existing PCSX2 memory card saves can be imported.
 - **Fast forward** (Tab, or click the left stick on a controller; both can be changed in
@@ -121,6 +121,27 @@ Cross/Circle/Square/Triangle, Q/W = L1/R1, 1/2 = L2/R2. Tab = fast forward
 on/off (L3, clicking the left stick, on a controller). F11 or Alt+Enter = borderless fullscreen on/off. F12 = screenshot
 (into the `screenshots` folder). F8 = shader on/off.
 F1 or Esc (Back + Start on a controller) = settings menu.
+
+### Button prompts (optional)
+
+The game shows PlayStation buttons. Xbox buttons can be put in their place, but
+they are not shipped: the game's own menu pictures have to be edited, and those
+stay on your machine. Off by default ("Xbox button prompts" in the settings,
+Video). To make them:
+
+1. Download Arks' free **Xbox Buttons** pack: <https://arks.itch.io/xbox-buttons>,
+   and unzip it (the folder `XBOX BUTTONS - Premium Assets`).
+2. Run (Python with Pillow; `data` is the folder with the game files):
+
+   ```sh
+   python tools/prompt_paste.py config/prompt_layout.json config/prompts/xbox.json \
+       "<game folder>/data/DATA" "<game folder>/mods/prompts" --icons "path/to/XBOX BUTTONS - Premium Assets"
+   ```
+3. Turn "Xbox button prompts" on. It shows from the next screen the game loads.
+
+With the setting on but no `mods/prompts` folder, the game keeps its own
+prompts (`game.log` says so). Button pictures: "UI Elements" by Mikkel Julian
+'Arks' Petersen (Arks @ScissorMarks).
 
 No console window opens; everything the game reports goes to `game.log` next to
 the program. If the game has to stop (a missing disc image, a crash) a message

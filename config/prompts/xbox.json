@@ -1,0 +1,32 @@
+{
+ "name": "Xbox",
+ "icons": {
+  "cross": "Digital Buttons/ABXY/button_xbox_digital_a_1.png",
+  "circle": "Digital Buttons/ABXY/button_xbox_digital_b_1.png",
+  "square": "Digital Buttons/ABXY/button_xbox_digital_x_1.png",
+  "triangle": "Digital Buttons/ABXY/button_xbox_digital_y_1.png",
+  "dpad": {
+   "lighter": [
+    "D-Pad/button_xboxone_dpad_light_1.png",
+    "D-Pad/button_xboxone_dpad_light_3.png"
+   ]
+  },
+  "dpad_ud": "D-Pad/button_xboxone_dpad_light_6.png",
+  "dpad_lr": "D-Pad/button_xboxone_dpad_light_5.png",
+  "L1": {
+   "path": "Digital Buttons/Shoulder/button_xbox_digital_bumper_light_1.png",
+   "stretch": true,
+   "label": "LB"
+  },
+  "R1": {
+   "path": "Digital Buttons/Shoulder/button_xbox_digital_bumper_light_2.png",
+   "stretch": true,
+   "label": "RB"
+  },
+  "start": "Digital Buttons/System/button_xbox_digital_menu_1.png",
+  "select": "Digital Buttons/System/button_xbox_digital_view_1.png"
+ },
+ "credit": "UI Elements: Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks), https://arks.itch.io/xbox-buttons",
+ "remove_outline": true,
+ "_comment": "Pictures from Arks' \"Xbox Buttons\" pack (https://arks.itch.io/xbox-buttons, not shipped); paths are relative to the unzipped pack: tools/prompt_paste.py --icons <pack folder>"
+}

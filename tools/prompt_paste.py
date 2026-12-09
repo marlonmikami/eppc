@@ -58,6 +58,8 @@ icon set.json (per prompt style; paths relative to the file):
   remove_outline: make each icon's light outer ring transparent (remove_outline())
   Icons are cropped to their visible part (alpha) before fitting.
 
+--icons DIR: the folder the icon set's paths are relative to instead (the unzipped
+pack, e.g. config/prompts/xbox.json with --icons "XBOX BUTTONS - Premium Assets").
 --work DIR keeps the edited PNGs there for checking (default: a temp folder).
 Game-neutral: archive reading comes from dat_extract.py (replace for another
 game's archive format). Needs Pillow.
@@ -320,10 +322,12 @@ def main():
     ap.add_argument("data")
     ap.add_argument("mods")
     ap.add_argument("--work", default="")
+    ap.add_argument("--icons", default="", help="folder the icon set's picture paths are relative to "
+                    "(the unzipped prompt pack); default: the icon set's own folder")
     a = ap.parse_args()
     layout = json.load(open(a.layout))
     iset = json.load(open(a.iconset))
-    base = os.path.dirname(os.path.abspath(a.iconset))
+    base = os.path.abspath(a.icons) if a.icons else os.path.dirname(os.path.abspath(a.iconset))
     strip = bool(iset.get("remove_outline"))
     icons = {k: load_icon(base, v, strip) for k, v in iset["icons"].items()}
     opts = {k: v for k, v in iset["icons"].items() if isinstance(v, dict) and "path" in v}
