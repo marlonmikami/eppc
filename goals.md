@@ -25,11 +25,13 @@ partial progress is noted on the item.
 - [x] Save location: the `saves` folder next to the program, no user choice (owner, 2026-12-07).
       Already how it works: saves\mc0 and saves\mc1 = memory card slots 1 and 2, one subfolder per
       save with the same files as on a real card. Open: drop the game.ini `saves` setting (keep
-      EP_SAVES for the test runner); PCSX2 interchange (see STATUS: import exists, export not yet).
+      EP_SAVES for the test runner); PCSX2 interchange: saves/mc0 works as a PCSX2 folder card (not yet tried by the owner); import from .ps2 cards planned.
 
 ## Bonus
 
-- [ ] Renderer? (Vulkan? DirectX?) (moved from Necessary 2026-12-09; today: Direct3D 11, the GS on the GPU)
+- [ ] Renderer? (Vulkan? DirectX?) (moved from Necessary 2026-12-09; today: Direct3D 11, the GS on the GPU.
+      2026-12-10: a third renderer that uses the GPU's drawing hardware is being built, "GPU (fast)",
+      docs/HARDWARE_RENDERER.md)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
 - [x] 16:9 widescreen (2026-12-07, docs/WIDESCREEN.md): the PCSX2 patch (Arapapa) compiled in as code patches, [Video] widescreen live, movies 4:3. Checked with the owner's recordings.
@@ -51,7 +53,7 @@ partial progress is noted on the item.
       background picture from the game's art around the picture, with brightness and blur
       ([Video] background; Mega Bezel gets the same picture).
 - [x] Readable conversation text (2026-12-07): it was grey because the game draws the message box over it (a bug in the game, PCSX2 too); a code patch draws the box first (a setting at first, always on since 2026-12-08). docs/STATUS.md
-- [ ] Higher rendering resolution and PCSX2-like graphics options
+- [ ] Higher rendering resolution and PCSX2-like graphics options (after the hardware renderer, which makes it simpler)
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
       upscaling, glyphs from a high-resolution font or replaced font textures. The English font is found
       (logs/fonts/eng_font_ordered.png). Other text styles seen: the serif title menu, bold italic stat
@@ -77,7 +79,8 @@ partial progress is noted on the item.
       owner calls it done.
 - [ ] Auto updater?
 - [ ] Runs well on modest PCs (owner, 2026-12-10: 7 fps on the title on a Ryzen 7 5700U laptop with
-      Vega 8 graphics; being measured, docs/STATUS.md)
+      Vega 8 graphics. Fixed the same day: title and field run well; battles with 3D attacks ~30 fps,
+      fine with battle animations off. Next: the hardware renderer, docs/HARDWARE_RENDERER.md)
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function
       override + names file first; docs/STATUS.md)
 - [ ] Import saves from PCSX2 memory cards (after the beta; for the README's planned features;

@@ -23,7 +23,8 @@ it, here or in the playbook.
 
 ## Sources of truth (read at the start of a session)
 
-1. `docs/STATUS.md`: where things stand, "Resume here", open issues with findings.
+1. `docs/STATUS.md`: where things stand, "Resume here", open items. Kept short;
+   finished investigations move to `docs/HISTORY.md` (dated, for the details).
 2. `PS2_PORT_PLAYBOOK.md`: method, solved pitfalls, the VU quirks checklist,
    lessons log. Read before any PS2 port work.
 3. `goals.md`: the owner's wishes (necessary / bonus).
@@ -207,7 +208,7 @@ it, here or in the playbook.
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).
-- Keep host APIs isolated (Direct3D in d3d.c / gs_gpu.c only; see the component map).
+- Keep host APIs isolated (Direct3D in d3d.c and the GPU GS files only; see the component map).
 
 ## Communicating with the owner
 
@@ -228,8 +229,9 @@ it, here or in the playbook.
 
 ## After each completed task
 
-1. Tick it in STATUS's queued task list (`- [x]`, one line on the result and where
-   it is documented); add any follow-up it produced as a new item.
+1. Update STATUS's "Resume here" / "Open items" (one line on the result and where it
+   is documented; add any follow-up it produced). Move the finished investigation's
+   notes (cause, method, measurements) to `docs/HISTORY.md`, dated, so STATUS stays short.
    If it completes one of the owner's goals, tick that in `goals.md` too (with a
    short note if only part of the goal is done).
 2. Update "Where things stand" if the state of an area changed, and the README /

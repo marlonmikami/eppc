@@ -14,10 +14,12 @@ Files:
 | `runtime/src/gs/gs.c` | GS front end (registers, vertex queue, transfers, CLUT loads), the **software** GS (reference), backend switch `g_gs_backend`, display requests, check mode |
 | `runtime/src/gs/gs_mem.c` | local-memory layouts (swizzling) for the software GS |
 | `runtime/src/gs/gs_internal.h` | `Vtx`, `Setup` (shared by both GSs), `gs_buf_range` |
-| `runtime/src/gs/gs_gpu.c` | GPU GS, CPU side: primitive records, batching, binning, D3D11 resources, display textures |
-| `runtime/src/gs/gs_gpu.hlsl` | GPU GS, compute kernels (a port of the software GS) |
-| `runtime/src/gs/gs_gpu.h` | its interface |
-| `cmake/embed.cmake` | embeds the HLSL source into the executable |
+| `runtime/src/gs/gs_gpu_mem.c`, `gs_gpu_mem.h` | GS memory on the GPU, shared by the GPU renderers: D3D11 device, `vram` / CLUT / column-table buffers, uploads, CLUT loads, local copies, display textures, CPU sync, shader compile + cache, GPU timing |
+| `runtime/src/gs/gs_mem.hlsl` | the shared shader part: memory layouts, reads and writes, `cs_upload`, `cs_copy`, `cs_clut`, `cs_display` |
+| `runtime/src/gs/gs_gpu.c` | the exact renderer's drawing, CPU side: primitive records, batching and hazards, binning |
+| `runtime/src/gs/gs_gpu.hlsl` | the exact renderer's drawing kernel `cs_draw` (a port of the software GS); compiled after gs_mem.hlsl as one source |
+| `runtime/src/gs/gs_gpu.h` | the interface gs.c calls |
+| `cmake/embed.cmake` | embeds the HLSL sources into the executable |
 | `runtime/src/d3d.c` | D3D11 device, swap chain, presenting |
 | `runtime/src/gfx.c` | chooses the renderer (`[Video] renderer`), presents each vblank |
 | `tools/gsreplay.c` | replays PCSX2 GS dumps through either renderer (`GS_GPU=1|2`) |
@@ -73,7 +75,11 @@ This project uses (2). Consequences:
   software GS, which was already right. The software GS stays the reference,
   and the two can be compared frame by frame.
 - No per-game hacks; the result is the same for any PS2 game.
-- Upscaling is harder than with translation (section 10).
+- Upscaling is harder than with translation (section 13).
+- Every pixel is drawn by compute threads, so the GPU's rasterizer, depth and blending
+  units sit idle. Fine on a strong card; on integrated graphics it is the limit (section 9).
+  For this game a translating renderer with a small, known set of cases is being built
+  next to this one: docs/HARDWARE_RENDERER.md.
 
 ## 3. Overview of the data flow
 
@@ -81,7 +87,7 @@ This project uses (2). Consequences:
 EE / VU1 --GIF--> gs.c front end (registers, vertex queue)
                     |  g_gs_backend: 0 software, 1 GPU, 2 both (check)
                     v
-            gs_gpu.c (CPU)                         gs_gpu.hlsl (GPU)
+      gs_gpu.c / gs_gpu_mem.c (CPU)       gs_gpu.hlsl / gs_mem.hlsl (GPU)
   primitives -> 96-word records  ----------->  cs_draw    (16x16 tiles)
   host->local transfers           ----------->  cs_upload
   local->local transfers          ----------->  cs_copy
@@ -91,7 +97,7 @@ EE / VU1 --GIF--> gs.c front end (registers, vertex queue)
                                      d3d.c presents it (no CPU copy)
 ```
 
-GPU resources (`gs_gpu.c`, `gs_gpu_init`):
+GPU resources (`gs_gpu_mem.c` `gsm_init`; the three draw rings in `gs_gpu.c` `gs_gpu_init`):
 
 | resource | type | contents |
 | --- | --- | --- |
@@ -103,6 +109,7 @@ GPU resources (`gs_gpu.c`, `gs_gpu_init`):
 | `tiles` (t2) | dynamic uint4 ring | per tile: x, y, first list entry, count |
 | `tile_list` (t3) | dynamic uint ring | primitive indices per tile |
 | `data` (t4) | dynamic uint ring | upload pixels, CLUT load descriptors |
+| `coltab` (t5) | structured uint, 768 | the 8- and 4-bit column tables (a buffer, not shader constants: section 10) |
 | `Params` (b0) | constant buffer | ring offsets and kernel parameters |
 
 The dynamic rings are written with `MAP_WRITE_NO_OVERWRITE` (append) and
@@ -263,6 +270,11 @@ Ryzen 5 5600, RTX 5070 Ti:
 | gsreplay, battle frame | 14 ms | 3.5 ms |
 | game, drawn frames per second (menus / battle) | 20 / 25-30 | 60 / 60 |
 
+Integrated graphics (Ryzen 7 5700U, Radeon Vega 8, 2026-12-10): field ~10 ms of GPU
+time per frame, battles 13-20 ms, up to 56 ms with spell effects (`EP_GS_STUDY=1`). The
+shader compiled with fxc's optimizer gained ~15% on the RTX and nothing there. This is
+the reason for docs/HARDWARE_RENDERER.md.
+
 Where the time goes on the CPU: building records and binning (cheap), one
 `Map` per ring per batch, one dispatch per batch plus one per upload. Batch
 counts are what to watch if a game is slow: every hazard cut and every
@@ -295,8 +307,9 @@ The GS is the same in every PS2 game, so this is reusable as is:
 1. Bring over the software GS first (`gs.c`, `gs_mem.c`, `gs_internal.h`,
    `gif.c`) and make it correct (see PS2_PORT_PLAYBOOK.md). It is the
    reference; the GPU GS is only as good as it.
-2. Copy `gs_gpu.c`, `gs_gpu.h`, `gs_gpu.hlsl`, `cmake/embed.cmake` and the
-   CMake block (embed the shader, link `d3d11 d3dcompiler dxguid`, compile
+2. Copy `gs_gpu_mem.c/.h`, `gs_mem.hlsl`, `gs_gpu.c/.h`, `gs_gpu.hlsl`,
+   `cmake/embed.cmake` and the CMake block (embed both shader files, link
+   `d3d11 d3dcompiler dxguid`, compile
    the GS library with `-ffp-contract=off`).
 3. Keep the hooks in `gs.c`: `g_gs_backend` checks in `submit`, `trx_submit`,
    `trx_start` (copy), `clut_load`, `gs_flush`, `gs_display`,
@@ -318,9 +331,9 @@ and what it keeps:
 
 | Part | Lines | API-specific? | For a Vulkan backend |
 | --- | --- | --- | --- |
-| `gs_gpu.hlsl`: tiles, rasterization, every GS rule (swizzles, CLUTs, blending, tests) | ~590 | no (HLSL compute) | **keep**: compile with DXC to SPIR-V (`dxc -spirv -T cs_6_0 -fvk-use-dx-layout`); bindings via `[[vk::binding(n)]]` |
-| `gs_gpu.c` (~750 lines, both kinds mixed): primitive records, tile binning, batching/hazard rules | part | no (plain C) | **keep**: split into a shared file when a second backend is written |
-| `gs_gpu.c`: buffers, dispatches, staging read-backs, shader compile + cache | part | yes (116 D3D11 references) | rewrite: storage buffers, compute pipelines, one command buffer per vblank, a staging buffer for `gs_gpu_to_cpu` / `gs_gpu_display_read` |
+| `gs_mem.hlsl` + `gs_gpu.hlsl`: tiles, rasterization, every GS rule (swizzles, CLUTs, blending, tests) | ~560 | no (HLSL compute) | **keep**: compile with DXC to SPIR-V (`dxc -spirv -T cs_6_0 -fvk-use-dx-layout`); bindings via `[[vk::binding(n)]]` |
+| `gs_gpu.c` (~440 lines): primitive records, tile binning, batching/hazard rules | most | little (rings, one dispatch) | **keep** |
+| `gs_gpu_mem.c` (~520 lines): buffers, dispatches, staging read-backs, shader compile + cache | all | yes | rewrite: storage buffers, compute pipelines, one command buffer per vblank, a staging buffer for `gs_gpu_to_cpu` / `gs_gpu_display_read` |
 | Window swap chain, presenting, scaling viewport, vsync (`d3d.c`) | ~220 | yes | rewrite: VkSwapchain; vsync = MAILBOX (no tearing, never blocks), off = IMMEDIATE |
 | `gs.c` hooks, `gfx.c` (display requests, frame skip, fast forward, locking) | - | no | keep |
 
@@ -333,11 +346,11 @@ Direct3D objects only cross these as `void *`. A Vulkan backend can keep the
 names (they are just "the presenter" and "the GPU GS") or rename them to
 `gpu_*` / `present_*`.
 
-**Resources the shader uses** (`gs_gpu.hlsl` lines 28-37): `vram` (4 MB,
+**Resources the shaders use** (`gs_mem.hlsl` and `gs_gpu.hlsl`, `register(...)` lines): `vram` (4 MB,
 read-write byte-address buffer, also atomics: `InterlockedAnd/Or` for partial
 words), `cluts` (read-write), `display` (read-write RGBA8 image), `shadow`
 (read-only copy of vram for primitives that read what they draw), `prims`,
-`tiles`, `tile_list`, `data` (read-only), and one constant buffer. Entry
+`tiles`, `tile_list`, `data`, `coltab` (read-only), and one constant buffer. Entry
 points use groups of 16x16, 256 and 512 threads. All of this exists in Vulkan
 compute (storage buffers, storage image, push constants or a UBO); nothing
 needs graphics pipelines.
@@ -358,16 +371,18 @@ PCSX2 GS dumps. Zero differing frames is the bar the Direct3D backend met.
 
 ## 13. Next steps
 
-- **Upscaling.** Studied and planned in docs/UPSCALING_STUDY.md (N x N
-  sample planes, plane 0 stays exact; 2x fits, 4x does not). Earlier note:
+- **A hardware renderer for this game** (in progress, docs/HARDWARE_RENDERER.md):
+  real draw calls for integrated GPUs, sharing `gs_gpu_mem.c` (GS memory, uploads,
+  CLUTs, display) with this renderer, which stays the default and the reference.
+- **Upscaling.** Simplest on the hardware renderer (its section 9). For this
+  renderer it was studied in docs/UPSCALING_STUDY.md (N x N sample planes,
+  plane 0 stays exact; 2x fits, 4x does not). Earlier note:
   Render at N x: give each GS pixel N x N samples. With the
   memory-based design the cleanest way is a second, high-resolution colour
   (and depth) store for render targets alongside `vram`, used when a buffer
   is drawn and displayed, and resolved back into `vram` when a primitive
   textures from it (paraLLEl-GS does super-sampling this way). Needs care
   with feedback effects.
-- **CRT shaders** (goals.md): a post-processing pass in `d3d.c` between the
-  display texture and the swap chain.
 - Fewer dispatches for games with many small uploads (batch uploads like CLUT
   loads, one dispatch for all).
 - Linux / Vulkan: see section 12 (paraLLEl-GS is a Vulkan GS of the same kind).

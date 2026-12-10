@@ -1,5 +1,6 @@
-/* The GS on the GPU (gs_gpu.c, gs_gpu.hlsl): Direct3D 11 compute shaders
- * working on a copy of GS local memory. gs.c hands it the same work as the
+/* The GS on the GPU: Direct3D 11 compute shaders working on a copy of GS
+ * local memory (gs_gpu_mem.c + gs_mem.hlsl: memory, uploads, CLUTs, display;
+ * gs_gpu.c + gs_gpu.hlsl: drawing). gs.c hands it the same work as the
  * software rasterizer (primitives, uploads, CLUT loads, copies, display). */
 #ifndef EP_GS_GPU_H
 #define EP_GS_GPU_H

@@ -321,7 +321,8 @@ port to another OS or graphics API has to replace.
 | Memory card as host folders (one folder per save) | `iop_mc.c`, `tools/mcd.py` | no | Win32 files |
 | Disc access: ISO or extracted data folder | `iso.c`, `tools/extract_iso.py` | no | Win32 files |
 | Software GS (the reference): address tables, threaded row bands, hazards | `gs/gs.c`, `gs/gs_mem.c` | no | Win32 threads |
-| **GPU GS**: compute shaders over a copy of GS memory, bit-exact | `gs/gs_gpu.c`, `gs/gs_gpu.hlsl` | no | **Direct3D 11** (shader is portable HLSL; see GPU_RENDERER.md section 12) |
+| **GPU GS**: compute shaders over a copy of GS memory, bit-exact | `gs/gs_gpu_mem.c` + `gs/gs_mem.hlsl` (GS memory, shared by GPU renderers), `gs/gs_gpu.c` + `gs/gs_gpu.hlsl` (drawing) | no | **Direct3D 11** (shader is portable HLSL; see GPU_RENDERER.md section 12) |
+| Hardware GS renderer (in progress): real draw calls for the game's known GS patterns, for integrated GPUs | docs/HARDWARE_RENDERER.md | yes: built from a study of the game's GS use (`EP_GS_STUDY`) | Direct3D 11 |
 | Presenter: swap chain, scaling modes, vsync | `d3d.c` | no | **Direct3D 11 / DXGI** |
 | Display capture, frame skipping, fast forward, FPS counter, screenshots | `gs/gs.c`, `gfx.c` | no | Win32 window |
 | VIF1, VU1 interpreter + **VU1 recompiler** (all programs ahead of time from the executable's `.vutext` MPG packets: `vu1gen.py --elf`; matched per program, not per image) | `gs/vif.c`, `gs/vu1*.{c,h}`, `tools/vu1gen.py` | no (see `docs/VU1_RECOMPILER.md`) | none |
@@ -359,8 +360,11 @@ per component (the frame profiler) before deciding, and build missing tools firs
   game logic slows. Keep the EE thread from ever waiting on the renderer.
 - Order that worked: GS threading (bands) -> remove EE waits (async display,
   uploads/CLUTs as queue jobs, barriers instead of flushes) -> frame skipping per
-  game frame -> recompile VU1 -> enlarge the GS job ring so a whole frame queues.
-  Next would be a GPU renderer.
+  game frame -> recompile VU1 -> enlarge the GS job ring so a whole frame queues
+  -> the GS on the GPU (compute) -> VU1 work beside the EE (graphics thread).
+- **Test on weak hardware early**, in particular integrated graphics: an emulating GPU
+  renderer that costs 1 ms on a desktop card can cost 10-200 ms on an iGPU. Ask the owner
+  for a game.log from a laptop with `EP_GS_STUDY=1` (GPU time per frame).
 - Threads: set FTZ/DAZ (`_mm_setcsr | 0x8040`) on every thread doing float work;
   use 1 ms timer resolution (`timeBeginPeriod(1)`) and short spins for deadlines;
   idle workers should sleep (WaitOnAddress), not spin, or they steal the EE's core.
@@ -589,3 +593,15 @@ is now handled.
   output alpha is not necessarily coverage (Mega Bezel's layer pass sets it to 1): to put your own
   background behind a bezel preset, give it the picture as its texture (a #reference wrapper
   preset) instead of blending under it. docs/SHADERS.md has the details.
+- 2026-12-10 Eternal Poison: **shader constant tables can cost 100x on integrated GPUs.** A
+  `static const` array indexed at run time, compiled without fxc's optimizer (to keep compile
+  times short), becomes a per-thread scratch array (`dcl_indexableTemp` in the disassembly):
+  every thread copied 768 entries before drawing. 1 ms on an RTX, ~200 ms on a Vega 8. Put such
+  tables in a buffer, and check `D3DDisassemble` output for `indexableTemp` after shader changes.
+  Turning the optimizer on was no substitute: no gain on the AMD driver, which re-optimizes anyway.
+- 2026-12-10 Eternal Poison: **before building a renderer, measure what the game does with GS
+  memory.** `EP_GS_STUDY` (render targets, textures read from drawn pages, format
+  reinterpretation, copies, CLUTs from drawn pixels, read-backs) over the scripted routes showed
+  a small fixed set of patterns. That made a game-specific translating ("hardware") renderer
+  tractable without a general texture cache (docs/HARDWARE_RENDERER.md). Refactor the existing
+  renderer into a shared memory part first, verified byte-identical with gsreplay.

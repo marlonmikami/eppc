@@ -77,7 +77,7 @@ patch at that call (config/code_patches.txt). The call is found per case: the
 page and entry come from the map; the code that asks for it from a run with
 `EP_WATCH_READS` on the rectangle (Diag build; docs/TOOLS.md): its stack shows the
 drawing code and the sprite node. The first case (the Twilight's Rest d-pad,
-docs/STATUS.md) found that a menu's bottom prompt row can be one node shared by
+docs/HISTORY.md, button prompts) found that a menu's bottom prompt row can be one node shared by
 several pages: then the patch must know the page, a data patch is not enough.
 
 ## How the runtime side works

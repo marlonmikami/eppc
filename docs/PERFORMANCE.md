@@ -1,7 +1,8 @@
 # Performance: what made the game slow, and what fixed it
 
 The heaviest scene found so far is the 3D battle attack (battle animations on):
-it dropped to 43-49 fps for about 7 seconds. Since 2026-12-07 it holds 60 fps.
+it dropped to 43-49 fps for about 7 seconds. Since 2026-12-07 it holds 60 fps on
+desktop PCs. Integrated graphics have their own limit (the GPU side, below).
 This page is the overview; details are in the linked documents.
 
 ## Why it was slow (measured, not guessed)
@@ -77,8 +78,24 @@ build/Release/vu1replay.exe -b 7 logs/vu1bench        # VU1 cost per pair (captu
 EP_FRAME_PROFILE=0,1e9 ...                            # per-component ms per frame
 ```
 
-## Next (docs/STATUS.md, "Performance plan")
+## The GPU side: integrated graphics (2026-12-10)
 
-1d (VU1 registers in host registers) for slower PCs; then more threads
-(VU1 runs in parallel when independent), result caching, and later VU1 on the
-GPU.
+Everything above is CPU work. On a laptop with a Ryzen 7 5700U and Radeon Vega 8 integrated
+graphics (owner), the limit was the GS renderer on the GPU instead:
+
+| finding | effect |
+| --- | --- |
+| the exact GPU renderer took 88-240 ms of GPU time per frame on the title (0.3-1.2 ms on an RTX 5070 Ti) | 7 fps |
+| cause: two `static const` lookup tables in the shader; compiled without the optimizer they became per-thread scratch arrays, 768 entries written by every thread before drawing | fixed: the tables are a buffer (commit d82bb85); title and field run well |
+| battles with 3D attacks: 13-20 ms of GPU time per frame, up to 56 ms with spell effects | ~30 fps; playable with battle animations off |
+| the same shader compiled with the optimizer (fxc o3) | ~15% faster on the RTX, no gain on the Vega 8 (its driver optimizes the bytecode itself): not shipped |
+
+The exact renderer does all drawing in compute shaders, so it does not use the GPU's
+rasterizer, depth and blending units. That is fine on a strong card and the limit on an
+integrated one. The answer being built is a renderer that uses them: docs/HARDWARE_RENDERER.md.
+Measure GPU time with `EP_GS_STUDY=1` ("gpu t" lines in game.log).
+
+## Next
+
+The hardware renderer (docs/HARDWARE_RENDERER.md). On the CPU side, for weaker CPUs: split the
+graphics thread, reuse VU1 results, VU1 in parallel, later VU1 on the GPU (docs/ROADMAP.md C).

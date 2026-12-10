@@ -188,10 +188,13 @@ pair in the attack's heavy part.
 
 ### Where the 3D attack's time goes (2026-12-02, frame profiler)
 
+(Dated: since 2026-12-07 the attack holds 60 fps with 1c/1d and the graphics thread;
+docs/PERFORMANCE.md.)
+
 The heavy part of the 3D attack runs at 43-49 fps. The game's own code is ~1 ms
 per frame; the graphics work ~16-23 ms (VU1 the largest part, then VIF1, then
 GS submission). Moving that work to its own thread (`EP_ASYNC_GS`, correct since
-the vblank sync, docs/STATUS.md) cannot help while the work itself exceeds a
+the vblank sync, docs/HISTORY.md) cannot help while the work itself exceeds a
 frame: VU1 speed comes first, then splitting VIF1/VU1 and GS submission across
 two threads.
 

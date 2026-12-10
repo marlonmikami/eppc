@@ -1,8 +1,7 @@
 # Tools and debug switches
 
 An index of what is available for testing and debugging, grouped by question.
-Details are in the linked documents. First version (2026-12-01): to be
-consolidated as the project goes on.
+Details are in the linked documents.
 
 Switches are environment variables (`EP_...`) set when starting the game; "Diag"
 means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call stack).
@@ -24,7 +23,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
-| `gsreplay dump.gs out` | replays a PCSX2 GS dump with our GS (software or `GS_GPU=1/2`), PNG per frame; `GS_DEBUG=2` lists every primitive | PS2_PORT_PLAYBOOK.md section 4 |
+| `gsreplay dump.gs out` | replays a PCSX2 GS dump with our GS (`GS_GPU=1`: the exact GPU renderer; `GS_GPU=2`: both, every frame compared with the software GS), PNG per frame; `GS_DEBUG=2` lists every primitive | PS2_PORT_PLAYBOOK.md section 4 |
 | GS dump writer | `gsdump` script step / `EP_GS_DUMP_AT=<vblank>` (+ `EP_GS_DUMP_FRAMES`, default 4): our frames as PCSX2 `.gs`; replay with gsreplay, compare with PCSX2's dump of the same scene | docs/GPU_RENDERER.md section 8 |
 | `EP_GS_DEBUG_FRAME=<vblank>` | logs every primitive (stderr) and the VIF/VU1 trace (game.log) for two frames | docs/GPU_RENDERER.md |
 | `EP_GS_GPU_CHECK=1` | runs both renderers and compares every displayed frame | docs/GPU_RENDERER.md section 8 |
@@ -40,14 +39,19 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_VU1_CHECK=1` | runs every program in the interpreter and the recompiled code, compares everything | docs/VU1_RECOMPILER.md |
 | `EP_VU1_TRACE=<entry>` (+ `_HASH`, `_COUNT`) | pair-by-pair trace in a debug frame (interpreter) | src/gs/vu1.c |
 | `EP_TRACE_MPG=from,to` (or `0,0` = debug frames) | microcode uploads, image changes, every program start with its image | src/gs/vu1.c |
-| `runtime/launcher/launcher.c` (CMake target `launcher`) | "Eternal Poison Recomp.exe" at the package top (build: build/Release/launcher/), the program players start: runs tools/setup.py in a progress window the first time and after an update, deletes setup/, then starts the game | docs/STATUS.md (player package) |
-| `tools/dialog_probe.ps1 -Exe <program> [-Click "No,Launch Game"] [-Seconds N]` (PowerShell) | starts a program and answers its windows without a person: reports each window's texts, clicks the named buttons, closes other message boxes; for testing the launcher's dialogs | docstring |
-| `tools/setup.py` | the player's setup: image -> checked executable -> C -> compiled and linked with the prebuilt runtime, data extracted beside it; `@progress` lines for the launcher | docs/STATUS.md (player package) |
-| `tools/make_package.py` | assembles the player package folder (the launcher, setup/, game/, licenses/, place_game_iso_here/) from the repo, a Release build, a trimmed llvm-mingw and python.org's embeddable Python with Pillow unpacked into it (tools/toolchain/python-3.14.11-embed-amd64: the embed zip and the Pillow win_amd64 wheel, both unzipped into one folder; llvm-mingw's own Python is a MinGW build that cannot load Pillow's wheels) | docs/STATUS.md (player package) |
-| `tools/shader_pack.py <slang-shaders> config/shader_list.txt <out> --overlay config/shaders` | copies only the listed shader presets (the owner's five, 2026-12-09) and every file they need (passes, LUTs, includes, licences), our presets laid over the collection; writes list.txt (the menu's names); make_package.py runs it | tools/shader_pack.py header |
 | `tools/vu1_update.sh` | recompiles the VU1 programs on the disc (`vu1gen.py --elf`) plus any images the game saved | docs/VU1_RECOMPILER.md |
 | `tools/vudis.py image.bin` | VU disassembler | |
 | VU quirks checklist | what to check first when VU output is wrong | PS2_PORT_PLAYBOOK.md lessons log |
+
+## Packaging and release
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| `runtime/launcher/launcher.c` (CMake target `launcher`) | "Eternal Poison Recomp.exe" at the package top (build: build/Release/launcher/), the program players start: runs tools/setup.py in a progress window the first time and after an update, deletes setup/, then starts the game | docs/HISTORY.md ("Player package and launcher"), README.md |
+| `tools/dialog_probe.ps1 -Exe <program> [-Click "No,Launch Game"] [-Seconds N]` (PowerShell) | starts a program and answers its windows without a person: reports each window's texts, clicks the named buttons, closes other message boxes; for testing the launcher's dialogs | docstring |
+| `tools/setup.py` | the player's setup: image -> checked executable -> C -> compiled and linked with the prebuilt runtime, data extracted beside it; `@progress` lines for the launcher | docs/HISTORY.md ("Player package and launcher"), README.md |
+| `tools/make_package.py` | assembles the player package folder (the launcher, setup/, game/, licenses/, place_game_iso_here/) from the repo, a Release build, a trimmed llvm-mingw and python.org's embeddable Python with Pillow unpacked into it (tools/toolchain/python-3.14.11-embed-amd64: the embed zip and the Pillow win_amd64 wheel, both unzipped into one folder; llvm-mingw's own Python is a MinGW build that cannot load Pillow's wheels) | docs/HISTORY.md ("Player package and launcher"), README.md |
+| `tools/shader_pack.py <slang-shaders> config/shader_list.txt <out> --overlay config/shaders` | copies only the listed shader presets (the owner's five, 2026-12-09) and every file they need (passes, LUTs, includes, licences), our presets laid over the collection; writes list.txt (the menu's names); make_package.py runs it | tools/shader_pack.py header |
 
 ## DMA, VIF, game code
 
@@ -69,7 +73,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
-| `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/STATUS.md (method notes) |
+| `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/HISTORY.md ("How the title bugs were found") |
 
 ## Performance
 
@@ -98,7 +102,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `config/code_patches.txt` + `codegen.py --patches` | switchable instruction / data patches compiled into the recompiled code (from a pnach) | docs/WIDESCREEN.md |
 | `pad_record_test` (built with the program) | input recorder round trip: made-up buttons, sticks and shots recorded, replayed, compared frame by frame; run in an empty folder, exit 0 = exact | tests/pad_record_test.c |
 | `EP_FAST_FORWARD=0` (`parallel_runs.py --ff 0`) | replay at normal speed (the runner's default is 8x) | runtime/src/main.c |
-| `EP_SKIP_LOGOS=0/1` | [General] skip_logos for one run (0: the logos play) | runtime/src/logo_skip.c, docs/STATUS.md "Logo skip" |
+| `EP_SKIP_LOGOS=0/1` | [General] skip_logos for one run (0: the logos play) | runtime/src/logo_skip.c, docs/HISTORY.md "Logo skip" |
 | `"title reached"` log line | the title music started (every run); a script anchor | runtime/src/main.c |
 | `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy (`--saves`, default the script's `<script>_saves/`, else tests/saves), muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
 | `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |

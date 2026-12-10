@@ -1,12 +1,14 @@
 # Rendering at a higher resolution: study and plan (2026-12-08)
 
-> **Status: planned, deferred until after the 1.0 release (owner, 2026-12-08).**
-> To resume:
-> 1. Re-run the measurements (`EP_GS_STUDY=1` on the `ws_town` / `ws_battle`
->    routes, section 1), in case anything changed.
-> 2. Settle the two open questions with the owner: start with 2x? offer a
->    setting to turn off the flicker filter (2.2)?
-> 3. Follow the steps in section 6.
+> **Status (2026-12-10): likely superseded.** The hardware renderer being built
+> (docs/HARDWARE_RENDERER.md) makes higher resolutions much simpler and cheaper:
+> its render targets and depth buffer just become bigger (its section 9). The
+> measurements and the analysis of the game's effects below (sections 1-3, 5)
+> still apply and feed that work; the "sample planes" design (sections 4, 6) is
+> the fallback for the exact compute renderer only. The flicker filter setting
+> asked about in 2.2 exists since (`[Video] flicker_filter`).
+>
+> Earlier status: planned, deferred until after the 1.0 release (owner, 2026-12-08).
 
 Question: can the GPU GS draw Eternal Poison at 2x (1280x896) or more,
 instead of upscaling the finished 640x448 picture (FSR, CRT shaders)? What
