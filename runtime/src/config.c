@@ -173,6 +173,10 @@ static const Option k_options[] = {
      "Controller button that turns fast forward on/off (LS = clicking the left stick; any name above, or empty for none)."},
     {"Controls", "key_fast_forward", "Tab", NULL,
      "Keyboard key that turns fast forward on/off (empty: none)."},
+    {"Controls", "fps_counter", "", NULL,
+     "Controller button that shows or hides the FPS counter ([Video] show_fps; any name above, or empty for none)."},
+    {"Controls", "key_fps_counter", "F3", NULL,
+     "Keyboard key that shows or hides the FPS counter ([Video] show_fps; empty: none)."},
 };
 #define NOPT (int)(sizeof k_options / sizeof k_options[0])
 

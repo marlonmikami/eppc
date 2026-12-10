@@ -14,14 +14,15 @@
 #include "controls.h"
 
 static const char *const k_cfg[CTL_COUNT] = {"cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2",
-                                            "start", "select", "up", "down", "left", "right", "fast_forward"};
+                                            "start", "select", "up", "down", "left", "right", "fast_forward",
+                                            "fps_counter"};
 static const char *const k_label[CTL_COUNT] = {"Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2",
                                               "Start", "Select", "D-pad up", "D-pad down", "D-pad left",
-                                              "D-pad right", "Fast forward"};
+                                              "D-pad right", "Fast forward", "FPS counter"};
 /* PS2 button bits (as iop_pad.c's B_*): select 0, L3 1, R3 2, start 3, up 4,
  * right 5, down 6, left 7, L2 8, R2 9, L1 10, R1 11, triangle 12, circle 13,
  * cross 14, square 15 */
-static const int k_bit[CTL_COUNT] = {14, 13, 15, 12, 10, 11, 8, 9, 3, 0, 4, 6, 7, 5, -1};   /* -1: not a PS2 button */
+static const int k_bit[CTL_COUNT] = {14, 13, 15, 12, 10, 11, 8, 9, 3, 0, 4, 6, 7, 5, -1, -1};   /* -1: not a PS2 button */
 
 static const struct { const char *name; WORD bit; } k_pad[] = {
     {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},

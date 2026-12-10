@@ -11,6 +11,7 @@ What the port does beyond running the game:
 - **Runs natively at 60 fps**: game logic and rendering, with no emulator in between.
 - **16:9 widescreen**: based on the PCSX2 widescreen patch by Arapapa.
 - **Fast forward**: press a key (Tab, or click the left stick on a controller; both can be changed) to switch it on and off; it speeds up the game while music and voices keep their normal speed.
+- **FPS counter**: press F3 (can be changed, also to a controller button) to show or hide the frames per second in the corner, also in fullscreen.
 - **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by (can be turned off).
 - **Quick start**: skips the company logos at startup (optional).
 - **Xbox button prompts**: replaces the game's PlayStation button prompts with Xbox ones (optional).

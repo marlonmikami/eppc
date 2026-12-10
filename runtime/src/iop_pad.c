@@ -67,12 +67,14 @@ static void pad_exit_dump(void) {
 
 static void pad_read_host(PadState *s) {
     int ff = 0;           /* the fast forward button or key ([Controls] fast_forward: L3 / Tab) */
+    int fps = 0;          /* the FPS counter button or key ([Controls] fps_counter: none / F3) */
     memset(s, 0, sizeof *s);
     s->lx = s->ly = s->rx = s->ry = 0x80;
     XINPUT_STATE x;
     if (XInputGetState(0, &x) == ERROR_SUCCESS) {
         WORD b = x.Gamepad.wButtons;
         ff = controls_pad_down(CTL_FF, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
+        fps = controls_pad_down(CTL_FPS, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
         /* [Controls] in game.ini (controls.c; the settings menu changes it) */
         s->buttons |= controls_from_pad(b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
         s->lx = axis(x.Gamepad.sThumbLX);
@@ -92,6 +94,13 @@ static void pad_read_host(PadState *s) {
     if (getenv("EP_PAD_SCRIPT")) focused = 0;
     if (focused) s->buttons |= controls_from_keys(key_game);
     if (focused && controls_key_down(CTL_FF, key)) ff = 1;
+    if (focused && controls_key_down(CTL_FPS, key)) fps = 1;
+    /* the FPS counter on/off at a press: [Video] show_fps, saved like the menu's
+     * checkbox (not in scripted runs) */
+    static int fps_down;
+    if (fps && !fps_down && !getenv("EP_PAD_SCRIPT"))
+        config_set("Video", "show_fps", config_bool("Video", "show_fps") ? "false" : "true");
+    fps_down = fps;
     /* fast forward on/off at a press (not in scripted runs: they have ff steps) */
     static int ff_down;
     if (ff && !ff_down && !getenv("EP_PAD_SCRIPT")) {

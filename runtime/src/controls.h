@@ -7,8 +7,8 @@ extern "C" {
 #endif
 
 /* cross circle square triangle L1 R1 L2 R2 start select up down left right, then the
- * port's own actions (not PS2 buttons): fast forward */
-enum { CTL_FF = 14, CTL_COUNT = 15 };
+ * port's own actions (not PS2 buttons): fast forward, the FPS counter */
+enum { CTL_FF = 14, CTL_FPS = 15, CTL_COUNT = 16 };
 
 void controls_load(void);
 uint16_t controls_from_pad(unsigned xinput_buttons, unsigned lt, unsigned rt);   /* PS2 bits, 1 = pressed */

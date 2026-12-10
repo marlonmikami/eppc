@@ -193,10 +193,11 @@ extern "C" int overlay_init(void *hwnd, void *dev, void *ctx) {
 
 extern "C" int overlay_active(void) { return g_open; }
 
-/* the FPS counter ([Video] show_fps, live; read twice a second, not every frame) */
+/* the FPS counter ([Video] show_fps, live: read again when a setting changes, e.g.
+ * by its hotkey [Controls] key_fps_counter, and twice a second) */
 static int fps_wanted(void) {
-    static int on, frames;
-    if (frames++ % 30 == 0) on = config_bool("Video", "show_fps");
+    static int on, frames, gen = -1;
+    if (frames++ % 30 == 0 || gen != config_generation()) { on = config_bool("Video", "show_fps"); gen = config_generation(); }
     return on;
 }
 
@@ -266,6 +267,7 @@ extern "C" void overlay_set_open(int on) {
  * cross's button put back. */
 static int g_tour = -1, g_tour_frames, g_tour_key;
 static char g_tour_cross[16];       /* cross's button before the tour: put back at the end (test runs share game.ini) */
+static int g_tour_fullscreen;       /* [Video] fullscreen before the tour: the keyboard stage can tick it (2026-12-10) */
 /* keyboard navigation for the later stages (as a player would: the menu's
  * focus must reach the page and popups must stay open) */
 static const ImGuiKey k_tour_keys[][12] = {
@@ -278,12 +280,15 @@ extern "C" void overlay_tour_start(void) {
     if (!g_ready) return;
     overlay_set_open(1);
     g_tour = 0; g_tour_frames = 0; g_tour_key = 0; g_tab_request = 0;
+    g_tour_fullscreen = config_bool("Video", "fullscreen");
 }
 extern "C" int overlay_tour_frame(void) {
     if (g_tour < 0) return -1;
     if (g_tour == 8) {
         g_tour = -1;
         controls_set_pad(0, g_tour_cross);
+        if (config_bool("Video", "fullscreen") != g_tour_fullscreen)
+            config_set("Video", "fullscreen", g_tour_fullscreen ? "true" : "false");
         overlay_set_open(0);
         return -1;
     }
@@ -711,16 +716,18 @@ static void page_controls(void) {
             if (ImGui::Button((pl + "##pad").c_str(), ImVec2(-1, 0))) {
                 g_cap_row = c; g_cap_pad = 1; g_cap_t0 = GetTickCount64(); g_cap_armed = 0;
             }
-            note_help(c == CTL_FF ? "The controller button that turns fast forward on and off."
-                                  : "The controller button for this PS2 button.");
+            note_help(c == CTL_FF    ? "The controller button that turns fast forward on and off."
+                      : c == CTL_FPS ? "The controller button that shows or hides the FPS counter."
+                                     : "The controller button for this PS2 button.");
             ImGui::TableNextColumn();
             const char *kn = controls_key(c) ? controls_key_name(controls_key(c)) : "-";
             std::string kl = g_cap_row == c && !g_cap_pad ? "press a key..." : kn;
             if (ImGui::Button((kl + "##key").c_str(), ImVec2(-1, 0))) {
                 g_cap_row = c; g_cap_pad = 0; g_cap_t0 = GetTickCount64(); g_cap_vk = 0;
             }
-            note_help(c == CTL_FF ? "The keyboard key that turns fast forward on and off."
-                                  : "The keyboard key for this PS2 button.");
+            note_help(c == CTL_FF    ? "The keyboard key that turns fast forward on and off."
+                      : c == CTL_FPS ? "The keyboard key that shows or hides the FPS counter."
+                                     : "The keyboard key for this PS2 button.");
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -728,7 +735,7 @@ static void page_controls(void) {
     ImGui::Spacing();
     if (ImGui::Button("Reset to defaults")) controls_reset();
     note_help("Back to the original layout (controller: A Cross, B Circle, X Square, Y Triangle; keyboard: Z X A S, "
-              "arrows, Enter, Backspace, Q W 1 2; fast forward: left stick click, Tab).");
+              "arrows, Enter, Backspace, Q W 1 2; fast forward: left stick click, Tab; FPS counter: F3).");
 }
 
 /* the remap capture: a new controller button or key */
