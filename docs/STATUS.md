@@ -41,6 +41,12 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   primitives drawn by the new path (the rest: 16-bit targets, blends that do not fit, feedback,
   DATE); ws_battle route ok. Desktop GPU time per vblank about the same as the exact renderer
   (0.54 vs 0.56 ms: both tiny on the RTX); the heavy battle frames are lighter.
+- Committed (45ee2a9). **Laptop test build** (2026-12-10): build/release/1.0.0-beta.3-test.1/
+  Eternal-Poison-Recomp-1.0.0-beta.3-test.1.zip (version not committed; packaged with
+  `make_release.py --allow-dirty`, package test passed). make_release's route test now allows
+  the first start's ~8 s shader compile (it tripped the watchdog: HOST_HUNG); players never
+  run the watchdog, but the 8 s cold start itself is a candidate fix (ship a compiled shader
+  cache with the package).
 - **Next:** the owner's laptop checkpoint (the point of the work: GPU time in battle on the
   Vega 8, renderer = hardware vs gpu); then step 3 (16-bit targets, the remaining blend modes,
   alpha-fail modes) driven by the fallback counts the renderer logs every ~10 s
