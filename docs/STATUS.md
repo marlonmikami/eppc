@@ -35,10 +35,15 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   `gs_gpu.c` (the exact renderer's drawing only); shaders `gs_mem.hlsl` (shared) + `gs_gpu.hlsl`
   (cs_draw), compiled as one source. Checked: gsreplay GS_GPU=1 on the 5 dumps byte-identical
   to before (20 frames); GS_GPU=2 the same 0-86 pixel differences as before; ws_battle ok.
-- **Next: tools first** (owner, 2026-12-10: "if tools help, start with them"): a GS regression
-  set (one dump per pattern from the scripted routes, one command, difference table between two
-  renderers), a first-differing-draw finder for gsreplay, a route screenshot comparison between
-  renderers. Then step 2 of the plan (hardware backend basics: the field map).
+- Step 1b, tools, **done** (2026-12-10; owner: "if tools help, start with them"):
+  tools/gs_corpus.py (88 dumps from the routes, build/ref/gscorpus), tools/gs_compare.py (two
+  renderers over the set in ~30 s; `--bisect`: the first differing primitive), gsreplay
+  GS_PRIM_LIMIT / GS_VRAM_OUT / GS_NO_PNG, and EP_GS_GPU_CHECK works again (lock-order deadlock
+  in the presenter fixed; results in game.log via gs_logf). A route screenshot comparison was
+  dropped: runs are not frame-exact (deterministic runs are a TODO); the dump set and the
+  in-game check cover it. Baseline: software (one thread) vs exact GPU, 0 pixels > 2 levels.
+- **Next: step 2** of the plan (hardware backend basics: the field map), checked with
+  `tools/gs_compare.py --a 1 --b 3`.
 - The texture-lookup HLSL (tex_texel / tex_sample, Prim-based) still lives in gs_gpu.hlsl; it
   moves into the shared include in step 2, when the pixel shader needs it (reads through a
   ByteAddressBuffer SRV there, not the UAV).
@@ -77,8 +82,13 @@ controller yet).
   thread (VIF1+VU1 / GS submission), 2b VU1 runs in parallel when independent, 3a reuse VU1
   results (same program and inputs), 4 VU1 on the GPU (research; "could change everything for
   these ports"). Background: docs/PERFORMANCE.md, HISTORY "Performance plan".
-- EP_GS_GPU_CHECK=1 hangs at vblank ~44 in the game (watchdog HOST_HUNG), also with the released
-  exe; gsreplay GS_GPU=2 works. Not looked into.
+- **The threaded software renderer is not deterministic** (found 2026-12-10 with
+  tools/gs_compare.py): the same dump gives a few hundred different pixels from run to run
+  (up to ~180 levels, scattered). On one thread (EP_GS_THREADS=0) it is repeatable and matches
+  the exact GPU renderer within 2 levels on all 93 dumps, so the "small software/GPU
+  differences" noted before were this race. Affects players on `renderer = software` (rare
+  speckles). To find: the band/hazard rules in gs.c submit (feedback snapshot, CLUT or upload
+  ordering against the workers).
 - DMA register state after a transfer: CHCR bits 16-31 (TAG), IPU refe TADR, channels completing
   at once (owner: only with a game that reads them).
 - Testing tools not built yet: snapshots (savestate-like), bug-report mode for players (the

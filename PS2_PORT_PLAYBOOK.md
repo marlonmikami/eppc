@@ -605,3 +605,10 @@ is now handled.
   a small fixed set of patterns. That made a game-specific translating ("hardware") renderer
   tractable without a general texture cache (docs/HARDWARE_RENDERER.md). Refactor the existing
   renderer into a shared memory part first, verified byte-identical with gsreplay.
+- 2026-12-10 Eternal Poison: **compare each renderer against itself before comparing them.**
+  The "small differences" between the software and GPU GS, noted for weeks, were a race in the
+  threaded software GS: the same dump gave different pixels from run to run, while the GPU
+  renderer was repeatable and, against the software GS on one thread, within 2 levels on every
+  dump. A regression set of dumps (tools/gs_corpus.py) and a two-renderer table
+  (tools/gs_compare.py, also A vs A) found it in minutes. Also: a debug mode that "hangs" may be
+  a lock-order deadlock; resolve the watchdog's host stacks with llvm-nm before guessing.

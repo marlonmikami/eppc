@@ -1,6 +1,6 @@
 # Hardware renderer: drawing the PS2's graphics with the PC's own drawing hardware
 
-Design, 2026-12-10. **Status: approved by the owner (2026-12-10); step 1 done, tools next.**
+Design, 2026-12-10. **Status: approved by the owner (2026-12-10); steps 1 and 1b (tools) done, step 2 next.**
 Owner's decisions: the menu labels below; desktop first, the laptop checkpoint later (the laptop
 plays today with battle animations off); build the testing tools first (step 1b).
 
@@ -205,8 +205,9 @@ primitive, so they are cheap.
 
 The exact renderer is the reference. Nothing is judged by eye alone.
 
-1. **Recorded frames.** gsreplay replays GS dumps (ours and PCSX2's) through both renderers and
-   compares them, frame by frame:
+1. **Recorded frames.** `tools/gs_compare.py --a 1 --b 3` replays the regression set
+   (`tools/gs_corpus.py`: 88 dumps from the scripted routes, plus PCSX2's) through both renderers
+   and compares them, frame by frame (`--bisect` names the first primitive that differs):
    - pixels differing by more than 2 levels;
    - pixels differing by more than 16 levels;
    - a difference image.
@@ -214,8 +215,9 @@ The exact renderer is the reference. Nothing is judged by eye alone.
    The bar: scattered small differences (edges, rounding) are fine; **areas** that differ are
    bugs.
 2. **Scripted routes.** The test scripts (town, rest area, Traviata, battles with the 3D attack,
-   new game and movie, menu tour) take screenshots at the same moments on both renderers, then
-   compare them with the same measure.
+   new game and movie) in the game with the new renderer: watchdog verdicts, screenshots to look
+   at, and the fallback log. (Screenshots of two separate runs do not line up frame for frame
+   until the deterministic runs exist; the dump set is the exact comparison.)
 3. **The fallback log.** Every run reports any `hwgs] unexpected` line, meaning something
    outside the known list happened.
 4. **Speed.** `EP_GS_STUDY=1` GPU times on the RTX and, at the checkpoint and at the end, on the
@@ -226,7 +228,7 @@ The exact renderer is the reference. Nothing is judged by eye alone.
 | step | work | days | shows |
 | --- | --- | --- | --- |
 | 1 | split `gs_gpu.c` (memory part / exact drawing part); exact renderer unchanged (gsreplay identical). **Done 2026-12-10**: `gs_gpu_mem.c` + `gs_mem.hlsl`, 20 dump frames byte-identical | 1 | nothing visible: groundwork |
-| 1b | tools: a GS regression set (one dump per pattern, one command, a difference table between two renderers), a first-differing-draw finder in gsreplay, route screenshot comparison between renderers | 1-2 | faster, surer steps 2-6 |
+| 1b | tools: a GS regression set (one dump per pattern, one command, a difference table between two renderers), a first-differing-draw finder in gsreplay. **Done 2026-12-10**: tools/gs_corpus.py, tools/gs_compare.py (`--bisect`), EP_GS_GPU_CHECK fixed (route screenshots dropped: runs are not frame-exact) | 1 | faster, surer steps 2-6 |
 | 2 | hardware backend basics: targets, depth, vertices, records, texture lookup from memory, the common blend modes; display; the setting | 4 | **the field map and town on the new renderer**. Checkpoint: GPU time on the desktop against the exact renderer; the owner's laptop run later (owner, 2026-12-10) |
 | 3 | the whole pixel pipeline: all texture functions, alpha-fail modes, fog, every blend mode in the tables (shader blending where needed), write masks | 3 | menus, UI, fades, movies |
 | 4 | tracker and drawn-pixel reads: shadow mask, soften pass, transitions; the resolve fallback and its log line | 3 | battle shadows, the soften filter, screen transitions |

@@ -754,7 +754,15 @@ static void present_body(void) {
         g_present_cyc += __builtin_ia32_rdtsc() - c0;
         return;
     }
-    if (!gs_display_lock(&px, &w, &h)) return;
+    /* lock order: g_gpu_lock before the display lock, as on the feed thread (its
+     * display capture takes the display lock while it holds g_gpu_lock): the other
+     * order deadlocked with EP_GS_GPU_CHECK (2026-12-10) */
+    int d3d = g_d3d && g_wnd;
+    if (d3d) AcquireSRWLockExclusive(&g_gpu_lock);
+    if (!gs_display_lock(&px, &w, &h)) {
+        if (d3d) ReleaseSRWLockExclusive(&g_gpu_lock);
+        return;
+    }
     {
         /* count presented frames that are (almost) entirely black */
         uint32_t lit = 0;
@@ -763,8 +771,7 @@ static void present_body(void) {
         g_presents++;
     }
     if (!g_wnd) { gs_display_unlock(); return; }
-    if (g_d3d) {
-        AcquireSRWLockExclusive(&g_gpu_lock);
+    if (d3d) {
         d3d_upload_frame(px, w, h);
         gs_display_unlock();
         d3d_present();
@@ -1248,7 +1255,11 @@ static void vsync(void) {
 
 extern int g_vif_trace;
 
+/* the GS library's messages (gs_logf) into game.log */
+static void gs_log_line(const char *line) { ep_log("gs", "%s", line); }
+
 void gfx_init(void) {
+    gs_log_hook = gs_log_line;
     g_vif_trace = getenv("EP_TRACE_VIF") != NULL;
     gs_reset();
     gs_set_frame_skip(config_bool("Video", "frame_skip"));

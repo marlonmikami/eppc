@@ -69,7 +69,7 @@ int gs_gpu_init(void *device, void *context) {
     unsigned size[1] = {g_gs_gpu_hlsl_size};
     cs_draw = gsm_compute_shader(src, size, 1, "cs_draw");
     if (!cs_draw) return 0;
-    fprintf(stderr, "gs_gpu: shaders compiled in %.0f ms\n", (double)GetTickCount64() - t0);
+    gs_logf("GPU renderer: shaders ready in %.0f ms", (double)GetTickCount64() - t0);
     if (!gsm_ring_init(&r_prims, 4, RING_PRIMS) || !gsm_ring_init(&r_tiles, 16, RING_TILES) ||
         !gsm_ring_init(&r_list, 4, RING_LIST))
         return 0;

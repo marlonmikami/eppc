@@ -5,6 +5,13 @@
  * Loads the dump's GS state and privileged registers, feeds every GIF
  * transfer, and writes the displayed picture at each vsync as
  * out_prefix_NN.png. Decompress .gs.zst first (tools/gsdump.py).
+ *
+ * For comparing renderers (tools/gs_compare.py):
+ *   GS_PRIM_LIMIT=N   draw only the first N primitives of the dump, stop after the
+ *                     transfer that reaches N (the first-differing-draw search)
+ *   GS_VRAM_OUT=file  at the end, write GS memory (4 MB, as the renderer left it)
+ *   GS_NO_PNG=1       no PNG per frame
+ * The last line printed is "total prims N".
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +25,7 @@
 static double now_s(void) { LARGE_INTEGER f, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return (double)c.QuadPart / (double)f.QuadPart; }
 
 static double g_render_time;
+extern uint32_t g_gs_prims_total, g_gs_prim_limit;     /* gs.c (tools only) */
 
 /* GS_PROF=1: sample the main thread's instruction pointer every ~0.2 ms and
  * write "address count" lines to gsprof.txt (resolve with llvm-nm -n) */
@@ -88,6 +96,8 @@ int main(int argc, char **argv) {
     if (getenv("GS_PROBE")) sscanf(getenv("GS_PROBE"), "%d,%d", &g_gs_probe_x, &g_gs_probe_y);
     int frame = 0;
     unsigned transfers = 0;
+    if (getenv("GS_PRIM_LIMIT")) g_gs_prim_limit = (uint32_t)strtoul(getenv("GS_PRIM_LIMIT"), NULL, 0);
+    int no_png = getenv("GS_NO_PNG") != NULL;
     HANDLE prof = NULL;
     if (getenv("GS_PROF")) {
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main_thread, 0, FALSE,
@@ -107,6 +117,7 @@ int main(int argc, char **argv) {
             g_render_time += now_s() - t0;
             p += 5 + size;
             transfers++;
+            if (g_gs_prim_limit && g_gs_prims_total >= g_gs_prim_limit) break;
         } else if (type == 1) {
             p++;
             uint32_t *px; int w, h;
@@ -115,7 +126,7 @@ int main(int argc, char **argv) {
             else if (g_gs_backend == 1) gs_gpu_to_cpu();   /* waits for the GPU (timing) */
             else gs_flush();
             g_render_time += now_s() - td;
-            if (gs_display(&px, &w, &h)) {
+            if (!no_png && gs_display(&px, &w, &h)) {
                 char name[512];
                 snprintf(name, sizeof name, "%s_%02d.png", argv[2], frame);
                 write_png(name, px, w, h);
@@ -141,6 +152,14 @@ int main(int argc, char **argv) {
         }
     }
     if (prof) { g_prof_stop = 1; WaitForSingleObject(prof, INFINITE); prof_dump(); }
+    const char *vout = getenv("GS_VRAM_OUT");
+    if (vout) {
+        if (g_gs_backend == 1) gs_gpu_to_cpu();
+        else gs_flush();
+        FILE *o = fopen(vout, "wb");
+        if (!o || fwrite(g_gs_vram, 4, GS_VRAM_WORDS, o) != GS_VRAM_WORDS) { perror(vout); return 1; }
+        fclose(o);
+    }
     /* GS_TEX="tbp,tbw,psm,w,h" (hex tbp and psm): write that texture's raw
      * values (indices as grey, colours as is) to out_prefix_tex.png */
     const char *tex = getenv("GS_TEX");
@@ -161,5 +180,6 @@ int main(int argc, char **argv) {
             printf("texture -> %s\n", name);
         }
     }
+    printf("total prims %u\n", g_gs_prims_total);
     return 0;
 }

@@ -30,6 +30,20 @@ GsStudyHooks g_gs_study_hooks;
 void (*gs_event_hook)(int event);
 uint32_t g_gs_event_count[3];       /* SIGNAL, FINISH, LABEL seen (gfxrec digests) */
 uint32_t g_gs_prims, g_gs_pixels;
+/* tools (gsreplay GS_PRIM_LIMIT): primitives drawn since start, and the number after which
+ * the rest are dropped (0: no limit). Declared where used (not in gs.h: it rebuilds the game). */
+uint32_t g_gs_prims_total, g_gs_prim_limit;
+void (*gs_log_hook)(const char *line);
+void gs_logf(const char *fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    if (gs_log_hook) gs_log_hook(buf);
+    else fprintf(stderr, "%s\n", buf);
+}
+static int g_gs_frozen;      /* the limit was reached: later uploads, CLUT loads and copies are dropped too */
 int g_gs_debug;
 uint64_t g_gs_cyc[4];      /* rdtsc cycles: 0 sprites, 1 triangles, 2 uploads, 3 other prims */
 int g_gs_probe_x = -1, g_gs_probe_y = -1;
@@ -90,7 +104,7 @@ void gs_reset(void) {
     if (!tables) {
         tables = 1;
         int bad = gs_tables_init();
-        if (bad) fprintf(stderr, "GS address tables: %d mismatches\n", bad);
+        if (bad) gs_logf("GS address tables: %d mismatches", bad);
     }
     gs_flush();
     memset(&R, 0, sizeof R);
@@ -150,6 +164,7 @@ static void clut_load(uint64_t tex0) {
     case 5: if (cbp == R.cbp1) return; R.cbp1 = cbp; break;
     default: return;
     }
+    if (g_gs_frozen) return;
     ClutLoad *L = (ClutLoad *)malloc(sizeof *L);
     L->t8 = t8;
     L->n = t8 ? 256 : 16;
@@ -220,7 +235,7 @@ static void upload_do(void *arg, int part, int parts) {
 
 /* hands the staged pixels to the queue (the whole transfer, or what arrived) */
 static void trx_submit(void) {
-    uint32_t n = T.y * T.w + T.x;
+    uint32_t n = g_gs_frozen ? 0 : T.y * T.w + T.x;
     if (T.stage && n && g_gs_study_hooks.upload) g_gs_study_hooks.upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
     if (T.stage && n && g_gs_backend) gs_gpu_upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
     if (T.stage && n && g_gs_backend != 1) {
@@ -316,6 +331,7 @@ static void trx_start(void) {
         uint32_t sbp = BITS(b, 0, 14), sbw = BITS(b, 16, 6), spsm = BITS(b, 24, 6);
         uint32_t dbp = BITS(b, 32, 14), dbw = BITS(b, 48, 6), dpsm = BITS(b, 56, 6);
         uint32_t ssx = BITS(p, 0, 11), ssy = BITS(p, 16, 11), dsx = BITS(p, 32, 11), dsy = BITS(p, 48, 11);
+        if (g_gs_frozen) return;
         if (g_gs_backend) gs_gpu_copy(spsm, sbp, sbw, ssx, ssy, dpsm, dbp, dbw, dsx, dsy, w, h);
         if (g_gs_backend == 1) return;
         GsSurf src, dst;
@@ -976,16 +992,18 @@ static void draw_prim(int type, const Vtx *v) {
     int gouraud = BITS(attr, 3, 1);
     if (g_gs_no_deflicker && is_deflicker_pass(type, &S, v)) {
         static int logged;
-        if (!logged) { logged = 1; fprintf(stderr, "gs: anti-flicker pass skipped (flicker_filter off)\n"); }
+        if (!logged) { logged = 1; gs_logf("anti-flicker pass skipped (flicker_filter off)"); }
         return;
     }
+    if (g_gs_prim_limit && g_gs_prims_total >= g_gs_prim_limit) return;
+    if (++g_gs_prims_total == g_gs_prim_limit) g_gs_frozen = 1;
     g_gs_prims++;
     if (type == 6 && S.tme && !S.bilinear && is_title_copyright(&S, v)) S.bilinear = 1;
     if (g_gs_debug)
-        fprintf(stderr, "prim %u type %d ctx %d (%d,%d)-(%d,%d) tme %d fst %d tex psm %02x tbp %05x tbw %u %ux%u "
+        fprintf(stderr, "prim %u (#%u) type %d ctx %d (%d,%d)-(%d,%d) tme %d fst %d tex psm %02x tbp %05x tbw %u %ux%u "
                 "tfx %d tcc %d cpsm %u csa %u cld %u | abe %d alpha %d%d%d%d fix %d | test %08x | fb %05x psm %02x "
                 "| rgba %.0f %.0f %.0f %.0f clamp %d%d sc %d-%d,%d-%d | z %05x psm %02x zte %d ztst %d zmsk %d fbmsk %08x\n",
-                g_gs_prims, type, ctx, v[0].x >> 4, v[0].y >> 4, v[1].x >> 4, v[1].y >> 4, S.tme, S.fst, S.tpsm,
+                g_gs_prims, g_gs_prims_total, type, ctx, v[0].x >> 4, v[0].y >> 4, v[1].x >> 4, v[1].y >> 4, S.tme, S.fst, S.tpsm,
                 S.tbp, S.tbw, S.tw, S.th, S.tfx, S.tcc, S.cpsm, S.csa, BITS(R.ctx[ctx].tex0, 61, 3), S.abe,
                 S.ba, S.bb, S.bc, S.bd, S.fix, (uint32_t)R.ctx[ctx].test, S.fbp, S.fpsm, v[1].r, v[1].g, v[1].b,
                 v[1].a, S.wms, S.wmt, S.scax0, S.scax1, S.scay0, S.scay1, S.zbp, S.zpsm, S.zte, S.ztst, S.zmsk, S.fbmsk);
@@ -1262,7 +1280,7 @@ static void workers_start(void) {
     if (!n) return;
     g_jobs = (Job *)calloc(JOB_RING, sizeof(Job));
     for (int i = 0; i < n; i++) CreateThread(NULL, 0, worker_main, (LPVOID)(intptr_t)i, 0, NULL);
-    fprintf(stderr, "GS: %d worker threads\n", n);
+    gs_logf("%d worker threads", n);
 }
 
 static void submit(const Setup *S0, int type, int gouraud, const Vtx *v) {
@@ -1507,7 +1525,7 @@ static void gpu_check(const DispReq *d) {
         saved++;
     }
     if (bad || frame % 60 == 0)
-        fprintf(stderr, "gpu check frame %d: %u of %d pixels differ (max %u per channel); %llu of %llu frames differ\n",
+        gs_logf("gpu check frame %d: %u of %d pixels differ (max %u per channel); %llu of %llu frames differ",
                 frame, bad, w * h, maxd, (unsigned long long)frames_bad, (unsigned long long)frames);
     frame++;
 }

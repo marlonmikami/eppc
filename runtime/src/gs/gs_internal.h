@@ -126,4 +126,9 @@ typedef struct Setup {
 /* the buffer blocks [lo, hi) a w x h buffer can touch (gs.c) */
 void gs_buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h, uint32_t *lo, uint32_t *hi);
 
+/* messages worth keeping (results, errors): to gs_log_hook (the game sets it: game.log,
+ * channel "gs"), else stderr (the tools). Per-primitive debug output stays on stderr. */
+extern void (*gs_log_hook)(const char *line);
+void gs_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
 #endif

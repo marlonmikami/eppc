@@ -157,7 +157,7 @@ void *gsm_shader_code(const char *const *srcs, const unsigned *sizes, int nsrc, 
                             &err);
     free(src);
     if (FAILED(hr)) {
-        fprintf(stderr, "gs_gpu: %s: %s\n", entry, err ? (const char *)ID3D10Blob_GetBufferPointer(err) : "?");
+        gs_logf("GPU renderer: shader %s does not compile: %s", entry, err ? (const char *)ID3D10Blob_GetBufferPointer(err) : "?");
         if (err) ID3D10Blob_Release(err);
         return NULL;
     }
@@ -236,7 +236,7 @@ int gsm_init(void *device, void *context) {
         D3D_FEATURE_LEVEL want = D3D_FEATURE_LEVEL_11_0, got;
         if (FAILED(D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, &want, 1, D3D11_SDK_VERSION, &g_dev, &got,
                                      &g_ctx))) {
-            fprintf(stderr, "gs_gpu: no Direct3D 11 device\n");
+            gs_logf("GPU renderer: no Direct3D 11 device");
             return 0;
         }
     }

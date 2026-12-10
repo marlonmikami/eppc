@@ -235,7 +235,8 @@ PCSX2 dumps: 0 to 86 pixels per frame off by at most 2 levels.
 
 | switch | where | what |
 | --- | --- | --- |
-| `EP_GS_GPU_CHECK=1` | game | both renderers; every displayed frame compared; `gpucheck_N_sw.png` / `_gpu.png` when more than 0.1 % differs; summary in the log |
+| `EP_GS_GPU_CHECK=1` | game | both renderers; every displayed frame compared; `gpucheck_N_sw.png` / `_gpu.png` when more than 0.1 % differs; `[gs] gpu check` lines in game.log |
+| `tools/gs_compare.py` | gsreplay | the regression set (tools/gs_corpus.py) through two renderers: a difference table in ~30 s; `--bisect dump.gs`: the first primitive after which GS memory differs |
 | `GS_GPU=1` / `GS_GPU=2` | gsreplay | GPU only (timing includes a 4 MB read-back) / both, compared |
 | `EP_GPU_SERIAL=1` | both | one primitive per batch: if a difference disappears, the batching rules are wrong; if not, the shader is |
 | `EP_DISP_DIAG=1` | game | per flip: primitives drawn into the shown buffer, black frames kept |
@@ -253,6 +254,11 @@ are the recorded drawing. Compare with PCSX2's dump of the same scene with
 `GS_DEBUG=2` (primitive lists grouped by setup: what is drawn where). First use:
 the shadow pass matched PCSX2's structure, and the dump showed our frame bunching
 (a vsync with nothing drawn, then two frames in the next).
+
+Note (2026-12-10): the threaded software GS has a race that changes a few pixels
+from run to run; as a reference, run it on one thread (`EP_GS_THREADS=0`, what
+gs_compare.py does). On one thread it matches this renderer within 2 levels on
+all 93 dumps of the regression set.
 
 Method that worked: compare on recorded dumps first (fast, repeatable),
 then in the game with a pad script (`EP_PAD_SCRIPT`) through the content;
