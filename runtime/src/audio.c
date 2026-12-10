@@ -34,7 +34,8 @@ typedef struct Stream {
     int avail, cursor;          /* decoded samples in pcm, next one to play */
     int32_t hist[2][2];         /* ADPCM predictor history per channel */
     float vol, target, step;    /* 0..1, per-sample fade step */
-    int paused;                 /* EZMIDI 0x208 with 0 */
+    int paused;                 /* EZMIDI 0x208 with 0, or loaded without autoplay */
+    int held;                   /* EZMIDI 0x207 with 1 (resumed by 0x207 with 2) */
     uint16_t len[1024];         /* samples of real audio per chunk (0: all); padding ends a section */
     uint32_t loop;              /* byte offset the stream loops to: the start of its last section */
     uint32_t end;               /* one-shot streams (jingles): stop at this byte offset; 0 = loop */
@@ -57,7 +58,7 @@ typedef struct SeBank {
     uint32_t pcm_len[256], rate[256];
 } SeBank;
 static SeBank g_bank[SE_BANKS];
-typedef struct Voice { const int16_t *pcm; uint32_t len; double pos, step; float vl, vr; int active; } Voice;
+typedef struct Voice { const int16_t *pcm; uint32_t len; double pos, step; float vl, vr; int active, slot; } Voice;   /* slot: -1 for SEs */
 static Voice g_voice[SE_VOICES];
 
 static uint32_t rd32le(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
@@ -229,7 +230,7 @@ static void mix(int16_t *out, int frames) {
     EnterCriticalSection(&g_lock);
     for (int k = 0; k < SLOTS; k++) {
         Stream *s = &g_slot[k];
-        if (!s->active || s->paused) continue;
+        if (!s->active || s->paused || s->held) continue;
         for (int i = 0; i < frames; i++) {
             if (s->cursor >= s->avail) { stream_refill(s); if (!s->active) break; }
             if (s->step != 0) {
@@ -247,6 +248,7 @@ static void mix(int16_t *out, int frames) {
     for (int v = 0; v < SE_VOICES; v++) {
         Voice *vo = &g_voice[v];
         if (!vo->active) continue;
+        if (vo->slot >= 0 && (g_slot[vo->slot].paused || g_slot[vo->slot].held)) continue;   /* a clip waits with its slot */
         for (int i = 0; i < frames; i++) {
             uint32_t k = (uint32_t)vo->pos;
             if (k + 1 >= vo->len) { vo->active = 0; break; }
@@ -346,6 +348,7 @@ void audio_se_play(int bank, int prog, int vol, int pan) {
         vo->vl = g * (pan <= 64 ? 1.0f : (127 - pan) / 63.0f);
         vo->vr = g * (pan >= 64 ? 1.0f : pan / 64.0f);
         vo->active = 1;
+        vo->slot = -1;
         if (getenv("EP_TRACE_SE"))
             ep_log("audio", "SE bank %d program %d -> sample %u (%u samples at %u Hz) vol %d pan %d", bank, prog, vag, len,
                    rate, vol, pan);
@@ -358,7 +361,7 @@ void audio_se_play(int bank, int prog, int vol, int pan) {
 /* a voice clip: mono PS2 ADPCM at a byte position in a .ags archive, played once */
 static int16_t *g_clip_pcm[SE_VOICES];
 static int g_slot_voice[SLOTS];     /* voice index + 1 playing a clip on a stream slot */
-void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol) {
+void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol, int autoplay) {
     if (!g_ready || size < 16 || size > (8u << 20)) return;
     uint8_t *raw = (uint8_t *)malloc(size);
     size_t got = iso_read(lsn, pos, size, raw) ? size : 0;   /* before the lock: the mixer keeps running */
@@ -380,7 +383,14 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
     vo->pcm = pcm; vo->len = n; vo->pos = 0; vo->step = (double)rate / RATE;
     vo->vl = vo->vr = (float)vol / 127.0f;
     vo->active = 1;
-    if (slot >= 0 && slot < SLOTS) { g_slot_voice[slot] = v + 1; g_slot[slot].active = 0; }
+    vo->slot = -1;
+    if (slot >= 0 && slot < SLOTS) {
+        g_slot_voice[slot] = v + 1;
+        g_slot[slot].active = 0;
+        g_slot[slot].paused = !autoplay;   /* without autoplay it waits for 0x208 */
+        g_slot[slot].held = 0;
+        vo->slot = slot;
+    }
     if (getenv("EP_TRACE_SE")) ep_log("audio", "voice clip at +%x, %u bytes -> %u samples at %u Hz", pos, size, n, rate);
     LeaveCriticalSection(&g_lock);
     free(raw);
@@ -409,7 +419,7 @@ void audio_init(void) {
 /* a stream file into a slot, at the slot's current volume: EZMIDI keeps a
  * volume per slot (music sets it low, starts, then fades in; movies set it
  * to full before starting) */
-void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
+void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay) {
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];
@@ -425,6 +435,7 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size) {
     s->end = end;
     s->lsn = lsn; s->size = size;
     s->active = 1;
+    s->paused = !autoplay;          /* without autoplay it waits for 0x208 */
     g_slot_voice[slot] = 0;
     s->vol = vol; s->target = target; s->step = step;
     LeaveCriticalSection(&g_lock);
@@ -444,6 +455,15 @@ void audio_stream_play(int slot, int play) {
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     g_slot[slot].paused = !play;
+    LeaveCriticalSection(&g_lock);
+}
+
+/* EZMIDI 0x207: hold (1) or resume the stream or clip in a slot; slot -1: every slot */
+void audio_stream_hold(int slot, int hold) {
+    if (!g_ready || slot < -1 || slot >= SLOTS) return;
+    EnterCriticalSection(&g_lock);
+    for (int k = 0; k < SLOTS; k++)
+        if (slot < 0 || k == slot) g_slot[k].held = hold;
     LeaveCriticalSection(&g_lock);
 }
 

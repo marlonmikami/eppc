@@ -128,12 +128,16 @@ static void file_request(SifRpcCall *c) {
     } else if (c->fno == 0x201 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags")) {
         /* a voice clip on stream slot +284: +0x0c byte position in the .ags
          * archive, +0x14 size (mono PS2 ADPCM). 44.1 kHz by ear (22.05 and 32
-         * sounded too deep; EP_VOICE_RATE to override). */
-        void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol);
+         * sounded too deep; EP_VOICE_RATE to override). +288 is the mode:
+         * bit 1 set (3: music, 6: most voices) plays as soon as it is loaded;
+         * clear (0: movie sound, 4: the enemy's 3D attack voices) loads and
+         * waits for 0x208. The game asks 0x209 before that 0x208, so a clip
+         * that played and ended early would leave it waiting forever. */
+        void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol, int autoplay);
         static int rate = -1;
         if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 44100;
         uint32_t slot = rd32(r, 284);
-        audio_voice_play((int)slot, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127);
+        audio_voice_play((int)slot, dat.lsn + offset, rd32(r, 0x0c), size, (uint32_t)rate, 127, (rd32(r, 288) & 2) != 0);
         ep_log("ezmidi", "voice \"%s\" clip at +%x (%u bytes) on slot %u", path, rd32(r, 0x0c), size, slot);
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x %08x %08x %08x %08x", c->fno, rd32(r, 0),
@@ -141,9 +145,9 @@ static void file_request(SifRpcCall *c) {
                    rd32(r, 292), rd32(r, 296), rd32(r, 300));
     } else if (c->fno == 0x201) {
         /* a stream (music, movie sound) into slot +284 (see audio.c) */
-        void audio_stream_start(int slot, uint32_t lsn, uint32_t size);
+        void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay);
         int slot = (int)rd32(r, 284);
-        audio_stream_start(slot, dat.lsn + offset, size);
+        audio_stream_start(slot, dat.lsn + offset, size, (rd32(r, 288) & 2) != 0);
         title_reached();               /* the first music is the title */
         ep_log("ezmidi", "BGM \"%s\" -> stream slot %d (sector %u, %u bytes)", path, slot, dat.lsn + offset, size);
         if (getenv("EP_DUMP_EZMIDI"))
@@ -231,12 +235,29 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         audio_stream_play((int)rd32(c->in, 0), rd32(c->in, 4) != 0);
         return;
     }
+    if (c->fno == 0x207) {
+        /* hold (word 1 == 1) or resume the stream in slot (word 0; -1: every
+         * slot). EZMIDI keeps it as a request bit its stream thread acts on:
+         * stop feeding the voice and mark the slot held, or restart it. The
+         * enemy's 3D attack holds the field music this way. */
+        void audio_stream_hold(int slot, int hold);
+        audio_stream_hold((int)rd32(c->in, 0), rd32(c->in, 4) == 1);
+        if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "207: slot %d %s", (int)rd32(c->in, 0), rd32(c->in, 4) == 1 ? "held" : "resumed");
+        return;
+    }
     if (c->fno == 0x209) {
         /* has the stream in slot (word 0) buffered enough to start? (EZMIDI:
          * bit 0 of the slot's event flag, set once the prefill is done.) Our
-         * streams read the disc on demand: ready as soon as one is there */
+         * streams read the disc on demand: ready as soon as one is there; a
+         * stream loaded without autoplay is held paused until 0x208 */
         int audio_stream_done(int slot);
         int ready = !audio_stream_done((int)rd32(c->in, 0));
+        if (getenv("EP_DUMP_EZMIDI")) {
+            static int last = -1;
+            int key = (int)rd32(c->in, 0) * 2 + ready;
+            if (key != last) ep_log("ezmidi", "209 slot %d -> %d", (int)rd32(c->in, 0), ready);
+            last = key;
+        }
         g_reply[2] = (g_reply[2] & ~1u) | (uint32_t)ready;
         return;
     }
