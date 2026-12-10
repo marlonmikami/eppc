@@ -82,6 +82,7 @@ window (RAM, screenshot and thread states into game.log).
 | `tests/scripts/ws_town.txt` | Twilight's Rest menus, Refugees, Lexicon, Options, Load, town, the Uzaporium, Iryth's tavern, Traviata House (18 shots) | saves `tests/saves_ws`; replay at 1x (`--ff 0`); widescreen checks |
 | `tests/scripts/ws_battle.txt` | load -> battle map -> skill -> 3D attack (5 shots) | same saves and speed |
 | `tests/scripts/dialog_grey.txt` | load -> Twilight's Rest -> a conversation (Raki, 1 shot) | same saves; the dialog text fix |
+| `tests/scripts/prologue_enemy_attack.txt` | New Game with no saves -> the prologue battle -> an enemy's 3D attack on the player (voice v_90) -> back to the map | an empty card (`prologue_enemy_attack_saves/`: empty mc0 and mc1; the prologue is only offered without saves); replay at 1x; the EZMIDI no-autoplay hang (2026-12-10) |
 
 Always replay on a copy of the saves the recording was made with (`dist/saves`).
 

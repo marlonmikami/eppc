@@ -104,6 +104,17 @@ and polls the sound driver (EZMIDI):
 - EZMIDI answers every command with the same status block (word 0: 0x205
   result, word 1: 0x206, word 2: flags), now kept between calls.
 - `0x208 {slot, 1|0}` plays / pauses the stream (event flag bit 4).
+- `0x201`'s **+288 is the mode**: bit 1 set (3: music, 6: most voice lines)
+  plays as soon as the stream is loaded; clear (0: movie sound, 4: an enemy's
+  3D attack voices) loads and waits for 0x208, after the game has asked
+  0x209. The port used to play everything at once: a 2048-byte clip played
+  and ended before the game asked 0x209, so the answer stayed "not ready"
+  and the prologue battle froze when the enemy attacked (2026-12-10). Such
+  streams now load paused.
+- `0x207 {slot or -1 for all, 1|2}` holds (1) or resumes (otherwise) a slot:
+  a request bit EZMIDI's stream thread acts on (slot flags bits 8-9; held:
+  bit 7). The enemy's 3D attack holds the field music on slot 4 and
+  resumes it afterwards.
 - `0x201` starts a stream (music, movie sound, voice clip) in the slot at
   **+284**; `0x202` **stops** the stream in the slot at +284 (the rest of its
   buffer is left over from the previous request). Skipping a movie sends
