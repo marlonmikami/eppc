@@ -52,11 +52,13 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   alpha-fail modes) driven by the fallback counts the renderer logs every ~10 s
   (`[gs] hardware renderer: ...`).
 
-**Release.** 1.0.0-beta.1 is out (2026-12-09). **1.0.0-beta.2 prepared (2026-12-10)**: the
-integrated-GPU fix (commit d82bb85), the renderer split (no visible change) and a presenter lock-order fix (deadlock risk with the software renderer); made with the new
-`tools/make_release.py` (package, setup test from the image, ws_battle route, zip + .sha256 in
-build/release/1.0.0-beta.2/); dist updated. The owner pushes and publishes it. Still to do: a
-test on a clean PC.
+**Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
+tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split
+(no visible change) and a presenter lock-order fix (deadlock risk with the software renderer);
+made with `tools/make_release.py` (zip + .sha256 in build/release/1.0.0-beta.2/). beta.1 came
+out 2026-12-09. Release notes are written on the GitHub release page (title "vX - summary",
+pre-release; layout as beta.1: what's new, updating, install, beta note). Still to do: a test on
+a clean PC.
 
 **TODO soon (owner, 2026-12-10): targeted decomp** (rewrite only what a feature needs; the
 recompiled game keeps running; no full / matching decomp). First two pieces:
