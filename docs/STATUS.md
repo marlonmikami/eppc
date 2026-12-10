@@ -49,7 +49,7 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   ByteAddressBuffer SRV there, not the UAV).
 
 **Release.** 1.0.0-beta.1 is out (2026-12-09). **1.0.0-beta.2 prepared (2026-12-10)**: the
-integrated-GPU fix (commit d82bb85) plus the renderer split (no visible change); made with the new
+integrated-GPU fix (commit d82bb85), the renderer split (no visible change) and a presenter lock-order fix (deadlock risk with the software renderer); made with the new
 `tools/make_release.py` (package, setup test from the image, ws_battle route, zip + .sha256 in
 build/release/1.0.0-beta.2/); dist updated. The owner pushes and publishes it. Still to do: a
 test on a clean PC.
