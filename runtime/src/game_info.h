@@ -10,7 +10,7 @@
 
 #define GAME_TITLE        "Eternal Poison"        /* window title */
 #define GAME_PORT_NAME    "Eternal Poison Recomp" /* window title, log, settings file header, dialogs */
-#define GAME_PORT_VERSION "1.0.0-beta.1"          /* the port's version: settings menu (About), game.log */
+#define GAME_PORT_VERSION "1.0.0-beta.2"          /* the port's version: settings menu (About), game.log */
 #define GAME_SERIAL       "SLUS-21779"            /* disc serial (GS dumps) */
 #define GAME_ELF          "SLUS_217.79"           /* the game's executable on the disc */
 #define GAME_ELF_SHA1     "62c2fb3a8480f35f52ea2e6276bb063ed53cb9e0"   /* the retail executable the port is built against */

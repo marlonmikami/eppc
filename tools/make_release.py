@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Make a release: the player package as a zip with its SHA-256, from committed code.
+
+    python tools/make_release.py [--iso <image.iso>] [--allow-dirty] [--shaders DIR] [--python DIR]
+
+Steps:
+  1. refuse if tracked files have uncommitted changes (the zip must match a commit;
+     --allow-dirty for a trial run);
+  2. build build/Release (the runtime libraries and the launcher the package carries);
+  3. tools/make_package.py into build/release/<version>/package/ (a new folder each time);
+  4. with --iso: test the package as a player would, in build/release/<version>/test/:
+     a copy of the package, its setup run with the image (tools/setup.py through the
+     package's own Python), then the built game checked (the executable, port_version.txt,
+     data/disc_index.txt). The test folder is deleted afterwards (it holds game data);
+  5. zip the package's contents (at the zip's top level: players unzip into a folder of
+     their choice, or over the old one to update) as
+     build/release/<version>/<GAME_PORT_NAME with dashes>-<version>.zip, and write
+     <zip>.sha256 ("<hash> *<file name>", as sha256sum prints it).
+
+The version is GAME_PORT_VERSION in runtime/src/game_info.h: change it (and commit) first.
+Publishing (GitHub Releases) stays by hand: the owner uploads the zip and the .sha256.
+"""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
+from game_info import info  # noqa: E402
+
+
+def run(cmd, **kw):
+    print("+", " ".join(f'"{c}"' if " " in c else c for c in cmd), flush=True)
+    subprocess.run(cmd, check=True, **kw)
+
+
+def opt(argv, name):
+    return argv[argv.index(name) + 1] if name in argv else None
+
+
+def main(argv):
+    gi = info()
+    version = gi["GAME_PORT_VERSION"]
+    name = gi["GAME_PORT_NAME"]
+    if "--allow-dirty" not in argv:
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO,
+                               capture_output=True, text=True, check=True).stdout.strip()
+        if dirty:
+            sys.exit("uncommitted changes in tracked files (commit first, or --allow-dirty):\n" + dirty)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True,
+                            text=True, check=True).stdout.strip()
+    rel = os.path.join(REPO, "build", "release", version)
+    pkg = os.path.join(rel, "package")
+    if os.path.exists(pkg):
+        sys.exit(f"{pkg} exists: delete it first (nothing is overwritten)")
+    os.makedirs(rel, exist_ok=True)
+
+    run(["cmake", "--build", os.path.join(REPO, "build", "Release")])
+    cmd = [sys.executable, os.path.join(TOOLS, "make_package.py"), pkg]
+    for o in ("--shaders", "--python"):
+        if opt(argv, o):
+            cmd += [o, opt(argv, o)]
+    run(cmd)
+
+    iso = opt(argv, "--iso")
+    if iso:
+        test = os.path.join(rel, "test")
+        if os.path.exists(test):
+            shutil.rmtree(test)
+        shutil.copytree(pkg, test)
+        run([os.path.join(test, "setup", "python", "python.exe"), "-I",
+             os.path.join(test, "setup", "tools", "setup.py"), "--iso", os.path.abspath(iso),
+             "--game", os.path.join(test, "game")])
+        game = os.path.join(test, "game")
+        exe = os.path.join(game, gi["GAME_EXE"])
+        with open(os.path.join(game, "port_version.txt")) as f:
+            built = f.read().strip()
+        problems = []
+        if not os.path.isfile(exe):
+            problems.append("no game executable")
+        if built != version:
+            problems.append(f"port_version.txt says {built!r}")
+        if not os.path.isfile(os.path.join(game, "data", "disc_index.txt")):
+            problems.append("data/ incomplete")
+        shutil.rmtree(test)              # game data: never left lying around
+        if problems:
+            sys.exit("package test failed: " + "; ".join(problems))
+        print(f"package test: setup built {gi['GAME_EXE']} {version} from the image")
+
+    zname = f"{name.replace(' ', '-')}-{version}.zip"
+    zpath = os.path.join(rel, zname)
+    if os.path.exists(zpath):
+        os.remove(zpath)
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for base, dirs, files in os.walk(pkg):
+            dirs.sort()
+            for f in sorted(files):
+                p = os.path.join(base, f)
+                z.write(p, os.path.relpath(p, pkg))
+    h = hashlib.sha256()
+    with open(zpath, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    with open(zpath + ".sha256", "w", newline="\n") as f:
+        f.write(f"{h.hexdigest()} *{zname}\n")
+    print(f"release {version} (commit {commit}): {zpath}")
+    print(f"  {os.path.getsize(zpath) / 1048576:.0f} MB, sha256 {h.hexdigest()}")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
