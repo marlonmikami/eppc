@@ -30,7 +30,7 @@ when a preset is loaded).
 - The parameters are behind "Show advanced" on the Shader page; a line under the
   Shader heading says which resolution suits which preset.
 - `shaders/` next to the program holds only what those presets need, in the layout
-  of the libretro collection (9.9 MB instead of 103 MB): `tools/shader_pack.py
+  of the libretro collection (8.9 MB instead of 103 MB): `tools/shader_pack.py
   build/slang-shaders config/shader_list.txt <out>/shaders --overlay config/shaders`
   (tools/make_package.py runs it for a release). The whole collection is kept in
   `build/slang-shaders` (not in git; from libretro/slang-shaders).
@@ -290,7 +290,7 @@ shows up to the curved, rounded edge, smooth.
 | librashader loader | `runtime/third_party/librashader/` | C API headers 0.12.0 (MIT); `librashader_ld.h` loads the DLL at run time (no link dependency) |
 | Shader module | `runtime/src/shaders.c/.h` | `shaders_start(device)` / `shaders_reload()` (settings menu): compiles the preset on its own thread (librashader's *deferred* creation: GPU set-up recorded on a deferred context; requests numbered, a stale result is freed); `shaders_draw(...)`: swaps in a finished chain (frees the old one, submits the set-up once), then draws each frame through the chain into a viewport; `shaders_pending()` (only the start-up compile), `shaders_compiling()`, `shaders_failed()`, `shaders_toggle()` (F8); parameters: listed at compile (`preset_get_runtime_params`, sorted by the passes' `#pragma parameter` order), saved values from `shader_params.ini` set on the new chain, `shaders_param_*` for the menu (`d3d11_filter_chain_set_param`, live) |
 | Shader page | `runtime/src/overlay.cpp` `page_shader` | sliders, Reset, Reset all; side-panel layout while it is open |
-| Presenter | `runtime/src/d3d.c` | calls `shaders_start` at the end of `d3d_init`; in `d3d_present`: while pending, black + "Compiling shader..." (GDI text in a texture); else `shaders_draw` into the picture's area (or the whole back buffer with `shader_area = window`), falling back to its own blit |
+| Presenter | `runtime/src/d3d.c` | calls `shaders_start` at the end of `d3d_init`; in `d3d_present`: while pending, black + "Compiling shader..." (GDI text in a texture); else `shaders_draw` into the picture's area (or the whole back buffer for Mega Bezel presets, `shaders_whole_window`), falling back to its own blit |
 | Start-up wait | `runtime/src/gfx.c` `gfx_wait_shader`, called in `main.c` after `gfx_init` | keeps the window alive and the message on screen until the shader is ready, before the game is loaded and its clock started (otherwise the title music played behind the message) |
 | Settings | `runtime/src/config.c` | `[Video] shader` (`EP_SHADER`); the area follows the preset (Mega Bezel: window) |
 | Checking output | `present_shot_N.png` | with every screenshot (script `shot` step, `EP_SHOT`): the swap chain's picture, shader included, next to `shot_N.png` (the GS picture) |
@@ -318,13 +318,14 @@ Decisions:
 - `librashader.dll`: official release build (GitHub releases of
   SnowflakePowered/librashader; 0.12.0 has prebuilt Windows zips, later tags
   may not). MPL-2.0: ship it unmodified with a note naming the licence and the
-  source (`dist/librashader.txt` is that note). The headers are MIT.
+  source (`licenses/librashader.txt` is that note, with the MPL 2.0 text beside it; the
+  package puts it in `game/` and `licenses/`). The headers are MIT.
 - The shader collection (libretro/slang-shaders, ~79 MB without `.git`): every
   shader has its own licence (many GPL, some MIT / public domain). Ship a
   chosen set, with their licence headers intact, rather than the whole
   collection.
-- The release script (STATUS: player package) must copy `librashader.dll`,
-  `librashader.txt` and `shaders/`.
+- `tools/make_package.py` copies `librashader.dll`, `librashader.txt` and the packed
+  `shaders/` into the package's `game/` folder, and the licences into `licenses/`.
 
 ## Reuse in another port
 
@@ -379,7 +380,7 @@ Decisions:
 | seconds of black screen with the menu music playing | compiling on the first presented frame blocks presenting; the game runs on | compile on a thread from start-up (deferred creation), wait before starting the game |
 | bezel presets squeezed into the 4:3 area | they want the whole window and keep the shape themselves | the program gives Mega Bezel presets the window |
 | bands and vertical stripes with CRT shaders on a 4K screen, picture smaller than expected | the program was not DPI-aware: with Windows scaling at 150% it got a 2560x1440 virtual screen and Windows stretched the result to 3840x2160, so the shader's scanlines and mask were resampled (RetroArch is DPI-aware) | main.c: SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2) at start; game.log "picture:" line gives game size, shown size, window size |
-| bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (width and height whole multiples); bezel presets (`shader_area = window`) have their own integer-scale parameters |
+| bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (width and height whole multiples); Mega Bezel presets (drawn over the whole window) have their own integer-scale parameters |
 | Mega Bezel oversaturated with HDR on | librashader reports float final passes as HDR (scRGB); Mega Bezel's output is SDR | HDR preset only with HDR10 output or a pass reading `HDRMode` (docs/HDR.md) |
 | screenshots do not show the shader | they come from the GS picture, before presenting | `present_shot_N.png` reads the swap chain |
 | `"\\"` in C strings broken by a patch script | heredoc + Python raw string | edit C sources with the Edit tool (docs/AGENT_GUIDE_DRAFT.md) |

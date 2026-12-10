@@ -745,7 +745,8 @@ history):
       (owner). Also: [Video] fullscreen on by default; Shader cache shows "(Recommended ON)".
       Tested without clicks (tools/dialog_probe.ps1): wrong image -> No / Yes -> picker;
       real image -> 70 s -> Launch Game -> title; update -> Close Setup -> no game, beta.2.
-      Still to do: the licenses folder, the player README, the release script, a clean-PC test.
+      Since done (2026-12-09): the licenses folder, the player README (the owner's). Still to do:
+      the release script, a clean-PC test.
       Compile time is unavoidable under option A (only the game-derived code; the runtime can
       ship prebuilt as our own library).
       Step 1 done (2026-12-07): the VU1 programs are in the executable's .vutext section
@@ -829,7 +830,7 @@ history):
       font Pirata One, OFL); the package carries it as setup/lib/icon.o.
       Open for the package (owner working on the first three): the player README, the shader
       selection, the button prompt list (tools/prompt_paste.py needs Pillow, which the
-      toolchain's Python lacks); zip size.
+      toolchain's Python lacks); zip size. (All settled 2026-12-09: see above.)
       Plan: 1. VU1 programs from the disc; 2. setup pipeline from a clean folder with only
       bundled tools (embedded Python, trimmed llvm-mingw); 3. launcher dialog; 4. release
       script; 5. test on a clean folder / clean Windows.

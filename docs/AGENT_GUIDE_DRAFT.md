@@ -186,6 +186,18 @@ it, here or in the playbook.
 - **Log times are game time.** They stop while the game is paused (settings menu,
   in the background) and run ahead in fast forward; measure real durations
   explicitly (log them) when the question is about real time.
+- **Restate a deliverable players will see before building it.** For anything
+  user-facing (the download's layout, program names, what a click does), write the
+  owner's picture of it back in a few lines first: the launcher was first built with
+  its own name beside the game's, while the owner's goal ("a single executable") meant
+  one program named like the game (2026-12-09; one extra round).
+- **Click-only paths can be tested without the owner.** Message boxes, file dialogs and
+  setup windows: `tools/dialog_probe.ps1` starts the program, reports every window's
+  texts and clicks the named buttons. Test the recovery paths too (a wrong input file
+  left where the program looks for it made every start fail the same way).
+- **A bundled interpreter must match its packages' builds.** llvm-mingw's Python is a
+  MinGW build: PyPI's Windows wheels (Pillow) do not load in it. The package uses
+  python.org's embeddable Python with the wheel unpacked into it.
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).

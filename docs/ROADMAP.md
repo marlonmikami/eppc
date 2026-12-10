@@ -70,4 +70,6 @@ change what these ports can do; it waits until the rest is settled.
 ## E. Platforms and release
 17. Linux build (runtime is Win32 today: windowing, threads, timers, file paths).
 18. Packaging: one download with the runtime; the user supplies the ISO; the recompiled code is
-    generated on the user's machine at first run (nothing from the game is shipped).
+    generated on the user's machine at first run (nothing from the game is shipped). Done
+    2026-12-09: tools/make_package.py, the launcher "Eternal Poison Recomp.exe" (runtime/launcher),
+    first public beta 1.0.0-beta.1. Open: a release script (zip + checksum), an auto updater.

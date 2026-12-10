@@ -16,7 +16,10 @@ shader), written from scratch (RetroArch is GPL).
 | `hdr_peak` | 600 | nits for the brightest highlights (about the TV's peak); equal to `hdr_brightness`: no expansion |
 | `hdr_saturation` | 1 | 0.5-2 |
 
-Shader presets in `shaders/hdr` (Sony Megatron, crt-adamant) have their own HDR
+In the menu the two nit sliders move in steps of 5 (dragging and Left/Right).
+
+Shader presets from the collection's `hdr` folder (Sony Megatron, crt-adamant; not in the
+shipped set, a player can add them to `shaders/`) have their own HDR
 output: on an HDR display they write HDR themselves (our pass is skipped);
 `hdr_brightness` is handed to them as their paper white. Their other levels are
 preset parameters (Megatron: set its peak/paper white parameters for the TV).
