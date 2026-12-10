@@ -942,7 +942,8 @@ static void fps_counter(void) {
 
 /* F12 in the window: a screenshot for the player (screenshots\<name> <date time>.png,
  * the picture as shown: d3d_screenshot). Shift+F12, for development: save EE RAM
- * and the current picture (ram_F12_<n>.bin, shot_F12_<n>.png) for comparing with
+ * and the current picture (debug\ram_F12_<n>.bin, debug\shot_F12_<n>.png; n after
+ * the ones already there) for comparing with
  * an emulator savestate. Both mark a "shot" step in an F9 recording. */
 static void player_screenshot(void) {
     CreateDirectoryA("screenshots", NULL);
@@ -998,15 +999,19 @@ static void f12_dump(void) {
     } else if (now && !down) {
         feed_drain();                   /* the picture read below uses Direct3D (see g_gpu_lock) */
         char name[64];
-        snprintf(name, sizeof name, "ram_F12_%d.bin", n);
+        CreateDirectoryA("debug", NULL);
+        for (;; n++) {                  /* never over an earlier session's */
+            snprintf(name, sizeof name, "debug\\ram_F12_%d.bin", n);
+            if (GetFileAttributesA(name) == INVALID_FILE_ATTRIBUTES) break;
+        }
         ram_save_async(name);           /* the game does not wait for the disk */
         uint32_t *px; int w, h;
         if (gs_display_lock(&px, &w, &h)) {
-            snprintf(name, sizeof name, "shot_F12_%d.png", n);
+            snprintf(name, sizeof name, "debug\\shot_F12_%d.png", n);
             write_png(name, px, w, h);
             gs_display_unlock();
         }
-        ep_log("gfx", "F12: saved ram_F12_%d.bin and shot_F12_%d.png", n, n);
+        ep_log("gfx", "F12: saved debug\\ram_F12_%d.bin and debug\\shot_F12_%d.png", n, n);
         { void kernel_dump_threads(const char *why); kernel_dump_threads("F12"); }
         { extern volatile int g_record_shot; g_record_shot = 1; }     /* a "shot" step in an F9 recording */
         n++;

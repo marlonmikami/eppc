@@ -4,6 +4,7 @@
  * usage: eternal-poison.exe [path to SLUS_217.79]   (default: read it from the disc image)
  */
 #include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 #include <dbghelp.h>
 #include <xmmintrin.h>
@@ -13,6 +14,7 @@
 #include "watchdog.h"
 #include "frame_prof.h"
 #include "hw.h"
+#include "pad_script.h"
 #include "iso.h"
 void gfx_init(void);
 
@@ -54,6 +56,14 @@ static void load_elf(const char *path) {
         ep_log("boot", "loaded %08x..%08x", ph[2], ph[2] + ph[5]);
     }
     free(d);
+}
+
+/* how the start went, for recordings made from the start (pad_script.c's header) */
+static int g_boot_skip_logos;
+const char *record_header(void) {
+    static char h[64];
+    snprintf(h, sizeof h, "skip_logos=%d", g_boot_skip_logos);
+    return h;
 }
 
 /* the fast-forward key (Tab) sets the game clock's speed */
@@ -190,7 +200,14 @@ int main(int argc, char **argv) {
     }
     output_dir_init();          /* before anything is written (game.log) */
     SetUnhandledExceptionFilter(crash_filter);
-    const char *elf = argc > 1 ? argv[1] : NULL;     /* default: from the disc image */
+    /* switches: --record (record the player's input from the start: EP_RECORD,
+     * pad_script.c); the first other argument is an ELF to run (default: from the disc image) */
+    const char *elf = NULL;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--record")) _putenv("EP_RECORD=1");
+        else if (!strncmp(argv[i], "--", 2)) ep_log("boot", "unknown switch %s", argv[i]);
+        else if (!elf) elf = argv[i];
+    }
     /* the EE flushes denormals to zero */
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
@@ -231,7 +248,11 @@ int main(int argc, char **argv) {
          * (logo_skip.c); EP_SKIP_LOGOS=0/1 overrides it */
         const char *e = getenv("EP_SKIP_LOGOS");
         void logo_skip_enable(int on);
-        logo_skip_enable(e ? atoi(e) != 0 : config_bool("General", "skip_logos"));
+        /* a replay of a recording made from the start does what the recording did */
+        int from_script = pad_script_header_int("skip_logos", -1);
+        g_boot_skip_logos = e ? atoi(e) != 0 : from_script >= 0 ? from_script : config_bool("General", "skip_logos");
+        logo_skip_enable(g_boot_skip_logos);
+        if (from_script >= 0 && !e) ep_log("boot", "logos %s (as the pad script was recorded)", from_script ? "skipped" : "shown");
     }
     /* tests: start with fast forward on (EP_FAST_FORWARD=1: the ini's speed; =N: N x; =0: off) */
     { const char *ff = getenv("EP_FAST_FORWARD"); if (ff && strcmp(ff, "0")) fast_forward_toggle(); }

@@ -10,13 +10,13 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
-| F9 recording | records the player's buttons into `recording_N.txt`, and copies the saves it starts from to `recording_N_saves/` | docs/INPUT_RECORDING.md |
+| F9 recording | records the player's buttons into `recordings\recording_N.txt`, and copies the saves it starts from to `recordings\recording_N_saves\`; `--record` / tools/record.bat records from the start | docs/INPUT_RECORDING.md |
 | `EP_PAD_SCRIPT=file` | replays a recording or script (frame-timed, anchored on file events) | docs/INPUT_RECORDING.md, docs/TEST_SCRIPTS.md |
 | script steps `shot`, `ram`, `gsdump`, `ff`, `exit` | screenshot; EE RAM + VU1 memory dump; GS dump; fast forward on/off; quit | src/pad_script.c header |
 | script steps `playershot`, `away/<s>`, `crash`, `menu` | what F12 does; as if another window had the focus for s seconds ([General] in_background); a crash on purpose (crash dump + message); the settings menu tour | docs/TEST_SCRIPTS.md |
 | `EP_FAST_FORWARD=N` | run at N x (replays: 2x at most for now) | docs/TEST_SCRIPTS.md |
 | `EP_EXIT_AFTER=s`, `EP_SHOT=t1,t2`, `EP_DUMP_RAM=t1,...` | quit / screenshots / RAM dumps at game times | docs/TEST_SCRIPTS.md |
-| Shift+F12 | screenshot, RAM dump, all thread states into game.log (F12 alone: the player's screenshot) | docs/TEST_SCRIPTS.md |
+| Shift+F12 | screenshot and RAM dump into `debug\` (shot_F12_N.png, ram_F12_N.bin), all thread states into game.log (F12 alone: the player's screenshot) | docs/TEST_SCRIPTS.md |
 | crash handler | a crash logs its address (and the caller of a NULL call) in game.log and writes `crash_<date time>.dmp` (minidump: thread stacks and registers; open with WinDbg / Visual Studio and the exe) | src/main.c |
 
 ## Graphics (GS)
@@ -73,6 +73,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_WATCH_VALUE=hex` (Diag, with EP_WATCH_WRITES) | only writes of that 32-bit value, with the guest call stack: who builds a given packet (e.g. a VIF code like DIRECT 196 = 500000c4) | runtime/src/dispatch_rt.c |
 | `EP_DIALOG_FIX=0` | the game's own (buggy) dialog draw order, for comparisons (the fix is always on for players) | config/code_patches.txt |
 | `EP_SHOW_FPS=0/1` | [Video] show_fps for one run: the FPS counter in the corner (in screenshots too) | runtime/src/overlay.cpp |
+| `EP_RECORD=1` (or `--record`) | record the player's input from the start into recording_N.txt (docs/INPUT_RECORDING.md); `2` also in scripted runs (recorder tests) | runtime/src/pad_script.c |
 | `EP_PROMPTS=0/1` | [Video] button_prompts for one run (mods/prompts) | runtime/src/iop_ezmidi.c |
 | `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |

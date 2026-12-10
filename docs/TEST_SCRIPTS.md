@@ -21,7 +21,7 @@ Steps run one after the other, each pressing a button for 0.2 s:
 
 Full description, the reliability rules and how to reuse it: docs/INPUT_RECORDING.md.
 
-F9 in the game window starts recording into `recording_N.txt` (next to the exe), F9 again
+F9 in the game window starts recording into `recordings\recording_N.txt` (next to the exe; `--record` or tools/record.bat: from the start), F9 again
 stops (closing the window also keeps everything: each step is written when its buttons are
 released). Each press is written relative to the previous one, or to the newest anchor since
 then (any log line naming a file in quotes: music, file loads, memory card files; and
@@ -77,8 +77,8 @@ window (RAM, screenshot and thread states into game.log).
 
 | file | route | notes |
 | --- | --- | --- |
-| `dist/recording_2.txt` | title -> options (battle animations ON) -> load -> first battle -> move -> attack (skill) into the 3D view | game-frame clock; 8x reaches the attack in ~21 s; append `+0:ff,` before screenshots |
-| `dist/recording_1.txt`, `recording_0.txt` | the same route, older | vblank clock: `EP_SCRIPT_CLOCK=vblank` |
+| `dist/recordings/recording_2.txt` | title -> options (battle animations ON) -> load -> first battle -> move -> attack (skill) into the 3D view | game-frame clock; 8x reaches the attack in ~21 s; append `+0:ff,` before screenshots |
+| `dist/recordings/recording_1.txt`, `recording_0.txt` | the same route, older | vblank clock: `EP_SCRIPT_CLOCK=vblank` |
 | `tests/scripts/ws_town.txt` | Twilight's Rest menus, Refugees, Lexicon, Options, Load, town, the Uzaporium, Iryth's tavern, Traviata House (18 shots) | saves `tests/saves_ws`; replay at 1x (`--ff 0`); widescreen checks |
 | `tests/scripts/ws_battle.txt` | load -> battle map -> skill -> 3D attack (5 shots) | same saves and speed |
 | `tests/scripts/dialog_grey.txt` | load -> Twilight's Rest -> a conversation (Raki, 1 shot) | same saves; the dialog text fix |

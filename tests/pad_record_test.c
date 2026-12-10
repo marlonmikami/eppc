@@ -2,7 +2,7 @@
  * to pad_record frame by frame, then replay the written recording with
  * pad_script_buttons / pad_script_sticks and compare, frame by frame.
  * Game-neutral. Built with the program (CMake target pad_record_test); run it in
- * an empty folder (it writes recording_0.txt there); exit code 0 = exact.
+ * an empty folder (it writes recordings\recording_0.txt there); exit code 0 = exact.
  */
 #include <windows.h>
 static SHORT g_f9;
@@ -50,7 +50,7 @@ int main(void) {
         pad_record(b, st, n / 60.0, 1);
     }
     /* replay */
-    _putenv("EP_PAD_SCRIPT=recording_0.txt");
+    _putenv("EP_PAD_SCRIPT=recordings\\recording_0.txt");
     script_parse();
     int bad = 0, stick_off = 0, shots_bad = 0;
     for (int n = 2; n < frames; n++) {

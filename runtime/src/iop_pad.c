@@ -106,6 +106,7 @@ static void pad_read_host(PadState *s) {
         parsed = 1;
         pad_script_init();
         pad_script_on_exit = pad_exit_dump;
+        { const char *record_header(void); pad_script_record_header = record_header; }
         pad_script_on_ff = fast_forward_toggle;
         { void widescreen_toggle(void); pad_script_on_toggle = widescreen_toggle; }
         pad_script_clock = frame_clock;

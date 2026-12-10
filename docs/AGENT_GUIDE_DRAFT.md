@@ -61,7 +61,7 @@ it, here or in the playbook.
   in parallel. On 2026-12-07 a VU1 change took a 10-minute build plus a 40-second
   game run per try; after an offline check/benchmark and chunked builds it took
   30 s plus 2 s, and the next four optimisations took an afternoon.
-- Reproduce with the owner's recordings (`dist/recording_N.txt`, docs/INPUT_RECORDING.md)
+- Reproduce with the owner's recordings (`dist/recordings/recording_N.txt`, docs/INPUT_RECORDING.md)
   instead of hand-written routes; replays at normal speed, 2x at most until scripts
   are timed in game frames.
 - **A recording is its inputs plus the state it started from.** Menus depend on

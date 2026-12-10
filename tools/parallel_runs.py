@@ -156,7 +156,7 @@ def main():
     a = ap.parse_args()
     a.exe = os.path.abspath(a.exe)
     if a.saves is None:
-        # a recording's own copy (F9 writes recording_N_saves; it is copied again for each run)
+        # a recording's own copy (F9 writes recordings\recording_N_saves; it is copied again for each run)
         own = os.path.splitext(os.path.abspath(a.script))[0] + '_saves'
         a.saves = own if os.path.isdir(own) else os.path.join(ROOT, 'tests', 'saves')
         print('saves: %s' % a.saves)

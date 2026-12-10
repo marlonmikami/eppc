@@ -11,13 +11,27 @@ Files: `runtime/src/pad_script.c`, `runtime/src/pad_script.h` (self-contained).
 
 **Record** (the player): start the game, press **F9** (best before the title appears),
 play the route, press **F9** again (or close the window). The result is
-`recording_N.txt` next to the exe. **F12** during a recording adds a screenshot step.
+`recordings\recording_N.txt` next to the exe (one folder since 2026-12-10, instead of
+next to the exe itself). **F12** during a recording adds a screenshot step.
 Fast forward during recording is fine: steps are timed in game time. F9 also copies
-the saves the recording starts from to `recording_N_saves/` (mc0, mc1; never
+the saves the recording starts from to `recordings\recording_N_saves/` (mc0, mc1; never
 committed): the load list and the default slot depend on them, and the player's
 saves change as they play.
 
-**Replay**: `EP_PAD_SCRIPT=recording_0.txt "Eternal Poison Recomp.exe"`. Use a **copy of the same
+**Record from the start** (best for bugs and new routes; 2026-12-10): start the game
+with `--record` (`"Eternal Poison Recomp.exe" --record`; the launcher passes it on;
+or `EP_RECORD=1`; `tools/record.bat`, copied next to the exe, does it with a double click). Recording starts when the game first reads its pad (about 0.3 s
+after start, before the logos), so nothing is missed and the replay starts the
+same way. The file begins with a header line naming the settings the start
+depends on, `# from start: skip_logos=1`; a replay of it applies them
+(`pad_script_header_int`, which beats game.ini; EP_SKIP_LOGOS still beats both).
+F9 stops it as usual. An F9 recording started at the title instead can begin with
+presses the replay places differently: recording_12 (2026-12-10) was started during
+the logos with the logos shown, and its first presses landed elsewhere in a test
+run that skipped them. `EP_RECORD=2` also records during a scripted run (tests of
+the recorder only).
+
+**Replay**: `EP_PAD_SCRIPT=recordings\recording_0.txt "Eternal Poison Recomp.exe"`. Use a **copy of the same
 saves** the recording was made with (menus like the load list depend on them).
 `tools/parallel_runs.py --script X.txt` does this by itself: without `--saves` it
 copies `X_saves/` next to the script for each run (else `tests/saves`). To keep a
@@ -40,6 +54,9 @@ Steps separated by commas (line breaks ignored), each one button press:
 | `+1:shot` | a screenshot instead of a button |
 | `+1:menu` | settings menu tour: each page as present_shot_10N.png, then cross remapped to RB (writes game.ini next to the exe), then keyboard navigation opens a Video dropdown (105) and the quit question (106), closed |
 | `+3:exit` | end the program |
+
+Lines starting with `#` are header lines (settings such as `skip_logos=0`, notes):
+not steps.
 
 Buttons: start select cross circle square triangle up down left right l1 r1 l2 r2 l3 r3.
 

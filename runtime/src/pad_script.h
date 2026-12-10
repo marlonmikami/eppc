@@ -33,6 +33,14 @@ uint32_t pad_script_buttons(double now);            /* the script's buttons and 
 void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused);
 /* the sticks' positions the script has set so far; 0 until a stick step ran */
 int pad_script_sticks(uint8_t sticks[4]);
+/* recording from the start (EP_RECORD=1, the port's --record switch): the first
+ * pad_record call opens recording_N.txt as F9 would, with a header line
+ * "# from start: <pad_script_record_header()>" naming the settings the start
+ * depends on ("skip_logos=1"); a replay reads them with pad_script_header_int */
+extern const char *(*pad_script_record_header)(void);
+/* a "key=N" from the EP_PAD_SCRIPT file's header lines (# ...), or def; callable
+ * before pad_script_init (the port applies them while starting up) */
+int pad_script_header_int(const char *key, int def);
 extern void (*pad_script_on_exit)(void);            /* runs before an "exit" step ends the program */
 extern void (*pad_script_on_ff)(void);              /* an "ff" step: toggle fast forward */
 extern void (*pad_script_on_toggle)(void);          /* a "toggle" step: the port's test switch */

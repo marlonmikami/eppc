@@ -150,6 +150,15 @@ static void script_parse(void) {
     } else {
         text = _strdup(env);
     }
+    /* drop header lines (# to the end of the line: settings, notes) */
+    {
+        char *w2 = text;
+        for (char *r = text; *r;) {
+            if (*r == '#') { while (*r && *r != '\n') r++; continue; }
+            *w2++ = *r++;
+        }
+        *w2 = 0;
+    }
     /* drop line breaks (recordings are one step per line); spaces only at a
      * step's start (anchors such as "title reached" contain one) */
     char *w = text;
@@ -309,23 +318,39 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
     static int down, n_file;
     static uint32_t last;
     static double prev_press = -1, anchor_used = -1;
+    static int from_start = -1;       /* EP_RECORD: record from the first call (the game opening its pad) */
     int f9 = focused && key(VK_F9);
-    if (f9 && !down) {
+    int start_now = 0;
+    if (from_start < 0) {
+        const char *e = getenv("EP_RECORD");
+        /* not while a script replays (2: also then, to test the recorder in scripted runs) */
+        from_start = e && *e && strcmp(e, "0") && (!getenv("EP_PAD_SCRIPT") || !strcmp(e, "2"));
+        start_now = from_start;
+    }
+    if ((f9 && !down) || start_now) {
         if (!f) {
+            /* in recordings\ (next to the exe, or EP_OUTPUT_DIR's folder: the working directory) */
+            CreateDirectoryA("recordings", NULL);
             char name[64];
             for (;; n_file++) {
-                snprintf(name, sizeof name, "recording_%d.txt", n_file);
+                snprintf(name, sizeof name, "recordings\\recording_%d.txt", n_file);
                 FILE *t = fopen(name, "rb");
                 if (!t) break;
                 fclose(t);
             }
             f = fopen(name, "w");
             if (f) {
-                ep_log("pad", "recording input into %s (F9 stops)", name);
+                ep_log("pad", "recording input into %s%s (F9 stops)", name, start_now ? " from the start" : "");
+                if (start_now) {
+                    /* replays read these and start the same way (pad_script_header_int) */
+                    const char *h = pad_script_record_header ? pad_script_record_header() : "";
+                    fprintf(f, "# from start: %s\n", h ? h : "");
+                    fflush(f);
+                }
                 /* the saves it starts from, next to it: replays use them (tools/parallel_runs.py) */
                 int mc_copy_saves(const char *dir);
                 char sv[80];
-                snprintf(sv, sizeof sv, "recording_%d_saves", n_file);
+                snprintf(sv, sizeof sv, "recordings\\recording_%d_saves", n_file);
                 mc_copy_saves(sv);
                 last = human;          /* buttons already down are not recorded */
                 stick_w[0] = stick_w[1] = stick_w[2] = stick_w[3] = 128;
@@ -409,7 +434,26 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
     last = human;
 }
 
+const char *(*pad_script_record_header)(void);
 void (*pad_script_on_exit)(void);
+
+int pad_script_header_int(const char *key, int def) {
+    const char *env = getenv("EP_PAD_SCRIPT");
+    FILE *f = env && *env ? fopen(env, "rb") : NULL;
+    if (!f) return def;
+    char line[512];
+    size_t kl = strlen(key);
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] != '#') continue;
+        for (char *p = strstr(line, key); p; p = strstr(p + 1, key))
+            if ((p == line || p[-1] == ' ' || p[-1] == ':' || p[-1] == ';') && p[kl] == '=') {
+                fclose(f);
+                return atoi(p + kl + 1);
+            }
+    }
+    fclose(f);
+    return def;
+}
 void (*pad_script_on_ff)(void);
 void (*pad_script_on_toggle)(void);
 double (*pad_script_clock)(void) = host_seconds;
