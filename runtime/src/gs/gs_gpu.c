@@ -45,6 +45,8 @@ static int g_ok;
 static ID3D11Buffer *b_vram, *b_shadow, *b_cluts, *b_vram_stage;
 static ID3D11UnorderedAccessView *u_vram, *u_cluts;
 static ID3D11ShaderResourceView *s_shadow;
+static ID3D11Buffer *b_coltab;              /* the 8- and 4-bit column tables (gs_gpu.hlsl coltab) */
+static ID3D11ShaderResourceView *s_coltab;
 static int g_disp_w, g_disp_h;
 
 typedef struct Ring {
@@ -316,7 +318,32 @@ int gs_gpu_init(void *device, void *context) {
         d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
         ID3D11Device_CreateBuffer(g_dev, &d, NULL, &b_params);
     }
-    if (!b_vram || !b_shadow || !b_cluts || !b_vram_stage || !u_vram || !u_cluts || !s_shadow || !b_params) return 0;
+    {
+        /* a buffer, not a static const array in the shader: unoptimized bytecode copies
+         * such an array into per-thread scratch memory on every invocation */
+        static uint32_t tab[256 + 512];
+        const uint8_t (*c8)[16] = gs_col8();
+        const uint16_t (*c4)[32] = gs_col4();
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) tab[y * 16 + x] = c8[y][x];
+            for (int x = 0; x < 32; x++) tab[256 + y * 32 + x] = c4[y][x];
+        }
+        D3D11_BUFFER_DESC d = {0};
+        d.ByteWidth = sizeof tab;
+        d.Usage = D3D11_USAGE_IMMUTABLE;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        d.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        d.StructureByteStride = 4;
+        D3D11_SUBRESOURCE_DATA sd = {tab, 0, 0};
+        ID3D11Device_CreateBuffer(g_dev, &d, &sd, &b_coltab);
+        D3D11_SHADER_RESOURCE_VIEW_DESC v = {0};
+        v.Format = DXGI_FORMAT_UNKNOWN;
+        v.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+        v.Buffer.NumElements = 256 + 512;
+        if (b_coltab) ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)b_coltab, &v, &s_coltab);
+    }
+    if (!b_vram || !b_shadow || !b_cluts || !b_vram_stage || !u_vram || !u_cluts || !s_shadow || !b_params || !s_coltab)
+        return 0;
     B.data_cap = RING_DATA / 2;
     B.data = (uint32_t *)malloc(((size_t)B.data_cap + MAX_CLUTS * 12) * 4);
     g_list_cap = RING_LIST / 2;
@@ -339,8 +366,8 @@ static void params(uint32_t base, uint32_t tile_base, uint32_t list_base, uint32
 static void bind(void) {
     ID3D11UnorderedAccessView *uavs[2] = {u_vram, u_cluts};
     ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 0, 2, uavs, NULL);
-    ID3D11ShaderResourceView *srvs[5] = {s_shadow, r_prims.srv, r_tiles.srv, r_list.srv, r_data.srv};
-    ID3D11DeviceContext_CSSetShaderResources(g_ctx, 0, 5, srvs);
+    ID3D11ShaderResourceView *srvs[6] = {s_shadow, r_prims.srv, r_tiles.srv, r_list.srv, r_data.srv, s_coltab};
+    ID3D11DeviceContext_CSSetShaderResources(g_ctx, 0, 6, srvs);
     ID3D11DeviceContext_CSSetConstantBuffers(g_ctx, 0, 1, &b_params);
 }
 

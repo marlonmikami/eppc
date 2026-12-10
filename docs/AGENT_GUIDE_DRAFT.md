@@ -198,6 +198,12 @@ it, here or in the playbook.
 - **A bundled interpreter must match its packages' builds.** llvm-mingw's Python is a
   MinGW build: PyPI's Windows wheels (Pillow) do not load in it. The package uses
   python.org's embeddable Python with the wheel unpacked into it.
+- **A fast GPU hides shader problems; measure on the weak one.** A compute shader that
+  took 1 ms on a desktop card took ~200 ms on an integrated GPU, 10x more than the
+  hardware gap. The cause showed only in the disassembly: tables compiled without
+  optimization became per-thread scratch arrays. Before calling a shader fast, look at
+  its compiled code (registers, `dcl_indexableTemp`) and get one timing from a low-end
+  machine (2026-12-10).
 
 **Features**
 - Options go into the settings file `game.ini` (config.c table: default, description).

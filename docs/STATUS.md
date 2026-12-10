@@ -40,6 +40,17 @@ it on GitHub Releases by hand. README.md is the owner's player-facing version (2
   read-backs ("display read" waits in the perf lines). First: the laptop's game.log (adapter
   name, perf lines every 300 vsyncs) and a run with [Video] renderer = software (CPU, 8 cores):
   if that is much faster, the GPU GS is the limit there. Then a min-spec target and a test.
+  **Measured (laptop logs, 2026-12-10):** software GS ~20 fps (8 workers saturated, 40% of
+  frames skipped); GPU GS 88-240 ms of GPU time per vblank (EP_GS_STUDY), against 0.3-1.2 ms
+  on the RTX 5070 Ti: ~10x worse than the hardware gap. **Cause:** the `static const` column
+  tables col8/col4 in gs_gpu.hlsl; compiled without optimization they became indexable temps
+  (`dcl_indexableTemp x0[256], x1[512]`, 128 temps), so every thread of every kernel wrote 768
+  entries to scratch memory before drawing. **Fixed:** the tables are a structured buffer
+  (t5, `coltab`) filled from gs_mem.c; cs_draw now 19 temps, no scratch; RTX title 0.45 ms
+  (was 0.5-1.2); gsreplay GS_GPU=2 on the 5 dumps: same 0-86 pixel differences as before.
+  dist updated. **Waiting:** the owner's laptop test of the new exe.
+  EP_GS_GPU_CHECK=1 hangs at vblank ~44 (watchdog HOST_HUNG), also with the released exe:
+  an older problem, not looked into.
 - **Performance plan (owner: "take note", 2026-12-10)**, after measuring the low end:
   measure on limited cores (affinity 1-2) with the frame profiler; integrated GPUs (the laptop
   above); then 2a split graphics thread, 3a reuse VU1 results (battle map), GPU GS batching for
