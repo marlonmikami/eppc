@@ -5,7 +5,10 @@ partial progress is noted on the item.
 
 ## Necessary
 
-- [ ] Single executable: simple on first run (iso finder, unless found in the specified folder), just runs the game after that
+- [x] Single executable: simple on first run (iso finder, unless found in the specified folder), just runs the game after that
+      (2026-12-09: "Eternal Poison Recomp.exe" at the package top, runtime/launcher: builds the game
+      from the disc image on the first run and after updates, with a progress window, then Close Setup /
+      Launch Game; afterwards it starts the game straight away. Updates: unzip over the old folder.)
 - [x] Being fully portable (nothing goes into AppData or other external folders): settings, saves, caches,
       logs, screenshots and recordings all stay in the game's folder, wherever it is started from (2026-12-07).
       Outside our control: the graphics driver's own shader cache, Windows crash dumps.
@@ -23,10 +26,10 @@ partial progress is noted on the item.
       Already how it works: saves\mc0 and saves\mc1 = memory card slots 1 and 2, one subfolder per
       save with the same files as on a real card. Open: drop the game.ini `saves` setting (keep
       EP_SAVES for the test runner); PCSX2 interchange (see STATUS: import exists, export not yet).
-- [ ] Renderer? (Vulkan? DirectX?)
 
 ## Bonus
 
+- [ ] Renderer? (Vulkan? DirectX?) (moved from Necessary 2026-12-09; today: Direct3D 11, the GS on the GPU)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
 - [x] 16:9 widescreen (2026-12-07, docs/WIDESCREEN.md): the PCSX2 patch (Arapapa) compiled in as code patches, [Video] widescreen live, movies 4:3. Checked with the owner's recordings.

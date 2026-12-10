@@ -15,37 +15,33 @@ committed with the code). Keep this file current: update "Where things stand" an
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS), graphics on its own core: locked 60 fps, the 3D attack included (60 even on one core) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | "Eternal Poison Recomp.exe" 1.0 (EP icon, no console, DPI-aware, title with the version), game.ini, settings menu (F1 / Esc / Back+Start: remap incl. fast forward, every option, shader on/off; Video and Shader pages grouped under headings; shader, background, picture size and smooth scaling change while playing; Shader page: the preset's parameters as live sliders behind "Show advanced", saved per preset in shader_params.ini; optional shader cache (in AppData, off by default: Mega Bezel 11-18 s -> 1 s); restart, quit, About page), logo skip (in the game's logo sequence), fast forward (L3 / Tab), picture size stretch 4:3 / stretch keep aspect / integer (live), borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, mouse pointer hidden, save backups at start, crash dump, data folder (no ISO needed) |
-| Post-processing | RetroArch slang shader presets through librashader: five curated presets with the owner's settings (CRT Consumer, CRT Royale, Mega Bezel x2, FSR; Mega Bezel draws the whole window, automatic); a background picture from the game's art around the picture with brightness and blur, also inside Mega Bezel (docs/SHADERS.md); HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
+| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.1 (EP icon, no console, DPI-aware; the version on the About page), game.ini (fullscreen on by default), settings menu (F1 / Esc / Back+Start: remap incl. fast forward, every option, shader on/off; Video and Shader pages grouped under headings; shader, background, picture size and smooth scaling change while playing; Shader page: the preset's parameters as live sliders behind "Show advanced", saved per preset in shader_params.ini; optional shader cache (in AppData, off by default, marked "Recommended ON": Mega Bezel 11-18 s -> 1 s); volume 0-10 in 3 dB steps (default 8); sliders change with Left/Right / d-pad; restart, quit, About page), logo skip (in the game's logo sequence), fast forward (L3 / Tab), picture size stretch 4:3 / stretch keep aspect / integer (live), borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, mouse pointer hidden, save backups at start, crash dump, data folder (no ISO needed) |
+| Post-processing | RetroArch slang shader presets through librashader: five curated presets with the owner's settings (CRT Consumer, CRT Lottes, Mega Bezel x2, FSR; Mega Bezel draws the whole window, automatic); a background picture from the game's art around the picture with brightness and blur, also inside Mega Bezel (docs/SHADERS.md); HDR10 output with an SDR-to-HDR pass (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch compiled in as switchable code patches (config/code_patches.txt, docs/WIDESCREEN.md) |
 | Game fixes / extras | dialog text over its box (the game's own bug; always on), anti-flicker filter on/off (sharper picture), short memory card screens, Xbox button prompts (mods/prompts, on/off, after restart), the title's copyright lines drawn smooth |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view at 60 fps, shadows and halos fixed) |
-| Packaging | tools/make_package.py + tools/setup.py: a player package (toolchain, prebuilt runtime libraries) that builds the exe and extracts the data from the player's disc image in about 50 s, plus the Xbox prompts and backgrounds; the launcher (runtime/launcher) runs it the first time and after updates, then starts the game; release script still to do |
+| Packaging | tools/make_package.py + tools/setup.py: a player package (toolchain, prebuilt runtime libraries) that builds the exe and extracts the data from the player's disc image in about 50 s, plus the Xbox prompts and backgrounds; the launcher "Eternal Poison Recomp.exe" (runtime/launcher) runs it the first time and after updates (wrong image: choose another; Close Setup / Launch Game at the end), then starts the game. The single executable goal is done; release zip made by hand for the beta |
 | Tools | input recording/replay, VU1 run capture + vu1replay, GS dump writer, EP_GS_STUDY (GS memory use, GPU time), Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
 
-Current (2026-12-09): **getting version 1.0 out.**
-- Waiting on the owner: the player README structure. The shader list is decided
-  (2026-12-09: five presets, config/shader_list.txt; make_package.py packs them from
-  build/slang-shaders, 9.9 MB). Button prompts ship (Arks' pack, CC BY 4.0).
-- Done 2026-12-09: the setup makes the prompts and backgrounds (package Python = python.org
-  embeddable + Pillow), rebuilds from data/ on updates; **the launcher** (step 3,
-  runtime/launcher/launcher.c, "Eternal Poison Recomp.exe" at the package top: the one program players start; owner 2026-12-09).
-- Next: step 4 the release script (package + a licenses folder: ImGui, librashader, pl_mpeg,
-  Pirata One OFL, LLVM, Python, Pillow, the prompts' CC BY; zip and checksum), step 5 a test
-  on a clean PC. The launcher's no-ISO question and Cancel were not tried by a script
-  (they need clicks): the owner, or the clean-PC test.
-- Also waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a folder card in PCSX2.
-- After 1.0: rendering at 2x (docs/UPSCALING_STUDY.md, planned); PlayStation controllers
-  (no test controller yet).
+Current (2026-12-09): **first public beta (1.0.0-beta.1).** The single executable is done
+(goals.md): the player package is `tools/make_package.py <out>` ("Eternal Poison Recomp.exe" =
+the launcher at the top, setup/, game/, place_game_iso_here/); the owner zips it and publishes
+it on GitHub Releases by hand. README.md is the owner's player-facing version (2026-12-09).
+- Before or soon after the release: a licenses folder in the package (ImGui MIT, pl_mpeg MIT,
+  librashader MPL 2.0, LLVM, Python, Pillow; the prompts' CC BY is in setup/config/prompts and
+  the README); a release script (package + zip + checksum); a test on a clean PC.
+- Waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a
+  folder card in PCSX2.
+- After the beta: PCSX2 save import (README planned feature); rendering at 2x
+  (docs/UPSCALING_STUDY.md); PlayStation controllers (no test controller yet).
 - TODO (owner, 2026-12-08): **deterministic test runs** (docs/DETERMINISTIC_RUNS.md: a virtual
   clock for scripted runs, EP_LOCKSTEP; about a day). Until then the owner leaves more time
   between inputs where timing matters when recording (docs/INPUT_RECORDING.md section 3).
 - Owner's open goals (goals.md): sharper text (font decoded, "Fonts" below), widescreen for
-  the menus the patch leaves stretched, icon tooltips, updater, Linux, renderer choice, more
-  than 60 fps. Version number for the first release: 1.0.0-beta.1 suggested (owner to decide;
-  GAME_PORT_VERSION is now "1.0.0-beta.1", 2026-12-09).
+  the menus the patch leaves stretched, icon tooltips, updater, Linux, more than 60 fps; bonus
+  since 2026-12-09: renderer choice.
 - Small open items: snapshots, bug-report mode, thread-ownership checker (tooling list); the EP_ prefix and
   the template repository (later); optional performance steps 2a-4.
 
