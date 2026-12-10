@@ -11,7 +11,8 @@ Steps:
   4. with --iso: test the package as a player would, in build/release/<version>/test/:
      a copy of the package, its setup run with the image (tools/setup.py through the
      package's own Python), then the built game checked (the executable, port_version.txt,
-     data/disc_index.txt). The test folder is deleted afterwards (it holds game data);
+     data/disc_index.txt) and run through tests/scripts/ws_battle.txt (tools/parallel_runs.py:
+     muted, minimized). The test folder is deleted afterwards (it holds game data);
   5. zip the package's contents (at the zip's top level: players unzip into a folder of
      their choice, or over the old one to update) as
      build/release/<version>/<GAME_PORT_NAME with dashes>-<version>.zip, and write
@@ -86,6 +87,15 @@ def main(argv):
             problems.append(f"port_version.txt says {built!r}")
         if not os.path.isfile(os.path.join(game, "data", "disc_index.txt")):
             problems.append("data/ incomplete")
+        if not problems:
+            # the built game plays a scripted route into a battle (muted, minimized)
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "parallel_runs.py"), "--runs", "1",
+                                "--label", "release", "--exe", exe, "--iso", os.path.abspath(iso),
+                                "--script", os.path.join(REPO, "tests", "scripts", "ws_battle.txt")],
+                               capture_output=True, text=True)
+            print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr, flush=True)
+            if r.returncode or "ok 1" not in r.stdout:
+                problems.append("the built game did not finish the ws_battle route:\n" + r.stdout + r.stderr)
         shutil.rmtree(test)              # game data: never left lying around
         if problems:
             sys.exit("package test failed: " + "; ".join(problems))
