@@ -68,7 +68,7 @@ python tools/bezel_bg.py build/Release/data/DATA build/Release/shaders --all
 
 Eternal Poison is © 2008 Flight-Plan / Namco Bandai Games, published in North America by Atlus USA. This project is not affiliated with them or with Sony Interactive Entertainment. MPEG code tables in `runtime/src/ipu_tables.h` partly come from pl_mpeg (MIT licence).
 
-Third-party work included:
+Third-party work included (the full licence texts are in the release's `licenses` folder):
 
 - Xbox button prompts: "UI Elements" by Mikkel 'Arks' Petersen ([Xbox Buttons](https://arks.itch.io/xbox-buttons)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); adapted to the game's textures when the game is built.
 - Settings menu: [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and contributors (MIT licence).

@@ -9,6 +9,7 @@ our own code and third-party tools, never anything from the game:
 
     <out>/<GAME_LAUNCHER_EXE>    the launcher (runtime/launcher): runs the setup, then the game
     <out>/place_game_iso_here/   README.txt (the player puts the image here)
+    <out>/licenses/              the third-party licences (index: licenses/README.txt in the repo)
     <out>/game/                  librashader.dll + librashader.txt; shaders/ (the presets
                                  of config/shader_list.txt and what they need, by
                                  tools/shader_pack.py from the collection, default
@@ -34,7 +35,6 @@ our own code and third-party tools, never anything from the game:
 Setup from the package (the launcher does this, then deletes setup/):
     setup\\python\\python.exe -I setup\\tools\\setup.py --game game
 
-Not yet in it: the player README, the licenses folder.
 """
 import glob
 import os
@@ -136,11 +136,8 @@ def main(argv):
     copy_tree(os.path.abspath(pydir), os.path.join(setup, "python"))
     game = os.path.join(out, "game")
     os.makedirs(game)
-    for f, where in [("librashader.dll", build), ("librashader.txt", os.path.join(REPO, "dist"))]:
-        if os.path.exists(os.path.join(where, f)):
-            copy(os.path.join(where, f), os.path.join(game, f))
-        else:
-            print(f"warning: {f} not found in {where}")
+    copy(os.path.join(build, "librashader.dll"), os.path.join(game, "librashader.dll"))
+    copy(os.path.join(REPO, "licenses", "librashader.txt"), os.path.join(game, "librashader.txt"))
     subprocess.run([sys.executable, os.path.join(TOOLS, "shader_pack.py"), shaders,
                     os.path.join(REPO, "config", "shader_list.txt"), os.path.join(game, "shaders"),
                     "--overlay", os.path.join(REPO, "config", "shaders")], check=True)
@@ -148,6 +145,24 @@ def main(argv):
     # the launcher players start (runtime/launcher; our own code, prebuilt)
     launcher = info()["GAME_LAUNCHER_EXE"]
     copy(os.path.join(build, "launcher", launcher), os.path.join(out, launcher))
+    # licences of the third-party work (licenses/README.txt is the index): ours from the
+    # repository, the tools' own from where they were taken
+    lic = os.path.join(out, "licenses")
+    pillow = glob.glob(os.path.join(pydir, "pillow-*.dist-info", "licenses", "LICENSE"))
+    for src, name in [
+            (os.path.join(REPO, "licenses", "README.txt"), "README.txt"),
+            (os.path.join(REPO, "licenses", "librashader.txt"), "librashader.txt"),
+            (os.path.join(REPO, "licenses", "librashader-MPL-2.0.txt"), "librashader-MPL-2.0.txt"),
+            (os.path.join(REPO, "licenses", "pl_mpeg-MIT.txt"), "pl_mpeg-MIT.txt"),
+            (os.path.join(REPO, "runtime", "third_party", "imgui", "LICENSE.txt"), "dear-imgui-MIT.txt"),
+            (os.path.join(REPO, "config", "prompts", "xbox", "LICENSE.txt"), "xbox-buttons-CC-BY-4.0.txt"),
+            (os.path.join(REPO, "assets", "fonts", "PirataOne-OFL.txt"), "pirata-one-OFL.txt"),
+            (os.path.join(tc, "LICENSE.TXT"), "llvm-mingw-LICENSE.txt"),
+            (os.path.join(pydir, "LICENSE.txt"), "python-LICENSE.txt"),
+            (pillow[0] if pillow else "", "pillow-LICENSE.txt")]:
+        if not os.path.exists(src):
+            sys.exit(f"licence file missing: {src or name}")
+        copy(src, os.path.join(lic, name))
     size = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)
     print(f"package in {out}: {size / 1048576:.0f} MB")
 

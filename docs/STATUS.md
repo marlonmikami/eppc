@@ -29,9 +29,10 @@ Current (2026-12-09): **first public beta (1.0.0-beta.1).** The single executabl
 (goals.md): the player package is `tools/make_package.py <out>` ("Eternal Poison Recomp.exe" =
 the launcher at the top, setup/, game/, place_game_iso_here/); the owner zips it and publishes
 it on GitHub Releases by hand. README.md is the owner's player-facing version (2026-12-09).
-- Before or soon after the release: a licenses folder in the package (ImGui MIT, pl_mpeg MIT,
-  librashader MPL 2.0, LLVM, Python, Pillow; the prompts' CC BY is in setup/config/prompts and
-  the README); a release script (package + zip + checksum); a test on a clean PC.
+- Done 2026-12-09: the package's licenses/ folder (index: licenses/README.txt in the repo;
+  ImGui, pl_mpeg, librashader + MPL 2.0 text, the prompts' CC BY, Pirata One OFL, and the
+  toolchain's LLVM / Python / Pillow licences copied at package time).
+- Still to do: a release script (package + zip + checksum); a test on a clean PC.
 - Waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a
   folder card in PCSX2.
 - After the beta: PCSX2 save import (README planned feature); rendering at 2x

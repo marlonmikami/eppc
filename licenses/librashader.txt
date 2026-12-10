@@ -1,0 +1,13 @@
+librashader.dll (in the game folder) runs the RetroArch shader presets in the shaders folder.
+
+librashader 0.12.0, https://github.com/SnowflakePowered/librashader
+Licensed under the Mozilla Public License 2.0 (librashader-MPL-2.0.txt in the licenses
+folder, or https://mozilla.org/MPL/2.0/); its source code is available at the address
+above. Unmodified official build.
+
+The shaders folder holds presets from the libretro slang-shaders collection
+(https://github.com/libretro/slang-shaders) and the project's own presets
+(shaders/eternal-poison); each shader carries its own licence in its files, and the
+collection's licence files are copied next to them.
+
+Choose a shader in the settings menu (Shader page). F8 switches it off and on while playing.
