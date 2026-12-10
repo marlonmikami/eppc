@@ -30,23 +30,21 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Software (CPU)").
 - Owner, 2026-12-10: work on the desktop first; the laptop checkpoint comes later (the laptop
   plays today with the 3D attack animations off).
-- Step 1 **done** (2026-12-10, not committed yet): gs_gpu.c split into `gs_gpu_mem.c` / `gs_gpu_mem.h` (device, GS
-  memory, uploads, CLUTs, copies, display, CPU sync, shader cache, GPU timing; shared) and
-  `gs_gpu.c` (the exact renderer's drawing only); shaders `gs_mem.hlsl` (shared) + `gs_gpu.hlsl`
-  (cs_draw), compiled as one source. Checked: gsreplay GS_GPU=1 on the 5 dumps byte-identical
-  to before (20 frames); GS_GPU=2 the same 0-86 pixel differences as before; ws_battle ok.
-- Step 1b, tools, **done** (2026-12-10; owner: "if tools help, start with them"):
-  tools/gs_corpus.py (88 dumps from the routes, build/ref/gscorpus), tools/gs_compare.py (two
-  renderers over the set in ~30 s; `--bisect`: the first differing primitive), gsreplay
-  GS_PRIM_LIMIT / GS_VRAM_OUT / GS_NO_PNG, and EP_GS_GPU_CHECK works again (lock-order deadlock
-  in the presenter fixed; results in game.log via gs_logf). A route screenshot comparison was
-  dropped: runs are not frame-exact (deterministic runs are a TODO); the dump set and the
-  in-game check cover it. Baseline: software (one thread) vs exact GPU, 0 pixels > 2 levels.
-- **Next: step 2** of the plan (hardware backend basics: the field map), checked with
-  `tools/gs_compare.py --a 1 --b 3`.
-- The texture-lookup HLSL (tex_texel / tex_sample, Prim-based) still lives in gs_gpu.hlsl; it
-  moves into the shared include in step 2, when the pixel shader needs it (reads through a
-  ByteAddressBuffer SRV there, not the UAV).
+- Steps 1 (renderer split) and 1b (tools: tools/gs_corpus.py, tools/gs_compare.py with
+  `--bisect`, gsreplay GS_PRIM_LIMIT / GS_VRAM_OUT / GS_NO_PNG) **done and committed**
+  (2026-12-10); details in docs/HISTORY.md and HARDWARE_RENDERER.md section 7.
+- Step 2 **working, not committed yet** (2026-12-10): `[Video] renderer = hardware` (F1 menu
+  "GPU (fast)"; gsreplay `GS_GPU=3`): runtime/src/gs/gs_hw.c / gs_hw.h / gs_hw.hlsl on top of
+  the exact renderer, which keeps everything the new one does not draw (as built: HARDWARE_RENDERER.md
+  section 11). Results: the regression set (93 dumps, 196 frames) against the exact renderer
+  has **no differing areas**, 10,759 pixels > 2 levels, 135 > 16, all scattered; 98 % of
+  primitives drawn by the new path (the rest: 16-bit targets, blends that do not fit, feedback,
+  DATE); ws_battle route ok. Desktop GPU time per vblank about the same as the exact renderer
+  (0.54 vs 0.56 ms: both tiny on the RTX); the heavy battle frames are lighter.
+- **Next:** the owner's laptop checkpoint (the point of the work: GPU time in battle on the
+  Vega 8, renderer = hardware vs gpu); then step 3 (16-bit targets, the remaining blend modes,
+  alpha-fail modes) driven by the fallback counts the renderer logs every ~10 s
+  (`[gs] hardware renderer: ...`).
 
 **Release.** 1.0.0-beta.1 is out (2026-12-09). **1.0.0-beta.2 prepared (2026-12-10)**: the
 integrated-GPU fix (commit d82bb85), the renderer split (no visible change) and a presenter lock-order fix (deadlock risk with the software renderer); made with the new

@@ -20,9 +20,15 @@
 #define PSMZ16 0x32
 #define PSMZ16S 0x3A
 
+#ifdef GS_PS
+// pixel and vertex shaders (the hardware renderer): GS memory read-only
+ByteAddressBuffer vram : register(t6);
+StructuredBuffer<uint> cluts : register(t7);
+#else
 RWByteAddressBuffer vram : register(u0);
 RWStructuredBuffer<uint> cluts : register(u1);       // 512 entries (16 bits each) per slot
 RWTexture2D<unorm float4> display : register(u2);
+#endif
 ByteAddressBuffer shadow : register(t0);             // snapshot of vram for feedback primitives
 StructuredBuffer<uint> data : register(t4);          // upload pixels / clut load descriptors
 StructuredBuffer<uint> coltab : register(t5);       // column tables (see addr8, addr4)
@@ -102,6 +108,121 @@ uint read_raw(uint psm, uint bp, uint bw, uint x, uint y, bool from_shadow) {
     }
 }
 
+// ---- textures (gs.c: tex_sample) -------------------------------------------------------
+// what a primitive samples: its TEX0/TEX1/CLAMP/TEXA state
+struct Tex {
+    uint tbp, tbw, tpsm, tw, th;
+    uint texmode;          // tfx | tcc << 2 | cpsm << 4 | csa << 8 | bilinear << 13 | wms << 14 | wmt << 16
+    int minu, maxu, minv, maxv;
+    uint texa;             // ta0 | aem << 8 | ta1 << 16
+    uint clut;             // CLUT slot
+    bool shadow;           // read from the snapshot (feedback)
+};
+
+int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+
+uint expand16(uint c, uint texa) {
+    uint r = (c & 31) << 3, g = ((c >> 5) & 31) << 3, b = ((c >> 10) & 31) << 3;
+    uint aem = (texa >> 8) & 1, ta0 = texa & 255, ta1 = (texa >> 16) & 255;
+    uint a = (c & 0x8000) ? ta1 : ((aem != 0 && (c & 0x7FFF) == 0) ? 0 : ta0);
+    return r | (g << 8) | (b << 16) | (a << 24);
+}
+
+uint clut_lookup(uint slot, uint idx, uint cpsm, uint csa, bool t4, uint texa) {
+    uint base = slot * 512;
+    if (cpsm == 0) {
+        uint k = t4 ? ((csa & 15) * 16 + idx) & 255 : idx & 255;
+        return (cluts[base + k] & 0xFFFF) | ((cluts[base + 256 + k] & 0xFFFF) << 16);
+    }
+    uint k2 = t4 ? (csa * 16 + idx) & 511 : idx & 255;
+    return expand16(cluts[base + k2] & 0xFFFF, texa);
+}
+
+int wrap_c(int u, uint size, uint mode, int mn, int mx) {
+    int s = (int)size;
+    switch (mode) {
+    case 0: return u & (s - 1);
+    case 1: return u < 0 ? 0 : u >= s ? s - 1 : u;
+    case 2: return u < mn ? mn : u > mx ? mx : u;
+    default: return (u & mn) | mx;
+    }
+}
+
+uint tex_texel(Tex T, int u, int v) {
+    uint c = read_raw(T.tpsm, T.tbp, T.tbw, (uint)u, (uint)v, T.shadow);
+    uint cpsm = (T.texmode >> 4) & 15, csa = (T.texmode >> 8) & 31;
+    switch (T.tpsm) {
+    case PSMCT32: return c;
+    case PSMCT24: {
+        uint aem = (T.texa >> 8) & 1, ta0 = T.texa & 255;
+        uint a = (aem != 0 && (c & 0xFFFFFF) == 0) ? 0 : ta0;
+        return (c & 0xFFFFFF) | (a << 24);
+    }
+    case PSMCT16: case PSMCT16S: return expand16(c, T.texa);
+    case PSMT8: return clut_lookup(T.clut, c, cpsm, csa, false, T.texa);
+    case PSMT8H: return clut_lookup(T.clut, c >> 24, cpsm, csa, false, T.texa);
+    case PSMT4: return clut_lookup(T.clut, c, cpsm, csa, true, T.texa);
+    case PSMT4HL: return clut_lookup(T.clut, (c >> 24) & 15, cpsm, csa, true, T.texa);
+    case PSMT4HH: return clut_lookup(T.clut, c >> 28, cpsm, csa, true, T.texa);
+    default: return c;
+    }
+}
+
+uint lerp4(uint c0, uint c1, uint w) {
+    uint iw = 256 - w;
+    uint rb = (((c0 & 0x00FF00FFu) * iw + (c1 & 0x00FF00FFu) * w + 0x00800080u) >> 8) & 0x00FF00FFu;
+    uint ag = ((((c0 >> 8) & 0x00FF00FFu) * iw + ((c1 >> 8) & 0x00FF00FFu) * w + 0x00800080u)) & 0xFF00FF00u;
+    return rb | ag;
+}
+
+uint tex_sample(Tex T, float fu, float fv) {
+    uint wms = (T.texmode >> 14) & 3, wmt = (T.texmode >> 16) & 3;
+    if (((T.texmode >> 13) & 1) == 0) {
+        int u = wrap_c((int)floor(fu), T.tw, wms, T.minu, T.maxu), v = wrap_c((int)floor(fv), T.th, wmt, T.minv, T.maxv);
+        return tex_texel(T, u, v);
+    }
+    precise float gu = fu - 0.5f, gv = fv - 0.5f;
+    precise float bu = floor(gu), bv = floor(gv);
+    int u0 = (int)bu, v0 = (int)bv;
+    precise float fwu = (gu - bu) * 256.0f + 0.5f, fwv = (gv - bv) * 256.0f + 0.5f;
+    uint wu = (uint)fwu, wv = (uint)fwv;
+    int ua = wrap_c(u0, T.tw, wms, T.minu, T.maxu), ub = wrap_c(u0 + 1, T.tw, wms, T.minu, T.maxu);
+    int va = wrap_c(v0, T.th, wmt, T.minv, T.maxv), vb = wrap_c(v0 + 1, T.th, wmt, T.minv, T.maxv);
+    uint c00 = tex_texel(T, ua, va), c10 = tex_texel(T, ub, va);
+    uint c01 = tex_texel(T, ua, vb), c11 = tex_texel(T, ub, vb);
+    return lerp4(lerp4(c00, c10, wu), lerp4(c01, c11, wu), wv);
+}
+
+// the texture function (TFX, TCC) on a colour: tex_fn in gs.c
+void tex_function(uint t, uint texmode, inout int cr, inout int cg, inout int cb, inout int ca) {
+    int tr = t & 255, tg = (t >> 8) & 255, tb = (t >> 16) & 255, ta = (t >> 24) & 255;
+    uint tfx = texmode & 3, tcc = (texmode >> 2) & 1;
+    if (tfx == 0) {
+        cr = clamp255((tr * cr) >> 7); cg = clamp255((tg * cg) >> 7); cb = clamp255((tb * cb) >> 7);
+        if (tcc) ca = clamp255((ta * ca) >> 7);
+    } else if (tfx == 1) {
+        cr = tr; cg = tg; cb = tb;
+        if (tcc) ca = ta;
+    } else if (tfx == 2) {
+        cr = clamp255(((tr * cr) >> 7) + ca); cg = clamp255(((tg * cg) >> 7) + ca);
+        cb = clamp255(((tb * cb) >> 7) + ca);
+        if (tcc) ca = clamp255(ta + ca);
+    } else {
+        cr = clamp255(((tr * cr) >> 7) + ca); cg = clamp255(((tg * cg) >> 7) + ca);
+        cb = clamp255(((tb * cb) >> 7) + ca);
+        if (tcc) ca = ta;
+    }
+}
+
+// fog (FGE): f weights the colour, 255 - f the fog colour
+void fog_apply(int f, uint fogcol, inout int cr, inout int cg, inout int cb) {
+    cr = (f * cr + (255 - f) * (int)(fogcol & 255)) >> 8;
+    cg = (f * cg + (255 - f) * (int)((fogcol >> 8) & 255)) >> 8;
+    cb = (f * cb + (255 - f) * (int)((fogcol >> 16) & 255)) >> 8;
+}
+
+#ifndef GS_PS
+// ---- writes (compute shaders only) ----------------------------------------------------------
 void masked_word(uint w, uint mask, uint v) {
     // other bits of the word may belong to another thread's pixel: atomic
     uint dummy;
@@ -191,3 +312,4 @@ void cs_display(uint3 id : SV_DispatchThreadID) {
         c = ((c & 31) << 3) | (((c >> 5) & 31) << 11) | (((c >> 10) & 31) << 19);
     display[id.xy] = float4(c & 255, (c >> 8) & 255, (c >> 16) & 255, 255) / 255.0;
 }
+#endif  // !GS_PS

@@ -67,7 +67,7 @@ static const Hint k_hints[] = {
     {"General", "in_background", K_LIST, "pause\0mute\0run\0", 0, 0, true, "When another window is in front"},
     {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},
     {"Audio", "volume", K_INT, NULL, 0, 10, true, "Volume"},
-    {"Video", "renderer", K_LIST, "gpu\0software\0", 0, 0, false, "Renderer"},
+    {"Video", "renderer", K_LIST, "gpu=GPU (exact)\0hardware=GPU (fast)\0software=Software (CPU)\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},

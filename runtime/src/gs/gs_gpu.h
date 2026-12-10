@@ -12,6 +12,10 @@
  * create one (tools). Returns 0 when compute is not available. */
 int gs_gpu_init(void *device, void *context);
 int gs_gpu_ready(void);
+/* the hardware renderer on top (docs/HARDWARE_RENDERER.md, gs_hw.c): triangles and
+ * sprites it supports drawn with the graphics card's rasterizer, the rest by the exact
+ * renderer. After gs_gpu_init; 0 when it cannot start. */
+int gs_gpu_set_hw(int on);
 
 void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v);
 void gs_gpu_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, uint32_t w, uint32_t n,

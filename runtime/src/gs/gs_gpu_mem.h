@@ -5,8 +5,9 @@
  * of it (gs_gpu.c: the exact compute renderer).
  *
  * Shader resources owned here (gs_mem.hlsl): u0 vram, u1 cluts, u2 display,
- * t0 shadow (vram snapshot), t4 data, t5 coltab, b0 Params. A renderer binds
- * its own resources in the other slots.
+ * t0 shadow (vram snapshot), t4 data, t5 coltab, b0 Params; for pixel shaders
+ * t6 vram and t7 cluts (read-only). A renderer binds its own resources in the
+ * other slots.
  */
 #pragma once
 #define COBJMACROS
@@ -22,10 +23,11 @@ extern ID3D11DeviceContext *gsm_ctx;
 int gsm_init(void *device, void *context);
 
 /* ---- helpers for the renderers ---- */
-/* compiled bytecode of `entry` from the concatenated sources (gs_mem.hlsl first),
- * cached in shader_cache next to the program; free() the result */
-void *gsm_shader_code(const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry, const char *profile,
-                      size_t *size);
+/* compiled bytecode of `entry` from the concatenated sources (defines, e.g.
+ * "#define GS_PS 1", or NULL; gs_mem.hlsl; then srcs), cached in shader_cache next
+ * to the program; free() the result */
+void *gsm_shader_code(const char *defines, const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry,
+                      const char *profile, size_t *size);
 ID3D11ComputeShader *gsm_compute_shader(const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry);
 
 typedef struct GsmRing {
@@ -39,6 +41,10 @@ uint32_t gsm_ring_put(GsmRing *r, const void *src, uint32_t n);   /* first eleme
 void gsm_params(uint32_t base, uint32_t tile_base, uint32_t list_base, uint32_t count, const uint32_t a[4],
                 const uint32_t b[4]);
 void gsm_bind(void);                         /* the shared compute resources */
+void gsm_debug_messages(void);               /* EP_D3D_DEBUG=1: the debug layer's messages, to the log */
+/* GS memory for pixel shaders (gs_mem.hlsl with GS_PS): t0 shadow, t5 coltab, t6 vram,
+ * t7 cluts. Unbinds the compute shaders' writable views (u0-u2) first. */
+void gsm_bind_ps(void);
 
 /* time spent in Map (waiting for the driver or the GPU), per kind:
  * 0 data rings, 1 parameters, 2 display read-back, 3 GS memory read-back */

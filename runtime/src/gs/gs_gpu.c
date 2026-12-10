@@ -19,6 +19,7 @@
 #include "gs_internal.h"
 #include "gs_gpu.h"
 #include "gs_gpu_mem.h"
+#include "gs_hw.h"
 #include "gs_study.h"
 
 extern const char g_gs_gpu_hlsl[];          /* gs_gpu.hlsl, embedded at build time */
@@ -34,6 +35,7 @@ extern const unsigned g_gs_gpu_hlsl_size;
 
 #define g_ctx gsm_ctx
 static int g_ok;
+static int g_hw;                            /* the hardware renderer draws what it can (gs_hw.c) */
 static GsmRing r_prims, r_tiles, r_list;
 static ID3D11ComputeShader *cs_draw;
 
@@ -80,6 +82,15 @@ int gs_gpu_init(void *device, void *context) {
     return 1;
 }
 
+int gs_gpu_set_hw(int on) {
+    if (on && (!g_ok || !gs_hw_init())) return 0;
+    if (!on && g_hw) gs_hw_sync_all();
+    g_hw = on;
+    return 1;
+}
+
+void gs_gpu_execute(void) { execute(); }
+
 static void bind(void) {
     gsm_bind();
     ID3D11ShaderResourceView *srvs[3] = {r_prims.srv, r_tiles.srv, r_list.srv};
@@ -122,6 +133,7 @@ void gs_gpu_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t 
     if (!g_ok || !n || !w) return;
     uint32_t lo, hi, rows = (n + w - 1) / w, cap = gsm_upload_cap();
     gs_buf_range(bp, bw, psm, x + w, y + rows, &lo, &hi);
+    if (g_hw) gs_hw_sync(lo, hi, 1);
     if (B.snapshot || !gsm_upload_room(n) || overlaps(B.reads, B.nreads, lo, hi) || overlaps(B.writes, B.nwrites, lo, hi))
         execute();
     if (n > cap) {                  /* bigger than a batch can carry: in pieces */
@@ -142,6 +154,7 @@ void gs_gpu_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_
     uint32_t lo, hi;
     if (csm == 0) gs_buf_range(cbp, 1, cpsm_full, 16, 16, &lo, &hi);
     else gs_buf_range(cbp, cbw, cpsm_full, 1024, cov + 1, &lo, &hi);
+    if (g_hw) gs_hw_sync(lo, hi, 0);
     if (overlaps(B.writes, B.nwrites, lo, hi) || !gsm_clut_room() || B.nreads > 60) execute();
     add_range(B.reads, &B.nreads, lo, hi, cbp, 0, -1);
     gsm_queue_clut(t8, cbp, cpsm_full, csm, csa, n, cbw, cou, cov);
@@ -150,6 +163,13 @@ void gs_gpu_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_
 void gs_gpu_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32_t sy, uint32_t dpsm, uint32_t dbp,
                  uint32_t dbw, uint32_t dx, uint32_t dy, uint32_t w, uint32_t h) {
     if (!g_ok || !w || !h) return;
+    if (g_hw) {
+        uint32_t lo, hi;
+        gs_buf_range(sbp, sbw, spsm, sx + w, sy + h, &lo, &hi);
+        gs_hw_sync(lo, hi, 0);
+        gs_buf_range(dbp, dbw, dpsm, dx + w, dy + h, &lo, &hi);
+        gs_hw_sync(lo, hi, 1);
+    }
     execute();
     gsm_copy(spsm, sbp, sbw, sx, sy, dpsm, dbp, dbw, dx, dy, w, h);
 }
@@ -236,6 +256,7 @@ static void point(const Setup *S, const uint32_t *hdr, int x, int y, uint32_t z,
 
 void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     if (!g_ok) return;
+    if (g_hw && gs_hw_prim(S, type, gouraud, v)) return;
     uint32_t P[PRIM_WORDS];
     prim_header(P, S, type, gouraud);
     int32_t bx0, by0, bx1, by1;
@@ -409,6 +430,7 @@ static void execute(void) {
 }
 
 void gs_gpu_submit(void) {
+    if (g_hw) { gs_hw_flush(); gs_hw_vblank(); }
     execute();
     gsm_tq_vblank();
     uint64_t c0 = __builtin_ia32_rdtsc();
@@ -419,6 +441,11 @@ void gs_gpu_submit(void) {
 /* ---- display and CPU access ---------------------------------------------------------- */
 int gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
     if (!g_ok || w <= 0 || h <= 0) return 0;
+    if (g_hw) {
+        uint32_t lo, hi;
+        gs_buf_range(fbp, fbw, psm, x + (uint32_t)w, y + (uint32_t)h, &lo, &hi);
+        gs_hw_sync(lo, hi, 0);
+    }
     execute();
     return gsm_display(fbp, fbw, psm, x, y, w, h, keep_if_black);
 }
@@ -429,12 +456,14 @@ int gs_gpu_display_read(uint32_t **px, int *w, int *h) { return gsm_display_read
 
 void gs_gpu_to_cpu(void) {
     if (!g_ok) return;
+    if (g_hw) gs_hw_sync_all();
     execute();
     gsm_to_cpu();
 }
 
 void gs_gpu_from_cpu(void) {
     if (!g_ok) return;
+    if (g_hw) gs_hw_reset();
     execute();
     gsm_from_cpu();
 }

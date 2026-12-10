@@ -58,79 +58,12 @@ Prim load_prim(uint p) {
 // words 32..95 depend on the type (see gs_gpu.c, GpuPrim)
 
 
-int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
-
-// ---- textures --------------------------------------------------------------
-uint expand16(uint c, uint texa) {
-    uint r = (c & 31) << 3, g = ((c >> 5) & 31) << 3, b = ((c >> 10) & 31) << 3;
-    uint aem = (texa >> 8) & 1, ta0 = texa & 255, ta1 = (texa >> 16) & 255;
-    uint a = (c & 0x8000) ? ta1 : ((aem != 0 && (c & 0x7FFF) == 0) ? 0 : ta0);
-    return r | (g << 8) | (b << 16) | (a << 24);
-}
-
-uint clut_lookup(uint slot, uint idx, uint cpsm, uint csa, bool t4, uint texa) {
-    uint base = slot * 512;
-    if (cpsm == 0) {
-        uint k = t4 ? ((csa & 15) * 16 + idx) & 255 : idx & 255;
-        return (cluts[base + k] & 0xFFFF) | ((cluts[base + 256 + k] & 0xFFFF) << 16);
-    }
-    uint k2 = t4 ? (csa * 16 + idx) & 511 : idx & 255;
-    return expand16(cluts[base + k2] & 0xFFFF, texa);
-}
-
-int wrap_c(int u, uint size, uint mode, int mn, int mx) {
-    int s = (int)size;
-    switch (mode) {
-    case 0: return u & (s - 1);
-    case 1: return u < 0 ? 0 : u >= s ? s - 1 : u;
-    case 2: return u < mn ? mn : u > mx ? mx : u;
-    default: return (u & mn) | mx;
-    }
-}
-
-uint tex_texel(Prim P, int u, int v) {
-    uint c = read_raw(P.tpsm, P.tbp, P.tbw, (uint)u, (uint)v, (P.flags & F_SHADOW) != 0);
-    uint cpsm = (P.texmode >> 4) & 15, csa = (P.texmode >> 8) & 31;
-    switch (P.tpsm) {
-    case PSMCT32: return c;
-    case PSMCT24: {
-        uint aem = (P.texa >> 8) & 1, ta0 = P.texa & 255;
-        uint a = (aem != 0 && (c & 0xFFFFFF) == 0) ? 0 : ta0;
-        return (c & 0xFFFFFF) | (a << 24);
-    }
-    case PSMCT16: case PSMCT16S: return expand16(c, P.texa);
-    case PSMT8: return clut_lookup(P.clut, c, cpsm, csa, false, P.texa);
-    case PSMT8H: return clut_lookup(P.clut, c >> 24, cpsm, csa, false, P.texa);
-    case PSMT4: return clut_lookup(P.clut, c, cpsm, csa, true, P.texa);
-    case PSMT4HL: return clut_lookup(P.clut, (c >> 24) & 15, cpsm, csa, true, P.texa);
-    case PSMT4HH: return clut_lookup(P.clut, c >> 28, cpsm, csa, true, P.texa);
-    default: return c;
-    }
-}
-
-uint lerp4(uint c0, uint c1, uint w) {
-    uint iw = 256 - w;
-    uint rb = (((c0 & 0x00FF00FFu) * iw + (c1 & 0x00FF00FFu) * w + 0x00800080u) >> 8) & 0x00FF00FFu;
-    uint ag = ((((c0 >> 8) & 0x00FF00FFu) * iw + ((c1 >> 8) & 0x00FF00FFu) * w + 0x00800080u)) & 0xFF00FF00u;
-    return rb | ag;
-}
-
-uint tex_sample(Prim P, float fu, float fv) {
-    uint wms = (P.texmode >> 14) & 3, wmt = (P.texmode >> 16) & 3;
-    if (((P.texmode >> 13) & 1) == 0) {
-        int u = wrap_c((int)floor(fu), P.tw, wms, P.minu, P.maxu), v = wrap_c((int)floor(fv), P.th, wmt, P.minv, P.maxv);
-        return tex_texel(P, u, v);
-    }
-    precise float gu = fu - 0.5f, gv = fv - 0.5f;
-    precise float bu = floor(gu), bv = floor(gv);
-    int u0 = (int)bu, v0 = (int)bv;
-    precise float fwu = (gu - bu) * 256.0f + 0.5f, fwv = (gv - bv) * 256.0f + 0.5f;
-    uint wu = (uint)fwu, wv = (uint)fwv;
-    int ua = wrap_c(u0, P.tw, wms, P.minu, P.maxu), ub = wrap_c(u0 + 1, P.tw, wms, P.minu, P.maxu);
-    int va = wrap_c(v0, P.th, wmt, P.minv, P.maxv), vb = wrap_c(v0 + 1, P.th, wmt, P.minv, P.maxv);
-    uint c00 = tex_texel(P, ua, va), c10 = tex_texel(P, ub, va);
-    uint c01 = tex_texel(P, ua, vb), c11 = tex_texel(P, ub, vb);
-    return lerp4(lerp4(c00, c10, wu), lerp4(c01, c11, wu), wv);
+Tex tex_of(Prim P) {
+    Tex T;
+    T.tbp = P.tbp; T.tbw = P.tbw; T.tpsm = P.tpsm; T.tw = P.tw; T.th = P.th; T.texmode = P.texmode;
+    T.minu = P.minu; T.maxu = P.maxu; T.minv = P.minv; T.maxv = P.maxv;
+    T.texa = P.texa; T.clut = P.clut; T.shadow = (P.flags & F_SHADOW) != 0;
+    return T;
 }
 
 // ---- the pixel pipeline (gs.c: pixel) --------------------------------------------
@@ -147,32 +80,8 @@ uint fb_read(Prim P, int x, int y) {
 void pixel(Prim P, int x, int y, uint z, float r, float g, float b, float a, float tu, float tv, float fog) {
     if (x < P.scax0 || x > P.scax1 || y < P.scay0 || y > P.scay1) return;
     int cr = (int)r, cg = (int)g, cb = (int)b, ca = (int)a;
-    if (P.flags & F_TME) {
-        uint t = tex_sample(P, tu, tv);
-        int tr = t & 255, tg = (t >> 8) & 255, tb = (t >> 16) & 255, ta = (t >> 24) & 255;
-        uint tfx = P.texmode & 3, tcc = (P.texmode >> 2) & 1;
-        if (tfx == 0) {
-            cr = clamp255((tr * cr) >> 7); cg = clamp255((tg * cg) >> 7); cb = clamp255((tb * cb) >> 7);
-            if (tcc) ca = clamp255((ta * ca) >> 7);
-        } else if (tfx == 1) {
-            cr = tr; cg = tg; cb = tb;
-            if (tcc) ca = ta;
-        } else if (tfx == 2) {
-            cr = clamp255(((tr * cr) >> 7) + ca); cg = clamp255(((tg * cg) >> 7) + ca);
-            cb = clamp255(((tb * cb) >> 7) + ca);
-            if (tcc) ca = clamp255(ta + ca);
-        } else {
-            cr = clamp255(((tr * cr) >> 7) + ca); cg = clamp255(((tg * cg) >> 7) + ca);
-            cb = clamp255(((tb * cb) >> 7) + ca);
-            if (tcc) ca = ta;
-        }
-    }
-    if (P.flags & F_FGE) {
-        int f = (int)fog;
-        cr = (f * cr + (255 - f) * (int)(P.fogcol & 255)) >> 8;
-        cg = (f * cg + (255 - f) * (int)((P.fogcol >> 8) & 255)) >> 8;
-        cb = (f * cb + (255 - f) * (int)((P.fogcol >> 16) & 255)) >> 8;
-    }
+    if (P.flags & F_TME) tex_function(tex_sample(tex_of(P), tu, tv), P.texmode, cr, cg, cb, ca);
+    if (P.flags & F_FGE) fog_apply((int)fog, P.fogcol, cr, cg, cb);
     bool write_fb = true, write_z = P.zmsk == 0, write_alpha = true;
     uint ate = P.test & 1, atst = (P.test >> 1) & 7, aref = (P.test >> 4) & 255, afail = (P.test >> 12) & 3;
     if (ate) {

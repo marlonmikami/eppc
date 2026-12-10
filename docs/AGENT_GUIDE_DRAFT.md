@@ -147,6 +147,16 @@ it, here or in the playbook.
   Count primitives, transfers and scenes per vblank in both GS dumps first; a
   2x difference points at DMA/chain handling, not at the GS rules. (EP's outline
   took long pixel probing before the count showed every frame drawn twice.)
+- **A new renderer: prove it draws before trusting a match.** Replayed frames
+  often start with the previous picture already in memory, so a renderer that
+  draws nothing can still match (EP's hardware renderer matched 78 of 93 dumps
+  with no draw call landing). Force a visible change once (draw everything red)
+  and check that memory changes.
+- **When a setting seems to break drawing, check what else it changes.** On EP a
+  write mask looked guilty for two rounds of tests; it only mattered because it
+  split the batch into a second draw call, and second draw calls were the bug
+  (SV_VertexID). Vary one thing that keeps the batching the same, or log the
+  draw calls, before building a workaround.
 
 **Shell and edit scripts**
 - Write multi-line patch scripts to a file (scratchpad) and run that; heredocs

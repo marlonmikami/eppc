@@ -446,6 +446,17 @@ per component (the frame profiler) before deciding, and build missing tools firs
   dialogue advance per game frame; with a vblank clock, any speed-up or stall
   makes presses arrive early and get swallowed. With flips, a replay ran at 8x.
 
+- **Hardware GS renderer (D3D11), 2026-12-10**: (1) do not fetch vertices from a
+  buffer by `SV_VertexID` across several draw calls: on the desktop's driver every
+  draw after the first read the first draw's vertices; use a real vertex buffer and
+  input layout. (2) Build it on top of the exact renderer, falling back per primitive
+  with counted reasons, and keep render targets coherent with GS memory by write-back
+  and reload ("surfaces"): correct from day one, then move cases over one at a time,
+  checked with a two-renderer dump comparison. (3) Sprites: compute texture
+  coordinates in the pixel shader from the pixel position, as the exact renderer does,
+  or 1:1 sprites can sample the neighbouring texel. (4) The driver compiles the pixel
+  shader at the first draw of each state combination: expect a one-time stall.
+
 - **VU quirks checklist (check these first when VU output is wrong or missing)**:
   1. **Flag latency**: MAC/status/clip flags set by an upper (FMAC) op become
      visible to FMxx/FSxx/FCxx 4 cycles later, never in the same pair. Eternal

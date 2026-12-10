@@ -6,6 +6,11 @@
  * transfer, and writes the displayed picture at each vsync as
  * out_prefix_NN.png. Decompress .gs.zst first (tools/gsdump.py).
  *
+ * Renderer: GS_GPU unset: software; 1: the exact GPU renderer; 2: both, compared;
+ * 3: the hardware renderer (docs/HARDWARE_RENDERER.md; its counts at the end).
+ * EP_D3D_DEBUG=1: the Direct3D debug layer, messages printed (needs the Windows
+ * optional feature "Graphics Tools").
+ *
  * For comparing renderers (tools/gs_compare.py):
  *   GS_PRIM_LIMIT=N   draw only the first N primitives of the dump, stop after the
  *                     transfer that reaches N (the first-differing-draw search)
@@ -82,10 +87,13 @@ int main(int argc, char **argv) {
     memcpy(&magic, d, 4); memcpy(&hlen, d + 4, 4); memcpy(&ssize, d + 12, 4);
     if (magic != 0xFFFFFFFFu) { fprintf(stderr, "not a new-format GS dump\n"); return 1; }
     const uint8_t *p = d + 8 + hlen;
-    /* GS_GPU=1: draw with the GPU GS; GS_GPU=2: both, comparing every frame */
+    /* GS_GPU=1: draw with the GPU GS; GS_GPU=2: both, comparing every frame;
+     * GS_GPU=3: the hardware renderer (docs/HARDWARE_RENDERER.md) on the GPU GS */
+    int hw = getenv("GS_GPU") && atoi(getenv("GS_GPU")) == 3;
     if (getenv("GS_GPU")) {
         if (!gs_gpu_init(NULL, NULL)) { fprintf(stderr, "no GPU GS\n"); return 1; }
-        gs_set_backend(atoi(getenv("GS_GPU")));
+        gs_set_backend(hw ? 1 : atoi(getenv("GS_GPU")));
+        if (hw && !gs_gpu_set_hw(1)) { fprintf(stderr, "no hardware renderer\n"); return 1; }
     }
     if (!gs_load_pcsx2_state(p, ssize)) { fprintf(stderr, "unsupported GS state version\n"); return 1; }
     p += ssize;
@@ -180,6 +188,7 @@ int main(int argc, char **argv) {
             printf("texture -> %s\n", name);
         }
     }
+    if (hw) { extern void gs_hw_log_stats(void); gs_hw_log_stats(); }
     printf("total prims %u\n", g_gs_prims_total);
     return 0;
 }

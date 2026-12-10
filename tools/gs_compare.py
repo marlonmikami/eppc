@@ -7,7 +7,7 @@
 Renderers are gsreplay's GS_GPU values: 0 software (the reference; run on one thread,
 EP_GS_THREADS=0, unless --sw-threads: its threaded drawing has a race that changes a few
 pixels from run to run, docs/STATUS.md), 1 the exact GPU
-renderer; later 3 the hardware renderer (docs/HARDWARE_RENDERER.md). Default dumps: the
+renderer; 3 the hardware renderer (docs/HARDWARE_RENDERER.md). Default dumps: the
 regression set build/ref/gscorpus (tools/gs_corpus.py) and build/ref/gsdumps.
 
 Table mode: every dump through both renderers (two gsreplay processes at once, PNG per

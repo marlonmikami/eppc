@@ -1,6 +1,6 @@
 # Hardware renderer: drawing the PS2's graphics with the PC's own drawing hardware
 
-Design, 2026-12-10. **Status: approved by the owner (2026-12-10); steps 1 and 1b (tools) done, step 2 next.**
+Design, 2026-12-10. **Status: approved by the owner (2026-12-10); steps 1 and 1b (tools) done; step 2 working on the desktop (section 11), the laptop checkpoint next.**
 Owner's decisions: the menu labels below; desktop first, the laptop checkpoint later (the laptop
 plays today with battle animations off); build the testing tools first (step 1b).
 
@@ -81,7 +81,8 @@ own bilinear filter. The only new question is what to do when the game reads pix
 ### 4.1 Draws
 
 - gs.c already hands each primitive to the renderer as a `Setup` (all register state, resolved)
-  plus its vertices: `gs_gpu_prim`. The new backend gets the same call (`g_gs_backend = 3`).
+  plus its vertices: `gs_gpu_prim`. The new renderer gets the same call. (As built it sits
+  on top of the exact renderer, backend 1, rather than being a backend of its own: section 11.)
 - **Vertices.** Each primitive becomes vertices in a buffer:
   - position from the GS's 12.4 fixed point, with the PS2's pixel-centre convention;
   - depth;
@@ -183,11 +184,11 @@ primitive, so they are cheap.
 | file | change |
 | --- | --- |
 | `gs_gpu_mem.c`, `gs_mem.hlsl` | **done (step 1)**: the memory part (device, memory buffer, uploads, palettes, copies, display, shader cache, GPU timing), shared by both GPU renderers; `gs_gpu.c` / `gs_gpu.hlsl` keep the exact renderer's drawing. The resolve pass comes with step 4. |
-| `gs_hw.c` (new) | the hardware renderer: vertex and record buffers, targets, the tracker, draw-call batching, pipeline-state cache, display |
-| `gs_hw.hlsl` (new) | vertex and pixel shaders. The texture-lookup functions move into a shared include used by both renderers. |
-| `gs.c`, `gfx.c` | backend 3 wired to the same hooks as backend 1; the setting |
-| `overlay.cpp`, `config.c` | the third choice in the Renderer list |
-| `tools/gsreplay.c` | `GS_GPU=3` (hardware renderer) and a hardware-vs-exact comparison (section 6) |
+| `gs_hw.c`, `gs_hw.h` (new) | **step 2**: the hardware renderer: surfaces (targets, depth), vertex and record buffers, draw-call batching, blend and depth states, the hooks the exact renderer calls (`gs_hw_sync`, ...) |
+| `gs_hw.hlsl` (new) | **step 2**: vertex and pixel shaders, the depth-load shader, the load / write-back kernels. The texture lookup moved into gs_mem.hlsl (`Tex`, `tex_sample`, `tex_function`, `fog_apply`), used by both renderers; with `GS_PS` defined, GS memory is read-only there |
+| `gs_gpu.c` | **step 2**: `gs_gpu_set_hw`; each entry point calls the hardware renderer's hook first (section 11) |
+| `gfx.c`, `overlay.cpp`, `config.c` | **step 2**: `renderer = hardware`; the third choice in the Renderer list |
+| `tools/gsreplay.c` | **step 2**: `GS_GPU=3`; tools/gs_compare.py `--a 1 --b 3` compares it with the exact renderer |
 
 ## 5. The setting
 
@@ -229,7 +230,7 @@ The exact renderer is the reference. Nothing is judged by eye alone.
 | --- | --- | --- | --- |
 | 1 | split `gs_gpu.c` (memory part / exact drawing part); exact renderer unchanged (gsreplay identical). **Done 2026-12-10**: `gs_gpu_mem.c` + `gs_mem.hlsl`, 20 dump frames byte-identical | 1 | nothing visible: groundwork |
 | 1b | tools: a GS regression set (one dump per pattern, one command, a difference table between two renderers), a first-differing-draw finder in gsreplay. **Done 2026-12-10**: tools/gs_corpus.py, tools/gs_compare.py (`--bisect`), EP_GS_GPU_CHECK fixed (route screenshots dropped: runs are not frame-exact) | 1 | faster, surer steps 2-6 |
-| 2 | hardware backend basics: targets, depth, vertices, records, texture lookup from memory, the common blend modes; display; the setting | 4 | **the field map and town on the new renderer**. Checkpoint: GPU time on the desktop against the exact renderer; the owner's laptop run later (owner, 2026-12-10) |
+| 2 | hardware backend basics: targets, depth, vertices, records, texture lookup from memory, the common blend modes; display; the setting. **Working 2026-12-10** (section 11): the whole regression set without differing areas, 98 % of primitives on the new path | 4 | **the field map and town on the new renderer**. Checkpoint: GPU time on the desktop against the exact renderer (done: about equal, both under 1 ms); the owner's laptop run next (owner, 2026-12-10) |
 | 3 | the whole pixel pipeline: all texture functions, alpha-fail modes, fog, every blend mode in the tables (shader blending where needed), write masks | 3 | menus, UI, fades, movies |
 | 4 | tracker and drawn-pixel reads: shadow mask, soften pass, transitions; the resolve fallback and its log line | 3 | battle shadows, the soften filter, screen transitions |
 | 5 | display details: late black frames, screenshots, test tools on the new backend | 1 | |
@@ -263,3 +264,79 @@ default does not change.
 
 Answered 2026-12-10: the menu labels "GPU (exact)" / "GPU (fast)" / "Software (CPU)" (may be
 renamed later); the laptop checkpoint waits until later, desktop first.
+
+## 11. As built: step 2 (2026-12-10)
+
+Where the build differs from the plan above, and what was learnt.
+
+**Structure.** The hardware renderer is not a separate backend. It sits on top of the exact
+renderer (`g_gs_backend = 1`, plus `gs_gpu_set_hw(1)`), which keeps uploads, CLUT loads,
+local copies, the display and **every primitive the new path does not support**. So the
+picture is right from day one, and cases move to the fast path one at a time. A primitive goes
+to the exact renderer, and is counted by reason, when it is a point or line, draws into a
+16-bit frame, uses a Z32 depth buffer, a frame mask other than 0 / ff000000 / ffffffff, DATE,
+an alpha-fail mode other than KEEP, a blend that does not fit (below), a frame wider or taller
+than 1024, or reads a texture from its own frame or depth buffer. The counts go to game.log
+about every 10 seconds (`[gs] hardware renderer: N primitives drawn, M by the exact renderer
+(reasons); loads, write-backs, batches, draw calls`); gsreplay prints them at the end.
+
+**Surfaces instead of a page tracker.** A frame or depth buffer drawn by the new path is a
+"surface": base, width, format, rows in use, and a 1024x1024 texture (RGBA8, or D32 for depth,
+the GS depth value / 2^24, exact for 16- and 24-bit depth). GS memory and the texture can each
+be the newer copy:
+
+- before the new path draws to a surface, it loads it from GS memory if memory changed since,
+  and other surfaces over the same memory are written back and marked stale;
+- before the exact renderer reads or writes memory under a surface (its primitives, uploads,
+  CLUT loads, copies, the display, a CPU read-back), the surface is written back (a compute
+  pass, only the rectangle drawn since the last write-back); after a write it is reloaded
+  before the next draw;
+- a texture read from a surface's memory writes the surface back first.
+
+**Order.** The new path queues its draws; the exact renderer queues its own work. A flush runs
+the exact renderer's queue first, then the draws. Work queued after a draw can only overtake
+it where they touch different memory: draws write only their textures, and a write to memory
+a queued draw reads as a texture flushes first.
+
+**Draws.** One vertex buffer and one record buffer per batch; a new draw call only when the
+target, depth buffer, blend state, depth state, write mask or scissor changes (in the regression
+set: 747 draw calls for 264,640 primitives). The record holds what the pixel shader needs
+(texture registers, CLUT slot, texture function, fog colour, alpha test, FIX); identical
+consecutive records are shared. Triangles interpolate in hardware (noperspective, STQ divided
+per pixel). Sprites compute their texture coordinates in the pixel shader from the pixel
+position, with the exact renderer's formula: hardware interpolation can land a hair below a
+texel edge and take the neighbour. Flat colour comes from a nointerpolation copy.
+
+**Blending.** The GS's `(A - B) * C / 128 + D` maps onto Direct3D blending with dual-source
+blending: the pixel shader's second output carries C / 128 as F. Supported: every (A, B, D) that
+is `x*F op y*G` with x, y in {Cs, Cd}: (Cs-Cd)F+Cd, (Cs-Cd)F, CsF+Cd, CsF, (Cd-Cs)F+Cs, (Cd-Cs)F,
+CdF+Cs, CdF, Cs-CsF, Cd-CsF, Cs-CdF, Cd-CdF, and A = B. Not (yet): C = destination alpha, FIX
+above 128, PABE, COLCLAMP off, and the forms with 2Cs or 2Cd. As above 128 clamps to 1.0 in
+the blender (a known difference).
+
+**Lessons.**
+
+- **`SV_VertexID` and a buffer indexed by it did not work across draw calls.** Every draw
+  after the first in a batch read the first draw's vertices (on the desktop's driver, so the
+  second draw of a batch silently drew the wrong primitive). A real vertex buffer with an input
+  layout fixed it. The symptom pointed elsewhere at first: a write mask seemed to stop
+  drawing, because it was what split the batch into two draw calls.
+- **Matching frames can hide a broken renderer.** The first comparison was identical on 78 of
+  93 dumps while no draw call wrote anything: the dumps start with the previous frame in GS
+  memory, and a static menu redraws the same picture. A check that forces a visible change
+  (all sprites red) settled it. Compare against a renderer that is known to draw, and check
+  that the new one changes memory at all.
+- **The driver compiles the pixel shader at the first draw** of each new state combination. The
+  first in-game run had one 1.2-second stall when the battle began; later runs none (the
+  driver's own shader cache). To do: warm the states up at start, or compile the pixel shader
+  with optimisation.
+- The Direct3D debug layer (`EP_D3D_DEBUG=1`, gsreplay's own device; messages to the log) needs
+  the Windows optional feature "Graphics Tools", which is not installed on the desktop.
+
+**Results (desktop).** The regression set (93 dumps, 196 frames) against the exact renderer:
+no differing areas; 10,759 pixels differ by more than 2 levels and 135 by more than 16, all
+scattered (triangle edges, depth and colour interpolation). The ws_battle route: ok, the
+pictures look right. GPU time per vblank on the RTX: 0.54 ms against 0.56 ms for the exact
+renderer (both small there); the heaviest battle seconds have clearly fewer frames above
+1 ms. The real test is the Vega 8 laptop.
+

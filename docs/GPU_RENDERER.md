@@ -15,14 +15,15 @@ Files:
 | `runtime/src/gs/gs_mem.c` | local-memory layouts (swizzling) for the software GS |
 | `runtime/src/gs/gs_internal.h` | `Vtx`, `Setup` (shared by both GSs), `gs_buf_range` |
 | `runtime/src/gs/gs_gpu_mem.c`, `gs_gpu_mem.h` | GS memory on the GPU, shared by the GPU renderers: D3D11 device, `vram` / CLUT / column-table buffers, uploads, CLUT loads, local copies, display textures, CPU sync, shader compile + cache, GPU timing |
-| `runtime/src/gs/gs_mem.hlsl` | the shared shader part: memory layouts, reads and writes, `cs_upload`, `cs_copy`, `cs_clut`, `cs_display` |
+| `runtime/src/gs/gs_mem.hlsl` | the shared shader part: memory layouts, reads and writes, the texture lookup (`Tex`, `tex_sample`, `tex_function`, `fog_apply`), `cs_upload`, `cs_copy`, `cs_clut`, `cs_display`; with `GS_PS` defined (pixel shaders) memory is read-only and the writes and kernels are left out |
 | `runtime/src/gs/gs_gpu.c` | the exact renderer's drawing, CPU side: primitive records, batching and hazards, binning |
 | `runtime/src/gs/gs_gpu.hlsl` | the exact renderer's drawing kernel `cs_draw` (a port of the software GS); compiled after gs_mem.hlsl as one source |
+| `runtime/src/gs/gs_hw.c`, `gs_hw.h`, `gs_hw.hlsl` | the hardware renderer on top of this one (`renderer = hardware`; docs/HARDWARE_RENDERER.md section 11) |
 | `runtime/src/gs/gs_gpu.h` | the interface gs.c calls |
 | `cmake/embed.cmake` | embeds the HLSL sources into the executable |
 | `runtime/src/d3d.c` | D3D11 device, swap chain, presenting |
 | `runtime/src/gfx.c` | chooses the renderer (`[Video] renderer`), presents each vblank |
-| `tools/gsreplay.c` | replays PCSX2 GS dumps through either renderer (`GS_GPU=1|2`) |
+| `tools/gsreplay.c` | replays PCSX2 GS dumps through any renderer (`GS_GPU=1|2|3`) |
 
 ---
 
@@ -237,7 +238,7 @@ PCSX2 dumps: 0 to 86 pixels per frame off by at most 2 levels.
 | --- | --- | --- |
 | `EP_GS_GPU_CHECK=1` | game | both renderers; every displayed frame compared; `gpucheck_N_sw.png` / `_gpu.png` when more than 0.1 % differs; `[gs] gpu check` lines in game.log |
 | `tools/gs_compare.py` | gsreplay | the regression set (tools/gs_corpus.py) through two renderers: a difference table in ~30 s; `--bisect dump.gs`: the first primitive after which GS memory differs |
-| `GS_GPU=1` / `GS_GPU=2` | gsreplay | GPU only (timing includes a 4 MB read-back) / both, compared |
+| `GS_GPU=1` / `GS_GPU=2` / `GS_GPU=3` | gsreplay | GPU only (timing includes a 4 MB read-back) / both, compared / the hardware renderer |
 | `EP_GPU_SERIAL=1` | both | one primitive per batch: if a difference disappears, the batching rules are wrong; if not, the shader is |
 | `EP_DISP_DIAG=1` | game | per flip: primitives drawn into the shown buffer, black frames kept |
 | `EP_KEEP_BLACK=1` | game | show late black frames (as the game produced them) |

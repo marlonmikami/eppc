@@ -1279,16 +1279,23 @@ void gfx_init(void) {
         window_show();
         if (!g_d3d) ep_log("gfx", "presenting with GDI");
         if (g_d3d) { void *dev, *ctx; d3d_device(&dev, &ctx); overlay_init(g_wnd, dev, ctx); }   /* settings menu */
-        /* the renderer: [Video] renderer = gpu | software; EP_GS_GPU_CHECK=1 runs
-         * both and compares every displayed frame (slow; for testing) */
+        /* the renderer: [Video] renderer = gpu | hardware | software; EP_GS_GPU_CHECK=1
+         * runs the exact GPU and the software GS and compares every displayed frame
+         * (slow; for testing). hardware: docs/HARDWARE_RENDERER.md, on top of gpu */
         const char *ren = config_str("Video", "renderer");
         int check = getenv("EP_GS_GPU_CHECK") != NULL;
-        if (g_d3d && (check || !_stricmp(ren, "gpu"))) {
+        int hw = !check && !_stricmp(ren, "hardware");
+        if (g_d3d && (check || hw || !_stricmp(ren, "gpu"))) {
             void *dev, *ctx;
             d3d_device(&dev, &ctx);
             if (gs_gpu_init(dev, ctx)) {
                 gs_set_backend(check ? 2 : 1);
-                ep_log("gfx", "GS on the GPU%s", check ? ", compared with the software GS" : "");
+                if (hw && !gs_gpu_set_hw(1)) {
+                    hw = 0;
+                    ep_log("gfx", "hardware renderer not available: exact GPU renderer");
+                }
+                ep_log("gfx", "GS on the GPU%s",
+                       check ? ", compared with the software GS" : hw ? " (hardware renderer)" : "");
             } else {
                 ep_log("gfx", "GPU GS not available: software GS");
             }
