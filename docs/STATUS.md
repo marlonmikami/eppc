@@ -15,7 +15,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer (docs/HARDWARE_RENDERER.md) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
-| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.1 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.2 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
 | Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, Xbox button prompts, the title's copyright lines drawn smooth |
@@ -43,10 +43,11 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   moves into the shared include in step 2, when the pixel shader needs it (reads through a
   ByteAddressBuffer SRV there, not the UAV).
 
-**Release.** 1.0.0-beta.1 is out (2026-12-09). The column-table fix (commit d82bb85: the 8- and
-4-bit column tables in a buffer; integrated AMD GPUs were ~200 ms per frame) is committed, not yet
-pushed or released: a 1.0.0-beta.2 when the owner wants. Still to do: a release script (package
-+ zip + checksum), a test on a clean PC.
+**Release.** 1.0.0-beta.1 is out (2026-12-09). **1.0.0-beta.2 prepared (2026-12-10)**: the
+integrated-GPU fix (commit d82bb85) plus the renderer split (no visible change); made with the new
+`tools/make_release.py` (package, setup test from the image, ws_battle route, zip + .sha256 in
+build/release/1.0.0-beta.2/); dist updated. The owner pushes and publishes it. Still to do: a
+test on a clean PC.
 
 **TODO soon (owner, 2026-12-10): targeted decomp** (rewrite only what a feature needs; the
 recompiled game keeps running; no full / matching decomp). First two pieces:

@@ -47,6 +47,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 
 | Tool | What it does | Details |
 | --- | --- | --- |
+| `tools/make_release.py --iso <image>` | a release from committed code: builds, makes the package, tests it as a player would (setup from the image in a copy, then the ws_battle route; the test copy is deleted), zips it with a `.sha256`, all in build/release/<version>/. The version is GAME_PORT_VERSION in runtime/src/game_info.h | tools/make_release.py header |
 | `runtime/launcher/launcher.c` (CMake target `launcher`) | "Eternal Poison Recomp.exe" at the package top (build: build/Release/launcher/), the program players start: runs tools/setup.py in a progress window the first time and after an update, deletes setup/, then starts the game | docs/HISTORY.md ("Player package and launcher"), README.md |
 | `tools/dialog_probe.ps1 -Exe <program> [-Click "No,Launch Game"] [-Seconds N]` (PowerShell) | starts a program and answers its windows without a person: reports each window's texts, clicks the named buttons, closes other message boxes; for testing the launcher's dialogs | docstring |
 | `tools/setup.py` | the player's setup: image -> checked executable -> C -> compiled and linked with the prebuilt runtime, data extracted beside it; `@progress` lines for the launcher | docs/HISTORY.md ("Player package and launcher"), README.md |
