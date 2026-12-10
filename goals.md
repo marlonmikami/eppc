@@ -76,6 +76,10 @@ partial progress is noted on the item.
       shaders and with most; Mega Bezel fixed (was taken for an HDR preset). Left open until the
       owner calls it done.
 - [ ] Auto updater?
+- [ ] Runs well on modest PCs (owner, 2026-12-10: 7 fps on the title on a Ryzen 7 5700U laptop with
+      Vega 8 graphics; being measured, docs/STATUS.md)
+- [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function
+      override + names file first; docs/STATUS.md)
 - [ ] Import saves from PCSX2 memory cards (after the beta; for the README's planned features;
       docs/STATUS.md)
 - [x] Supports the undubbed version ("Eternal Poison (USA)(Undub v1.1a)": Japanese voices and movie

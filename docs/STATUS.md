@@ -33,6 +33,31 @@ it on GitHub Releases by hand. README.md is the owner's player-facing version (2
   ImGui, pl_mpeg, librashader + MPL 2.0 text, the prompts' CC BY, Pirata One OFL, and the
   toolchain's LLVM / Python / Pillow licences copied at package time).
 - Still to do: a release script (package + zip + checksum); a test on a clean PC.
+- **Released 2026-12-09:** 1.0.0-beta.1 on GitHub Releases (owner).
+- **Low-end performance (owner, 2026-12-10): 7 fps on the title screen** on a laptop with a
+  Ryzen 7 5700U (8 cores, Radeon Vega 8 integrated graphics). The title is 2D, so the VU1 work
+  is small: suspect the GPU GS (bit-exact D3D11 compute) on the integrated GPU, or its
+  read-backs ("display read" waits in the perf lines). First: the laptop's game.log (adapter
+  name, perf lines every 300 vsyncs) and a run with [Video] renderer = software (CPU, 8 cores):
+  if that is much faster, the GPU GS is the limit there. Then a min-spec target and a test.
+- **Performance plan (owner: "take note", 2026-12-10)**, after measuring the low end:
+  measure on limited cores (affinity 1-2) with the frame profiler; integrated GPUs (the laptop
+  above); then 2a split graphics thread, 3a reuse VU1 results (battle map), GPU GS batching for
+  weak GPUs, 2b VU1 in parallel, 4 VU1 on the GPU (see "Performance plan" below).
+- **TODO soon (owner, 2026-12-10): targeted decomp** (rewrite only what a feature needs; the
+  recompiled game keeps running; no full / matching decomp). First two pieces:
+  1. **Function override**: recomp/codegen.py leaves out a listed function and the build links a
+     hand-written C version with the same entry (signature `void f_XXXXXXXX(Cpu *c)` like the
+     generated ones); a list file (address, name, source file). About a day.
+  2. **Names file**: address -> function / variable name, struct layouts; used by the generated
+     code (comments or names), the tools (traces, profiler, disassembler) and the overrides, so
+     what is learned accumulates.
+  Then a first feature to rewrite (suggested: the text renderer, for the sharper-text goal);
+  verify each rewrite against the recompiled original with replays.
+- Longer-term ideas discussed (2026-12-10): 2x/4x internal resolution (docs/UPSCALING_STUDY.md),
+  HD texture packs through mods/ (the mechanism exists), save states (host-side threads make it
+  sizeable), depth-buffer post effects (AO, depth of field on the 3D maps), real lighting only
+  with the renderer decompiled.
 - Waiting on the owner: a SELECT prompt in game (check the View icon); trying saves/mc0 as a
   folder card in PCSX2.
 - After the beta: PCSX2 save import (README planned feature); rendering at 2x
