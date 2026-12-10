@@ -88,9 +88,13 @@ def main(argv):
         if not os.path.isfile(os.path.join(game, "data", "disc_index.txt")):
             problems.append("data/ incomplete")
         if not problems:
-            # the built game plays a scripted route into a battle (muted, minimized)
+            # the built game plays a scripted route into a battle (muted, minimized). A fresh
+            # package has no shader cache: the first start compiles the GPU renderer's shaders
+            # on the game thread (~8 s on the desktop, 2026-12-10), which the watchdog's 10 s
+            # "host silent" limit took for a hang. Players never run the watchdog.
             r = subprocess.run([sys.executable, os.path.join(TOOLS, "parallel_runs.py"), "--runs", "1",
                                 "--label", "release", "--exe", exe, "--iso", os.path.abspath(iso),
+                                "-e", "EP_WATCHDOG_HOST=60",
                                 "--script", os.path.join(REPO, "tests", "scripts", "ws_battle.txt")],
                                capture_output=True, text=True)
             print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr, flush=True)
