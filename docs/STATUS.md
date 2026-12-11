@@ -140,6 +140,11 @@ controller yet).
 
 ## Open items
 
+- **Crash at the end of the pub's game of skill** (owner, 2026-12-11): talk to the barista,
+  play the mini game; the port crashed at its end. Never tested before. The owner's
+  recording_7 (dist/recordings, from the start, lockstep) reaches it: replay it to reproduce.
+  The owner's 2026-12-11 recordings 0-8 carry their content as line 2 (`# content ...`).
+
 - **Lockstep runs are not repeatable while the PC is busy** (found 2026-12-11): with the
   owner's game running, ws_rest and ws_town stalled at different steps from run to run, on
   both GPU renderers and with or without the day's sound changes; with the PC otherwise idle
