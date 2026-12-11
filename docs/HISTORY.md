@@ -1108,3 +1108,15 @@ load and with the GPU busy were identical, so the clock was fine. Scripted runs 
 keyboard but still read controller 0 through XInput, which reads the controller whatever
 window has the focus: the owner's presses reached every test game. Scripted runs now ignore
 the controller (iop_pad.c).
+
+## The smaller gaps: speckles, reverb, SoftReset (2026-12-11)
+
+- **Speckles in the threaded software renderer.** Found by replaying dumps on the
+  workers and on one thread and comparing GS memory, then bisecting with several repeats per
+  point (a race does not show every time). The first differing primitive followed a 4-bit
+  (PSMT4) texture upload; the differing bytes were in that texture. 4-bit texels are written
+  as half a byte, a byte's two texels can come from different rows, and upload rows were
+  dealt to the workers one by one. Rows now go out in 16-row groups.
+- **Reverb.** Checked every script and recording: the game only turns reverb off.
+- **SoftReset** (L1 + R1 + Select + Start): the game calls LoadExecPS2 on its own program
+  with "40" and "R". The port restarts as a new process with those arguments.

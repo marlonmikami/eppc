@@ -355,6 +355,14 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
             ep_log("ezmidi", "mixer: %x %x %x %x stereo %u", rd32(c->in, 0), rd32(c->in, 4), rd32(c->in, 8), rd32(c->in, 12), rd32(c->in, 16));
         return;
     }
+    if (c->fno == 0x003) {
+        /* reverb ("ChgEffParam"): +0 core, +4 mode (0 = off), +8/+10 depth L/R, +12, +16.
+         * Not modelled: so far the game only turns it off. Anything else is a sound
+         * problem, with the values, so a run that turns it on shows up. */
+        uint32_t mode = rd32(c->in, 4);
+        if (mode) snd_problem("reverb turned on (not modelled): core %u mode %u depth %08x %08x %08x",
+                              rd32(c->in, 0), mode, rd32(c->in, 8), rd32(c->in, 12), rd32(c->in, 16));
+    }
     if (c->fno == 0x203) {
         /* allocate a stream slot: +0 slot, +4 stereo, +8 rate, +20 kind (which mixer volume) */
         void audio_slot_kind(int slot, int kind);

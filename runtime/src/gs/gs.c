@@ -226,7 +226,13 @@ typedef struct Upload {
 static void upload_do(void *arg, int part, int parts) {
     Upload *u = (Upload *)arg;
     uint32_t rows = (u->n + u->w - 1) / u->w;
-    for (uint32_t y = (uint32_t)part; y < rows; y += (uint32_t)parts) {
+    /* rows go to the workers in groups of 16 (a block's height, from row 0 of GS
+     * memory): a 4-bit texel is written as half a byte, and a byte's two texels can
+     * come from different rows of the same column. One row per worker let two
+     * workers rewrite the same byte at once and lose a texel (the threaded
+     * renderer's speckles, found 2026-12-11). */
+    for (uint32_t y = 0; y < rows; y++) {
+        if ((((u->sy + y) >> 4) % (uint32_t)parts) != (uint32_t)part) continue;
         const uint32_t *p = u->px + (size_t)y * u->w;
         uint32_t cnt = u->n - y * u->w < u->w ? u->n - y * u->w : u->w;
         for (uint32_t x = 0; x < cnt; x++) gs_surf_write(&u->dst, u->sx + x, u->sy + y, p[x]);

@@ -143,6 +143,10 @@ it, here or in the playbook.
   load changes nothing, look at what else the busy period had: a person using the PC.
   Input APIs that read devices globally (game controllers, global key-state calls) reach
   every background test instance; tests must ignore all live input, not only the keyboard.
+- **Bisecting a race: repeat each point.** A race may not show on a given run, so one
+  clean result proves little. Compare against a single-threaded reference and count a
+  point as clean only after several clean repeats; then look at *where* the bytes differ,
+  not just at the primitive the bisection names.
 - **A crash message names the last step, not the cause.** Before implementing what
   a fatal message says is missing, find who called it and why: walk the guest call
   chain (a debug build's call stack, or return addresses on the guest stack) back to

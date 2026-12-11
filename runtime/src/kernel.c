@@ -171,6 +171,46 @@ static void schedule(void) {
     }
 }
 
+/* LoadExecPS2 of the game's own program: its SoftReset (L1 + R1 + Select + Start,
+ * found 2026-12-11), which restarts the game with two arguments ("40", "R"). The port
+ * restarts the same way: a new copy of itself, same command line and window state, the
+ * arguments in EP_BOOT_ARGS (SetupThread gives them to the game), its log appended to
+ * game.log (EP_RESTARTED); then this copy exits. A scripted run ends here instead (the
+ * new copy would replay the script from the start), unless EP_RESET_SCRIPT names the
+ * script for the new copy (tests of the restart). */
+static void soft_reset(uint32_t argc, uint32_t argv) {
+    char args[512] = "";
+    size_t n = 0;
+    for (uint32_t k = 0; k < argc && k < 15; k++) {
+        const char *s = (const char *)(g_ram + (ld32(argv + 4 * k) & 0x1FFFFFF));
+        n += (size_t)snprintf(args + n, sizeof args - n, "%s%.64s", k ? "\n" : "", s);
+        if (n >= sizeof args) { n = sizeof args - 1; break; }
+    }
+    const char *next = getenv("EP_RESET_SCRIPT");
+    if (getenv("EP_PAD_SCRIPT") && !(next && *next)) {
+        ep_log("kernel", "SoftReset: the game restarts itself; a scripted run ends here");
+        exit(0);
+    }
+    SetEnvironmentVariableA("EP_BOOT_ARGS", args);
+    SetEnvironmentVariableA("EP_RESTARTED", "1");
+    if (next && *next) {
+        SetEnvironmentVariableA("EP_PAD_SCRIPT", next);
+        SetEnvironmentVariableA("EP_RESET_SCRIPT", NULL);
+    }
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    GetStartupInfoW(&si);
+    si.lpReserved = NULL; si.cbReserved2 = 0; si.lpReserved2 = NULL;
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    if (!CreateProcessW(exe, GetCommandLineW(), NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+        ep_fatal("SoftReset: could not start the game again (error %lu)", GetLastError());
+    ep_log("kernel", "SoftReset: the game restarts itself (new process %lu)", pi.dwProcessId);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    exit(0);
+}
+
 static void thread_exit(void) {
     Thread *t = &g_threads[g_current];
     t->status = THS_DORMANT;
@@ -673,11 +713,24 @@ void ee_syscall(Cpu *c, uint32_t pc) {
         Thread *t = &g_threads[1];
         t->stack = stack; t->stack_size = size; t->gp = A(0);
         uint32_t args = A(3);
-        if (args) {   /* argc/argv as the BIOS passes them */
+        if (args) {   /* argc/argv as the BIOS passes them: the path, then LoadExecPS2's args (soft_reset) */
             static const char path[] = "cdrom0:\\" GAME_ELF ";1";
-            st32(args, 1);
-            st32(args + 4, args + 0x48);
-            memcpy(gptr(args + 0x48), path, sizeof path);
+            uint32_t n = 1, at = args + 0x48;
+            st32(args + 4, at);
+            memcpy(gptr(at), path, sizeof path);
+            at += sizeof path;
+            const char *b = getenv("EP_BOOT_ARGS");
+            while (b && *b && n < 16) {
+                size_t len = strcspn(b, "\n");
+                if (len > 64) len = 64;
+                st32(args + 4 + 4 * n++, at);
+                memcpy(gptr(at), b, len);
+                *(char *)gptr(at + (uint32_t)len) = 0;
+                ep_log("kernel", "boot argument %u: \"%s\"", n - 1, (const char *)gptr(at));
+                at += (uint32_t)len + 1;
+                b += len + (b[len] == '\n');
+            }
+            st32(args, n);
         }
         RET(stack + size - 0x2A0);
         break;
@@ -740,7 +793,8 @@ void ee_syscall(Cpu *c, uint32_t pc) {
             uint32_t p = ld32(argv + 4 * k);
             ep_log("kernel", "  arg %u at %08x: \"%s\"", k, p, (const char *)(g_ram + (p & 0x1FFFFFF)));
         }
-        ep_fatal("LoadExecPS2: starting another program is not supported (the game's SoftReset)");
+        if (strstr((const char *)(g_ram + (A(0) & 0x1FFFFFF)), GAME_ELF)) soft_reset(argc, argv);
+        ep_fatal("LoadExecPS2: starting another program is not supported");
         break;
     }
     case 0x64: case 0x68: RET(0); break;           /* FlushCache */

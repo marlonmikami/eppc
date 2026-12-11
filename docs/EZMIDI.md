@@ -33,7 +33,7 @@ A request is 308 bytes (`in` below, words +0, +4, ...). "Port" is what the port 
 | 0x000 | binds the EE RPC server (start) | ignored: no effect on sound |
 | 0x001 | **mixer**: +0 volume of synth port 0, +4 of ports 1-3, +8 master volume of one kind of stream, +12 of the other kind and of the battle voice lines (0x600), +16 stereo (1) or mono. 0x100 = full. | modelled (2026-12-11): +4 scales every SE, +8 the music slots (kind 0), +12 the voice clips (kind 1) and the battle voice lines. +0 is not used: SE banks are set on port 1. A change is reached over one 23 ms buffer. The game's usual mix is 0x100 / 0xff / 0x88 / 0xff (music at about half); the battle mix 0x100 / 0x88 / 0x48 / 0x88 |
 | 0x002 | sub-command in +0: 0 stream volume {slot +4, volume 0-255 +8, fade frames +12}; 1, 2, 3 other stream controls (not studied); 4 nothing | 0 modelled; 1-3 reported as problems |
-| 0x003 | **reverb** ("ChgEffParam"): +0 core, +4 mode, +8/+10 depth, +12, +16 | **known gap**: no reverb. Seen twice per run, with mode 0 (off) so far |
+| 0x003 | **reverb** ("ChgEffParam"): +0 core, +4 mode, +8/+10 depth, +12, +16 | not modelled: the game only turns it off (mode 0; all 19 scripts and recordings 0-8, 2026-12-11). Any other mode is a sound problem with its values |
 | 0x004, 0x005 | MIDI sequence load / control (modmidi) | problem if ever seen (never so far: music is streamed) |
 | 0x006 | disc spin speed ("ChangeSpinReq") | ignored |
 | 0x101, 0x102 | file loads into IOP memory (sound banks) | modelled (iop_ezmidi.c `file_request`) |
@@ -117,4 +117,5 @@ recording_0.
   synth applies only one of them.
 - SE entry type 3: the per-program volume the driver multiplies by (`f0d858`'s table, sent
   by the game at run time).
-- Reverb (0x003): not modelled; mode 0 (off) so far.
+- Reverb (0x003): not modelled; the game only sends mode 0 (off). A run that turns it on
+  reports "reverb turned on (not modelled)" with the values.

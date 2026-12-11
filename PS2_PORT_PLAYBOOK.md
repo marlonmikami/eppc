@@ -205,6 +205,8 @@ busy-waits let interrupts in.
 | Every frame drawn twice (double primitives vs PCSX2), outlines/halos from stale alpha in the undrawn buffer | after a source chain the DMAC leaves TADR on the END tag (refe: past it) and MADR at the data end; games restart the channel without setting TADR ("continue") to flush | write TADR/MADR back after every chain (EP: vif.h dma_run_chain); compare primitives per vblank with a PCSX2 GS dump |
 | (same family, not yet seen) a game polls how far a DMA got, or reads how a chain ended | the DMAC leaves MADR/TADR/QWC and CHCR.TAG (bits 16-31: the last tag's upper half) at the transfer's end state; a port that completes DMAs at once but leaves the registers as written hands the game a stale picture | for every channel you model, write back MADR, TADR, QWC (0) and CHCR.TAG exactly as the hardware would (PCSX2 Dmac.cpp / the EE User's Manual DMAC chapter); EP status: docs/STATUS.md 'DMA register state' |
 | Scripted test runs go differently only while someone plays on the same PC | XInput (and GetAsyncKeyState) read devices whatever window has the focus; the test ignored only the keyboard | scripted runs read no live input at all: no XInput, no keys |
+| A threaded software GS changes a few pixels from run to run | 4-bit texel writes are half a byte; workers splitting an upload row by row share bytes across rows | split uploads in block-high (16-row) groups; check with dumps: workers vs one thread, GS memory byte for byte |
+| The game "crashes" on L1+R1+Select+Start (or its own reset combo) | SoftReset = LoadExecPS2 of its own ELF, often with arguments | restart the port as a new process and give the arguments to the game's argv (SetupThread) |
 
 ## 7. Debugging tools in the runtime
 
@@ -406,6 +408,10 @@ per component (the frame profiler) before deciding, and build missing tools firs
   (`gsreplay` + `pngtool.py diff`), including threaded vs single-threaded.
 
 ## Lessons log
+
+- 2026-12-11 Eternal Poison: **search the main loop for LoadExecPS2 callers before calling
+  SoftReset rare.** The "rare" restart turned out to be a button combo checked every frame
+  (L1 + R1 + Select + Start), so any player could hit it.
 
 - 2026-12-11 Eternal Poison: **a "timing leak" was a person.** Lockstep runs differed only
   while the owner played. Runs under full CPU and GPU load were identical, which ruled out

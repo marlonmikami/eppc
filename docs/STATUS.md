@@ -124,6 +124,21 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   the focus), so playing beside the tests steered them. Scripted runs now ignore it
   (iop_pad.c). Checked: ws_rest 4 runs under full CPU load and ws_rest / ws_town 3 runs each
   with the GPU busy: identical to the baseline. Tests may run while the owner plays.
+- The smaller gaps (item 3, 2026-12-11):
+  - **Threaded software renderer speckles: fixed.** A 4-bit texture upload was split
+    between the workers row by row, but a byte holds two texels that can come from different
+    rows of a column; two workers rewrote the same byte and lost a texel. Rows now go out
+    in 16-row groups (gs.c `upload_do`). All 132 dumps (build/ref/gscorpus and
+    gscorpus_rec1211) give the same GS memory on the workers as on one thread.
+  - **Reverb: nothing to model.** Every script and recording sends 0x003 only with mode 0
+    (off). The sound check now reports any other mode with its values.
+  - **SoftReset: supported.** L1 + R1 + Select + Start (game mask 0x90c) makes the game
+    restart itself: LoadExecPS2 of its own program with the arguments "40" and "R" (with
+    them it skips the logos). This used to stop the port with a FATAL message. The port now
+    starts a new copy of itself (same command line and window state, the arguments in
+    EP_BOOT_ARGS, log appended to game.log) and exits. Scripted runs end there instead, or
+    hand the new copy the script in EP_RESET_SCRIPT. Tested: the new copy got both
+    arguments, reached the title without logos and played 86 steps of ws_rest.
 - **Owner's order (2026-12-11):** 1. the new recordings through `gs_corpus.py --recording`,
   exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
   (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's
@@ -168,13 +183,6 @@ controller yet).
   thread (VIF1+VU1 / GS submission), 2b VU1 runs in parallel when independent, 3a reuse VU1
   results (same program and inputs), 4 VU1 on the GPU (research; "could change everything for
   these ports"). Background: docs/PERFORMANCE.md, HISTORY "Performance plan".
-- **The threaded software renderer is not deterministic** (found 2026-12-10 with
-  tools/gs_compare.py): the same dump gives a few hundred different pixels from run to run
-  (up to ~180 levels, scattered). On one thread (EP_GS_THREADS=0) it is repeatable and matches
-  the exact GPU renderer within 2 levels on all 93 dumps, so the "small software/GPU
-  differences" noted before were this race. Affects players on `renderer = software` (rare
-  speckles). To find: the band/hazard rules in gs.c submit (feedback snapshot, CLUT or upload
-  ordering against the workers).
 - DMA register state after a transfer: CHCR bits 16-31 (TAG), IPU refe TADR, channels completing
   at once (owner: only with a game that reads them).
 - Testing tools not built yet: snapshots (savestate-like), bug-report mode for players (the

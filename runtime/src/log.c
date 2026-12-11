@@ -7,7 +7,7 @@ static FILE *g_logfile;
 int g_log_io = 1;
 
 static void open_log(void) {
-    if (!g_logfile) g_logfile = fopen("game.log", "w");
+    if (!g_logfile) g_logfile = fopen("game.log", getenv("EP_RESTARTED") ? "a" : "w");   /* after a SoftReset: kernel.c soft_reset */
 }
 
 void (*ep_log_hook)(const char *chan, const char *line);

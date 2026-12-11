@@ -9,8 +9,8 @@ drift figure: pixels > 2 per frame in the first and the last quarter, "GROWS" wh
 difference builds up from frame to frame (feedback effects carry it).
 
 Renderers are gsreplay's GS_GPU values: 0 software (the reference; run on one thread,
-EP_GS_THREADS=0, unless --sw-threads: its threaded drawing has a race that changes a few
-pixels from run to run, docs/STATUS.md), 1 the exact GPU
+EP_GS_THREADS=0, unless --sw-threads; the threaded drawing had a race until 2026-12-11 and
+now gives the same memory, docs/STATUS.md), 1 the exact GPU
 renderer; 3 the hardware renderer (docs/HARDWARE_RENDERER.md). Default dumps: the
 regression set build/ref/gscorpus (tools/gs_corpus.py) and build/ref/gsdumps.
 

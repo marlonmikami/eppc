@@ -256,9 +256,9 @@ are the recorded drawing. Compare with PCSX2's dump of the same scene with
 the shadow pass matched PCSX2's structure, and the dump showed our frame bunching
 (a vsync with nothing drawn, then two frames in the next).
 
-Note (2026-12-10): the threaded software GS has a race that changes a few pixels
-from run to run; as a reference, run it on one thread (`EP_GS_THREADS=0`, what
-gs_compare.py does). On one thread it matches this renderer within 2 levels on
+Note (2026-12-10): the threaded software GS had a race that changed a few pixels
+from run to run (fixed 2026-12-11: 4-bit texture uploads, STATUS); gs_compare.py still
+runs it on one thread (`EP_GS_THREADS=0`) as the reference. On one thread it matches this renderer within 2 levels on
 all 93 dumps of the regression set.
 
 Method that worked: compare on recorded dumps first (fast, repeatable),
