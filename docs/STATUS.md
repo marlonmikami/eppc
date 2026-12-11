@@ -9,7 +9,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 | Area | State |
 | --- | --- |
-| Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
+| Recompiler | complete for this game, 14,756 functions (C++ exception landing pads included, 2026-12-11) (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; Shift+F12 / EP_EXIT_AFTER dump every thread's state |
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md): every primitive of the scripted routes on the fast path, within 3 levels of the exact renderer on the regression set (section 13), not released yet |
@@ -25,6 +25,16 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Tools | input recording/replay, parallel test runs and the watchdog, VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
+
+**Now (2026-12-11 evening): the owner's three items are done**; next is the release decision.
+- Done today: "GPU (fast)" passed the final check on the owner's recordings 0-8 (largest
+  difference 4 levels); the lockstep "real-time leak" was the owner's controller (scripted
+  runs now ignore it); the threaded software renderer's speckles fixed; reverb needs nothing
+  (the game only turns it off); the game's reset combo switched off (the menu has "Restart
+  game"). Before player-facing work, read docs/PORT_FEATURES.md.
+- **Next:** dist is still the 16:12 build (it crashes on the old reset combo and lacks the
+  fixes above): update it when the owner asks; then the owner's choice of the default
+  renderer and the next release; after that, textures (below).
 
 **Now (2026-12-10): the hardware GS renderer** (docs/HARDWARE_RENDERER.md; owner approved the
 direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Software (CPU)").
@@ -139,7 +149,7 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
     (`no_reset_combo`, always on) skips the game's check. A restart through a new process
     was built first and removed again: it duplicated the menu's restart, which I had not
     checked. The port's player features are now listed in docs/PORT_FEATURES.md.
-- **Owner's order (2026-12-11):** 1. the new recordings through `gs_corpus.py --recording`,
+- **Owner's order (2026-12-11), all three done the same day:** 1. the new recordings through `gs_corpus.py --recording`,
   exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
   (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's
   speckles, SoftReset (LoadExecPS2 of the game itself).
