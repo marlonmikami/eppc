@@ -44,7 +44,10 @@ cbuffer Hw : register(b1) {
     float2 hw_scale;       // 2 / render target size
     uint hw_rec_base;      // first record word of this batch
     uint hw_tri_base;      // first triangle word of this batch
-    uint4 hw_a;            // load depth: zpsm, zbp, bw
+    uint4 hw_a;            // load depth: zpsm, zbp, bw, scale
+    float hw_off;          // 0.5 / scale: the GS samples pixel (x, y) at (x, y) (docs/HIGH_RESOLUTION.md)
+    uint hw_s;             // the internal resolution scale S: S x S samples per GS pixel
+    float2 hw_pad;
 };
 
 #ifdef GS_PS
@@ -77,8 +80,9 @@ struct VOut {
 
 VOut vs_draw(HwVert v) {
     VOut o;
-    // the GS samples pixel (x, y) at (x, y), Direct3D at (x + 0.5, y + 0.5)
-    o.pos = float4((v.pos.x + 0.5f) * hw_scale.x - 1.0f, 1.0f - (v.pos.y + 0.5f) * hw_scale.y, v.pos.z, 1.0f);
+    // the GS samples pixel (x, y) at (x, y), Direct3D at (x + 0.5, y + 0.5); at scale S the
+    // sample (i, j) of GS pixel (x, y) is at (x + i/S, y + j/S): offset 0.5 / S
+    o.pos = float4((v.pos.x + hw_off) * hw_scale.x - 1.0f, 1.0f - (v.pos.y + hw_off) * hw_scale.y, v.pos.z, 1.0f);
     o.col = v.col;
     o.fcol = v.col;
     o.stq = v.stq;
@@ -102,8 +106,23 @@ struct POut {
 };
 
 // gs.c pixel() up to the blend; the blend, depth test and write mask are fixed-function
+// the edge value at sample (si, sj) of the pixel, times S: S * w + sx * si + sy * sj, exactly,
+// as a sign (-1, 0, 1): the 32-bit values would overflow, so the sum is kept in 16-bit halves
+int edge_sign(int w, int sx, int sy, int s, int si, int sj) {
+    int h = (w >> 16) * s + (sx >> 16) * si + (sy >> 16) * sj;
+    int l = (w & 0xFFFF) * s + (sx & 0xFFFF) * si + (sy & 0xFFFF) * sj;
+    h += l >> 16;
+    l &= 0xFFFF;
+    return h < 0 ? -1 : (h > 0 || l > 0) ? 1 : 0;
+}
+
 POut ps_draw(VOut i) {
     uint r = i.rec;
+    // the GS pixel and the sample in it (docs/HIGH_RESOLUTION.md 4.2); sample (0, 0) is the
+    // GS's own sampling point and gets exactly the native result
+    int S = (int)max(hw_s, 1u);
+    int gx = (int)i.pos.x / S, gy = (int)i.pos.y / S;
+    int si = (int)i.pos.x - gx * S, sj = (int)i.pos.y - gy * S;
     uint flags = rw(r, 12);
     float4 c = (flags & H_GOURAUD) ? i.col : i.fcol;
     float fogv = i.fog, depth = i.pos.z;
@@ -112,15 +131,15 @@ POut ps_draw(VOut i) {
         // gs_gpu.hlsl draw_triangle: coverage (the rasterizer's own rule can differ on edges),
         // then every value from the same barycentric weights
         uint t = i.sx.x;
-        int px = (int)i.pos.x, py = (int)i.pos.y;
-        int dx = px - asint(tw(t, 0)), dy = py - asint(tw(t, 1));
+        int dx = gx - asint(tw(t, 0)), dy = gy - asint(tw(t, 1));
+        precise float fdx = (float)dx + (float)si / (float)S, fdy = (float)dy + (float)sj / (float)S;
         uint tb = tw(t, 12);
         precise float b0, b1, b2;
         float inv = tf(t, 11);
         if (tb & T_BIG) {
-            float w0 = tf(t, 2) + tf(t, 5) * dx + tf(t, 8) * dy;
-            float w1 = tf(t, 3) + tf(t, 6) * dx + tf(t, 9) * dy;
-            float w2 = tf(t, 4) + tf(t, 7) * dx + tf(t, 10) * dy;
+            float w0 = tf(t, 2) + tf(t, 5) * fdx + tf(t, 8) * fdy;
+            float w1 = tf(t, 3) + tf(t, 6) * fdx + tf(t, 9) * fdy;
+            float w2 = tf(t, 4) + tf(t, 7) * fdx + tf(t, 10) * fdy;
             if (w0 < 0 || w1 < 0 || w2 < 0) discard;
             if ((w0 == 0 && !(tb & 1)) || (w1 == 0 && !(tb & 2)) || (w2 == 0 && !(tb & 4))) discard;
             b0 = w0 * inv; b1 = w1 * inv; b2 = w2 * inv;
@@ -128,9 +147,22 @@ POut ps_draw(VOut i) {
             int w0 = asint(tw(t, 2)) + asint(tw(t, 5)) * dx + asint(tw(t, 8)) * dy;
             int w1 = asint(tw(t, 3)) + asint(tw(t, 6)) * dx + asint(tw(t, 9)) * dy;
             int w2 = asint(tw(t, 4)) + asint(tw(t, 7)) * dx + asint(tw(t, 10)) * dy;
-            if ((w0 | w1 | w2) < 0) discard;
-            if ((w0 == 0 && !(tb & 1)) || (w1 == 0 && !(tb & 2)) || (w2 == 0 && !(tb & 4))) discard;
-            b0 = (float)w0 * inv; b1 = (float)w1 * inv; b2 = (float)w2 * inv;
+            if (S == 1) {
+                if ((w0 | w1 | w2) < 0) discard;
+                if ((w0 == 0 && !(tb & 1)) || (w1 == 0 && !(tb & 2)) || (w2 == 0 && !(tb & 4))) discard;
+                b0 = (float)w0 * inv; b1 = (float)w1 * inv; b2 = (float)w2 * inv;
+            } else {
+                int e0 = edge_sign(w0, asint(tw(t, 5)), asint(tw(t, 8)), S, si, sj);
+                int e1 = edge_sign(w1, asint(tw(t, 6)), asint(tw(t, 9)), S, si, sj);
+                int e2 = edge_sign(w2, asint(tw(t, 7)), asint(tw(t, 10)), S, si, sj);
+                if (e0 < 0 || e1 < 0 || e2 < 0) discard;
+                if ((e0 == 0 && !(tb & 1)) || (e1 == 0 && !(tb & 2)) || (e2 == 0 && !(tb & 4))) discard;
+                // (w + (sx si + sy sj) / S) / area: at sample (0, 0) exactly the native weights
+                precise float f0 = (float)w0 + ((float)asint(tw(t, 5)) * si + (float)asint(tw(t, 8)) * sj) / (float)S;
+                precise float f1 = (float)w1 + ((float)asint(tw(t, 6)) * si + (float)asint(tw(t, 9)) * sj) / (float)S;
+                precise float f2 = (float)w2 + ((float)asint(tw(t, 7)) * si + (float)asint(tw(t, 10)) * sj) / (float)S;
+                b0 = f0 * inv; b1 = f1 * inv; b2 = f2 * inv;
+            }
         }
         if (flags & H_GOURAUD) {
             precise float4 g = float4(tvf(t, 0, 1), tvf(t, 0, 2), tvf(t, 0, 3), tvf(t, 0, 4)) * b0;
@@ -175,9 +207,8 @@ POut ps_draw(VOut i) {
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
             // below a texel edge and take the neighbour
-            int px = (int)i.pos.x, py = (int)i.pos.y;
-            precise float fx = (float)(px * 16 - asint(i.sx.x)) * asfloat(i.sx.z);
-            precise float fy = (float)(py * 16 - asint(i.sx.y)) * asfloat(i.sx.w);
+            precise float fx = ((float)(gx * 16 - asint(i.sx.x)) + 16.0f * (float)si / (float)S) * asfloat(i.sx.z);
+            precise float fy = ((float)(gy * 16 - asint(i.sx.y)) + 16.0f * (float)sj / (float)S) * asfloat(i.sx.w);
             precise float su = i.su.x + (i.su.y - i.su.x) * fx;
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;
@@ -282,7 +313,8 @@ float4 vs_full(uint vid : SV_VertexID) : SV_Position {
 }
 
 float ps_load_depth(float4 pos : SV_Position) : SV_Depth {
-    uint z = read_raw(hw_a.x, hw_a.y, hw_a.z, (uint)pos.x, (uint)pos.y, false);
+    uint s = max(hw_a.w, 1u);
+    uint z = read_raw(hw_a.x, hw_a.y, hw_a.z, (uint)pos.x / s, (uint)pos.y / s, false);
     if (hw_a.x == PSMZ24) z &= 0xFFFFFF;
     return (float)z / 16777216.0f;
 }
@@ -304,14 +336,17 @@ void cs_load_color(uint3 id : SV_DispatchThreadID) {
     if (load_skip(x, y)) return;
     uint c = read_raw(p_a.x, p_a.y, p_a.z, x, y, false);
     if (p_a.x == PSMCT24) c = (c & 0xFFFFFF) | 0x80000000u;     // as fb_read
-    rt_out[uint2(x, y)] = float4(c & 255, (c >> 8) & 255, (c >> 16) & 255, c >> 24) / 255.0f;
+    float4 v = float4(c & 255, (c >> 8) & 255, (c >> 16) & 255, c >> 24) / 255.0f;
+    uint s = max(p_a.w, 1u);                                     // every sample of the pixel
+    for (uint j = 0; j < s; j++) for (uint k = 0; k < s; k++) rt_out[uint2(x * s + k, y * s + j)] = v;
 }
 
 [numthreads(16, 16, 1)]
 void cs_resolve_color(uint3 id : SV_DispatchThreadID) {
     if (id.x >= p_b.z || id.y >= p_b.w) return;
     uint x = p_b.x + id.x, y = p_b.y + id.y;
-    uint4 u = (uint4)round(rt_in[uint2(x, y)] * 255.0f);
+    uint s = max(p_a.w, 1u);                                     // sample (0, 0): the native value
+    uint4 u = (uint4)round(rt_in[uint2(x * s, y * s)] * 255.0f);
     write_px(p_a.x, p_a.y, p_a.z, x, y, u.r | (u.g << 8) | (u.b << 16) | (u.a << 24));
 }
 
@@ -325,14 +360,17 @@ void cs_load_c16(uint3 id : SV_DispatchThreadID) {
     uint x = p_b.x + id.x, y = p_b.y + id.y;
     if (load_skip(x, y)) return;
     uint c = read_raw(p_a.x, p_a.y, p_a.z, x, y, false);
-    rt_out16[uint2(x, y)] = float4((c & 31) << 3, ((c >> 5) & 31) << 3, ((c >> 10) & 31) << 3, (c & 0x8000) ? 128 : 0);
+    float4 v = float4((c & 31) << 3, ((c >> 5) & 31) << 3, ((c >> 10) & 31) << 3, (c & 0x8000) ? 128 : 0);
+    uint s = max(p_a.w, 1u);
+    for (uint j = 0; j < s; j++) for (uint k = 0; k < s; k++) rt_out16[uint2(x * s + k, y * s + j)] = v;
 }
 
 [numthreads(16, 16, 1)]
 void cs_resolve_c16(uint3 id : SV_DispatchThreadID) {
     if (id.x >= p_b.z || id.y >= p_b.w) return;
     uint x = p_b.x + id.x, y = p_b.y + id.y;
-    int4 v = (int4)round(rt_in16[uint2(x, y)]);
+    uint s = max(p_a.w, 1u);
+    int4 v = (int4)round(rt_in16[uint2(x * s, y * s)]);
     uint4 u = (uint4)(v & 255);                                  // the wrapped count
     write_px(p_a.x, p_a.y, p_a.z, x, y, (u.r >> 3) | ((u.g >> 3) << 5) | ((u.b >> 3) << 10) | ((u.a >> 7) << 15));
 }
@@ -341,7 +379,8 @@ void cs_resolve_c16(uint3 id : SV_DispatchThreadID) {
 void cs_resolve_depth(uint3 id : SV_DispatchThreadID) {
     if (id.x >= p_b.z || id.y >= p_b.w) return;
     uint x = p_b.x + id.x, y = p_b.y + id.y;
-    float d = round(depth_in[uint2(x, y)] * 16777216.0f);
+    uint s = max(p_a.w, 1u);
+    float d = round(depth_in[uint2(x * s, y * s)] * 16777216.0f);
     uint zmax = p_a.x == PSMZ24 ? 0xFFFFFFu : 0xFFFFu;
     uint z = d <= 0 ? 0 : d >= (float)zmax ? zmax : (uint)d;
     write_px(p_a.x, p_a.y, p_a.z, x, y, z);

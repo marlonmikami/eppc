@@ -159,7 +159,7 @@ frame check (it reads the written-back native frame when it is needed).
 | The soften pass looks soft | it blurs by one PS2 line by design, at any scale | it is the game's look; `flicker_filter` off gives the sharp picture. Owner: default with upscaling? |
 | Text stays blocky | the font is a small texture | the "sharper text" goal (later; targeted decomp) |
 | Heavy frames at 6x | fill rate x 36 in the 3D attack | measure first (plan step 2); the setting is per player |
-| Exact triangle maths at sub-samples overflows | integer edge values grow by S | the large-triangle float path takes over earlier (threshold divided by S); checked by test 1 |
+| Exact triangle maths at sub-samples overflows | integer edge values grow by S | done (step 1): the sample's edge value `S * w + A * i + B * j` is only needed as a sign, computed exactly in 16-bit halves (gs_hw.hlsl `edge_sign`); checked by test 1 |
 | Something reads a drawn surface in an unexpected way | parts of the game no run reached | write-back fallback at native (correct, just not sharp) and a log line |
 
 ## 7. Plan
@@ -172,6 +172,27 @@ frame check (it reads the written-back native frame when it is needed).
 | 4 | display from the surface (4.5); screenshots at scale | the game at 6x on screen |
 | 5 | the setting and the menu (4.6); docs/PORT_FEATURES.md | players can choose |
 | 6 | checks 2-5, the owner's PCSX2 captures, fixes (seams) | go / no-go |
+
+### 7.1 Progress
+
+- **Step 1 done (2026-12-11).** `GS_SCALE` / `EP_RESOLUTION_SCALE` (1-8) in gs_hw.c: surfaces
+  and the target copy are (1024 S) squares for now (sizing to use is part of step 4), viewport,
+  scissors, copy boxes times S; the shader takes the sample position (4.2); write-back reads
+  sample (0, 0), loads fill the S x S block. gsreplay writes `out_NN_xS.png` from the displayed
+  surface. **Test 1: all 132 dumps byte-identical** in GS memory at 2x, 3x and 6x against
+  1x (also with the scaled PNG readback on). The pictures look right (sharp geometry and text
+  edges; the font texture itself is native).
+- **Step 2 done (2026-12-11), desktop RTX 5070 Ti**, gsreplay `GS_TIME=1`, the 25 dumps of
+  ws_battle / ws_town / ws_rest (about one game frame each), GPU busy in all:
+
+  | scale | 1x | 2x | 3x | 4x | 6x |
+  | --- | --- | --- | --- | --- | --- |
+  | ms (25 dumps) | 20.5 | 27.1 | 38.4 | 52.6 | 95.0 |
+
+  About 3.8 ms per frame at 6x (ws_rest_01: hardware draws 0.8 -> 4.0 ms, the rest nearly
+  unchanged), well inside a 16.7 ms frame: 6x fits. Not measured yet: the 3D attack at 6x
+  (route2 / prologue dumps) and GPU memory with the square surfaces (up to 24 surfaces of
+  6144 x 6144; step 4 sizes them to use).
 
 ## 8. Questions for the owner
 

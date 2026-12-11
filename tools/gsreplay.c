@@ -8,6 +8,9 @@
  *
  * Renderer: GS_GPU unset: software; 1: the exact GPU renderer; 2: both, compared;
  * 3: the hardware renderer (docs/HARDWARE_RENDERER.md; its counts at the end).
+ * GS_SCALE=S (with GS_GPU=3): the hardware renderer at S times the resolution
+ * (docs/HIGH_RESOLUTION.md); each frame also as out_prefix_NN_xS.png, the displayed
+ * rectangle at that resolution (none when no surface of the renderer holds it).
  * EP_D3D_DEBUG=1: the Direct3D debug layer, messages printed (needs the Windows
  * optional feature "Graphics Tools").
  *
@@ -148,6 +151,17 @@ int main(int argc, char **argv) {
                 char name[512];
                 snprintf(name, sizeof name, "%s_%02d.png", argv[2], frame);
                 write_png(name, px, w, h);
+                if (hw && gs_hw_scale() > 1) {
+                    uint64_t fb = g_gs_priv_regs.dispfb1;
+                    if (!(g_gs_priv_regs.pmode & 1)) fb = g_gs_priv_regs.dispfb2;
+                    uint32_t *sp; int sw2, sh2;
+                    if (gs_hw_display_scaled((uint32_t)(fb & 511) * 32, (uint32_t)(fb >> 9) & 63,
+                                             (uint32_t)(fb >> 32) & 2047, (uint32_t)(fb >> 43) & 2047, w, h, &sp, &sw2,
+                                             &sh2)) {
+                        snprintf(name, sizeof name, "%s_%02d_x%d.png", argv[2], frame, gs_hw_scale());
+                        write_png(name, sp, sw2, sh2);
+                    }
+                }
                 printf("frame %d: %dx%d, %u transfers, %u prims, %u pixels, %.1f ms -> %s\n", frame, w, h,
                        transfers, g_gs_prims, g_gs_pixels, g_render_time * 1000, name);
                 g_render_time = 0;

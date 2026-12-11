@@ -117,6 +117,11 @@ static int g_ok;
 static int g_dbg;                            /* GS_HW_DEBUG: each fallback and destination read on stderr */
 static int g_bbox;                           /* GS_HW_BBOX: triangles drawn as their pixel box (a check) */
 static int g_no_floor;                       /* GS_HW_NO_FLOOR: the blender's own rounding (A/B checks) */
+/* the internal resolution scale S (docs/HIGH_RESOLUTION.md): S x S samples per GS pixel; sample
+ * (0, 0) is the GS's own, so what goes back to GS memory is the same at every scale.
+ * GS_SCALE (tools, tests) or EP_RESOLUTION_SCALE; 1 to 8 */
+static int g_scale = 1;
+#define SC(v) ((v) * g_scale)
 static ID3D11VertexShader *vs_draw, *vs_full;
 static ID3D11PixelShader *ps_draw, *ps_load_depth;
 static ID3D11ComputeShader *cs_load_color, *cs_resolve_color, *cs_resolve_depth, *cs_load_c16, *cs_resolve_c16;
@@ -171,6 +176,11 @@ int gs_hw_init(void) {
     g_dbg = getenv("GS_HW_DEBUG") != NULL;
     g_bbox = getenv("GS_HW_BBOX") != NULL;
     g_no_floor = getenv("GS_HW_NO_FLOOR") != NULL;
+    const char *sc = getenv("GS_SCALE");
+    if (!sc) sc = getenv("EP_RESOLUTION_SCALE");
+    g_scale = sc ? atoi(sc) : 1;
+    if (g_scale < 1) g_scale = 1;
+    if (g_scale > 8) g_scale = 8;
     double t0 = (double)GetTickCount64();
     size_t n;
     void *c;
@@ -212,7 +222,7 @@ int gs_hw_init(void) {
     d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     if (FAILED(ID3D11Device_CreateBuffer(g_dev, &d, NULL, &b_verts))) return 0;
     memset(&d, 0, sizeof d);
-    d.ByteWidth = 32;
+    d.ByteWidth = 48;
     d.Usage = D3D11_USAGE_DYNAMIC;
     d.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -234,7 +244,7 @@ int gs_hw_init(void) {
     }
     g_ok = 1;
     alpha_from_vram();                       /* at start: GS memory as the CPU has it */
-    gs_logf("hardware renderer: shaders ready in %.0f ms", (double)GetTickCount64() - t0);
+    gs_logf("hardware renderer: shaders ready in %.0f ms, scale %d", (double)GetTickCount64() - t0, g_scale);
     return 1;
 }
 
@@ -335,6 +345,9 @@ static void cb_set(uint32_t rec_base, uint32_t tri_base, const uint32_t a[4]) {
     f[0] = 2.0f / RT_SIZE; f[1] = 2.0f / RT_SIZE;
     u[2] = rec_base; u[3] = tri_base;
     for (int k = 0; k < 4; k++) u[4 + k] = a ? a[k] : 0;
+    f[8] = 0.5f / (float)g_scale;
+    u[9] = (uint32_t)g_scale;
+    u[10] = u[11] = 0;
     ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)b_hw, 0);
 }
 
@@ -343,7 +356,7 @@ static void pipe_begin(void) {
     ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
     ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11DeviceContext_RSSetState(g_ctx, g_rs);
-    D3D11_VIEWPORT vp = {0, 0, RT_SIZE, RT_SIZE, 0, 1};
+    D3D11_VIEWPORT vp = {0, 0, (FLOAT)SC(RT_SIZE), (FLOAT)SC(RT_SIZE), 0, 1};
     ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
     ID3D11DeviceContext_VSSetConstantBuffers(g_ctx, 1, 1, &b_hw);
     ID3D11DeviceContext_PSSetConstantBuffers(g_ctx, 1, 1, &b_hw);
@@ -396,7 +409,7 @@ static void surf_release(Surf *s) {
 
 static int surf_tex(Surf *s, int depth, int f32) {
     D3D11_TEXTURE2D_DESC d = {0};
-    d.Width = RT_SIZE; d.Height = RT_SIZE; d.MipLevels = 1; d.ArraySize = 1;
+    d.Width = SC(RT_SIZE); d.Height = SC(RT_SIZE); d.MipLevels = 1; d.ArraySize = 1;
     d.SampleDesc.Count = 1;
     d.Usage = D3D11_USAGE_DEFAULT;
     s->f32 = f32;
@@ -439,7 +452,7 @@ static void resolve(Surf *s) {
         gsm_tq_begin_batch();
         gsm_tq_mark(1);
         gsm_bind();
-        uint32_t a[4] = {s->psm, s->bp, s->bw, 0};
+        uint32_t a[4] = {s->psm, s->bp, s->bw, (uint32_t)g_scale};
         uint32_t b[4] = {(uint32_t)s->dx0, (uint32_t)s->dy0, (uint32_t)(s->dx1 - s->dx0 + 1),
                          (uint32_t)(s->dy1 - s->dy0 + 1)};
         gsm_params(0, 0, 0, 0, a, b);
@@ -469,7 +482,7 @@ static void load(Surf *s) {
     gsm_tq_begin_batch();
     gsm_tq_mark(1);
     uint32_t w = s->bw * 64, h = s->h;
-    uint32_t a[4] = {s->psm, s->bp, s->bw, 0};
+    uint32_t a[4] = {s->psm, s->bp, s->bw, (uint32_t)g_scale};
     if (!s->depth) {
         gsm_bind();
         uint32_t b[4] = {0, 0, w, h};
@@ -483,7 +496,7 @@ static void load(Surf *s) {
     } else {
         cb_set(0, 0, a);
         pipe_begin();
-        D3D11_RECT sc = {0, 0, (LONG)w, (LONG)h};
+        D3D11_RECT sc = {0, 0, (LONG)SC(w), (LONG)SC(h)};
         ID3D11DeviceContext_RSSetScissorRects(g_ctx, 1, &sc);
         ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 0, NULL, s->dsv);
         ID3D11DeviceContext_OMSetDepthStencilState(g_ctx, g_dss[4 + 1], 0);
@@ -602,11 +615,11 @@ static void rect_add(Rect *a, const Rect *b) {
 
 static void snap_copy(Surf *s, int x0, int y0, int x1, int y1) {
     uint64_t c0 = __builtin_ia32_rdtsc();
-    D3D11_BOX box = {(UINT)x0, (UINT)y0, 0, (UINT)x1 + 1, (UINT)y1 + 1, 1};
+    D3D11_BOX box = {(UINT)SC(x0), (UINT)SC(y0), 0, (UINT)SC(x1 + 1), (UINT)SC(y1 + 1), 1};
     g_tq_kind = GSM_TQ_HW_COPY;
     gsm_tq_begin_batch();
     gsm_tq_mark(1);
-    ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)g_snap, 0, (UINT)x0, (UINT)y0, 0,
+    ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)g_snap, 0, box.left, box.top, 0,
                                               (ID3D11Resource *)s->tex, 0, &box);
     gsm_tq_mark(2);
     st.snaps++;
@@ -617,7 +630,7 @@ static void snap_copy(Surf *s, int x0, int y0, int x1, int y1) {
 static int snap_need(Surf *s, const Rect *at, int alpha_only) {
     if (!g_snap) {
         D3D11_TEXTURE2D_DESC d = {0};
-        d.Width = RT_SIZE; d.Height = RT_SIZE; d.MipLevels = 1; d.ArraySize = 1;
+        d.Width = SC(RT_SIZE); d.Height = SC(RT_SIZE); d.MipLevels = 1; d.ArraySize = 1;
         d.SampleDesc.Count = 1;
         d.Usage = D3D11_USAGE_DEFAULT;
         d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -1245,7 +1258,7 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         }
         n = 6;
     }
-    D3D11_RECT sc = {S->scax0, S->scay0, S->scax1 + 1, S->scay1 + 1};
+    D3D11_RECT sc = {SC(S->scax0), SC(S->scay0), SC(S->scax1 + 1), SC(S->scay1 + 1)};
     int dstate = ds ? (zwrite ? 4 : 0) + S->ztst : 0;
     add_run(rt, ds, bmode * 16 + (int)wmask, dstate, &sc, n);
     if (g_snap_of == rt) {                                   /* the snapshot no longer matches here */
@@ -1254,6 +1267,53 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     }
     return 1;
 }
+
+/* ---- the picture at scale ------------------------------------------------------------- */
+/* the displayed rectangle at the internal resolution, from the colour surface over it
+ * (gsreplay GS_SCALE; the game's display comes later, docs/HIGH_RESOLUTION.md): 0 when no
+ * surface holds it. A surface the exact renderer changed is loaded (its pixels replicated). */
+int gs_hw_display_scaled(uint32_t fbp, uint32_t fbw, uint32_t x, uint32_t y, int w, int h, uint32_t **px, int *pw,
+                         int *ph) {
+    static ID3D11Texture2D *stage;
+    static uint32_t *buf;
+    static int sw, sh, cap;
+    if (!g_ok) return 0;
+    Surf *s = NULL;
+    for (int i = 0; i < NSURF && !s; i++)
+        if (g_col[i].used && !g_col[i].f32 && g_col[i].bp == fbp && g_col[i].bw == fbw) s = &g_col[i];
+    if (!s || x + (uint32_t)w > s->bw * 64 || y + (uint32_t)h > s->h) return 0;
+    if (!s->hw_valid) load(s);
+    else finish_load(s);
+    hw_flush();
+    int W = SC(w), Hh = SC(h);
+    if (!stage || W > sw || Hh > sh) {
+        if (stage) ID3D11Texture2D_Release(stage);
+        stage = NULL;
+        D3D11_TEXTURE2D_DESC d = {0};
+        d.Width = (UINT)W; d.Height = (UINT)Hh; d.MipLevels = 1; d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_STAGING;
+        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &stage))) return 0;
+        sw = W; sh = Hh;
+    }
+    D3D11_BOX box = {(UINT)SC(x), (UINT)SC(y), 0, (UINT)SC(x) + (UINT)W, (UINT)SC(y) + (UINT)Hh, 1};
+    ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)stage, 0, 0, 0, 0, (ID3D11Resource *)s->tex, 0,
+                                              &box);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)stage, 0, D3D11_MAP_READ, 0, &m))) return 0;
+    if (W * Hh > cap) { cap = W * Hh; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
+    for (int r = 0; r < Hh; r++) {
+        const uint32_t *src = (const uint32_t *)((const uint8_t *)m.pData + (size_t)r * m.RowPitch);
+        for (int c = 0; c < W; c++) buf[r * W + c] = src[c] | 0xFF000000u;
+    }
+    ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)stage, 0);
+    *px = buf; *pw = W; *ph = Hh;
+    return 1;
+}
+
+int gs_hw_scale(void) { return g_scale; }
 
 /* ---- statistics ---------------------------------------------------------------------- */
 void gs_hw_log_stats(void) {

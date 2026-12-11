@@ -31,6 +31,8 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 docs/HIGH_RESOLUTION.md (plan in its section 7, questions for the owner in section 8). The
 owner is collecting PCSX2 captures at native and 6x of the same scenes. PCSX2's game database
 gives this game `halfPixelOffset: 2` for upscaling (the design's 4.3 covers it).
+Steps 1 and 2 done (design 7.1): gsreplay `GS_SCALE`, GS memory identical at 2x/3x/6x on all
+132 dumps, about 3.8 ms GPU per frame at 6x. Next: step 3, direct reads of drawn surfaces.
 
 **Now (2026-12-11 evening): textures for "GPU (fast)"** (owner: "We can start on 3"); the
 owner's three items are done, and "GPU (fast)" is the default renderer.
