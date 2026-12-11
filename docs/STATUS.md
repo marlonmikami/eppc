@@ -117,7 +117,11 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   lockstep; contents on line 2 of each file): prologue battle, new game paths and the opening
   movie, Twilight's Rest, Uzaporium, Traviata house, the pub's game of skill, town walking
   with the stick. Not yet run as the "GPU (fast)" renderer's final check.
-- **Next:** the new recordings through `gs_corpus.py --recording` (exact vs "GPU (fast)"); then textures
+- **Owner's order (2026-12-11):** 1. the new recordings through `gs_corpus.py --recording`,
+  exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
+  (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's
+  speckles, SoftReset (LoadExecPS2 of the game itself).
+- **After that:** textures
   read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,

@@ -222,6 +222,11 @@ static void script_parse(void) {
         while (*sc && *sc != ',') sc++;
         if (*sc == ',') sc++;
     }
+    /* a step that cannot be read stopped the parse: say so, or the run would wait forever
+     * with fewer steps (the watchdog only times steps; a broken script with 0 steps
+     * played the title movie in a loop, 2026-12-11) */
+    while (*sc == ' ') sc++;
+    if (*sc) { ep_log("FATAL", "pad script: cannot read step %d: \"%.60s\"", g_nscript + 1, sc); exit(1); }
     free(text);
     ep_log("pad", "script: %d steps", g_nscript);
 }

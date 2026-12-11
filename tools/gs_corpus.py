@@ -72,7 +72,11 @@ def main():
         if rec and "lockstep=1" not in text.split("\n", 1)[0]:
             print(f"{route}: not recorded from the start (no lockstep header): the replay may drift", flush=True)
         # every "shot" step (with or without timing) gets a GS dump right after it
-        steps = [s for s in re.split(r",\s*", text.strip()) if s]
+        # "#" lines are notes (settings, the recording's content) and may hold commas: keep
+        # them whole, as the game's script reader does; only the rest is split into steps
+        notes = [l for l in text.splitlines() if l.lstrip().startswith("#")]
+        body = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        steps = [s for s in re.split(r",\s*", body.strip()) if s]
         out_steps = []
         for s in steps:
             out_steps.append(s)
@@ -82,7 +86,7 @@ def main():
             out_steps.append("+3:exit")
         script = os.path.join(work, route + ".txt")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(",\n".join(out_steps) + "\n")
+            f.write("".join(n + "\n" for n in notes) + ",\n".join(out_steps) + "\n")
         # the route's own saves (as parallel_runs picks them for the original script)
         saves = os.path.splitext(src)[0] + "_saves"
         if rec and os.path.isdir(saves):    # a copy: the recording may sit next to the player's own files
