@@ -59,7 +59,8 @@ partial progress is noted on the item.
       background picture from the game's art around the picture, with brightness and blur
       ([Video] background; Mega Bezel gets the same picture).
 - [x] Readable conversation text (2026-12-07): it was grey because the game draws the message box over it (a bug in the game, PCSX2 too); a code patch draws the box first (a setting at first, always on since 2026-12-08). docs/STATUS.md
-- [ ] Higher rendering resolution and PCSX2-like graphics options (after the hardware renderer, which makes it simpler)
+- [ ] Higher rendering resolution and PCSX2-like graphics options (after the hardware renderer, which makes it simpler).
+      2026-12-11: started, up to 6x on "GPU (fast)"; design in docs/HIGH_RESOLUTION.md
 - [ ] Sharper text: investigate how the game draws text (font textures vs text baked into images); with
       upscaling, glyphs from a high-resolution font or replaced font textures. The English font is found
       (logs/fonts/eng_font_ordered.png). Other text styles seen: the serif title menu, bold italic stat

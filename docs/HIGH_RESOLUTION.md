@@ -1,0 +1,181 @@
+# Higher internal resolution: design (2026-12-11)
+
+Goal (owner, 2026-12-11): draw the game at a higher internal resolution, like PCSX2's
+"Internal Resolution" (Native, 2x ... 12x), aiming at **6x (3840 x 2688, about 4K)** on the
+owner's desktop (NVIDIA RTX 5070 Ti). The laptop (Vega 8) stays at native: running well there
+is enough. Only the hardware renderer ("GPU (fast)") gets the setting; "GPU (exact)" and
+"Software (CPU)" stay native.
+
+Background: docs/UPSCALING_STUDY.md (what the game does with GS memory, measured 2026-12-08;
+its "sample planes" design is superseded by this one), docs/HARDWARE_RENDERER.md (the renderer;
+section 9 foresaw this).
+
+## 1. In short
+
+- Render targets and the depth buffer become S times wider and taller (S = 1..6). Vertices keep
+  their PS2 coordinates; the viewport is scaled, so each PS2 pixel is covered by S x S samples.
+- The pixel shader already computes everything per pixel from the GS's own set-up (exact
+  triangles, sprite texture coordinates). It now evaluates those formulas at the sample's
+  position in PS2 pixel units, (x + i/S, y + j/S), instead of at (x, y).
+- **Sample (0, 0) of each S x S block lies exactly on the PS2 pixel's sampling point,** so it
+  gets exactly the native result. Write-backs to GS memory take that sample. GS memory therefore
+  stays identical to what the native renderer produces, at every scale. That gives an exact
+  regression test, and the game cannot behave differently because of the scale.
+- Textures uploaded by the game are read from GS memory as now (native texels, filtered as the
+  game asks). The few textures that are drawn surfaces (the soften pass, the shadow mask, screen
+  transitions) are read from the scaled surface instead, so those effects keep the resolution.
+- The display shows the scaled surface directly.
+
+## 2. What the game needs (from the study and today's measurements)
+
+- Two 640 x 448 frame buffers (CT32), one Z buffer (Z16S), and a 640 x 448 16-bit shadow mask
+  drawn over the texture area each battle frame. No local copies, no CPU read-backs, no CLUTs
+  from drawn pages, no format reinterpretation (UPSCALING_STUDY.md section 2).
+- Drawn pixels are read as textures only in three places, all 1:1 and full screen:
+  1. **the soften pass**: the frame buffer reads itself shifted by (-0.5, -1.25) pixels, 37.5 %
+     blend: the PS2 anti-flicker filter (`[Video] flicker_filter` can switch it off);
+  2. **the shadow mask composite**: the mask read with UV = XY + (0, 0.5);
+  3. **screen transitions**: the previous frame as a full-screen sprite.
+- PCSX2's game database applies one fix for this game when upscaling: `halfPixelOffset: 2`
+  ("Special (Texture)", "Fixes blurriness when upscaling"). That is the half-pixel offset of
+  effects 1 and 2 above. Section 4.3 handles it by construction.
+- Write-backs today: about 3.5 per frame (the display, the soften pass's feedback, the mask);
+  target copies up to about 38 per frame (HARDWARE_RENDERER.md 13.8).
+
+## 3. Cost
+
+At native the hardware draws take 0.2-0.4 ms of GPU time per frame on the desktop (13.8). The
+fill-rate part grows with S^2 (36 x at 6x); vertex work and the memory work do not grow. A first
+measurement at 2x, 4x and 6x is step 2 of the plan, before the effects work.
+
+GPU memory at 6x (targets sized to their use, not the current 1024 x 1024 squares): each colour
+or depth surface 3840 x 2688 is 41 MB; the shadow mask is a float surface (exact wrapping
+counts), 165 MB; the target copy 41 MB. About 350 MB in all, fine on a 16 GB card. At native
+nothing changes.
+
+## 4. Design
+
+### 4.1 Surfaces
+
+- `Surf` gets its scale. Its texture is (bw * 64 * S) x (h * S), created when the surface is
+  created or grows (today: a fixed 1024 x 1024). The target copy (`g_snap`) and the depth
+  buffer follow their surface.
+- The viewport and `hw_scale` (vertex shader) use the scaled size; scissor rectangles and the
+  write-back / load rectangles are multiplied by S.
+
+### 4.2 Rasterizing at sample positions
+
+For a pixel shader invocation at scaled pixel (X, Y): PS2 pixel (x, y) = (X / S, Y / S)
+rounded down, sub-sample (i, j) = (X mod S, Y mod S), sample position (x + i/S, y + j/S).
+
+- **Triangles.** The edge functions are linear in the position, so in integers:
+  `w(sample) = S * w(x, y) + A * i + B * j` (A, B: the edge's x and y steps). The edge rules
+  (which zero is inside) stay as they are. The large-triangle float path takes the fractional
+  position directly. Colour, depth, fog and texture coordinates come from the same barycentric
+  weights as now.
+- **Sprites.** The texture coordinate formula `(px * 16 - x0) / dx` uses the fractional
+  position: `((x + i/S) * 16 - x0) / dx`.
+- **Destination reads** (DATE, shader blending) read the scaled target copy at (X, Y).
+- **Sample (0, 0)** gives i = j = 0: exactly today's computation. This is the property the
+  write-back and the regression test rely on.
+
+### 4.3 Textures that are drawn surfaces
+
+Today a texture read over a drawn surface writes the surface back to GS memory first and reads
+GS memory (the "write-back"), which at S > 1 would give a native-resolution texture.
+
+New: when a textured primitive's texture is a surface's memory **in the same layout** (same
+base and width, same format class) the shader reads the surface texture directly:
+
+- the texel the PS2 pixel would read is computed as now (native rules: floor, clamp, the
+  game's offsets), from the **sample (0, 0) position**, so the effect lines up exactly as at
+  native;
+- the sample then reads that texel's own sub-sample (i, j) in the scaled surface.
+
+So each effect works as at native, but per sample: the soften pass blends each sample with the
+matching sample 1 PS2 line below; the mask composite reads the mask sample for sample; a
+transition shows the previous frame at full resolution. No half-pixel drift (PCSX2's
+`halfPixelOffset` problem) can happen, because offsets are applied in native texels. Comparable
+to PCSX2's "Align to Native".
+
+- Feedback (the soften pass reads the target it draws to) keeps using the target copy, at
+  scale.
+- The mask is a float surface (16-bit frames, 13.4 / step 3): the direct read converts as the
+  write-back does (wrap, pack to 5:5:5:1).
+- Anything else that reads a drawn surface (another layout, a partial or offset read, a CLUT or
+  copy from drawn pages; never seen) keeps the write-back path at native resolution and logs
+  `hwgs] native-resolution read of a drawn surface ...` once, so it shows up in tests.
+
+### 4.4 Write-backs and loads
+
+- **Write-back** (surface -> GS memory) reads sample (0, 0) of each block: exactly the native
+  values. GS memory, the game, the exact renderer underneath and the test tools see the native
+  result.
+- **Load** (GS memory -> surface) fills each S x S block with the native pixel.
+- The display no longer needs a write-back per frame (4.5); with 4.3, the soften pass and the
+  mask need none either. Write-backs remain only where the game or the exact renderer really
+  reads the memory.
+
+### 4.5 Display
+
+`gs_gpu_display` decodes the displayed frame from GS memory into a native texture. New: when
+the displayed buffer is a current hardware surface, the presenter takes that surface's texture
+(the display rectangle times S) instead. The rest of the presenter (widescreen, scale modes,
+shaders, HDR, background) already works on a texture of any size. Kept native: the late black
+frame check (it reads the written-back native frame when it is needed).
+
+- **Screenshots** (F12) are taken at the internal resolution (PCSX2's "display resolution").
+- **Shader presets**: the CRT presets were tuned for 640 x 448 lines. They get the scaled
+  picture; whether they should get the native one instead is for the owner to decide after
+  seeing them.
+
+### 4.6 The setting
+
+- `[Video] resolution_scale = 1..6` (EP_RESOLUTION_SCALE), menu Video, "Internal resolution":
+  Native (default), 2x (~720p), 3x (~1080p), 4x (~1440p), 5x (~1800p), 6x (~4K). Only with
+  "GPU (fast)"; shown as not available with the other renderers.
+- Applies at once if switching is simple (all surfaces written back, released, recreated at the
+  new size); otherwise "after restart" like the renderer.
+- 8x and up: possible later (D3D11 allows 16384-pixel textures; 8x is 5120 x 3584), not planned.
+
+## 5. How it is checked
+
+1. **Exactness at every scale (automatic):** gsreplay at scale S writes GS memory
+   (`GS_VRAM_OUT`); it must be byte-identical to the native hardware render on every dump of
+   both regression sets (132 dumps). Any difference is a bug in 4.2-4.4.
+2. **The scaled picture against native, by eye:** gs_compare gets a scaled mode: the picture at
+   S, shrunk by taking sample (0, 0), must equal the native picture (catches anything shifted);
+   plus side-by-side crops at full size (native enlarged / scaled) for the owner and me.
+3. **Against PCSX2:** the owner's captures of the same scenes at native and 6x.
+4. **The routes in the game:** the scale does not change GS memory, so the lockstep runs repeat
+   with identical prims / vif1 counts at any scale.
+5. **GPU time** per kind (13.8 tool) at 1x, 2x, 4x, 6x on the routes, the 3D attack included.
+
+## 6. Risks
+
+| Risk | Why | Answer |
+| --- | --- | --- |
+| Seams, lines or bleeding at 2D sprite edges | sub-samples read texture coordinates between texels; bilinear sprites can pull in a neighbouring atlas texel | check with crops (menus, town, Twilight's Rest); if needed, round sprite coordinates to the native texel grid for point-sampled sprites (PCSX2 "round sprite") |
+| The soften pass looks soft | it blurs by one PS2 line by design, at any scale | it is the game's look; `flicker_filter` off gives the sharp picture. Owner: default with upscaling? |
+| Text stays blocky | the font is a small texture | the "sharper text" goal (later; targeted decomp) |
+| Heavy frames at 6x | fill rate x 36 in the 3D attack | measure first (plan step 2); the setting is per player |
+| Exact triangle maths at sub-samples overflows | integer edge values grow by S | the large-triangle float path takes over earlier (threshold divided by S); checked by test 1 |
+| Something reads a drawn surface in an unexpected way | parts of the game no run reached | write-back fallback at native (correct, just not sharp) and a log line |
+
+## 7. Plan
+
+| step | work | shows |
+| --- | --- | --- |
+| 1 | gsreplay `GS_SCALE=N` and scaled PNGs; surfaces sized by scale; viewport, scissor; sample positions in the shader (4.2); write-back from sample (0, 0); load by replication | first 2x / 6x pictures; test 1 on all dumps |
+| 2 | GPU time at 1x-6x (per kind) on dumps and routes | whether 6x fits; where the time goes |
+| 3 | direct reads of drawn surfaces (4.3): soften pass, mask, transitions | sharp shadows and transitions; fewer write-backs |
+| 4 | display from the surface (4.5); screenshots at scale | the game at 6x on screen |
+| 5 | the setting and the menu (4.6); docs/PORT_FEATURES.md | players can choose |
+| 6 | checks 2-5, the owner's PCSX2 captures, fixes (seams) | go / no-go |
+
+## 8. Questions for the owner
+
+- With upscaling on, should the flicker filter (soften pass) default to off? It is the PS2's
+  vertical blur; at 6x it softens the picture the way PCSX2 does without its fix.
+- CRT shader presets at high resolution: scaled picture, or native?
+- Is 6x the top of the list, or should 8x be offered too?

@@ -26,6 +26,12 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Now (2026-12-11, after beta.3): higher internal resolution** for "GPU (fast)", up to 6x
+(about 4K) on the owner's desktop (RTX 5070 Ti); the laptop stays native. Design:
+docs/HIGH_RESOLUTION.md (plan in its section 7, questions for the owner in section 8). The
+owner is collecting PCSX2 captures at native and 6x of the same scenes. PCSX2's game database
+gives this game `halfPixelOffset: 2` for upscaling (the design's 4.3 covers it).
+
 **Now (2026-12-11 evening): textures for "GPU (fast)"** (owner: "We can start on 3"); the
 owner's three items are done, and "GPU (fast)" is the default renderer.
 - Done today: "GPU (fast)" passed the final check on the owner's recordings 0-8 (largest
@@ -163,7 +169,7 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
 - **After that:** textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
   target copies: measured 2026-12-11, small gain, parked (above).
 
-**Release.** **1.0.0-beta.3 built 2026-12-11** (commit 9eda61d; build/release/1.0.0-beta.3: zip, .sha256,
+**Release.** **1.0.0-beta.3 published 2026-12-11 by the owner** (commit 9eda61d; build/release/1.0.0-beta.3: zip, .sha256,
 release_notes.md; the package test passed: setup from the image, then the ws_battle route), for
 the owner to publish (tag v1.0.0-beta.3 on 9eda61d, pre-release). New since beta.2.1: "GPU (fast)" the
 default, the game-of-skill crash, the sound mix, the reset combo off, F3, precompiled shaders.
