@@ -193,7 +193,8 @@ primitive, so they are cheap.
 
 ## 5. The setting
 
-- **game.ini:** `[Video] renderer = gpu | software | hardware`; the default stays `gpu`.
+- **game.ini:** `[Video] renderer = gpu | software | hardware`; the default was `gpu` until
+  2026-12-11, then `hardware` (owner, after the final check on the recordings).
 - **F1 menu,** under Performance → Renderer. Suggested labels (owner's choice):
   - "GPU (exact)" for `gpu`;
   - "GPU (fast)" for `hardware`;

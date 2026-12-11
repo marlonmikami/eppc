@@ -26,15 +26,18 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Now (2026-12-11 evening): the owner's three items are done**; next is the release decision.
+**Now (2026-12-11 evening): textures for "GPU (fast)"** (owner: "We can start on 3"); the
+owner's three items are done, and "GPU (fast)" is the default renderer.
 - Done today: "GPU (fast)" passed the final check on the owner's recordings 0-8 (largest
   difference 4 levels); the lockstep "real-time leak" was the owner's controller (scripted
   runs now ignore it); the threaded software renderer's speckles fixed; reverb needs nothing
   (the game only turns it off); the game's reset combo switched off (the menu has "Restart
   game"). Before player-facing work, read docs/PORT_FEATURES.md.
-- **Next:** dist is still the 16:12 build (it crashes on the old reset combo and lacks the
-  fixes above): update it when the owner asks; then the owner's choice of the default
-  renderer and the next release; after that, textures (below).
+- Owner, 2026-12-11: "GPU (fast)" (`hardware`) is the default renderer (config.c; existing
+  game.ini files keep their setting). dist updated (17:26 build; the 16:12 one is
+  eternal-poison.previous.exe). The next release is the owner's call.
+- **Next:** textures read straight from drawn surfaces and fewer target copies (below,
+  HARDWARE_RENDERER.md).
 
 **Now (2026-12-10): the hardware GS renderer** (docs/HARDWARE_RENDERER.md; owner approved the
 direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Software (CPU)").
@@ -210,12 +213,13 @@ controller yet).
 
 ## Renderers
 
-`[Video] renderer = gpu | software` (EP_RENDERER), read at start:
-- `gpu` (default since 2026-11-30): the GS in Direct3D 11 compute shaders on a copy of GS memory
+`[Video] renderer = hardware | gpu | software` (EP_RENDERER), read at start:
+- `hardware` ("GPU (fast)", the default since 2026-12-11): the GS on the GPU's drawing
+  hardware, within a few shades of `gpu` (docs/HARDWARE_RENDERER.md).
+- `gpu` ("GPU (exact)", the default 2026-11-30 to 2026-12-11): the GS in Direct3D 11 compute shaders on a copy of GS memory
   (docs/GPU_RENDERER.md), bit-exact with the software GS. Shaders are cached in shader_cache
   next to the exe; the package ships them precompiled.
 - `software`: the threaded CPU GS, the reference.
-- planned `hardware`: docs/HARDWARE_RENDERER.md.
 
 Presenting is D3D11 (GDI fallback, EP_GDI=1). Late-frame black flashes are hidden by keeping
 the previous picture (EP_DISP_DIAG / EP_KEEP_BLACK).

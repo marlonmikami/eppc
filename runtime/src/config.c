@@ -47,10 +47,10 @@ static const Option k_options[] = {
     {"Audio", "volume", "8", "EP_VOLUME",
      "Master volume, 0-10: 0 is silent, each step is the same change in loudness (3 dB). "
      "Older values 11-100 (percent) are converted at the start."},
-    {"Video", "renderer", "gpu", "EP_RENDERER",
-     "gpu: the GS runs on the graphics card, exactly as the PS2 draws (the default); hardware: on the "
-     "graphics card's own drawing hardware (faster, a few pixels may differ; in development); software: on "
-     "the processor (the reference)."},
+    {"Video", "renderer", "hardware", "EP_RENDERER",
+     "hardware: the GS on the graphics card's own drawing hardware (the default; fast, also on laptops; "
+     "within a few shades of the exact picture); gpu: on the graphics card, exactly as the PS2 draws "
+     "(slower on weak graphics); software: on the processor (the reference)."},
     {"Video", "fullscreen", "true", NULL,
      "Start in borderless fullscreen (true/false). F11 or Alt+Enter switch between window and fullscreen."},
     {"Video", "scale", "stretch", NULL,
