@@ -34,7 +34,8 @@ partial progress is noted on the item.
       docs/HARDWARE_RENDERER.md. 2026-12-11: it draws everything the scripted routes show
       itself, within 3 shades of 255 of the exact renderer on the regression set, and holds 60 fps on
       the owner's laptop; not released yet. Left: the owner's new playthrough recordings as the
-      final check, then the choice of default; polish in HARDWARE_RENDERER.md section 7)
+      final check (recorded 2026-12-11: dist/recordings 0-8, not yet compared), then the choice of
+      default; polish in HARDWARE_RENDERER.md section 7)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
 - [x] 16:9 widescreen (2026-12-07, docs/WIDESCREEN.md): the PCSX2 patch (Arapapa) compiled in as code patches, [Video] widescreen live, movies 4:3. Checked with the owner's recordings.

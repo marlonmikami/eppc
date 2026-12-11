@@ -111,7 +111,13 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   resumes the owning function (docs/CPP_EXCEPTIONS.md); `.eh_frame` also seeds function
   starts (+180 functions). recording_7 replays back to the pub dialogue. The owner's
   2026-12-11 recordings 0-8 carry their content as line 2 (`# content ...`).
-- **Next:** more of the owner's recordings through `gs_corpus.py --recording`; then textures
+- dist (2026-12-11 16:12): the exe with the sound mix and the C++ exception fix; the one before
+  (sound mix only) is eternal-poison.previous.exe.
+- The owner's new recordings (2026-12-11, dist/recordings 0-8, all from the start with
+  lockstep; contents on line 2 of each file): prologue battle, new game paths and the opening
+  movie, Twilight's Rest, Uzaporium, Traviata house, the pub's game of skill, town walking
+  with the stick. Not yet run as the "GPU (fast)" renderer's final check.
+- **Next:** the new recordings through `gs_corpus.py --recording` (exact vs "GPU (fast)"); then textures
   read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
