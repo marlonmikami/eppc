@@ -61,7 +61,37 @@ typedef struct Cpu {
     uint32_t stack[512];
     uint32_t pc;          /* last known guest pc, for diagnostics */
     void *thread;         /* the runtime's thread record */
+    void *eh_top;         /* innermost EhFrame: functions with C++ landing pads now running */
 } Cpu;
+
+/* ---- C++ exceptions (docs/CPP_EXCEPTIONS.md) -----------------------------
+ * GCC's unwinder ends by "returning" into a landing pad of a function further up
+ * the guest stack (__builtin_eh_return). Recompiled, that function is a C frame
+ * further up the host stack: each function with landing pads records a resume
+ * point on entry (EH_FRAME), and ee_eh_install jumps back to it (__builtin_longjmp,
+ * same fiber), which then runs the landing pad as a secondary entry. */
+typedef struct EhFrame {
+    struct EhFrame *prev;
+    Cpu *cpu;
+    uint32_t start, end;  /* the guest function (the range of its exception table) */
+    uint32_t sp;          /* guest sp on entry */
+    uint32_t target;      /* the landing pad to resume at */
+    int32_t depth;        /* shadow call stack depth (EP_DEBUG_STACK) */
+    void *jb[5];          /* __builtin_setjmp buffer */
+} EhFrame;
+static inline void eh_pop(EhFrame *f) { f->cpu->eh_top = f->prev; }
+#define EH_FRAME(c, s, e)                                                                 \
+    EhFrame eh_frame __attribute__((cleanup(eh_pop))) = {                                 \
+        (EhFrame *)(c)->eh_top, (c), (s), (e), (c)->r[29].uw[0], 0, (c)->depth, {0}};    \
+    (c)->eh_top = &eh_frame
+/* __builtin_longjmp restores only the stack and frame pointers: after it, nothing the
+ * function kept in a register can be trusted (not even c). The resumed path takes the
+ * Cpu from eh_resume_cpu and the pad from it; the function's own exit then restores the
+ * caller's registers from the stack as usual. */
+#define EH_RESUMED() __builtin_setjmp(eh_frame.jb)
+#define EH_TARGET(c) (((EhFrame *)(c)->eh_top)->target)
+Cpu *eh_resume_cpu(void);
+void ee_eh_install(Cpu *c);   /* the unwinder's exit with ra = a landing pad: never returns */
 
 /* ---- memory ------------------------------------------------------------ */
 extern uint8_t *g_ram;          /* 32 MB of EE main RAM */

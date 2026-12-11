@@ -107,6 +107,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/iop_cdvd.c
     runtime/src/iop_ezmidi.c
     runtime/src/sound_check.c
+    runtime/src/eh.c
     runtime/src/iop_pad.c
     runtime/src/pad_script.c
     runtime/src/frame_prof.c

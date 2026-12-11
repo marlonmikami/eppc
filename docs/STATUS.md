@@ -104,6 +104,13 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   the game's handle; looping SE samples loop until stopped. 5 routes ok, 0 problems.
   **Owner to compare with PCSX2 by ear**, mainly whether quiet SEs (velocity and volume both
   applied) are too soft: docs/EZMIDI.md "Open".
+- C++ exceptions (2026-12-11, owner's recording_7: crash at the end of the pub's game of
+  skill): the game throws and catches a C++ exception there (its script code), the first one
+  the port met. The recompiled unwinder could find the handler but not jump to it, so the
+  game aborted. Now the recompiler makes every landing pad an entry point and the runtime
+  resumes the owning function (docs/CPP_EXCEPTIONS.md); `.eh_frame` also seeds function
+  starts (+180 functions). recording_7 replays back to the pub dialogue. The owner's
+  2026-12-11 recordings 0-8 carry their content as line 2 (`# content ...`).
 - **Next:** more of the owner's recordings through `gs_corpus.py --recording`; then textures
   read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 
@@ -139,11 +146,6 @@ hardware renderer: docs/HARDWARE_RENDERER.md section 9); PlayStation controllers
 controller yet).
 
 ## Open items
-
-- **Crash at the end of the pub's game of skill** (owner, 2026-12-11): talk to the barista,
-  play the mini game; the port crashed at its end. Never tested before. The owner's
-  recording_7 (dist/recordings, from the start, lockstep) reaches it: replay it to reproduce.
-  The owner's 2026-12-11 recordings 0-8 carry their content as line 2 (`# content ...`).
 
 - **Lockstep runs are not repeatable while the PC is busy** (found 2026-12-11): with the
   owner's game running, ws_rest and ws_town stalled at different steps from run to run, on

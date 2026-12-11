@@ -96,6 +96,8 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
 | `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/HISTORY.md ("How the title bugs were found") |
+| `python recomp/ehtables.py GAME.ELF [pc ...]` | the C++ exception tables: functions with landing pads; for return addresses, the call site's landing pad (where an exception through that call resumes) | docs/CPP_EXCEPTIONS.md |
+| `eh]` log lines | each landing pad the first time an exception resumes at it | runtime/src/eh.c |
 
 ## Performance
 

@@ -139,6 +139,12 @@ Function discovery without symbols (`recomp/program.py`):
    to be switch tables in GCC code; anything else is a real indirect jump.
 6. Jumps into the middle of another function (shared epilogues) get a
    **secondary entry point**: a copy of the function entered at that label.
+7. C++ games: **`.eh_frame` FDE starts are exact function starts**: seed them
+   (Eternal Poison: +180 functions the other rules missed). Each landing pad in
+   `.gcc_except_table` is a secondary entry point, and the unwinder's
+   `__builtin_eh_return` (MIPS: `jr ra` with `addu sp, sp, v1` in the delay slot,
+   ra overwritten with the pad) must jump back to the owning function's C frame
+   (docs/CPP_EXCEPTIONS.md: resume records + `__builtin_longjmp`).
 
 Code generation (`recomp/codegen.py`): evaluate the branch condition, then the
 delay slot, then jump; likely branches run the slot only when taken; label
@@ -168,6 +174,7 @@ busy-waits let interrupts in.
 | fileio/libpad/libmc init then "version mismatch" | each Sony client asks its module's version with RPC function 255 or similar | answer the version the EE library expects (loadfile/fileio: `"3000"`) |
 | Vsync wait (`INTC_STAT` bit 2 poll) spins forever | the kernel cleared INTC_STAT after running the handlers | leave INTC_STAT bits for the game to clear; delivery is edge-based anyway |
 | Data file "decode failed", game calls `exit` | a game-specific loader's offsets are in sectors, not bytes | check the archive index (`.HED`) against the request; look for a known magic in the data |
+| A thrown C++ exception ends in `std::terminate` / `abort`; then `Exit` dies on syscall 0x56 (`SetTLBEntry`) | the recompiled unwinder's `__builtin_eh_return` became a C return; the TLB syscall is only `Exit`'s cleanup | resume landing pads (section 5 rule 7); TLB syscalls 0x55-0x59 as no-ops; log a non-zero `Exit` as fatal |
 | Functions after `jal abort`/`_Unwind_Resume` missed | calls to never-returning functions end a function too | detect them: most of their call sites are followed by a prologue (`addiu sp, sp, -N`) |
 | A bogus function start splits a function (switch labels undeclared in generated C) | weak pointer seeds (data/code-built) inside a real function | check branch/switch crossings in both directions across the whole region between trusted starts |
 | A task thread is deleted while still queued; two threads share a stack | `PollSema` returned the IOP error code (-419); EE game code compares with **-1** | EE kernel errors are -1 |
@@ -653,3 +660,10 @@ is now handled.
   such runs SOUND. Prove the check with the last real bug put back. Also check the driver's
   mixer command early: games set music / effect / voice balance there, and ignoring it makes
   the whole mix wrong without any single sound being missing.
+- 2026-12-11 Eternal Poison: **the first fatal message is often the end of a chain, not
+  its cause.** A crash said "syscall 0x56 not implemented"; implementing it only moved the
+  end to `Exit(6)` (abort). Scanning the guest stack for code addresses and a breakpoint on
+  `__cxa_throw` showed the cause: a C++ exception the recompiled unwinder could not deliver.
+  Before implementing what the message names, find who called it and why. Also: with
+  `__builtin_setjmp` / `__builtin_longjmp`, trust no register after the jump (clang kept a
+  pointer in rbx across it); take what you need from memory.

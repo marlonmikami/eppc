@@ -27,6 +27,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+from ehtables import EhTables  # noqa: E402
 from program import Program  # noqa: E402
 from r5900 import disasm  # noqa: E402
 
@@ -460,6 +461,19 @@ class FunctionWriter:
             targets.add(self.entry)
             o.append(f"void e_{self.entry:08x}(Cpu *c) {{ /* enters {fn.name} */")
             o.append(f"    FN_ENTER(c, 0x{self.entry:08x}u);")
+        if any(pc in EH_RETURNS for pc in range(fn.start, fn.end, 4)):
+            # the unwinder's exit (__builtin_eh_return): ra no longer the one it was
+            # called with means "resume the function that owns this landing pad"
+            o.append("    uint32_t eh_ra = c->r[31].uw[0];")
+        ehf = self.p.eh_functions.get(fn.start) if self.entry is None else None
+        if ehf is not None:
+            # a function with landing pads (C++ catch or cleanup): a resume point
+            # the runtime jumps back to when the unwinder picks one of its pads
+            cases = " ".join(f"case 0x{t:08x}u: {self.callee(t)} break;" for t in ehf.landing_pads)
+            o.append(f"    EH_FRAME(c, 0x{ehf.start:08x}u, 0x{ehf.end:08x}u);")
+            o.append(f"    if (UNLIKELY(EH_RESUMED())) {{ Cpu *c = eh_resume_cpu(); switch (EH_TARGET(c)) {{ {cases} "
+                     f"default: ee_unhandled(c, EH_TARGET(c), \"landing pad\"); }} return; }}")
+        if self.entry is not None:
             o.append(f"    goto {self.label(self.entry)};")
         pc = fn.start
         ends_flow = False
@@ -525,6 +539,8 @@ class FunctionWriter:
             return f"{d} {self.goto(pc, i.target)}"
         if o == "jr":
             if i.rs == 31:
+                if pc in EH_RETURNS:
+                    return f"{d} if (UNLIKELY(c->r[31].uw[0] != eh_ra)) ee_eh_install(c); return;"
                 return f"{d} return;"
             jt = jts.get(pc)
             if jt is None:
@@ -540,6 +556,30 @@ class FunctionWriter:
         if o == "beq" and i.rs == 0 and i.rt == 0:
             return f"{d} {self.goto(pc, i.target)}"
         return f"{{ int t = ({cnd}); {d} if (t) {{ {self.goto(pc, i.target)} }} }}"
+
+
+EH_RETURNS = set()      # pcs of `jr ra` that end GCC's unwinder (__builtin_eh_return)
+
+
+def find_exceptions(prog):
+    """C++ exceptions (docs/CPP_EXCEPTIONS.md): the functions with landing pads, from
+    .eh_frame and .gcc_except_table, and the unwinder's exits: `jr ra` with
+    `addu sp, sp, v1` in the delay slot, the MIPS form of __builtin_eh_return (it returns
+    to a landing pad written over the saved ra, on the stack of the frame being resumed)"""
+    prog.eh_functions = {}
+    for f in EhTables(prog.elf).functions:
+        if not f.landing_pads:
+            continue
+        if f.start not in prog.by_start:
+            print(f"warning: exception table of {f.start:08x}, which is not a function start: its "
+                  f"landing pads cannot be resumed")
+            continue
+        prog.eh_functions[f.start] = f
+    for i in prog.insns:
+        if i.op == "jr" and i.rs == 31 and prog.in_text(i.pc + 4):
+            d = prog.insn(i.pc + 4)
+            if d.op in ("addu", "daddu") and d.rd == 29 and {d.rs, d.rt} == {29, 3}:
+                EH_RETURNS.add(i.pc)
 
 
 def read_patches(path, prog):
@@ -585,6 +625,7 @@ def main(argv):
     prog = Program(path)
     sets, data = read_patches(patches, prog) if patches else ([], [])
     prog.extra_entries = set()
+    find_exceptions(prog)
     # first pass: find jumps into the middle of other functions
     for fn in prog.functions:
         try:
@@ -595,6 +636,8 @@ def main(argv):
                     prog.extra_entries.add(t)
         except Unsupported:
             pass
+    for f in prog.eh_functions.values():
+        prog.extra_entries.update(t for t in f.landing_pads if t not in prog.by_start)
     os.makedirs(out, exist_ok=True)
     header = ['#include "ps2cpu.h"']
     bodies = []
@@ -643,6 +686,9 @@ def main(argv):
                 + "    ${EP_GENERATED_DIR}/dispatch.c\n    ${EP_GENERATED_DIR}/code_patches.c\n)\n")
     if patches:
         print(f"patches: {len(sets)} sets ({', '.join(sets)}), {len(PATCHES)} code, {len(data)} data")
+    print(f"C++ exceptions: {len(prog.eh_functions)} functions with landing pads, "
+          f"{sum(len(f.landing_pads) for f in prog.eh_functions.values())} pads, "
+          f"unwinder exits at {', '.join(f'{a:08x}' for a in sorted(EH_RETURNS))}")
     print(f"{len(prog.functions)} functions in {len(files)} files, {len(failures)} not recompiled, "
           f"{len(prog.extra_entries)} secondary entry points, "
           f"{len(unresolved)} call targets outside the code")

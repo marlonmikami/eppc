@@ -1,7 +1,8 @@
 """Whole-program analysis: functions, their extents, and jump tables.
 
 The executable has no symbols, so functions are recovered:
-  1. Seeds: the ELF entry, every jal target, every .ctors/.dtors entry and
+  1. Seeds: the ELF entry, every jal target, every .ctors/.dtors entry,
+     every function start in the C++ exception tables (.eh_frame), and
      every word in the data sections that points into .text (vtables,
      callback tables), except words that belong to a switch jump table.
   2. The seeds partition .text; each function runs to the next seed.
@@ -19,6 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from elf import Elf  # noqa: E402
 from r5900 import decode  # noqa: E402
+from ehtables import EhTables  # noqa: E402
 
 
 class JumpTable:
@@ -113,6 +115,11 @@ class Program:
         for w in self._code_built_addresses() | self._code_built_far(sorted(seeds)):
             if w not in seeds and self._follows_terminator(w):
                 seeds[w] = "ptr.code"
+        # functions the C++ exception tables describe (.eh_frame: exact starts, also of
+        # functions only reached through pointers the scans miss)
+        for w in EhTables(self.elf).starts:
+            if self.in_text(w):
+                seeds.setdefault(w, "eh_frame")
         # addresses the runtime found called but not recompiled
         # (config/extra_functions.txt, one hex address per line)
         for w in self.extra_seeds:

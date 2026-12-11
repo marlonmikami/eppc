@@ -1079,3 +1079,24 @@ The same trace showed EZMIDI command 0x600 "not modelled", 5 times in the record
 characters' battle voice lines, played from the kvN/*.ags data the game keeps in EE memory
 (+4 address, +8 size of mono ADPCM, +12 rate 22050, +16 volume per side, 0x100 = full; +0 not
 known). Now decoded and played like a sound effect. Owner: "Sounds correct now."
+
+## Crash at the end of the game of skill: C++ exceptions (fixed 2026-12-11)
+
+The owner's recording_7 (pub, barista, game of skill) crashed at the end of the mini game.
+The replay died with "syscall 0x56 not implemented" inside the SDK's `InitTLB`. That syscall
+(`SetTLBEntry`) was a red herring: making it a no-op only changed the end to `Exit(6)`. A
+scan of the guest stack for code addresses, then a Diag run with `EP_BREAK` on `__cxa_throw`
+and `_Unwind_RaiseException`, showed the real chain: the script code (0x24aaa0, loader
+thread) throws an exception carrying a line of dialogue and catches it in the same
+function. The recompiled unwinder found the handler, but its `__builtin_eh_return` became
+a plain C return into `__cxa_throw`, then `std::terminate`, `abort`, and `Exit`, which
+rebuilds the TLB first. The game's own tables (read with what became recomp/ehtables.py)
+confirmed the landing pad at 0x24ae54 for that call site.
+
+Fix: landing pads as entry points, a resume record in each function with landing pads, and
+a jump back to it from the unwinder's exits (docs/CPP_EXCEPTIONS.md). The first version
+crashed silently after the jump: clang kept the `Cpu` pointer in rbx across
+`__builtin_setjmp`, and `__builtin_longjmp` does not restore it (found with lldb on the
+replay). The resumed path now takes the `Cpu` from a global. 120 of the functions with
+landing pads were not function starts for the recompiler; `.eh_frame` FDE starts are now
+seeds (+180 functions in all).

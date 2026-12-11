@@ -539,7 +539,11 @@ void ee_syscall(Cpu *c, uint32_t pc) {
         ep_log("kernel", "SetGsCrt(interlace=%u, mode=%u, ffmd=%u)", A(0), A(1), A(2));
         if (gs_crt_hook) gs_crt_hook(A(0), A(1), A(2));
         break;
-    case 0x04: ep_log("kernel", "Exit(%d)", (int)A(0)); exit((int)A(0));
+    case 0x04:  /* Exit(status); 6 comes from abort() (SIGABRT): e.g. a C++ exception nobody caught */
+        if ((int)A(0) != 0) ep_log("FATAL", "the game ended itself: Exit(%d) at %08x, ra %08x%s", (int)A(0), pc, c->r[31].uw[0],
+                                   (int)A(0) == 6 ? " (abort)" : "");
+        else ep_log("kernel", "Exit(0)");
+        exit((int)A(0));
     case 0x10: case 0x10 + 0x100:  /* AddIntcHandler(cause, handler, next, arg) */
         RET(add_handler(g_intc_handlers, (int)A(0), A(1), A(3), c->r[28].uw[0]));
         ep_log("kernel", "AddIntcHandler(cause %u, %08x, arg %08x) = %d", A(0), A(1), A(3), c->r[2].sw[0]);
@@ -724,6 +728,21 @@ void ee_syscall(Cpu *c, uint32_t pc) {
     }
     case 0x4A: g_osd_config = ld32(A(0)); RET(0); break;   /* SetOsdConfigParam */
     case 0x4B: st32(A(0), g_osd_config); RET(0); break;    /* GetOsdConfigParam */
+    /* TLB entries: Put / Set / Get / Probe / ExpandScratchPad (0x55-0x59; the interrupt
+     * forms are the negative numbers). The port's memory map is fixed (scratchpad at
+     * 0x70000000, RAM and its mirrors), so the SDK's InitTLB, run again by its Exit and
+     * LoadExecPS2 wrappers, changes nothing */
+    case 0x55: case 0x56: case 0x57: case 0x58: case 0x59: RET(0); break;
+    case 0x06: {  /* LoadExecPS2(file, argc, argv) */
+        uint32_t argc = A(1), argv = A(2);
+        ep_log("kernel", "LoadExecPS2(\"%s\", %u args)", (const char *)(g_ram + (A(0) & 0x1FFFFFF)), argc);
+        for (uint32_t k = 0; k < argc && k < 8; k++) {
+            uint32_t p = ld32(argv + 4 * k);
+            ep_log("kernel", "  arg %u at %08x: \"%s\"", k, p, (const char *)(g_ram + (p & 0x1FFFFFF)));
+        }
+        ep_fatal("LoadExecPS2: starting another program is not supported (the game's SoftReset)");
+        break;
+    }
     case 0x64: case 0x68: RET(0); break;           /* FlushCache */
     case 0x70: RET(gs_imr); break;                 /* GsGetIMR */
     case 0x71: {  /* GsPutIMR */

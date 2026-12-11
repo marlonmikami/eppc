@@ -138,6 +138,11 @@ it, here or in the playbook.
   more than one. Compare a failed run with a good one step by step to find the
   first point where they differ, then test the explanation by changing only that
   (a margin, a setting) and running the same batch again.
+- **A crash message names the last step, not the cause.** Before implementing what
+  a fatal message says is missing, find who called it and why: walk the guest call
+  chain (a debug build's call stack, or return addresses on the guest stack) back to
+  the first thing that went wrong. Implementing the missing piece first can turn a
+  loud crash into a quiet exit and hide the real fault.
 - **Scripted input against menus:** before blaming the port for lost input, check
   that the game received the press (who reads the pad, how often) and whether the
   press came before the menu takes input. Recorded presses are as tight as a
