@@ -14,7 +14,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md): every primitive of the scripted routes on the fast path, within 3 levels of the exact renderer on the regression set (section 13), not released yet |
 | Movies | IPU IDEC, movies with sound |
-| Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
+| Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound |
 | Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.2 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
@@ -85,6 +85,10 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   `EP_LOCKSTEP=1`; each now starts with `# lockstep=1` (ws_town used to stall 3 of 4 on the
   real-time clock). Owner recordings 12, 14 and 15 cannot replay on either clock (12 not from the
   start; 14 and 15 wait for a randomly chosen battle voice line); docs/DETERMINISTIC_RUNS.md.
+- Sound fix (2026-12-11, owner's new recording_0, prologue battle): the 3D attacks' own SE banks
+  (e.g. mg08to10) were filed under the request number instead of the bank number (+292 >> 16), so
+  their sounds (the spell's hit) were silent; and EZMIDI 0x600 (battle voice lines played from EE
+  memory) was not modelled. Both fixed, the owner confirmed by ear against PCSX2.
 - **Next:** more of the owner's recordings through `gs_corpus.py --recording`; then textures
   read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 

@@ -48,7 +48,7 @@ static Stream g_slot[SLOTS];
  * chunks Vers, Head, Vagi, Smpl, Sset, Prog) and a .bd file (PS2 ADPCM
  * samples). Program n -> its first tone -> Sset -> Smpl -> Vagi entry
  * {offset in the BD, sample rate}. Samples are decoded once and cached. */
-#define SE_BANKS 4
+#define SE_BANKS 16                          /* the SE message is 0xA0 | bank */
 #define SE_VOICES 24
 static void adpcm_block(const uint8_t *b, int16_t *out, int32_t *hist);
 typedef struct SeBank {
@@ -308,7 +308,7 @@ static DWORD WINAPI audio_thread(LPVOID arg) {
     return 0;
 }
 
-/* a bank file kept on the IOP: index = (request number - 1) / 2, .bd or .th */
+/* a bank file kept on the IOP: index = the bank number (iop_ezmidi.c), .bd or .th */
 void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     if (index < 0 || index >= SE_BANKS || !g_ready) return;
     uint8_t *buf = (uint8_t *)malloc(size ? size : 1);
@@ -328,7 +328,12 @@ void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     } else {
         free(b->bd); b->bd = buf; b->bd_size = (uint32_t)got;
     }
-    for (int k = 0; k < 256; k++) { free(b->pcm[k]); b->pcm[k] = NULL; }
+    for (int k = 0; k < 256; k++) {
+        if (!b->pcm[k]) continue;
+        for (int v = 0; v < SE_VOICES; v++)  /* a bank replaced while one of its sounds plays */
+            if (g_voice[v].active && g_voice[v].slot < 0 && g_voice[v].pcm == b->pcm[k]) g_voice[v].active = 0;
+        free(b->pcm[k]); b->pcm[k] = NULL;
+    }
     LeaveCriticalSection(&g_lock);
 }
 
@@ -426,6 +431,32 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
     if (getenv("EP_TRACE_SE")) ep_log("audio", "voice clip at +%x, %u bytes -> %u samples at %u Hz", pos, size, n, rate);
     LeaveCriticalSection(&g_lock);
     free(raw);
+}
+
+/* a one-shot clip from memory (EZMIDI 0x600: battle voice lines kept in EE memory):
+ * mono PS2 ADPCM, played once like a sound effect */
+void audio_clip_play_mem(const uint8_t *raw, uint32_t size, uint32_t rate, float vl, float vr) {
+    if (!g_ready || size < 16) return;
+    uint32_t blocks = size / 16, n = 0;
+    int16_t *pcm = (int16_t *)malloc((size_t)blocks * 28 * 2 + 2);
+    int32_t hist[2] = {0, 0};
+    for (uint32_t k = 0; k < blocks; k++) {           /* before the lock: the mixer keeps running */
+        adpcm_block(raw + k * 16, pcm + n, hist);
+        n += 28;
+        if (k && (raw[k * 16 + 1] & 1)) break;         /* end flag */
+    }
+    EnterCriticalSection(&g_lock);
+    int v;
+    for (v = SE_VOICES - 1; v > 0 && g_voice[v].active; v--) {}
+    free(g_clip_pcm[v]);
+    g_clip_pcm[v] = pcm;
+    Voice *vo = &g_voice[v];
+    vo->pcm = pcm; vo->len = n; vo->pos = 0; vo->step = (double)rate / RATE;
+    vo->vl = vl; vo->vr = vr;
+    vo->active = 1;
+    vo->slot = -1;
+    if (getenv("EP_TRACE_SE")) ep_log("audio", "clip from memory: %u bytes -> %u samples at %u Hz", size, n, rate);
+    LeaveCriticalSection(&g_lock);
 }
 
 /* EZMIDI 0x205: has the stream on a slot finished (1) or is it still playing (0)?

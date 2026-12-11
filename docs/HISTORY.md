@@ -1063,3 +1063,19 @@ from ~18,300 pixels > 2 levels and 188 > 16 to 187 and 0. The work fixed two rea
 Victory screen's too-bright fade (blend rounding) and the 3D attack's too-faint damage splash
 (texture alpha above 128, wrong since step 3). The owner's laptop holds 60 fps on fast
 throughout. Method, numbers and lessons: docs/HARDWARE_RENDERER.md section 13.
+
+## Silent 3D attack hit and battle voice lines (fixed 2026-12-11)
+
+The owner heard no hit sound when the wolf's skill (3D attack view) struck, in the prologue
+battle; PCSX2 plays one. Found by replaying the owner's recording with `EP_TRACE_SE=1` and
+`EP_DUMP_SEBLK=1`: the game played SE bank 3 program 0, and the trace said "not found". The
+attack's bank (/sound/ETC/mg08to10.bd/.th) had been loaded, but filed as "bank 260": the bank
+index was taken as (request number - 1) / 2, which only matched the two banks loaded at start
+(requests 1-4 -> banks 0 and 1). The bank number is the top half of request word +292. Banks
+now go up to 16 (the SE message is 0xA0 | bank), and replacing a bank stops any of its sounds
+still playing (their samples are freed).
+
+The same trace showed EZMIDI command 0x600 "not modelled", 5 times in the recording: the
+characters' battle voice lines, played from the kvN/*.ags data the game keeps in EE memory
+(+4 address, +8 size of mono ADPCM, +12 rate 22050, +16 volume per side, 0x100 = full; +0 not
+known). Now decoded and played like a sound effect. Owner: "Sounds correct now."

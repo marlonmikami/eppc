@@ -155,9 +155,14 @@ static void file_request(SifRpcCall *c) {
                    rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 284),
                    rd32(r, 288), rd32(r, 292), rd32(r, 296), rd32(r, 300), rd32(r, 304));
     } else if ((kind == 0x205 || kind == 0x208) && rd32(r, 0) >= 1) {
-        /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208), paired by request number */
+        /* sound effect bank: .bd samples (0x205) / .th table + HD header (0x208); the bank
+         * number is the top half of +292 (0 mainse, 1 400majin at start; 3 the 3D attack's
+         * effect bank, e.g. mg08to10, loaded per attack). Until 2026-12-11 it was taken from
+         * the request number, which only matched for the two banks loaded at start: the
+         * attack banks went nowhere and their sounds (the hit of a spell) were silent. */
         void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size);
-        audio_se_bank_file((int)(rd32(r, 0) - 1) / 2, kind == 0x208, dat.lsn + offset, size);
+        int bank = (int)(rd32(r, 292) >> 16);
+        audio_se_bank_file(bank, kind == 0x208, dat.lsn + offset, size);
         /* +296 EE address, +300 size: the start of a .th (the 1 KB SE table after
          * the 0x30-byte header) also goes to the EE (0x602028), which builds its
          * SE number -> (bank, id) map from it in the completion callback */
@@ -168,7 +173,11 @@ static void file_request(SifRpcCall *c) {
                 for (uint32_t k = 0; k < ee_size; k++) st8(ee + k, buf[0x30 + k]);
             free(buf);
         }
-        ep_log("ezmidi", "SE bank %d %s \"%s\"", (int)(rd32(r, 0) - 1) / 2, kind == 0x208 ? "header" : "samples", path);
+        ep_log("ezmidi", "SE bank %d %s \"%s\"", bank, kind == 0x208 ? "header" : "samples", path);
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x %08x %08x %08x %08x %08x", c->fno,
+                   rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 284),
+                   rd32(r, 288), rd32(r, 292), rd32(r, 296), rd32(r, 300), rd32(r, 304));
     } else {
         /* stays on the IOP: sound banks and sequences for the SPU2 */
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x, kind %x) -> IOP (kept for sound)", path, size, offset, kind);
@@ -199,6 +208,26 @@ void srv_ezmidi(SifRpcCall *c) {
 }
 
 static void srv_ezmidi_cmd(SifRpcCall *c) {
+    if (c->fno == 0x600) {
+        /* play a clip from EE memory (found 2026-12-11: the characters' battle voice lines,
+         * the kvN/ .ags files, which the game loads into EE memory at battle start):
+         * +4 EE address, +8 size (mono PS2 ADPCM), +12 sample rate (22050), +16 volume
+         * left / right in 16-bit halves (0x100 = full); +0 not known (0x00140014, 0x000a000a,
+         * 0x0080000a seen) */
+        void audio_clip_play_mem(const uint8_t *raw, uint32_t size, uint32_t rate, float vl, float vr);
+        uint32_t ee = rd32(c->in, 4) & 0x1FFFFFF, size = rd32(c->in, 8), rate = rd32(c->in, 12), v = rd32(c->in, 16);
+        if (size && size <= (8u << 20) && ee + size <= (32u << 20) && rate >= 4000 && rate <= 96000) {
+            float vl = (float)(v & 0xFFFF) / 256.0f, vr = (float)(v >> 16) / 256.0f;
+            audio_clip_play_mem(g_ram + ee, size, rate, vl > 1 ? 1 : vl, vr > 1 ? 1 : vr);
+        }
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "600: clip at EE %08x, %u bytes, %u Hz, volume %08x, +0 %08x; first bytes %08x %08x %08x %08x",
+                   ee, size, rate, v, rd32(c->in, 0), ee + 16 <= (32u << 20) ? *(uint32_t *)(g_ram + ee) : 0,
+                   ee + 16 <= (32u << 20) ? *(uint32_t *)(g_ram + ee + 4) : 0,
+                   ee + 16 <= (32u << 20) ? *(uint32_t *)(g_ram + ee + 16) : 0,
+                   ee + 16 <= (32u << 20) ? *(uint32_t *)(g_ram + ee + 20) : 0);
+        return;
+    }
     if (c->fno == 0x205) {
         /* is the stream in slot (+284) still playing? EZMIDI polls event flag
          * bit 0x01000000 << slot, which its stream thread sets when a stream
