@@ -36,8 +36,12 @@ owner's three items are done, and "GPU (fast)" is the default renderer.
 - Owner, 2026-12-11: "GPU (fast)" (`hardware`) is the default renderer (config.c; existing
   game.ini files keep their setting). dist updated (17:26 build; the 16:12 one is
   eternal-poison.previous.exe). The next release is the owner's call.
-- **Next:** textures read straight from drawn surfaces and fewer target copies (below,
-  HARDWARE_RENDERER.md).
+- **Renderer performance: good enough, parked (owner, 2026-12-11).** For a later visit
+  (HARDWARE_RENDERER.md 13.8): the GS memory work is about half the GPU GS time (the game
+  re-uploads textures and CLUTs every frame): first check how much is real GPU work and how
+  much the GPU waiting between timestamps, then skip re-uploads of unchanged textures.
+  Textures straight from drawn surfaces and fewer target copies would save only 5-10 %.
+- **Next:** release 1.0.0-beta.3 (owner, 2026-12-11).
 
 **Now (2026-12-10): the hardware GS renderer** (docs/HARDWARE_RENDERER.md; owner approved the
 direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Software (CPU)").
@@ -156,8 +160,8 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
   (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's
   speckles, SoftReset (LoadExecPS2 of the game itself).
-- **After that:** textures
-  read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
+- **After that:** textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
+  target copies: measured 2026-12-11, small gain, parked (above).
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split

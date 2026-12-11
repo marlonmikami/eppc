@@ -9,6 +9,7 @@ A native Windows port of **Eternal Poison** (PlayStation 2, Flight-Plan / Atlus 
 What the port does beyond running the game:
 
 - **Runs natively at 60 fps**: game logic and rendering, with no emulator in between.
+- **Two GPU renderers**: "GPU (fast)", the default, draws with the graphics card's own hardware and runs well on laptops and integrated graphics; "GPU (exact)" reproduces the PS2's drawing exactly and needs a stronger graphics card. The picture is the same to the eye. Choose in the settings menu (Video).
 - **16:9 widescreen**: based on the PCSX2 widescreen patch by Arapapa.
 - **Fast forward**: press a key (Tab, or click the left stick on a controller; both can be changed) to switch it on and off; it speeds up the game while music and voices keep their normal speed.
 - **FPS counter**: press F3 (can be changed, also to a controller button) to show or hide the frames per second in the corner, also in fullscreen.
