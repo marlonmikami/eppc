@@ -22,6 +22,7 @@
 #include "runtime.h"
 #include "gs_internal.h"
 #include "gs_study.h"
+#include "gs_gpu_mem.h"
 
 static int g_gs_study;
 
@@ -143,6 +144,10 @@ static void at_exit(void) {
     if (g_all_n)
         ep_log("gsstudy", "gpu all: %ld vblanks, GS busy %.2f ms average (draw dispatches %.2f), %.2f max", g_all_n,
                g_all_sum / g_all_n, g_all_draw / g_all_n, g_all_max);
+    if (g_all_n)
+        ep_log("gsstudy", "gpu by kind, ms per vblank: exact renderer and GS memory %.3f, hw draw %.3f, write-back %.3f, "
+               "load %.3f, target copy %.3f", g_gs_gpu_kind_ms[0] / g_all_n, g_gs_gpu_kind_ms[1] / g_all_n,
+               g_gs_gpu_kind_ms[2] / g_all_n, g_gs_gpu_kind_ms[3] / g_all_n, g_gs_gpu_kind_ms[4] / g_all_n);
 }
 
 

@@ -435,6 +435,7 @@ static void resolve(Surf *s) {
     hw_flush();
     if (s->dx0 <= s->dx1 && s->dy0 <= s->dy1) {
         uint64_t c0 = __builtin_ia32_rdtsc();
+        g_tq_kind = GSM_TQ_HW_WRITEBACK;
         gsm_tq_begin_batch();
         gsm_tq_mark(1);
         gsm_bind();
@@ -464,6 +465,7 @@ static void load(Surf *s) {
     if (s->pend) { ex[0] = (uint32_t)s->cx0; ex[1] = (uint32_t)s->cy0; ex[2] = (uint32_t)s->cx1 + 1; ex[3] = (uint32_t)s->cy1 + 1; }
     s->pend = 0;
     uint64_t c0 = __builtin_ia32_rdtsc();
+    g_tq_kind = GSM_TQ_HW_LOAD;
     gsm_tq_begin_batch();
     gsm_tq_mark(1);
     uint32_t w = s->bw * 64, h = s->h;
@@ -601,8 +603,12 @@ static void rect_add(Rect *a, const Rect *b) {
 static void snap_copy(Surf *s, int x0, int y0, int x1, int y1) {
     uint64_t c0 = __builtin_ia32_rdtsc();
     D3D11_BOX box = {(UINT)x0, (UINT)y0, 0, (UINT)x1 + 1, (UINT)y1 + 1, 1};
+    g_tq_kind = GSM_TQ_HW_COPY;
+    gsm_tq_begin_batch();
+    gsm_tq_mark(1);
     ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)g_snap, 0, (UINT)x0, (UINT)y0, 0,
                                               (ID3D11Resource *)s->tex, 0, &box);
+    gsm_tq_mark(2);
     st.snaps++;
     g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
 }
@@ -677,6 +683,7 @@ static void hw_flush(void) {
     gs_gpu_execute();                        /* what the exact renderer queued comes first */
     if (!H.nverts) { H.ntreads = 0; return; }
     uint64_t c0 = __builtin_ia32_rdtsc();
+    g_tq_kind = GSM_TQ_HW_DRAW;
     gsm_tq_begin_batch();
     uint32_t vb = put_verts();
     uint32_t rb = gsm_ring_put(&r_recs, H.recs, H.nrecs * REC_WORDS);

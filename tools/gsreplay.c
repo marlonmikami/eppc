@@ -36,6 +36,7 @@ static double g_render_time;
 static double g_busy_ms, g_draw_ms;
 static void on_gpu_frame(double busy, double draw, int batches) { (void)batches; g_busy_ms += busy; g_draw_ms += draw; }
 void gsm_tq_vblank(void), gsm_tq_begin_batch(void), gsm_tq_mark(int j);   /* gs_gpu_mem.c */
+extern double g_gs_gpu_kind_ms[5];             /* gs_gpu_mem.c: GPU time per batch kind (GSM_TQ_*) */
 extern uint32_t g_gs_prims_total, g_gs_prim_limit;     /* gs.c (tools only) */
 
 /* GS_PROF=1: sample the main thread's instruction pointer every ~0.2 ms and
@@ -175,6 +176,8 @@ int main(int argc, char **argv) {
             gsm_tq_vblank();
         }
         printf("gpu busy %.3f ms, draw %.3f ms\n", g_busy_ms, g_draw_ms);
+        printf("gpu by kind: exact/memory %.3f, hw draw %.3f, write-back %.3f, load %.3f, target copy %.3f ms\n",
+               g_gs_gpu_kind_ms[0], g_gs_gpu_kind_ms[1], g_gs_gpu_kind_ms[2], g_gs_gpu_kind_ms[3], g_gs_gpu_kind_ms[4]);
     }
     const char *vout = getenv("GS_VRAM_OUT");
     if (vout) {

@@ -56,8 +56,10 @@ static uint32_t g_slot;                      /* the CLUT slot primitives use now
  * vblanks later without waiting ------------------------------------------------ */
 #define TQ_FRAMES 4
 #define TQ_PAIRS 1024
-static struct { ID3D11Query *disjoint, *ts[TQ_PAIRS][3]; int n, open; } g_tq[TQ_FRAMES];
+static struct { ID3D11Query *disjoint, *ts[TQ_PAIRS][3]; uint8_t kind[TQ_PAIRS]; int n, open; } g_tq[TQ_FRAMES];
 static int g_tq_cur = -1;
+int g_tq_kind;                               /* the kind of the next batch (GSM_TQ_*), reset after each */
+double g_gs_gpu_kind_ms[GSM_TQ_KINDS];       /* GPU time per kind, summed over the run */
 void gsm_tq_begin_batch(void) {
     if (!g_gs_study_hooks.gpu_frame || !g_dev) return;
     if (g_tq_cur < 0) {
@@ -73,7 +75,8 @@ void gsm_tq_begin_batch(void) {
     }
     __typeof__(g_tq[0]) *q = &g_tq[g_tq_cur];
     if (!q->open) { ID3D11DeviceContext_Begin(g_ctx, (ID3D11Asynchronous *)q->disjoint); q->open = 1; q->n = 0; }
-    if (q->n < TQ_PAIRS) ID3D11DeviceContext_End(g_ctx, (ID3D11Asynchronous *)q->ts[q->n][0]);
+    if (q->n < TQ_PAIRS) { ID3D11DeviceContext_End(g_ctx, (ID3D11Asynchronous *)q->ts[q->n][0]); q->kind[q->n] = (uint8_t)g_tq_kind; }
+    g_tq_kind = 0;
 }
 void gsm_tq_mark(int j) {
     if (g_tq_cur < 0 || !g_tq[g_tq_cur].open) return;
@@ -99,7 +102,10 @@ void gsm_tq_vblank(void) {
             for (int j = 0; j < 3; j++)
                 while (ID3D11DeviceContext_GetData(g_ctx, (ID3D11Asynchronous *)r->ts[k][j], &t[j], sizeof t[j], 0) ==
                        S_FALSE) {}
-            if (t[2] > t[0]) sum += (double)(t[2] - t[0]);
+            if (t[2] > t[0]) {
+                sum += (double)(t[2] - t[0]);
+                if (!dj.Disjoint && dj.Frequency) g_gs_gpu_kind_ms[r->kind[k]] += (double)(t[2] - t[0]) * 1000.0 / (double)dj.Frequency;
+            }
             if (t[2] > t[1] && t[1] >= t[0]) draw += (double)(t[2] - t[1]);
         }
         if (!dj.Disjoint && dj.Frequency)

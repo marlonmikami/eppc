@@ -621,6 +621,24 @@ first frame, and slow disc reads during loading, remain on fast. Fast now costs 
 step 3 (4.2-5.7 ms in the attack), mostly from the shader blends the damage splash really
 needs, but it stays well inside 16.7 ms.
 
+### 13.8 Where the GPU time goes (2026-12-11)
+
+Measured before starting the "textures from drawn surfaces, fewer target copies" step: each
+timed GPU batch now carries a kind (gs_gpu_mem.h `GSM_TQ_*`; EP_GS_STUDY prints the totals at
+exit, gsreplay `GS_TIME=1` too). Desktop (RTX), scripted routes at 8x, ms per vblank:
+
+| route | GS total | GS memory work (uploads, CLUTs) | hardware draws | write-backs | target copies |
+| --- | --- | --- | --- | --- | --- |
+| ws_battle | 0.65 | 0.34 | 0.22 | 0.07 | 0.02 |
+| ws_town | 0.68 | 0.32 | 0.33 | 0.02 | 0.02 |
+| ws_rest | 0.90 | 0.43 | 0.42 | 0.02 | 0.03 |
+
+Write-backs (about 3.5 per vblank) and target copies together are 5-10 % of the GS time; the
+memory work (the game re-uploads textures and CLUTs every frame) is about half. So reading
+textures straight from drawn surfaces would save little; the uploads are the larger item.
+Not yet checked: how much of the memory figure is GPU work and how much is the GPU waiting
+for the CPU between the batch's timestamps.
+
 ### 13.7 Lessons
 
 - **To match a reference renderer, run its arithmetic, not an equivalent.** Hardware

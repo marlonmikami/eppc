@@ -88,6 +88,9 @@ void gsm_to_cpu(void);
 void gsm_from_cpu(void);
 
 /* ---- EP_GS_STUDY GPU time per vblank (g_gs_study_hooks.gpu_frame) ---- */
+enum { GSM_TQ_EXACT, GSM_TQ_HW_DRAW, GSM_TQ_HW_WRITEBACK, GSM_TQ_HW_LOAD, GSM_TQ_HW_COPY, GSM_TQ_KINDS };
+extern int g_tq_kind;                        /* set just before gsm_tq_begin_batch: what the batch is */
+extern double g_gs_gpu_kind_ms[GSM_TQ_KINDS];
 void gsm_tq_begin_batch(void);
 void gsm_tq_mark(int j);                     /* 1: before the draw work, 2: batch end */
 void gsm_tq_vblank(void);
