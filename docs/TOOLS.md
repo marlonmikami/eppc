@@ -74,6 +74,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_DIALOG_FIX=0` | the game's own (buggy) dialog draw order, for comparisons (the fix is always on for players) | config/code_patches.txt |
 | `EP_SHOW_FPS=0/1` | [Video] show_fps for one run: the FPS counter in the corner (in screenshots too) | runtime/src/overlay.cpp |
 | `EP_RECORD=1` (or `--record`) | record the player's input from the start into recording_N.txt (docs/INPUT_RECORDING.md); `2` also in scripted runs (recorder tests) | runtime/src/pad_script.c |
+| `EP_LOCKSTEP=1/0` | the virtual game clock: runs repeat exactly (on by itself for `--record` and for scripts whose header says `lockstep=1`; 0 forces it off) | docs/DETERMINISTIC_RUNS.md |
 | `EP_PROMPTS=0/1` | [Video] button_prompts for one run (mods/prompts) | runtime/src/iop_ezmidi.c |
 | `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |

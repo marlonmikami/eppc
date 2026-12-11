@@ -83,6 +83,7 @@ window (RAM, screenshot and thread states into game.log).
 | `tests/scripts/ws_battle.txt` | load -> battle map -> skill -> 3D attack (5 shots) | same saves and speed |
 | `tests/scripts/dialog_grey.txt` | load -> Twilight's Rest -> a conversation (Raki, 1 shot) | same saves; the dialog text fix |
 | `tests/scripts/prologue_enemy_attack.txt` | New Game with no saves -> the prologue battle -> an enemy's 3D attack on the player (voice v_90) -> back to the map | an empty card (`prologue_enemy_attack_saves/`: empty mc0 and mc1; the prologue is only offered without saves); replay at 1x; the EZMIDI no-autoplay hang (2026-12-10) |
+| `tests/scripts/prologue_combo.txt` | from launch: New Game with no saves -> the prologue battle -> moves, an enemy attack -> a combo attack in the 3D view (owner's recording 16) | lockstep recording (header): replays exactly at any speed, 8x in ~21 s; empty card in `prologue_combo_saves/` |
 
 Always replay on a copy of the saves the recording was made with (`dist/saves`).
 

@@ -45,6 +45,13 @@ double host_seconds(void);        /* game clock (see clock_set_speed) */
 double clock_speed(void);
 void clock_pause(int on);          /* the settings menu: game time stands still */
 void clock_set_speed(double speed);
+/* lockstep (log.c): a virtual game clock moved only by emulated work and events,
+ * paced to real time x speed: runs that repeat exactly (recordings, replays) */
+#define LOCKSTEP_SLICE_SECONDS 0.001   /* per slice of work (kernel.c SLICE); steady play uses 1-2 a frame */
+void clock_lockstep_start(void);
+int clock_lockstep(void);
+void clock_work(double dt);           /* a slice of work done (EE thread) */
+void clock_wait(double next);         /* every game thread waits until `next` (EE thread) */
 int fast_forward_active(void);     /* the fast-forward key is on */
 void fast_forward_toggle(void);
 void title_reached(void);

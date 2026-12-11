@@ -71,6 +71,18 @@ static SRWLOCK g_clock_lock = SRWLOCK_INIT;
 static double g_clock_real0, g_clock_game0, g_clock_speed = 1.0;
 static int g_clock_paused;          /* the settings menu is open: game time stands still */
 
+/* Lockstep (EP_LOCKSTEP=1; recordings from the start and their replays): a
+ * virtual clock that moves only with the emulated machine, so a run is the same
+ * every time and a replay sees what the recording saw (docs/DETERMINISTIC_RUNS.md).
+ * It moves by LOCKSTEP_SLICE_SECONDS per slice of work (kernel.c ee_preempt) and
+ * jumps to the next event when every game thread waits (wait_for_event). It is
+ * paced to real time x the clock speed (sleeping when ahead), so a player can
+ * record at normal speed and a replay runs at its fast-forward speed or as fast
+ * as the PC allows. Written by the EE thread only; other threads read it. */
+static int g_lockstep;
+static volatile double g_vt;
+static double g_pace_real, g_pace_vt;
+
 static double real_seconds(void) {
     static LARGE_INTEGER freq, start;
     LARGE_INTEGER now;
@@ -115,6 +127,7 @@ double host_seconds(void) {
         if (g_cc_on < 0) { g_cc_on = getenv("EP_CLOCK_CALLERS") != NULL; if (g_cc_on) atexit(cc_dump); }
         if (g_cc_on) cc_count((uint64_t)__builtin_return_address(0));
     }
+    if (g_lockstep) return g_vt;
     double r = real_seconds();
     AcquireSRWLockShared(&g_clock_lock);
     double t = g_clock_paused ? g_clock_game0 : g_clock_game0 + (r - g_clock_real0) * g_clock_speed;
@@ -124,8 +137,50 @@ double host_seconds(void) {
 
 double clock_speed(void) { return g_clock_speed; }
 
+static void pace_rebase(void) { g_pace_real = real_seconds(); g_pace_vt = g_vt; }
+
+int clock_lockstep(void) { return g_lockstep; }
+
+void clock_lockstep_start(void) {
+    if (g_lockstep) return;
+    g_vt = 0.1;                             /* the same start in every run (set before the machine starts) */
+    g_lockstep = 1;
+    pace_rebase();
+    ep_log("boot", "lockstep clock: %.1f ms of game time per slice of work", LOCKSTEP_SLICE_SECONDS * 1000);
+}
+
+/* sleep while the virtual clock is ahead of real time x speed; when behind, do not
+ * catch up in a burst (the PC was slower for a while: go on from here) */
+static void clock_pace(void) {
+    double target = g_pace_real + (g_vt - g_pace_vt) / g_clock_speed;
+    double r = real_seconds();
+    if (r > target + 0.1) { pace_rebase(); return; }
+    while ((r = real_seconds()) < target) {
+        double d = target - r;
+        if (d > 0.002) Sleep((DWORD)((d - 0.001) * 1000.0));
+        else YieldProcessor();
+    }
+}
+
+void clock_work(double dt) {
+    if (!g_lockstep || g_clock_paused) return;
+    g_vt += dt;
+    clock_pace();
+}
+
+void clock_wait(double next) {
+    if (g_clock_paused) { Sleep(1); return; }   /* the settings menu: time stands still */
+    if (next > g_vt) g_vt = next;
+    clock_pace();
+}
+
 /* stop / restart the game clock (the settings menu); the speed is kept */
 void clock_pause(int on) {
+    if (g_lockstep) {
+        g_clock_paused = on;
+        if (!on) pace_rebase();
+        return;
+    }
     double r = real_seconds();
     AcquireSRWLockExclusive(&g_clock_lock);
     if (on && !g_clock_paused) g_clock_game0 += (r - g_clock_real0) * g_clock_speed;
@@ -135,6 +190,11 @@ void clock_pause(int on) {
 }
 
 void clock_set_speed(double speed) {
+    if (g_lockstep) {
+        g_clock_speed = speed;
+        pace_rebase();
+        return;
+    }
     double r = real_seconds();
     AcquireSRWLockExclusive(&g_clock_lock);
     if (!g_clock_paused) g_clock_game0 += (r - g_clock_real0) * g_clock_speed;

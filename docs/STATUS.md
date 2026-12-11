@@ -71,8 +71,9 @@ recompiled game keeps running; no full / matching decomp). First two pieces:
 Then a first feature to rewrite (suggested: the text renderer, for the sharper-text goal);
 verify each rewrite against the recompiled original with replays.
 
-**TODO (owner, 2026-12-08): deterministic test runs** (docs/DETERMINISTIC_RUNS.md: a virtual
-clock for scripted runs, EP_LOCKSTEP; about a day).
+**Done (2026-12-10): deterministic runs** (docs/DETERMINISTIC_RUNS.md): the lockstep clock,
+on for recordings from the start (tools/record.bat, `--record`) and their replays; a recording
+session and its 8x replay match line for line. Older recordings replay as before.
 
 **Waiting on the owner:** a SELECT prompt in game (check the View icon when one turns up);
 trying saves/mc0 as a folder card in PCSX2.

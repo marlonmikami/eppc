@@ -358,13 +358,45 @@ void audio_se_play(int bank, int prog, int vol, int pan) {
     LeaveCriticalSection(&g_lock);
 }
 
+/* Lockstep (log.c): "has the stream / clip in a slot finished?" from the virtual
+ * clock, not from the audio thread playing it in real time (which made runs differ).
+ * Each slot's length (a clip's samples, a jingle's samples to its end; music: no
+ * end) and the game time it has played, counted only while not paused or held.
+ * Kept also without a sound device, so runs match on every PC. EE thread only. */
+typedef struct VSlot { int on, stream, paused, held; double len, played, mark; } VSlot;
+static VSlot g_vs[SLOTS];
+static void vs_sync(VSlot *v) {
+    double now = host_seconds();
+    if (v->on && !v->paused && !v->held) v->played += now - v->mark;
+    v->mark = now;
+}
+static void vs_start(int slot, int stream, double len, int autoplay) {
+    VSlot *v = &g_vs[slot];
+    v->on = 1; v->stream = stream; v->paused = !autoplay; v->held = 0;
+    v->len = len; v->played = 0; v->mark = host_seconds();
+}
+/* samples of a stream up to its end byte (a jingle), from stream_sections' lengths */
+static double stream_seconds(const uint16_t *len, uint32_t end) {
+    if (!end) return -1;                       /* music loops: never ends */
+    double n = 0;
+    for (uint32_t c = 0; c < end / (2 * INTERLEAVE) && c < 1024; c++) n += len[c] ? len[c] : SAMPLES_PER_CHUNK;
+    return n / RATE;
+}
+
 /* a voice clip: mono PS2 ADPCM at a byte position in a .ags archive, played once */
 static int16_t *g_clip_pcm[SE_VOICES];
 static int g_slot_voice[SLOTS];     /* voice index + 1 playing a clip on a stream slot */
 void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol, int autoplay) {
-    if (!g_ready || size < 16 || size > (8u << 20)) return;
+    int ls = clock_lockstep() && slot >= 0 && slot < SLOTS;
+    if ((!g_ready && !ls) || size < 16 || size > (8u << 20)) return;
     uint8_t *raw = (uint8_t *)malloc(size);
     size_t got = iso_read(lsn, pos, size, raw) ? size : 0;   /* before the lock: the mixer keeps running */
+    if (ls) {                                  /* its length: blocks up to the end flag */
+        uint32_t nb = 0, blocks = (uint32_t)got / 16;
+        for (uint32_t k = 0; k < blocks; k++) { nb++; if (k && (raw[k * 16 + 1] & 1)) break; }
+        vs_start(slot, 0, rate ? nb * 28.0 / rate : 0, autoplay);
+    }
+    if (!g_ready) { free(raw); return; }
     EnterCriticalSection(&g_lock);
     uint32_t blocks = (uint32_t)got / 16;
     int16_t *pcm = (int16_t *)malloc((size_t)blocks * 28 * 2 + 2);
@@ -400,6 +432,12 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
  * Music loops, so a slot playing music never finishes; jingles do. */
 int audio_stream_done(int slot) {
     if (slot < 0 || slot >= SLOTS) return 1;
+    if (clock_lockstep()) {
+        VSlot *v = &g_vs[slot];
+        if (!v->on) return 1;
+        vs_sync(v);
+        return v->len >= 0 && v->played >= v->len;
+    }
     EnterCriticalSection(&g_lock);
     int playing = g_slot[slot].active || (g_slot_voice[slot] && g_voice[g_slot_voice[slot] - 1].active);
     LeaveCriticalSection(&g_lock);
@@ -420,14 +458,18 @@ void audio_init(void) {
  * volume per slot (music sets it low, starts, then fades in; movies set it
  * to full before starting) */
 void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay) {
-    if (!g_ready || slot < 0 || slot >= SLOTS) return;
+    if (slot < 0 || slot >= SLOTS) return;
+    int ls = clock_lockstep();
+    if (!g_ready && !ls) return;
+    static uint16_t len[1024];
+    uint32_t loop, end;
+    stream_sections(lsn, size, len, &loop, &end);   /* disc reads: outside the lock */
+    if (ls) vs_start(slot, 1, stream_seconds(len, end), autoplay);
+    if (!g_ready) return;
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];
     float vol = s->vol, target = s->target, step = s->step;
     LeaveCriticalSection(&g_lock);
-    static uint16_t len[1024];
-    uint32_t loop, end;
-    stream_sections(lsn, size, len, &loop, &end);   /* disc reads: outside the lock */
     EnterCriticalSection(&g_lock);
     memset(s, 0, sizeof *s);
     memcpy(s->len, len, sizeof len);
@@ -443,6 +485,7 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay) {
 
 /* EZMIDI 0x202: stop the stream or voice clip in a slot */
 void audio_stream_stop(int slot) {
+    if (slot >= 0 && slot < SLOTS) g_vs[slot].on = 0;
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     g_slot[slot].active = 0;
@@ -452,6 +495,7 @@ void audio_stream_stop(int slot) {
 
 /* EZMIDI 0x208: play (1) or pause (0) the stream in a slot */
 void audio_stream_play(int slot, int play) {
+    if (slot >= 0 && slot < SLOTS) { vs_sync(&g_vs[slot]); g_vs[slot].paused = !play; }
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     g_slot[slot].paused = !play;
@@ -460,6 +504,8 @@ void audio_stream_play(int slot, int play) {
 
 /* EZMIDI 0x207: hold (1) or resume the stream or clip in a slot; slot -1: every slot */
 void audio_stream_hold(int slot, int hold) {
+    for (int k = 0; k < SLOTS; k++)
+        if (slot < 0 || k == slot) { vs_sync(&g_vs[k]); g_vs[k].held = hold; }
     if (!g_ready || slot < -1 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     for (int k = 0; k < SLOTS; k++)
@@ -468,6 +514,7 @@ void audio_stream_hold(int slot, int hold) {
 }
 
 void audio_stream_volume(int slot, int volume, int frames) {
+    if (slot >= 0 && slot < SLOTS && volume <= 1 && frames == 0 && g_vs[slot].stream) g_vs[slot].on = 0;   /* a stop */
     if (!g_ready || slot < 0 || slot >= SLOTS) return;
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];

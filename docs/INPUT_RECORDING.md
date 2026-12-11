@@ -23,8 +23,12 @@ with `--record` (`"Eternal Poison Recomp.exe" --record`; the launcher passes it 
 or `EP_RECORD=1`; `tools/record.bat`, copied next to the exe, does it with a double click). Recording starts when the game first reads its pad (about 0.3 s
 after start, before the logos), so nothing is missed and the replay starts the
 same way. The file begins with a header line naming the settings the start
-depends on, `# from start: skip_logos=1`; a replay of it applies them
+depends on, `# from start: skip_logos=1 lockstep=1`; a replay of it applies them
 (`pad_script_header_int`, which beats game.ini; EP_SKIP_LOGOS still beats both).
+Such a recording is made on the **lockstep clock** (docs/DETERMINISTIC_RUNS.md):
+the game runs at normal speed, but its time moves only with its own work, so the
+replay (also lockstep, at any speed) sees exactly what the player saw, presses
+close together included (recording 14, made before, lost an Up in a battle menu).
 F9 stops it as usual. An F9 recording started at the title instead can begin with
 presses the replay places differently: recording_12 (2026-12-10) was started during
 the logos with the logos shown, and its first presses landed elsewhere in a test

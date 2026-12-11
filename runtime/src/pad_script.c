@@ -54,7 +54,8 @@ volatile int g_record_shot;       /* gfx.c: F12 was pressed (a "shot" step when 
 static SRWLOCK g_anchor_lock = SRWLOCK_INIT;
 static char g_anchor[64];         /* newest anchor event (recording) */
 static double g_anchor_t = -1;
-#define RECENT 64                 /* recent log lines: a replay may see an event a little early */
+#define RECENT 1024               /* recent log lines: a replay may see an event a little early;
+                                   * the recorder finds an anchor's first line among them */
 static struct { double t; char text[192]; } g_recent[RECENT];
 static int g_recent_n;
 static double g_used_t = -1;      /* the event the previous step was anchored on */
@@ -115,6 +116,24 @@ static void look_back(int cur, double prev_press) {
             g_script_match = t;
     }
     ReleaseSRWLockExclusive(&g_anchor_lock);
+}
+
+/* the recorder: the time of the log line a replay will anchor a step on, by the
+ * replay's own rule (look_back, pad_log_hook): the earliest line containing the
+ * anchor from 1 s before the previous step, after the line the previous anchored
+ * step used. The same file can be named by several lines between two presses (a
+ * voice file: its load, then two clips); timing a step from the newest one sent
+ * the replay's press a second early (2026-12-10). -1: none. */
+static double anchor_first(const char *pat, double prev_press, double used) {
+    double best = -1;
+    AcquireSRWLockShared(&g_anchor_lock);
+    int n = g_recent_n < RECENT ? g_recent_n : RECENT;
+    for (int i = g_recent_n - n; i < g_recent_n; i++) {
+        double t = g_recent[i % RECENT].t;
+        if (t >= prev_press - 1.0 && t > used && strstr(g_recent[i % RECENT].text, pat)) { best = t; break; }
+    }
+    ReleaseSRWLockShared(&g_anchor_lock);
+    return best;
 }
 
 static const struct { const char *n; int b; } k_names[] = {
@@ -374,6 +393,10 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
     ReleaseSRWLockShared(&g_anchor_lock);
     char pre[80];
     int fresh = at >= 0 && at > prev_press && at != anchor_used;
+    if (fresh) {                      /* the line the replay will match (see anchor_first) */
+        double first = anchor_first(anchor, prev_press, anchor_used);
+        if (first >= 0) at = first;
+    }
     /* the first step: anchor on the newest event, else game time */
     if (fresh) snprintf(pre, sizeof pre, "@%s+%.3f", anchor, now - at);
     else if (prev_press >= 0) snprintf(pre, sizeof pre, "+%.3f", now - prev_press);

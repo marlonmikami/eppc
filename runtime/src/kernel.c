@@ -280,6 +280,11 @@ static void wait_for_event_body(void) {
     double next = hw_next_event();
     for (int k = 0; k < MAX_ALARMS; k++)
         if (g_alarms[k].used && g_alarms[k].when < next) next = g_alarms[k].when;
+    if (clock_lockstep()) {                    /* the virtual clock jumps to the event */
+        clock_wait(next);
+        hw_update();
+        return;
+    }
     double wait = next - host_seconds();
     /* sleep to about 1 ms before the event (1 ms timer resolution, set in
      * kernel_init), then spin: vblanks must land on time */
@@ -342,6 +347,7 @@ void kernel_dump_threads(const char *why) {
 
 void ee_preempt(Cpu *c, uint32_t pc) {
     c->budget = SLICE;
+    clock_work(LOCKSTEP_SLICE_SECONDS);     /* lockstep: a slice of work moves the virtual clock (log.c) */
     c->pc = pc;
     /* stall detector: a thread that makes no syscall for seconds is likely
      * waiting on something the runtime does not provide yet */

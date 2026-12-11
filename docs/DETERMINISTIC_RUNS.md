@@ -27,7 +27,46 @@ the texture map slowed the game thread and the town route walked a few steps fur
 Frame-exact input recording (the owner's first idea) would not help: frame N does
 not reach the same game state when the clock above differs.
 
-## The fix: a virtual clock in test runs (`EP_LOCKSTEP=1`, not built yet)
+## Built (2026-12-10): lockstep
+
+`EP_LOCKSTEP=1`, and on by itself for recordings made from the start (`--record`,
+tools/record.bat) and their replays (header `lockstep=1`). Results:
+
+- the prologue route twice at once at 8x: game.log identical line for line,
+  timestamps included (1,795 lines);
+- a recording session at 1x (EP_RECORD=2: the script's presses recorded as a
+  player's) and its replay at 8x: all 1,057 event lines identical;
+- the opening movie streams at its normal rate; ws_battle passes.
+
+What it is, as built:
+
+- log.c: `host_seconds()` returns the virtual time. It moves by
+  `LOCKSTEP_SLICE_SECONDS` (1 ms, runtime.h) per slice of work (kernel.c
+  `ee_preempt`, every 20,000 budget ticks) and jumps to the next event when every
+  game thread waits (`wait_for_event` -> `clock_wait`). Measured first: steady play
+  uses 1-2 slices a vblank, loading bursts up to ~66; at 1 ms a slice the game keeps
+  its frame rate and loading stretches a little.
+- Paced, not unthrottled: the clock sleeps while ahead of real time x the clock
+  speed, and never catches up in a burst after falling behind. So the player
+  records at normal speed and a replay runs at its fast-forward speed (or as fast
+  as the PC manages). The settings menu and the background pause stop it.
+- The graphics feed thread is off in lockstep (gfx.c): GS interrupts come at
+  fixed points of the game's work.
+- audio.c: "has this slot finished?" (0x205, and 0x209's "ready") from the
+  virtual clock: a clip's length from its samples, a jingle's to its end, music
+  never; counted only while not paused (0x208) or held (0x207). Kept without a
+  sound device too.
+- The virtual clock starts at 0.1 s in every run.
+
+Found on the way: the recorder timed a step from the newest log line naming its
+anchor file, the replay from the first one (a voice file named by its load and two
+clips: the press came 1 s early). The recorder now picks the line by the replay's
+rule (pad_script.c `anchor_first`).
+
+Recordings made before this (not from the start, or from the start without
+`lockstep=1`) replay as before: they were played on the real-time clock.
+
+## The plan as written before it was built
 
 1. `host_seconds()` returns a virtual time that moves only by emulated events:
    - **the game waits** (kernel.c `wait_for_event`, all threads blocked): jump straight

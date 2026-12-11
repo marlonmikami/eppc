@@ -121,12 +121,15 @@ static void pad_read_host(PadState *s) {
         pad_script_clock = frame_clock;
     }
     double now = pad_script_clock();
-    /* the player's buttons and the sticks' positions */
-    {
-        uint8_t st[4] = {s->lx, s->ly, s->rx, s->ry};
-        pad_record(s->buttons, st, now, focused);
-    }
     uint32_t sb = pad_script_buttons(now);
+    /* the player's buttons and the sticks' positions (EP_RECORD=2, recorder tests:
+     * the script's buttons too, as if a player pressed them) */
+    {
+        static int rec_script = -1;
+        if (rec_script < 0) rec_script = getenv("EP_RECORD") && !strcmp(getenv("EP_RECORD"), "2");
+        uint8_t st[4] = {s->lx, s->ly, s->rx, s->ry};
+        pad_record(rec_script ? (s->buttons | (sb & 0xFFFF)) : s->buttons, st, now, focused);
+    }
     s->buttons |= (uint16_t)sb;
     {   /* the script's stick positions ("lstick=x;y" steps, recordings) */
         uint8_t st[4];

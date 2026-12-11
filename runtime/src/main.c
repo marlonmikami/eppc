@@ -62,7 +62,7 @@ static void load_elf(const char *path) {
 static int g_boot_skip_logos;
 const char *record_header(void) {
     static char h[64];
-    snprintf(h, sizeof h, "skip_logos=%d", g_boot_skip_logos);
+    snprintf(h, sizeof h, "skip_logos=%d lockstep=%d", g_boot_skip_logos, clock_lockstep());
     return h;
 }
 
@@ -214,6 +214,13 @@ int main(int argc, char **argv) {
     host_seconds();
     ep_log("boot", GAME_PORT_NAME " " GAME_PORT_VERSION ", %u recompiled functions", g_function_count);
     config_init();
+    {   /* lockstep (log.c): EP_LOCKSTEP=1; recording from the start (the replay must see
+         * what the player saw); a pad script recorded that way (its header) */
+        const char *r = getenv("EP_RECORD"), *l = getenv("EP_LOCKSTEP");
+        int rec = r && *r && strcmp(r, "0") && (!getenv("EP_PAD_SCRIPT") || !strcmp(r, "2"));
+        int on = l ? atoi(l) != 0 : rec || pad_script_header_int("lockstep", 0);
+        if (on) clock_lockstep_start();
+    }
     frame_prof_init("ee");     /* EP_FRAME_PROFILE: per-frame time per component */
     wd_init();                 /* watchdog: scripted runs that get stuck end with a report */
 #ifdef EP_DEBUG_STACK
