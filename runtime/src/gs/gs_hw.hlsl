@@ -24,11 +24,26 @@
 #define H_SHB 1024u        // the shader blends, all of it, with the destination from dst_snap
 #define H_C16 2048u        // a 16-bit frame: a float target holding c << 3 per channel, summed
                            // without clamping, alpha 0 or 128 (gs_hw.c, "16-bit frames")
+#define H_TRI 4096u        // a triangle: everything from its set-up in tris (below)
+#define H_ZOUT 8192u       // the triangle's depth matters (tested or written)
+#define H_FLOOR 16384u     // the four common blend forms (gs_hw.c BM_FLOOR): the shader's term
+                           // is given (0.5 - 1/256) levels less (more for Cd - Cs F), so the
+                           // blender's rounding to nearest gives the GS's truncation
+
+// triangles (gs_hw.c, gs_gpu_tri_setup): TRI_WORDS per triangle, the exact renderer's
+// set-up (gs_gpu.hlsl draw_triangle): 0-1 pixel box origin, 2-4 edge functions there, 5-7
+// their x steps, 8-10 y steps (ints, or floats with T_BIG), 11 1/area, 12 top-left bits
+// 0-2 | T_BIG | T_ZCONST | T_Z16; then per vertex (in the set-up's order) 9 words:
+// z, r, g, b, a, s (or u), t (or v), q (1 with u, v), f
+#define TRI_WORDS 40
+#define T_BIG 8u
+#define T_ZCONST 16u
+#define T_Z16 32u
 
 cbuffer Hw : register(b1) {
     float2 hw_scale;       // 2 / render target size
     uint hw_rec_base;      // first record word of this batch
-    uint hw_pad;
+    uint hw_tri_base;      // first triangle word of this batch
     uint4 hw_a;            // load depth: zpsm, zbp, bw
 };
 
@@ -46,6 +61,7 @@ struct HwVert {
     uint4 sx : TEXCOORD4;      // sprites: x0, y0 (12.4), 1 / dx, 1 / dy (float bits)
 };
 StructuredBuffer<uint> recs : register(t2);
+StructuredBuffer<uint> tris : register(t4);
 Texture2D<unorm float4> dst_snap : register(t3);   // the target as it was (gs_hw.c snap_take): alpha
 
 struct VOut {
@@ -75,9 +91,14 @@ VOut vs_draw(HwVert v) {
 
 uint rw(uint r, uint k) { return recs[hw_rec_base + r * REC_WORDS + k]; }
 
+uint tw(uint t, uint k) { return tris[hw_tri_base + t * TRI_WORDS + k]; }
+float tf(uint t, uint k) { return asfloat(tw(t, k)); }
+float tvf(uint t, uint v, uint k) { return tf(t, 13 + 9 * v + k); }
+
 struct POut {
     float4 c : SV_Target0;
     float4 f : SV_Target1;     // .a: the blend factor C / 128 (dual-source blending)
+    float z : SV_Depth;        // GS depth / 2^24 (exact in a 32-bit float)
 };
 
 // gs.c pixel() up to the blend; the blend, depth test and write mask are fixed-function
@@ -85,6 +106,64 @@ POut ps_draw(VOut i) {
     uint r = i.rec;
     uint flags = rw(r, 12);
     float4 c = (flags & H_GOURAUD) ? i.col : i.fcol;
+    float fogv = i.fog, depth = i.pos.z;
+    float3 stq = i.stq;
+    if (flags & H_TRI) {
+        // gs_gpu.hlsl draw_triangle: coverage (the rasterizer's own rule can differ on edges),
+        // then every value from the same barycentric weights
+        uint t = i.sx.x;
+        int px = (int)i.pos.x, py = (int)i.pos.y;
+        int dx = px - asint(tw(t, 0)), dy = py - asint(tw(t, 1));
+        uint tb = tw(t, 12);
+        precise float b0, b1, b2;
+        float inv = tf(t, 11);
+        if (tb & T_BIG) {
+            float w0 = tf(t, 2) + tf(t, 5) * dx + tf(t, 8) * dy;
+            float w1 = tf(t, 3) + tf(t, 6) * dx + tf(t, 9) * dy;
+            float w2 = tf(t, 4) + tf(t, 7) * dx + tf(t, 10) * dy;
+            if (w0 < 0 || w1 < 0 || w2 < 0) discard;
+            if ((w0 == 0 && !(tb & 1)) || (w1 == 0 && !(tb & 2)) || (w2 == 0 && !(tb & 4))) discard;
+            b0 = w0 * inv; b1 = w1 * inv; b2 = w2 * inv;
+        } else {
+            int w0 = asint(tw(t, 2)) + asint(tw(t, 5)) * dx + asint(tw(t, 8)) * dy;
+            int w1 = asint(tw(t, 3)) + asint(tw(t, 6)) * dx + asint(tw(t, 9)) * dy;
+            int w2 = asint(tw(t, 4)) + asint(tw(t, 7)) * dx + asint(tw(t, 10)) * dy;
+            if ((w0 | w1 | w2) < 0) discard;
+            if ((w0 == 0 && !(tb & 1)) || (w1 == 0 && !(tb & 2)) || (w2 == 0 && !(tb & 4))) discard;
+            b0 = (float)w0 * inv; b1 = (float)w1 * inv; b2 = (float)w2 * inv;
+        }
+        if (flags & H_GOURAUD) {
+            precise float4 g = float4(tvf(t, 0, 1), tvf(t, 0, 2), tvf(t, 0, 3), tvf(t, 0, 4)) * b0;
+            // per channel in the exact renderer's order: v0 * b0 + v1 * b1 + v2 * b2
+            precise float4 g1 = float4(tvf(t, 1, 1), tvf(t, 1, 2), tvf(t, 1, 3), tvf(t, 1, 4)) * b1;
+            precise float4 g2 = float4(tvf(t, 2, 1), tvf(t, 2, 2), tvf(t, 2, 3), tvf(t, 2, 4)) * b2;
+            c = g + g1 + g2;
+        }
+        if (flags & H_ZOUT) {
+            uint z0 = tw(t, 13), z;
+            if (tb & T_ZCONST) {
+                z = z0;
+            } else {
+                float d1 = (float)asint(tw(t, 22) - z0), d2 = (float)asint(tw(t, 31) - z0);
+                precise float zr = d1 * b1 + d2 * b2 + 0.5f;
+                int off = (int)floor(zr);
+                if (off < 0) z = (uint)(-off) > z0 ? 0 : z0 - (uint)(-off);
+                else z = z0 + (uint)off < z0 ? 0xFFFFFFFFu : z0 + (uint)off;
+            }
+            uint zmax = (tb & T_Z16) ? 0xFFFFu : 0xFFFFFFu;
+            depth = (float)min(z, zmax) / 16777216.0f;
+        }
+        if (flags & H_FGE) {
+            precise float f = tvf(t, 0, 8) * b0 + tvf(t, 1, 8) * b1 + tvf(t, 2, 8) * b2;
+            fogv = f;
+        }
+        if (flags & H_TME) {
+            precise float s0 = tvf(t, 0, 5) * b0 + tvf(t, 1, 5) * b1 + tvf(t, 2, 5) * b2;
+            precise float t0 = tvf(t, 0, 6) * b0 + tvf(t, 1, 6) * b1 + tvf(t, 2, 6) * b2;
+            precise float q0 = (flags & H_STQ) ? tvf(t, 0, 7) * b0 + tvf(t, 1, 7) * b1 + tvf(t, 2, 7) * b2 : 1.0f;
+            stq = float3(s0, t0, q0);
+        }
+    }
     int cr = (int)c.r, cg = (int)c.g, cb = (int)c.b, ca = (int)c.a;
     if (flags & H_TME) {
         Tex T;
@@ -92,7 +171,7 @@ POut ps_draw(VOut i) {
         T.texmode = rw(r, 5);
         T.minu = asint(rw(r, 6)); T.maxu = asint(rw(r, 7)); T.minv = asint(rw(r, 8)); T.maxv = asint(rw(r, 9));
         T.texa = rw(r, 10); T.clut = rw(r, 11); T.shadow = false;
-        float tu = i.stq.x, tv = i.stq.y;
+        float tu = stq.x, tv = stq.y;
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
             // below a texel edge and take the neighbour
@@ -103,14 +182,14 @@ POut ps_draw(VOut i) {
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;
         } else if (flags & H_STQ) {
-            float q = i.stq.z;
+            precise float q = stq.z;
             if (q == 0) q = 1e-10f;
-            tu = i.stq.x / q * (float)T.tw;
-            tv = i.stq.y / q * (float)T.th;
+            precise float su = stq.x / q * (float)T.tw, sv = stq.y / q * (float)T.th;
+            tu = su; tv = sv;
         }
         tex_function(tex_sample(T, tu, tv), T.texmode, cr, cg, cb, ca);
     }
-    if (flags & H_FGE) fog_apply((int)i.fog, rw(r, 13), cr, cg, cb);
+    if (flags & H_FGE) fog_apply((int)fogv, rw(r, 13), cr, cg, cb);
     uint bw = rw(r, 15);
     int4 dst = int4(0, 0, 0, 0);
     if ((flags & (H_DATE | H_SHB)) || ((flags & H_PRE) && ((bw >> 8) & 3) == 1))
@@ -179,6 +258,20 @@ POut ps_draw(VOut i) {
     else o.c = float4(cr & 255, cg & 255, cb & 255, out_a) / 255.0f;
     int sel = (flags & H_C_AS) ? ca : (int)rw(r, 15);
     o.f = float4(0, 0, 0, (float)sel / 128.0f);
+    if (flags & H_FLOOR) {
+        // gs_hw.c BM_FLOOR: D + floor((A - B) C / 128). The fraction is a multiple of 1/128, so
+        // the blender's sum less 0.5 - 1/256 levels rounds to it. The shader's term (Cs F,
+        // Cs (1 - F), or Cs F taken away) carries that; a term under it clamps to 0 (off by one
+        // at most, as before)
+        uint fa = (bw >> 10) & 3, fb = (bw >> 12) & 3;
+        precise float3 cs = float3(cr & 255, cg & 255, cb & 255);
+        precise float3 v;
+        if (fa == 1) v = cs * ((float)(128 - sel) / 128.0f) - (0.5f - 1.0f / 256.0f);       // (Cd - Cs) F + Cs
+        else if (fa == 2) v = cs * ((float)sel / 128.0f) + (0.5f - 1.0f / 256.0f);         // Cd - Cs F
+        else v = cs * ((float)sel / 128.0f) - (0.5f - 1.0f / 256.0f);                        // (Cs - Cd) F + Cd, Cs F + Cd
+        o.c.rgb = saturate(v / 255.0f);
+    }
+    o.z = depth;
     return o;
 }
 

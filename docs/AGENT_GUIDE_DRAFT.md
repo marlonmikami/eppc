@@ -241,6 +241,11 @@ it, here or in the playbook.
 ## Definition of done (a change)
 
 - Builds without new warnings; the replay of the relevant recording works.
+- Read your own whole diff before committing, the comments too: debug output, comments
+  pasted onto the wrong line, and comments that describe the code before the change
+  ("assumes X" after X was replaced) all survive a passing test.
+- Test builds for the owner keep the form the owner already uses (the same launch scripts and
+  log names); ask before changing it.
 - Verified the way the change claims (screenshots, checks, measurements).
 - `dist/` updated when the owner should test it.
 - STATUS (and playbook / topic doc, if something was learned) updated; committed.

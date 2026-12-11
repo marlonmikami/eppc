@@ -49,14 +49,19 @@ extern const unsigned g_gs_hw_hlsl_size;
 #define MAX_TREADS 32
 #define RING_VERTS (1u << 18)
 #define RING_RECS (1u << 20)                 /* words */
+#define TRI_WORDS 40                         /* gs_hw.hlsl, "triangles" */
+#define MAX_TRIS 16384
+#define RING_TRIS (1u << 21)                 /* words */
 
 /* record flags (gs_hw.hlsl) */
 enum { H_TME = 1, H_FGE = 2, H_GOURAUD = 4, H_FBA = 8, H_STQ = 16, H_C_AS = 32, H_SPRITE = 64, H_DATE = 128,
-       H_DATM = 256, H_PRE = 512, H_SHB = 1024, H_C16 = 2048 };
+       H_DATM = 256, H_PRE = 512, H_SHB = 1024, H_C16 = 2048, H_TRI = 4096, H_ZOUT = 8192, H_FLOOR = 16384 };
 
 /* blend modes past the 27 (A, B, D) forms: the shader computes (A - B) * C >> 7 itself (H_PRE)
  * and the blender adds it to Cd or takes it from Cd */
-enum { BM_PRE_ADD = 28, BM_PRE_SUB = 29, BM_COUNT = 30 };
+/* BM_FLOOR + k: the four common forms with the GS's truncation (H_FLOOR, gs_hw.hlsl):
+ * 0 (Cs - Cd) F + Cd, 1 Cs F + Cd, 2 Cd - Cs F, 3 (Cd - Cs) F + Cs */
+enum { BM_PRE_ADD = 28, BM_PRE_SUB = 29, BM_FLOOR = 30, BM_COUNT = 34 };
 
 /* why a primitive went to the exact renderer */
 enum { R_TYPE, R_FPSM, R_ZPSM, R_FBMSK, R_DATE, R_AFAIL, R_BLEND, R_SIZE, R_ALIAS, R_COUNT };
@@ -79,6 +84,7 @@ typedef struct Surf {
     int hw_valid, vram_valid;
     int dx0, dy0, dx1, dy1;                  /* drawn since the last write-back (inclusive; dx0 > dx1: none) */
     int pend, cx0, cy0, cx1, cy1;            /* load pending; covered by opaque fills since (lazy loads) */
+    int amax;                                /* the largest alpha drawn to it ("texture alpha") */
     uint64_t last;
     ID3D11Texture2D *tex;
     ID3D11RenderTargetView *rtv;
@@ -100,14 +106,17 @@ typedef struct Run {
 static struct {
     HwVert verts[MAX_VERTS];
     uint32_t recs[MAX_RECS * REC_WORDS];
+    uint32_t tris[MAX_TRIS * TRI_WORDS];
     Run runs[MAX_RUNS];
-    uint32_t nverts, nrecs, nruns;
+    uint32_t nverts, nrecs, nruns, ntris;
     struct { uint32_t lo, hi; } treads[MAX_TREADS];   /* texture blocks the queued draws read */
     int ntreads;
 } H;
 
 static int g_ok;
 static int g_dbg;                            /* GS_HW_DEBUG: each fallback and destination read on stderr */
+static int g_bbox;                           /* GS_HW_BBOX: triangles drawn as their pixel box (a check) */
+static int g_no_floor;                       /* GS_HW_NO_FLOOR: the blender's own rounding (A/B checks) */
 static ID3D11VertexShader *vs_draw, *vs_full;
 static ID3D11PixelShader *ps_draw, *ps_load_depth;
 static ID3D11ComputeShader *cs_load_color, *cs_resolve_color, *cs_resolve_depth, *cs_load_c16, *cs_resolve_c16;
@@ -115,7 +124,7 @@ static ID3D11RasterizerState *g_rs;
 static ID3D11BlendState *g_blend[BM_COUNT * 16];  /* [mode (0 off, 1 + a*9 + b*3 + d, BM_PRE_*)][write mask] */
 static ID3D11DepthStencilState *g_dss[8];   /* [write * 4 + func (0 off, 1 always, 2 gequal, 3 greater)] */
 static ID3D11Buffer *b_hw;                   /* cbuffer Hw */
-static GsmRing r_recs;
+static GsmRing r_recs, r_tris;
 static ID3D11Buffer *b_verts;                /* vertex buffer, filled as a ring */
 static uint32_t g_vpos = RING_VERTS;
 static ID3D11InputLayout *g_layout;
@@ -133,6 +142,8 @@ static Rect g_snap_rgb, g_snap_a;
 static struct { uint64_t hw, fb[R_COUNT], loads, skipped, resolves, flushes, draws, snaps; } st;
 
 static void hw_flush(void);
+static void alpha_from_vram(void);
+static void alpha_merge(uint32_t lo, uint32_t hi, int a);
 
 /* ---- set-up ------------------------------------------------------------------------ */
 static void *shader(const char *entry, const char *profile, size_t *n) {
@@ -158,6 +169,8 @@ int gs_hw_compile_shaders(void) {
 int gs_hw_init(void) {
     if (g_ok) return 1;
     g_dbg = getenv("GS_HW_DEBUG") != NULL;
+    g_bbox = getenv("GS_HW_BBOX") != NULL;
+    g_no_floor = getenv("GS_HW_NO_FLOOR") != NULL;
     double t0 = (double)GetTickCount64();
     size_t n;
     void *c;
@@ -191,7 +204,7 @@ int gs_hw_init(void) {
     if (!vs_draw || !g_layout || !vs_full || !ps_draw || !ps_load_depth || !cs_load_color || !cs_resolve_color ||
         !cs_resolve_depth || !cs_load_c16 || !cs_resolve_c16)
         return 0;
-    if (!gsm_ring_init(&r_recs, 4, RING_RECS)) return 0;
+    if (!gsm_ring_init(&r_recs, 4, RING_RECS) || !gsm_ring_init(&r_tris, 4, RING_TRIS)) return 0;
     D3D11_BUFFER_DESC d = {0};
     d.ByteWidth = RING_VERTS * sizeof(HwVert);
     d.Usage = D3D11_USAGE_DYNAMIC;
@@ -220,6 +233,7 @@ int gs_hw_init(void) {
         if (FAILED(ID3D11Device_CreateDepthStencilState(g_dev, &dd, &g_dss[k]))) return 0;
     }
     g_ok = 1;
+    alpha_from_vram();                       /* at start: GS memory as the CPU has it */
     gs_logf("hardware renderer: shaders ready in %.0f ms", (double)GetTickCount64() - t0);
     return 1;
 }
@@ -290,7 +304,15 @@ static ID3D11BlendState *blend_state(int idx) {
     t->RenderTargetWriteMask = (UINT8)mask;
     t->SrcBlend = D3D11_BLEND_ONE; t->DestBlend = D3D11_BLEND_ZERO; t->BlendOp = D3D11_BLEND_OP_ADD;
     t->SrcBlendAlpha = D3D11_BLEND_ONE; t->DestBlendAlpha = D3D11_BLEND_ZERO; t->BlendOpAlpha = D3D11_BLEND_OP_ADD;
-    if (mode >= BM_PRE_ADD) {
+    if (mode >= BM_FLOOR) {
+        /* the GS truncates ((A - B) * C >> 7): the shader gives its term less (or for Cd - Cs F
+         * more) just under half a level, so the blender's rounding to nearest lands there */
+        static const D3D11_BLEND dst[4] = {D3D11_BLEND_INV_SRC1_ALPHA, D3D11_BLEND_ONE, D3D11_BLEND_ONE,
+                                           D3D11_BLEND_SRC1_ALPHA};
+        t->BlendEnable = TRUE;
+        t->SrcBlend = D3D11_BLEND_ONE; t->DestBlend = dst[mode - BM_FLOOR];
+        t->BlendOp = mode - BM_FLOOR == 2 ? D3D11_BLEND_OP_REV_SUBTRACT : D3D11_BLEND_OP_ADD;
+    } else if (mode >= BM_PRE_ADD) {
         t->BlendEnable = TRUE;
         t->SrcBlend = D3D11_BLEND_ONE; t->DestBlend = D3D11_BLEND_ONE;
         t->BlendOp = mode == BM_PRE_ADD ? D3D11_BLEND_OP_ADD : D3D11_BLEND_OP_REV_SUBTRACT;
@@ -304,14 +326,14 @@ static ID3D11BlendState *blend_state(int idx) {
 }
 
 /* ---- the pipeline -------------------------------------------------------------------- */
-static void cb_set(uint32_t rec_base, const uint32_t a[4]) {
+static void cb_set(uint32_t rec_base, uint32_t tri_base, const uint32_t a[4]) {
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(GSM_TIMED_MAP(1, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)b_hw, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))))
         return;
     float *f = (float *)m.pData;
     uint32_t *u = (uint32_t *)m.pData;
     f[0] = 2.0f / RT_SIZE; f[1] = 2.0f / RT_SIZE;
-    u[2] = rec_base; u[3] = 0;
+    u[2] = rec_base; u[3] = tri_base;
     for (int k = 0; k < 4; k++) u[4 + k] = a ? a[k] : 0;
     ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)b_hw, 0);
 }
@@ -457,7 +479,7 @@ static void load(Surf *s) {
         ID3D11UnorderedAccessView *none = NULL;
         ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, slot, 1, &none, NULL);
     } else {
-        cb_set(0, a);
+        cb_set(0, 0, a);
         pipe_begin();
         D3D11_RECT sc = {0, 0, (LONG)w, (LONG)h};
         ID3D11DeviceContext_RSSetScissorRects(g_ctx, 1, &sc);
@@ -493,7 +515,7 @@ static Surf *get_surf(int depth, uint32_t bp, uint32_t bw, uint32_t psm, uint32_
             if (!set[i].used) s = &set[i];
             else if (!lru || set[i].last < lru->last) lru = &set[i];
         }
-        if (!s) { s = lru; resolve(s); }
+        if (!s) { s = lru; resolve(s); alpha_merge(s->lo, s->hi, s->amax); }
         int f32 = !depth && (psm == PSMCT16 || psm == PSMCT16S);
         if (s->tex && s->f32 != f32) {
             hw_flush();                      /* queued draws may still use the old texture */
@@ -504,6 +526,7 @@ static Surf *get_surf(int depth, uint32_t bp, uint32_t bw, uint32_t psm, uint32_
         s->used = 1; s->depth = depth;
         s->bp = bp; s->bw = bw; s->psm = psm; s->h = h;
         s->hw_valid = 0; s->vram_valid = 1; s->pend = 0;
+        s->amax = 0;
         dirty_none(s);
         surf_range(s);
     }
@@ -645,6 +668,8 @@ void gs_hw_reset(void) {
         dirty_none(o);
     }
     g_snap_of = NULL;
+    for (int k = 0; k < 2 * NSURF; k++) (k < NSURF ? &g_col[k] : &g_dep[k - NSURF])->amax = 0;
+    alpha_from_vram();                       /* g_gs_vram is the new memory */
 }
 
 /* ---- drawing --------------------------------------------------------------------------- */
@@ -655,12 +680,14 @@ static void hw_flush(void) {
     gsm_tq_begin_batch();
     uint32_t vb = put_verts();
     uint32_t rb = gsm_ring_put(&r_recs, H.recs, H.nrecs * REC_WORDS);
-    cb_set(rb, NULL);
+    uint32_t tb = H.ntris ? gsm_ring_put(&r_tris, H.tris, H.ntris * TRI_WORDS) : 0;
+    cb_set(rb, tb, NULL);
     pipe_begin();
     UINT stride = sizeof(HwVert), offset = 0;
     ID3D11DeviceContext_IASetInputLayout(g_ctx, g_layout);
     ID3D11DeviceContext_IASetVertexBuffers(g_ctx, 0, 1, &b_verts, &stride, &offset);
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 2, 1, &r_recs.srv);
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 4, 1, &r_tris.srv);
     if (g_snap_srv) ID3D11DeviceContext_PSSetShaderResources(g_ctx, 3, 1, &g_snap_srv);
     ID3D11DeviceContext_VSSetShader(g_ctx, vs_draw, NULL, 0);
     ID3D11DeviceContext_PSSetShader(g_ctx, ps_draw, NULL, 0);
@@ -695,7 +722,7 @@ static void hw_flush(void) {
     gsm_debug_messages();
     st.flushes++;
     st.draws += H.nruns;
-    H.nverts = H.nrecs = H.nruns = 0;
+    H.nverts = H.nrecs = H.nruns = H.ntris = 0;
     H.ntreads = 0;
     g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
 }
@@ -769,9 +796,11 @@ static void fallback(const Setup *S, int why) {
     uint32_t lo, hi;
     gs_buf_range(S->fbp, S->fbw, S->fpsm, (uint32_t)S->scax1 + 1, (uint32_t)S->scay1 + 1, &lo, &hi);
     gs_hw_sync(lo, hi, 1);
+    gs_hw_mark_unknown(lo, hi);
     if (S->zte) {
         gs_buf_range(S->zbp, S->fbw, S->zpsm, (uint32_t)S->scax1 + 1, (uint32_t)S->scay1 + 1, &lo, &hi);
         gs_hw_sync(lo, hi, !S->zmsk);
+        if (!S->zmsk) gs_hw_mark_unknown(lo, hi);
     }
     if (S->tme) {
         gs_buf_range(S->tbp, S->tbw, S->tpsm, S->tw, S->th, &lo, &hi);
@@ -779,18 +808,170 @@ static void fallback(const Setup *S, int why) {
     }
 }
 
-/* the largest source alpha the primitive can have, assuming texture alpha up to 0x80 (the PS2
- * convention: the renderer has no cheap way to know a texture's alpha) */
+/* ---- texture alpha --------------------------------------------------------------------
+ * The blender's factor stops at 1.0, so a blend with As above 128 needs the shader's blend
+ * (a target snapshot: costly). Whether a texture's alpha can exceed 128 is known from the
+ * data: uploads pass through here, so a shadow keeps the alpha byte of every word of GS
+ * memory (as a 32-bit format reads it), 255 where the GPU wrote (draws, copies: unknown),
+ * and the largest per block. A CLUT load takes the largest of its blocks. */
+#define NBLK (GS_VRAM_WORDS / 64)
+static uint8_t g_ash[GS_VRAM_WORDS], g_bmax[NBLK];
+static uint8_t g_cmax[16];                   /* the CLUT buffer: per 16 entries (csa) */
+static uint32_t g_agen;                      /* changes whenever g_bmax may have */
+
+static void alpha_from_vram(void) {
+    for (uint32_t b = 0; b < NBLK; b++) {
+        uint8_t m = 0;
+        for (uint32_t k = 0; k < 64; k++) {
+            uint8_t a = (uint8_t)(g_gs_vram[b * 64 + k] >> 24);
+            g_ash[b * 64 + k] = a;
+            if (a > m) m = a;
+        }
+        g_bmax[b] = m;
+    }
+    memset(g_cmax, 255, sizeof g_cmax);
+    g_agen++;
+}
+
+void gs_hw_mark_unknown(uint32_t lo, uint32_t hi) {
+    if (hi > NBLK) hi = NBLK;
+    if (lo >= hi) return;
+    memset(g_ash + (size_t)lo * 64, 255, (size_t)(hi - lo) * 64);
+    memset(g_bmax + lo, 255, hi - lo);
+    g_agen++;
+}
+
+void gs_hw_upload_alpha(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, uint32_t w, uint32_t n,
+                        const uint32_t *px) {
+    if (!g_ok || !n || !w) return;
+    if (psm == PSMCT24) return;                          /* the alpha byte stays */
+    if (psm != PSMCT32) {                                /* other bits of the words: unknown */
+        uint32_t lo, hi;
+        gs_buf_range(bp, bw, psm, x + w, y + (n + w - 1) / w, &lo, &hi);
+        gs_hw_mark_unknown(lo, hi);
+        return;
+    }
+    static uint8_t touched[NBLK];
+    static uint32_t list[NBLK];
+    uint32_t nl = 0;
+    GsSurf s;
+    gs_surf_init(&s, PSMCT32, bp, bw);
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t a = gs_surf_addr(&s, x + i % w, y + i / w);
+        g_ash[a] = (uint8_t)(px[i] >> 24);
+        uint32_t b = a >> 6;
+        if (!touched[b]) { touched[b] = 1; list[nl++] = b; }
+    }
+    for (uint32_t k = 0; k < nl; k++) {
+        uint32_t b = list[k];
+        uint8_t m = 0;
+        for (uint32_t j = 0; j < 64; j++) if (g_ash[b * 64 + j] > m) m = g_ash[b * 64 + j];
+        g_bmax[b] = m;
+        touched[b] = 0;
+    }
+    g_agen++;
+}
+
+static void alpha_merge(uint32_t lo, uint32_t hi, int a) {
+    if (hi > NBLK) hi = NBLK;
+    if (lo >= hi || a <= 0) return;
+    for (uint32_t b = lo; b < hi; b++) {
+        if (g_bmax[b] >= a) {
+            uint8_t *w = g_ash + (size_t)b * 64;
+            for (int k = 0; k < 64; k++) if (w[k] < a) w[k] = (uint8_t)a;
+        } else {
+            memset(g_ash + (size_t)b * 64, a, 64);   /* every word was below a */
+            g_bmax[b] = (uint8_t)a;
+        }
+    }
+    g_agen++;
+}
+
+/* the shadow's largest alpha over blocks [lo, hi), with what surfaces there have drawn
+ * (their pixels are on the GPU: the shadow keeps what was there before) */
+static uint8_t range_max(uint32_t lo, uint32_t hi) {
+    uint8_t m = 0;
+    for (int k = 0; k < 2 * NSURF; k++) {
+        const Surf *o = k < NSURF ? &g_col[k] : &g_dep[k - NSURF];
+        if (o->used && o->lo < hi && lo < o->hi && o->amax > m) m = (uint8_t)o->amax;
+    }
+    if (hi > NBLK) hi = NBLK;
+    for (uint32_t b = lo; b < hi && m < 255; b++) if (g_bmax[b] > m) m = g_bmax[b];
+    return m;
+}
+
+/* a GS copy: the destination gets the source's alpha (32-bit to 32-bit), else unknown */
+void gs_hw_copy_alpha(uint32_t spsm, uint32_t slo, uint32_t shi, uint32_t dpsm, uint32_t dlo, uint32_t dhi) {
+    if (!g_ok || dpsm == PSMCT24) return;
+    alpha_merge(dlo, dhi, spsm == PSMCT32 && dpsm == PSMCT32 ? range_max(slo, shi) : 255);
+}
+
+void gs_hw_clut_alpha(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_t csa, uint32_t n, uint32_t cbw,
+                      uint32_t cou, uint32_t cov) {
+    if (!g_ok) return;
+    uint8_t m = 255;
+    (void)n; (void)cbw; (void)cou; (void)cov;
+    uint32_t clo, chi;
+    gs_buf_range(cbp, 1, PSMCT32, 16, 16, &clo, &chi);
+    int drawn = 0;                           /* a surface there: its pixels are on the GPU */
+    for (int k = 0; k < 2 * NSURF; k++) {
+        const Surf *o = k < NSURF ? &g_col[k] : &g_dep[k - NSURF];
+        if (o->used && o->lo < chi && clo < o->hi && o->amax > drawn) drawn = o->amax;
+    }
+    if ((cpsm_full & 0xF) == PSMCT32 && csm == 0) {
+        /* the words the load reads (gs.c ClutLoad, CSM1): 16 x 16, or 8 x 2 for 16 entries
+         * (CSM2 is a line of a 16-bit image: its alpha comes from TEXA) */
+        GsSurf s;
+        gs_surf_init(&s, PSMCT32, cbp, 1);
+        uint32_t w = t8 ? 16 : 8, h = t8 ? 16 : 2;
+        m = 0;
+        for (uint32_t y = 0; y < h; y++)
+            for (uint32_t x = 0; x < w; x++) { uint8_t a = g_ash[gs_surf_addr(&s, x, y)]; if (a > m) m = a; }
+        if (drawn > m) m = (uint8_t)drawn;
+    }
+    if (t8) memset(g_cmax, m, sizeof g_cmax);
+    else g_cmax[csa & 15] = m;
+}
+
+/* the largest alpha the texture can give (before TFX): 8 bits from 32-bit colours and
+ * palettes (from the shadow), TA0 / TA1 from 16- and 24-bit ones */
+static int tex_alpha_max(const Setup *S) {
+    int ta0 = (int)BITS(S->texa, 0, 8), ta1 = (int)BITS(S->texa, 32, 8);
+    int pal = S->tpsm == PSMT8 || S->tpsm == PSMT4 || S->tpsm == PSMT8H || S->tpsm == PSMT4HL || S->tpsm == PSMT4HH;
+    uint32_t fmt = pal ? S->cpsm : S->tpsm;
+    if (fmt == PSMCT24) return ta0;
+    if (fmt == PSMCT16 || fmt == PSMCT16S) return ta0 > ta1 ? ta0 : ta1;
+    if (pal) {
+        int t8 = S->tpsm == PSMT8 || S->tpsm == PSMT8H;
+        uint8_t m = 0;
+        for (int k = 0; k < 16; k++)
+            if ((t8 || k == (int)(S->csa & 15)) && g_cmax[k] > m) m = g_cmax[k];
+        return m;
+    }
+    static uint32_t c_tbp = ~0u, c_tbw, c_tw, c_th, c_gen;
+    static int c_m;
+    if (c_tbp != S->tbp || c_tbw != S->tbw || c_tw != S->tw || c_th != S->th || c_gen != g_agen) {
+        uint32_t lo, hi;
+        gs_buf_range(S->tbp, S->tbw, S->tpsm, S->tw, S->th, &lo, &hi);
+        c_m = range_max(lo, hi);
+        c_tbp = S->tbp; c_tbw = S->tbw; c_tw = S->tw; c_th = S->th; c_gen = g_agen;
+    }
+    return c_m;
+}
+
+/* the largest source alpha the primitive can have (vertex alpha, texture alpha from the shadow) */
 static int alpha_bound(const Setup *S, int type, int gouraud, const Vtx *v) {
     int af = type == 6 ? v[1].a : v[2].a;
     if (type == 3 && gouraud)
         for (int k = 0; k < 2; k++)
             if (v[k].a > af) af = v[k].a;
     if (!S->tme || !S->tcc) return af;
+    /* up to 255, not 128 (the damage splash in the 3D attack, found with long dumps 2026-12-11) */
+    int at = tex_alpha_max(S);
     switch (S->tfx) {
-    case 0: return af;                       /* modulate: At * Af >> 7 */
-    case 2: return 128 + af;                 /* highlight: At + Af */
-    default: return 128;                     /* decal, highlight 2: At */
+    case 0: return (at * af) >> 7;           /* modulate: At * Af >> 7 */
+    case 2: return at + af;                  /* highlight: At + Af */
+    default: return at;                      /* decal, highlight 2: At */
     }
 }
 
@@ -837,6 +1018,22 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         S->bc == 0 && alpha_bound(S, type, gouraud, v) > 128) {
         bmode = 0;
         shb = 1;
+        if (g_dbg)
+            fprintf(stderr, "hw alpha > 128: tex %05x psm %02x cpsm %02x csa %u tfx %d tcc %d texa %llx at %d\n",
+                    S->tbp, S->tpsm, S->cpsm, S->csa, S->tfx, S->tcc, (unsigned long long)S->texa, tex_alpha_max(S));
+        static uint32_t seen[64];            /* GS_HW_ALPHALOG: each kind once in the game's log */
+        static int nseen;
+        if (getenv("GS_HW_ALPHALOG") && nseen < 64) {
+            uint32_t key = (S->tme ? S->tbp << 8 | S->tpsm : 0xFFFFFFu) ^ ((uint32_t)type << 28);
+            int k = 0;
+            while (k < nseen && seen[k] != key) k++;
+            if (k == nseen) {
+                seen[nseen++] = key;
+                gs_logf("hw alpha > 128: type %d tme %d tex %05x psm %02x cpsm %02x csa %u tfx %d gouraud %d bound %d at %d",
+                        type, S->tme, S->tbp, S->tpsm, S->cpsm, S->csa, S->tfx, gouraud, alpha_bound(S, type, gouraud, v),
+                        S->tme ? tex_alpha_max(S) : -1);
+            }
+        }
     }
     uint32_t h = (uint32_t)S->scay1 + 1, flo = 0, fhi = 0, zlo = 0, zhi = 0, tlo = 0, thi = 0;
     if (why < 0) {
@@ -905,14 +1102,21 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         fprintf(stderr, "hw snap use: fb %05x psm %02x date %d c_ad %d shb %d pre %d bmode %d blend %d%d%d%d fix %d tme %d box %d,%d-%d,%d\n",
                 S->fbp, S->fpsm, date, c_ad, shb, pre, bmode, S->ba, S->bb, S->bc, S->bd, S->fix, S->tme, bx0, by0, bx1, by1);
     if ((date || c_ad || shb) && !snap_need(rt, &box, !shb)) { st.hw--; fallback(S, R_BLEND); return 0; }
-    if (H.nverts + 6 > MAX_VERTS || H.nrecs >= MAX_RECS || H.nruns >= MAX_RUNS) hw_flush();
+    if (H.nverts + 6 > MAX_VERTS || H.nrecs >= MAX_RECS || H.nruns >= MAX_RUNS || H.ntris >= MAX_TRIS) hw_flush();
     if (S->tme) add_tread(tlo, thi);
+    if (wmask & 8) {                         /* the alpha written: As (| 0x80 with FBA) */
+        int wa = rt->psm == PSMCT24 ? 0 : c16 ? 255 : alpha_bound(S, type, gouraud, v);
+        if (S->fba && wa < 128) wa += 128;
+        if (wa > 255) wa = 255;
+        if (wa > rt->amax) { rt->amax = wa; g_agen++; }
+    }
     rt->vram_valid = 0;
     if (bx0 < rt->dx0) rt->dx0 = bx0;
     if (by0 < rt->dy0) rt->dy0 = by0;
     if (bx1 > rt->dx1) rt->dx1 = bx1;
     if (by1 > rt->dy1) rt->dy1 = by1;
     if (zwrite) {
+        if (S->zpsm != PSMZ24 && ds->amax < 255) { ds->amax = 255; g_agen++; }   /* Z24 keeps the top byte */
         ds->vram_valid = 0;
         if (bx0 < ds->dx0) ds->dx0 = bx0;
         if (by0 < ds->dy0) ds->dy0 = by0;
@@ -920,11 +1124,19 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         if (by1 > ds->dy1) ds->dy1 = by1;
     }
 
+    if (!c16 && !g_no_floor) {
+        if (bmode == 1 + 0 * 9 + 1 * 3 + 1) bmode = BM_FLOOR;            /* (Cs - Cd) F + Cd */
+        else if (bmode == 1 + 0 * 9 + 2 * 3 + 1) bmode = BM_FLOOR + 1;   /* Cs F + Cd */
+        else if (bmode == 1 + 2 * 9 + 0 * 3 + 1) bmode = BM_FLOOR + 2;   /* Cd - Cs F */
+        else if (bmode == 1 + 1 * 9 + 0 * 3 + 0) bmode = BM_FLOOR + 3;   /* (Cd - Cs) F + Cs */
+    }
     /* the record: what the pixel shader needs besides the vertices */
     uint32_t rec[REC_WORDS] = {0};
     uint32_t flags = (S->fge ? H_FGE : 0) | (S->fba ? H_FBA : 0) | (type == 3 && gouraud ? H_GOURAUD : 0) |
                      (S->bc == 0 ? H_C_AS : 0) | (date ? H_DATE : 0) | (date && S->datm ? H_DATM : 0) |
-                     (pre ? H_PRE : 0) | (shb ? H_SHB : 0) | (c16 ? H_C16 : 0);
+                     (pre ? H_PRE : 0) | (shb ? H_SHB : 0) | (c16 ? H_C16 : 0) | (type == 3 ? H_TRI : 0) |
+                     (type == 3 && need_z ? H_ZOUT : 0) |
+                     (bmode >= BM_FLOOR ? H_FLOOR : 0);
     if (S->tme) {
         flags |= H_TME | (type == 6 ? H_SPRITE : S->fst ? 0 : H_STQ);
         rec[0] = S->tbp; rec[1] = S->tbw; rec[2] = S->tpsm; rec[3] = S->tw; rec[4] = S->th;
@@ -946,6 +1158,28 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     HwVert *o = &H.verts[H.nverts];
     uint32_t n;
     if (type == 3) {
+        /* the pixel shader computes coverage, colour, depth, fog and texture coordinates as
+         * the exact renderer does (draw_triangle), from its set-up: the rasterizer's own
+         * interpolation differs in the last bits, which texture sampling and the depth test
+         * can turn into visible differences */
+        uint32_t P[96], tfl = 0;
+        int32_t tbox[4];
+        if (!gs_gpu_tri_setup(S, v, P, tbox, &tfl)) return 1;    /* no pixels (a line: zero area) */
+        uint32_t *T = &H.tris[H.ntris * TRI_WORDS];
+        T[0] = (uint32_t)tbox[0]; T[1] = (uint32_t)tbox[1];
+        for (int k = 0; k < 9; k++) T[2 + k] = P[76 + k];
+        T[11] = P[75];
+        T[12] = P[85] | ((tfl & 1024u) ? 8u : 0) | ((tfl & 512u) ? 16u : 0) | (S->zpsm == PSMZ24 ? 0 : 32u);
+        for (int k = 0; k < 3; k++) {
+            const uint32_t *q = &P[32 + 13 * k];
+            uint32_t *w = &T[13 + 9 * k];
+            w[0] = q[2];                                         /* z */
+            w[1] = q[3]; w[2] = q[4]; w[3] = q[5]; w[4] = q[6];  /* r g b a */
+            if (S->fst) { w[5] = q[10]; w[6] = q[11]; w[7] = fbits(1.0f); }
+            else { w[5] = q[7]; w[6] = q[8]; w[7] = q[9]; }
+            w[8] = q[12];                                        /* f */
+        }
+        uint32_t ti = H.ntris++;
         const Vtx *fl = &v[2];
         for (int k = 0; k < 3; k++) {
             const Vtx *c = gouraud ? &v[k] : fl;
@@ -958,8 +1192,24 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
             else { q->s = v[k].s; q->t = v[k].t; q->q = v[k].q; }
             q->f = v[k].f;
             q->rec = ri;
+            q->sx[0] = ti;
         }
         n = 3;
+        if (g_bbox) {
+            /* GS_HW_BBOX=1 (a check): the pixel box as two triangles, so only the shader's
+             * coverage test decides; pictures identical to the normal path mean the
+             * rasterizer never leaves out a pixel the GS draws */
+            HwVert base = o[0];
+            float x0 = (float)tbox[0] - 0.5f, x1 = (float)tbox[2] + 0.5f;
+            float y0 = (float)tbox[1] - 0.5f, y1 = (float)tbox[3] + 0.5f;
+            static const int corner[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
+            for (int k = 0; k < 6; k++) {
+                o[k] = base;
+                o[k].x = corner[k][0] ? x1 : x0;
+                o[k].y = corner[k][1] ? y1 : y0;
+            }
+            n = 6;
+        }
     } else {
         const Vtx *v0 = &v[0], *v1 = &v[1];
         int32_t x0 = v0->x, x1 = v1->x, y0 = v0->y, y1 = v1->y;

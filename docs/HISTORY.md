@@ -1052,3 +1052,14 @@ correctly; when touching related code, keep these in mind (e.g. settings in game
   measure on limited cores (affinity 1-2) with the frame profiler; integrated GPUs (the laptop
   above); then 2a split graphics thread, 3a reuse VU1 results (battle map), GPU GS batching for
   weak GPUs, 2b VU1 in parallel, 4 VU1 on the GPU (see "Performance plan" below).
+
+## "GPU (fast)" brought to the exact renderer's picture (2026-12-11)
+
+The owner asked for proof that the hardware renderer is correct before more features. Four
+steps, each measured with tools/gs_compare.py against the exact renderer: exact triangle
+values from the shared integer set-up, an edge check (`GS_HW_BBOX`), long dumps with a drift
+figure, truncating blends and a CPU-side shadow of texture alpha. The regression set went
+from ~18,300 pixels > 2 levels and 188 > 16 to 187 and 0. The work fixed two real faults: the
+Victory screen's too-bright fade (blend rounding) and the 3D attack's too-faint damage splash
+(texture alpha above 128, wrong since step 3). The owner's laptop holds 60 fps on fast
+throughout. Method, numbers and lessons: docs/HARDWARE_RENDERER.md section 13.

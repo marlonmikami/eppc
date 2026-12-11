@@ -16,7 +16,9 @@
  *                     transfer that reaches N (the first-differing-draw search)
  *   GS_VRAM_OUT=file  at the end, write GS memory (4 MB, as the renderer left it)
  *   GS_NO_PNG=1       no PNG per frame
- * The last line printed is "total prims N".
+ *   GS_TIME=1         the GPU GS's busy time (EP_GS_STUDY's timestamp queries), summed
+ *                     over the dump: "gpu busy X ms, draw Y ms" (renderer cost per scene)
+ * The last line printed is "total prims N" (gs_compare.py reads it).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,12 +26,16 @@
 #include "gs.h"
 #include "gif.h"
 #include "gs_gpu.h"
+#include "gs_study.h"
 
 #include "png.h"
 #include <windows.h>
 static double now_s(void) { LARGE_INTEGER f, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return (double)c.QuadPart / (double)f.QuadPart; }
 
 static double g_render_time;
+static double g_busy_ms, g_draw_ms;
+static void on_gpu_frame(double busy, double draw, int batches) { (void)batches; g_busy_ms += busy; g_draw_ms += draw; }
+void gsm_tq_vblank(void), gsm_tq_begin_batch(void), gsm_tq_mark(int j);   /* gs_gpu_mem.c */
 extern uint32_t g_gs_prims_total, g_gs_prim_limit;     /* gs.c (tools only) */
 
 /* GS_PROF=1: sample the main thread's instruction pointer every ~0.2 ms and
@@ -106,6 +112,8 @@ int main(int argc, char **argv) {
     unsigned transfers = 0;
     if (getenv("GS_PRIM_LIMIT")) g_gs_prim_limit = (uint32_t)strtoul(getenv("GS_PRIM_LIMIT"), NULL, 0);
     int no_png = getenv("GS_NO_PNG") != NULL;
+    int timing = getenv("GS_TIME") != NULL && getenv("GS_GPU");
+    if (timing) g_gs_study_hooks.gpu_frame = on_gpu_frame;
     HANDLE prof = NULL;
     if (getenv("GS_PROF")) {
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main_thread, 0, FALSE,
@@ -133,6 +141,7 @@ int main(int argc, char **argv) {
             if (g_gs_backend == 2) gs_display_request();
             else if (g_gs_backend == 1) gs_gpu_to_cpu();   /* waits for the GPU (timing) */
             else gs_flush();
+            if (timing) gsm_tq_vblank();
             g_render_time += now_s() - td;
             if (!no_png && gs_display(&px, &w, &h)) {
                 char name[512];
@@ -160,6 +169,13 @@ int main(int argc, char **argv) {
         }
     }
     if (prof) { g_prof_stop = 1; WaitForSingleObject(prof, INFINITE); prof_dump(); }
+    if (timing) {
+        for (int k = 0; k < 5; k++) {   /* the last frames' queries are read 4 vblanks later: empty frames */
+            gsm_tq_begin_batch(); gsm_tq_mark(1); gsm_tq_mark(2);
+            gsm_tq_vblank();
+        }
+        printf("gpu busy %.3f ms, draw %.3f ms\n", g_busy_ms, g_draw_ms);
+    }
     const char *vout = getenv("GS_VRAM_OUT");
     if (vout) {
         if (g_gs_backend == 1) gs_gpu_to_cpu();

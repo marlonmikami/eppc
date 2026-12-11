@@ -148,15 +148,19 @@ void gs_gpu_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t 
     uint32_t lo, hi, rows = (n + w - 1) / w, cap = gsm_upload_cap();
     gs_buf_range(bp, bw, psm, x + w, y + rows, &lo, &hi);
     if (g_hw) gs_hw_sync(lo, hi, 1);
+    static int piece;               /* the pieces below: measured with the whole */
+    if (g_hw && !piece) gs_hw_upload_alpha(psm, bp, bw, x, y, w, n, px);
     if (B.snapshot || !gsm_upload_room(n) || overlaps(B.reads, B.nreads, lo, hi) || overlaps(B.writes, B.nwrites, lo, hi))
         execute();
     if (n > cap) {                  /* bigger than a batch can carry: in pieces */
         uint32_t rows_per = cap / w;
+        piece = 1;
         for (uint32_t r0 = 0; r0 < rows; r0 += rows_per) {
             uint32_t cnt = (rows - r0 < rows_per ? rows - r0 : rows_per) * w;
             if (r0 * w + cnt > n) cnt = n - r0 * w;
             gs_gpu_upload(psm, bp, bw, x, y + r0, w, cnt, px + (size_t)r0 * w);
         }
+        piece = 0;
         return;
     }
     gsm_queue_upload(psm, bp, bw, x, y, w, n, px);
@@ -168,7 +172,7 @@ void gs_gpu_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_
     uint32_t lo, hi;
     if (csm == 0) gs_buf_range(cbp, 1, cpsm_full, 16, 16, &lo, &hi);
     else gs_buf_range(cbp, cbw, cpsm_full, 1024, cov + 1, &lo, &hi);
-    if (g_hw) gs_hw_sync(lo, hi, 0);
+    if (g_hw) { gs_hw_sync(lo, hi, 0); gs_hw_clut_alpha(t8, cbp, cpsm_full, csm, csa, n, cbw, cou, cov); }
     if (overlaps(B.writes, B.nwrites, lo, hi) || !gsm_clut_room() || B.nreads > 60) execute();
     add_range(B.reads, &B.nreads, lo, hi, cbp, 0, -1);
     gsm_queue_clut(t8, cbp, cpsm_full, csm, csa, n, cbw, cou, cov);
@@ -179,10 +183,12 @@ void gs_gpu_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32_
     if (!g_ok || !w || !h) return;
     if (g_hw) {
         uint32_t lo, hi;
+        uint32_t dlo, dhi;
         gs_buf_range(sbp, sbw, spsm, sx + w, sy + h, &lo, &hi);
         gs_hw_sync(lo, hi, 0);
-        gs_buf_range(dbp, dbw, dpsm, dx + w, dy + h, &lo, &hi);
-        gs_hw_sync(lo, hi, 1);
+        gs_buf_range(dbp, dbw, dpsm, dx + w, dy + h, &dlo, &dhi);
+        gs_hw_sync(dlo, dhi, 1);
+        gs_hw_copy_alpha(spsm, lo, hi, dpsm, dlo, dhi);
     }
     execute();
     gsm_copy(spsm, sbp, sbw, sx, sy, dpsm, dbp, dbw, dx, dy, w, h);
@@ -268,6 +274,64 @@ static void point(const Setup *S, const uint32_t *hdr, int x, int y, uint32_t z,
     push_prim(P);
 }
 
+/* a triangle's words 32-85 of the record (gs_gpu.hlsl draw_triangle; the hardware
+ * renderer uses the same, gs_hw.c), its pixel box (scissored) and F_ZCONST / F_BIG in
+ * *flags. 0: no pixels */
+int gs_gpu_tri_setup(const Setup *S, const Vtx *v, uint32_t *P, int32_t box[4], uint32_t *flags) {
+    const Vtx *v0 = &v[0], *v1 = &v[1], *v2 = &v[2];
+    const Vtx *flat = v2;
+    int64_t x0 = v0->x, y0 = v0->y, x1 = v1->x, y1 = v1->y, x2 = v2->x, y2 = v2->y;
+    int64_t area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (area == 0) return 0;
+    if (area < 0) {
+        const Vtx *t = v1; v1 = v2; v2 = t;
+        int64_t tx = x1, ty = y1; x1 = x2; y1 = y2; x2 = tx; y2 = ty; area = -area;
+    }
+    int32_t minx = (int32_t)((x0 < x1 ? (x0 < x2 ? x0 : x2) : (x1 < x2 ? x1 : x2)) + 15) >> 4;
+    int32_t maxx = (int32_t)((x0 > x1 ? (x0 > x2 ? x0 : x2) : (x1 > x2 ? x1 : x2))) >> 4;
+    int32_t miny = (int32_t)((y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2)) + 15) >> 4;
+    int32_t maxy = (int32_t)((y0 > y1 ? (y0 > y2 ? y0 : y2) : (y1 > y2 ? y1 : y2))) >> 4;
+    if (minx < S->scax0) minx = S->scax0;
+    if (miny < S->scay0) miny = S->scay0;
+    if (maxx > S->scax1) maxx = S->scax1;
+    if (maxy > S->scay1) maxy = S->scay1;
+    if (minx > maxx || miny > maxy) return 0;
+    box[0] = minx; box[1] = miny; box[2] = maxx; box[3] = maxy;
+    const Vtx *vv[3] = {v0, v1, v2};
+    for (int k = 0; k < 3; k++) {
+        uint32_t *q = &P[32 + 13 * k];
+        q[0] = (uint32_t)vv[k]->x; q[1] = (uint32_t)vv[k]->y; q[2] = vv[k]->z;
+        q[3] = fbits(vv[k]->r); q[4] = fbits(vv[k]->g); q[5] = fbits(vv[k]->b); q[6] = fbits(vv[k]->a);
+        q[7] = fbits(vv[k]->s); q[8] = fbits(vv[k]->t); q[9] = fbits(vv[k]->q);
+        q[10] = fbits(vv[k]->u); q[11] = fbits(vv[k]->v); q[12] = fbits(vv[k]->f);
+    }
+    P[71] = fbits(flat->r); P[72] = fbits(flat->g); P[73] = fbits(flat->b); P[74] = fbits(flat->a);
+    P[75] = fbits((float)(1.0 / (double)area));
+    /* edge functions at the bounding box origin, and their steps per pixel */
+    int64_t px = (int64_t)minx * 16, py = (int64_t)miny * 16;
+    int64_t c[3] = {(x2 - x1) * (py - y1) - (y2 - y1) * (px - x1), (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2),
+                    (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0)};
+    int64_t sx[3] = {-(y2 - y1) * 16, -(y0 - y2) * 16, -(y1 - y0) * 16};
+    int64_t sy[3] = {(x2 - x1) * 16, (x0 - x2) * 16, (x1 - x0) * 16};
+    int big = 0;
+    int64_t W = maxx - minx, H = maxy - miny;
+    for (int k = 0; k < 3; k++) {
+        int64_t m = llabs(c[k]) + llabs(sx[k]) * W + llabs(sy[k]) * H;
+        if (m >= 0x7FFFFFFFll || llabs(sx[k]) >= 0x7FFFFFFFll || llabs(sy[k]) >= 0x7FFFFFFFll) big = 1;
+    }
+    for (int k = 0; k < 3; k++) {
+        if (big) { P[76 + k] = fbits((float)c[k]); P[79 + k] = fbits((float)sx[k]); P[82 + k] = fbits((float)sy[k]); }
+        else { P[76 + k] = (uint32_t)(int32_t)c[k]; P[79 + k] = (uint32_t)(int32_t)sx[k]; P[82 + k] = (uint32_t)(int32_t)sy[k]; }
+    }
+    int tl0 = (y2 - y1) < 0 || ((y2 - y1) == 0 && (x2 - x1) > 0);
+    int tl1 = (y0 - y2) < 0 || ((y0 - y2) == 0 && (x0 - x2) > 0);
+    int tl2 = (y1 - y0) < 0 || ((y1 - y0) == 0 && (x1 - x0) > 0);
+    P[85] = (uint32_t)(tl0 | (tl1 << 1) | (tl2 << 2));
+    if (v0->z == v1->z && v1->z == v2->z) *flags |= 512u;    /* F_ZCONST */
+    if (big) *flags |= 1024u;                                 /* F_BIG */
+    return 1;
+}
+
 void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     if (!g_ok) return;
     if (g_hw && gs_hw_prim(S, type, gouraud, v)) return;
@@ -323,57 +387,11 @@ void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         break;
     }
     case 3: {
-        const Vtx *v0 = &v[0], *v1 = &v[1], *v2 = &v[2];
-        const Vtx *flat = v2;
-        int64_t x0 = v0->x, y0 = v0->y, x1 = v1->x, y1 = v1->y, x2 = v2->x, y2 = v2->y;
-        int64_t area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
-        if (area == 0) return;
-        if (area < 0) {
-            const Vtx *t = v1; v1 = v2; v2 = t;
-            int64_t tx = x1, ty = y1; x1 = x2; y1 = y2; x2 = tx; y2 = ty; area = -area;
-        }
-        int32_t minx = (int32_t)((x0 < x1 ? (x0 < x2 ? x0 : x2) : (x1 < x2 ? x1 : x2)) + 15) >> 4;
-        int32_t maxx = (int32_t)((x0 > x1 ? (x0 > x2 ? x0 : x2) : (x1 > x2 ? x1 : x2))) >> 4;
-        int32_t miny = (int32_t)((y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2)) + 15) >> 4;
-        int32_t maxy = (int32_t)((y0 > y1 ? (y0 > y2 ? y0 : y2) : (y1 > y2 ? y1 : y2))) >> 4;
-        if (minx < S->scax0) minx = S->scax0;
-        if (miny < S->scay0) miny = S->scay0;
-        if (maxx > S->scax1) maxx = S->scax1;
-        if (maxy > S->scay1) maxy = S->scay1;
-        if (minx > maxx || miny > maxy) return;
-        bx0 = minx; by0 = miny; bx1 = maxx; by1 = maxy;
-        const Vtx *vv[3] = {v0, v1, v2};
-        for (int k = 0; k < 3; k++) {
-            uint32_t *q = &P[32 + 13 * k];
-            q[0] = (uint32_t)vv[k]->x; q[1] = (uint32_t)vv[k]->y; q[2] = vv[k]->z;
-            q[3] = fbits(vv[k]->r); q[4] = fbits(vv[k]->g); q[5] = fbits(vv[k]->b); q[6] = fbits(vv[k]->a);
-            q[7] = fbits(vv[k]->s); q[8] = fbits(vv[k]->t); q[9] = fbits(vv[k]->q);
-            q[10] = fbits(vv[k]->u); q[11] = fbits(vv[k]->v); q[12] = fbits(vv[k]->f);
-        }
-        P[71] = fbits(flat->r); P[72] = fbits(flat->g); P[73] = fbits(flat->b); P[74] = fbits(flat->a);
-        P[75] = fbits((float)(1.0 / (double)area));
-        /* edge functions at the bounding box origin, and their steps per pixel */
-        int64_t px = (int64_t)minx * 16, py = (int64_t)miny * 16;
-        int64_t c[3] = {(x2 - x1) * (py - y1) - (y2 - y1) * (px - x1), (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2),
-                        (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0)};
-        int64_t sx[3] = {-(y2 - y1) * 16, -(y0 - y2) * 16, -(y1 - y0) * 16};
-        int64_t sy[3] = {(x2 - x1) * 16, (x0 - x2) * 16, (x1 - x0) * 16};
-        int big = 0;
-        int64_t W = maxx - minx, H = maxy - miny;
-        for (int k = 0; k < 3; k++) {
-            int64_t m = llabs(c[k]) + llabs(sx[k]) * W + llabs(sy[k]) * H;
-            if (m >= 0x7FFFFFFFll || llabs(sx[k]) >= 0x7FFFFFFFll || llabs(sy[k]) >= 0x7FFFFFFFll) big = 1;
-        }
-        for (int k = 0; k < 3; k++) {
-            if (big) { P[76 + k] = fbits((float)c[k]); P[79 + k] = fbits((float)sx[k]); P[82 + k] = fbits((float)sy[k]); }
-            else { P[76 + k] = (uint32_t)(int32_t)c[k]; P[79 + k] = (uint32_t)(int32_t)sx[k]; P[82 + k] = (uint32_t)(int32_t)sy[k]; }
-        }
-        int tl0 = (y2 - y1) < 0 || ((y2 - y1) == 0 && (x2 - x1) > 0);
-        int tl1 = (y0 - y2) < 0 || ((y0 - y2) == 0 && (x0 - x2) > 0);
-        int tl2 = (y1 - y0) < 0 || ((y1 - y0) == 0 && (x1 - x0) > 0);
-        P[85] = (uint32_t)(tl0 | (tl1 << 1) | (tl2 << 2));
-        if (v0->z == v1->z && v1->z == v2->z) P[13] |= 512u;     /* F_ZCONST */
-        if (big) P[13] |= 1024u;                                  /* F_BIG */
+        int32_t box[4];
+        uint32_t fl = 0;
+        if (!gs_gpu_tri_setup(S, v, P, box, &fl)) return;
+        P[13] |= fl;
+        bx0 = box[0]; by0 = box[1]; bx1 = box[2]; by1 = box[3];
         break;
     }
     default:

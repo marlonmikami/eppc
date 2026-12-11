@@ -2,7 +2,11 @@
 """Compare two GS renderers on GS dumps: a difference table, and the first differing draw.
 
     python tools/gs_compare.py [dumps or folders ...] [--a 0] [--b 1] [--out DIR] [--keep]
-    python tools/gs_compare.py --bisect dump.gs [--a 0] [--b 1] [--tol 4]
+    python tools/gs_compare.py --bisect dump.gs [--a 0] [--b 1] [--tol 4] [--upto N]
+
+Long dumps (gs_corpus.py --frames 300, kept apart from the regression set) also get a
+drift figure: pixels > 2 per frame in the first and the last quarter, "GROWS" when the
+difference builds up from frame to frame (feedback effects carry it).
 
 Renderers are gsreplay's GS_GPU values: 0 software (the reference; run on one thread,
 EP_GS_THREADS=0, unless --sw-threads: its threaded drawing has a race that changes a few
@@ -111,6 +115,7 @@ def table(a_args):
         frames = sorted(glob.glob(pa + "_*.png"))
         n = gt2 = gt16 = mx = 0
         area = False
+        per = []                         # > 2 per frame: drift in long dumps
         for fa_png in frames:
             fb_png = pb + fa_png[len(pa):]
             if not os.path.exists(fb_png):
@@ -121,13 +126,21 @@ def table(a_args):
                 area = True
                 continue
             gt2 += st["gt2"]; gt16 += st["gt16"]; mx = max(mx, st["max"]); area |= st["area"]
+            per.append(st["gt2"])
             if st["gt16"]:
                 diff_image(img, d, os.path.join(out, f"{name}{fa_png[len(pa):-4]}_diff.png"))
         verdict = "AREA" if area else ("scattered" if gt16 else ("small" if gt2 else "same"))
         if area:
             bad += 1
         tot["frames"] += n; tot["gt2"] += gt2; tot["gt16"] += gt16
-        lines.append(f"{name:40} {n:6} {gt2:8} {gt16:8} {mx:4}  {verdict}")
+        drift = ""
+        if len(per) >= 8:
+            # a long dump (gs_corpus.py --frames): each renderer carries its own state from
+            # frame to frame, so differences that feed back (afterimages, read-backs) grow
+            q = len(per) // 4
+            first, last = sum(per[:q]) / q, sum(per[-q:]) / q
+            drift = f"  drift {first:.0f} -> {last:.0f} per frame" + (" GROWS" if last > 2 * first + 20 else "")
+        lines.append(f"{name:40} {n:6} {gt2:8} {gt16:8} {mx:4}  {verdict}{drift}")
         print(lines[-1], flush=True)
         if not a_args.keep:
             for f in glob.glob(pa + "_*.png") + glob.glob(pb + "_*.png"):
@@ -153,6 +166,8 @@ def bisect(a_args):
     os.makedirs(work, exist_ok=True)
     r = replay(dump, a_args.a, os.path.join(work, "x"), {"GS_NO_PNG": "1"})
     total = int(r.stdout.strip().splitlines()[-1].split()[-1])
+    if a_args.upto:              # a difference that is drawn over again later (long dumps)
+        total = min(total, a_args.upto)
 
     def differs(n):
         with cf.ThreadPoolExecutor(2) as ex:
@@ -203,6 +218,7 @@ def main():
     ap.add_argument("--bisect")
     ap.add_argument("--tol", type=int, default=4)
     ap.add_argument("--min-bytes", type=int, default=0)
+    ap.add_argument("--upto", type=int, default=0, help="bisect: compare after this many primitives, not at the end")
     ap.add_argument("--sw-threads", action="store_true", help="the software GS with its worker threads")
     a = ap.parse_args()
     global SW_THREADS

@@ -628,3 +628,19 @@ is now handled.
   sources and profile only (not the device): then a cache compiled at package time by the
   build's own program (`--compile-shaders <folder>`) is valid on every PC. Have the release
   test fail if the first start compiles anything new.
+- 2026-12-11 Eternal Poison: **a hardware GS renderer can match the exact one within a few
+  levels; get there one cause at a time** (docs/HARDWARE_RENDERER.md section 13). (1) Do not
+  let the rasterizer interpolate: put the reference renderer's integer triangle set-up in a
+  shared function, store it per triangle, and redo its arithmetic in the pixel shader in the
+  same order (`precise`); the rasterizer only picks pixels to visit, and the shader's edge test
+  discards. That removed ~90 % of the differences. (2) Check that the rasterizer never leaves
+  out a GS pixel with a debug mode that draws each triangle's whole pixel box. (3) The GS
+  truncates `(A - B) * C >> 7`; the blend unit rounds to nearest. The fraction's step is 1/128,
+  so a shader bias of (0.5 - 1/256) levels makes the blender truncate (not below 0: a dark
+  colour at low alpha can still be one level high). (4) **Texture alpha above 128 happens**
+  (here a damage splash in a 3D attack): do not assume the PS2 convention. Keep a CPU-side
+  shadow of the alpha that uploads, copies, palettes and draws can put in GS memory, unknown =
+  255; it bounds As cheaply, so only blends that really exceed 1.0 go to the shader. Assuming
+  255 everywhere doubled GPU time. (5) Also replay long dumps (240 frames) and compare the
+  first and last quarter: effects that read the previous frame can grow a small difference,
+  and short dumps missed a real fault.

@@ -5,14 +5,14 @@ solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root). Keep this file short a
 update "Where things stand" and "Resume here" whenever a piece lands. Finished investigations
 (causes, methods, measurements) go to `docs/HISTORY.md`, dated.
 
-## Where things stand (2026-12-10)
+## Where things stand (2026-12-11)
 
 | Area | State |
 | --- | --- |
 | Recompiler | complete for this game, 14,576 functions (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; Shift+F12 / EP_EXIT_AFTER dump every thread's state |
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
-| Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer (docs/HARDWARE_RENDERER.md) |
+| Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md): every primitive of the scripted routes on the fast path, within 3 levels of the exact renderer on the regression set (section 13), not released yet |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects, voices, movie sound |
 | Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.2 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
@@ -21,7 +21,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, Xbox button prompts, the title's copyright lines drawn smooth |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view) |
 | Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); released by hand on GitHub Releases |
-| Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", not released yet) holds 60 fps there (2026-12-10) |
+| Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", not released yet) holds 60 fps there, the 3D attack included (test.3, 2026-12-11: 6.6-8.5 ms GS busy, no frame over 24 ms) |
 | Tools | input recording/replay, parallel test runs and the watchdog, VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
@@ -65,11 +65,24 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
 - Owner, 2026-12-11: prove "GPU (fast)" correct before more; the owner records playthroughs
   (`--record`). `tools/gs_corpus.py --recording <file>` turns one into regression dumps (every
   20 s and at each F12; game: EP_GS_DUMP_EVERY). recording_16: 4 dumps (rec_recording_16_*),
-  no areas; the battle-intro "Victory / Vanquish All Enemies" screen has 6,201 pixels 3-6 levels
-  brighter on fast (portrait and ornament, one frame of a fade): likely blend rounding (GS
-  truncates, the blender rounds); to confirm and, if so, match.
-- **Next:** that rounding; then textures read straight from drawn surfaces (about 3 write-backs
-  per frame left), fewer target copies.
+  no areas; the battle-intro "Victory / Vanquish All Enemies" screen had 6,201 pixels 3-6 levels
+  brighter on fast: blend rounding (fixed, below).
+- **Matching the exact renderer, 4 steps, working, committed 2026-12-11**
+  (HARDWARE_RENDERER.md section 13): (1) triangles take every value from the exact renderer's
+  integer set-up (`gs_gpu_tri_setup`, shared) in the pixel shader; (2) edges checked with
+  `GS_HW_BBOX`: the rasterizer already covers every GS pixel; (3) long dumps (build/gs_long,
+  `gs_corpus.py --frames 240`) with a drift column in gs_compare; (4) truncating blends (a bias
+  in the shader, `BM_FLOOR`) and a CPU-side record of texture alpha, since alpha above 128
+  occurs (the 3D attack's damage splash was drawn too faint since step 3). Regression set
+  (97 dumps): 187 pixels > 2, **0 > 16** (was ~18,300 and 188); long dumps (23, 5,496 frames):
+  0 > 16, largest 5 levels.
+- Laptop, test build 1.0.0-beta.3-test.3 (2026-12-11): fast 60 fps throughout, 3D attack
+  6.6-8.5 ms average, worst 13 ms; exact 12-14 ms, worst 44 ms, about 40 stutters.
+- **Known:** ws_town_05 drifts (7 -> 407 pixels > 2 per frame over 240 frames, all within
+  5 levels): the truncation bias cannot go below 0 for a dark colour at low alpha (13.4). One
+  231 ms pause on the first frame with fast (laptop); not looked into yet.
+- **Next:** more of the owner's recordings through `gs_corpus.py --recording`; then textures
+  read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split

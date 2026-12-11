@@ -1,6 +1,6 @@
 # Hardware renderer: drawing the PS2's graphics with the PC's own drawing hardware
 
-Design, 2026-12-10. **Status: approved by the owner (2026-12-10); steps 1 and 1b (tools) done; step 2 working on the desktop (section 11), the laptop checkpoint next.**
+Design, 2026-12-10. **Status (2026-12-11): steps 1-3 done (sections 11-12), step 4 partly done; "GPU (fast)" matches the exact renderer within 3 levels on the regression set and within 5 on long runs (section 13), and holds 60 fps on the owner's Vega 8 laptop. Not released yet.**
 Owner's decisions: the menu labels below; desktop first, the laptop checkpoint later (the laptop
 plays today with battle animations off); build the testing tools first (step 1b).
 
@@ -136,7 +136,8 @@ primitive, so they are cheap.
 - **Write masks.** `FBMSK ff000000` (keep alpha) and `ffffffff` (depth only) map to colour
   write masks.
 - **Rounding.** The GS truncates (`>> 7`) where the blend unit rounds. Results can differ by 1
-  level in places. This is the main source of "not identical to the bit".
+  level in places. This is the main source of "not identical to the bit". (As built: a bias
+  in the shader makes the blender truncate too, section 13.4.)
 
 ### 4.4 Render targets and the memory tracker
 
@@ -234,7 +235,7 @@ The exact renderer is the reference. Nothing is judged by eye alone.
 | 3 | the whole pixel pipeline: all texture functions, alpha-fail modes, fog, every blend mode in the tables (shader blending where needed), write masks. **Mostly done 2026-12-10** (section 12): DATE, every blend form (shader blending), 16-bit frames; no primitive of the scripted routes falls back. Left: alpha-fail modes other than KEEP, frame masks other than 0 / ff000000 / ffffffff, points and lines (none seen) | 3 | menus, UI, fades, movies |
 | 4 | tracker and drawn-pixel reads: shadow mask, soften pass, transitions; the resolve fallback and its log line. **Partly done 2026-12-10** (section 12): the shadow mask and the soften pass on the new path, no reloads; textures still read from GS memory (a write-back first), about 3 write-backs per frame | 3 | battle shadows, the soften filter, screen transitions |
 | 5 | display details: late black frames, screenshots, test tools on the new backend | 1 | |
-| 6 | the scripted routes on both renderers; fix what shows up; the owner's laptop test | 3-4 | the go / no-go for offering it |
+| 6 | the scripted routes on both renderers; fix what shows up; the owner's laptop test. **In progress 2026-12-11** (section 13): exact triangles, truncating blends, texture alpha above 128, long-run drift; laptop runs of test.3 hold 60 fps | 3-4 | the go / no-go for offering it |
 | 7 | docs: this file finalised, GPU_RENDERER.md, README (players), playbook | 0.5 | |
 
 Total about 16-19 days of sessions. Everything up to step 6 stays behind the setting; the
@@ -415,3 +416,226 @@ second start took 47 ms (driver cache).
 - `GS_HW_DEBUG=1` (gsreplay or the game's stderr): each fallback with its reason and state, and
   each primitive that reads the target snapshot.
 
+
+## 13. As built: matching the exact renderer (2026-12-11)
+
+The owner's decision (2026-12-11): before "GPU (fast)" gets more features, show that it draws
+what the exact renderer draws, measured on the owner's own playthrough recordings
+(`tools/gs_corpus.py --recording`). The comparisons after step 3 showed no wrong areas but many
+scattered pixels, and one real fault on screen: on the battle-intro "Victory / Vanquish All
+Enemies" screen of recording_16, 6,201 pixels were 3-6 levels brighter on fast. This round of
+work took the differences apart one cause at a time. The steps were agreed with the owner
+("go ahead with these 4 steps"):
+
+| step | cause of the differences | fix |
+| --- | --- | --- |
+| 1 | the rasterizer interpolates colour, depth, fog and texture coordinates a little differently from the GS's integer set-up | the pixel shader recomputes every triangle value from the exact renderer's own set-up |
+| 2 | the rasterizer's edge rule could cover a slightly different set of pixels | a check (`GS_HW_BBOX`) showed it already matches; no change needed |
+| 3 | small differences that feed back from frame to frame (afterimages, the soften pass) might grow over a long scene | long dumps (240 frames each) and a drift figure in tools/gs_compare.py |
+| 4 | the GS truncates the blend; the blender rounds to nearest. Texture alpha above 128 was assumed impossible | a bias in the shader for the common blend forms; a record of the alpha each texture can have |
+
+### 13.1 Exact triangles (step 1)
+
+**What was wrong.** Through step 3 a triangle's values were interpolated by the GPU's
+rasterizer (noperspective attributes). The exact renderer instead computes integer edge
+functions from the GS's 12.4 fixed-point vertices and takes every value from the same
+barycentric weights (gs_gpu.hlsl `draw_triangle`). The two agree to the last bit or two. That
+is enough to matter: a texture coordinate a hair below a texel edge samples the neighbour, a
+depth value one step off flips a depth test, and a colour of 127.999 truncates to 127.
+
+**What it does now.** Every triangle carries the exact renderer's set-up, and the pixel shader
+repeats that renderer's arithmetic. The rasterizer only decides which pixels to visit.
+
+- `gs_gpu_tri_setup(S, v, P, box, flags)` in gs_gpu.c is the exact renderer's triangle
+  set-up, moved out of its drawing code into a function so that both renderers use the same
+  code. It returns 0 for a triangle that has no pixels (zero area). Flag 512 is "depth is the
+  same everywhere" (`F_ZCONST`); 1024 is "the edge functions do not fit in 32-bit integers"
+  (`F_BIG`, float edge functions).
+- gs_hw.c writes a **triangle record** of `TRI_WORDS` = 40 words per triangle into a second
+  ring buffer (`r_tris`, shader slot t4; `hw_tri_base` in the constant buffer, where `hw_pad`
+  was). Up to `MAX_TRIS` = 16,384 triangles per batch; a full batch is flushed.
+
+  | words | contents |
+  | --- | --- |
+  | 0-1 | origin of the pixel box (integer pixels) |
+  | 2-4 | the three edge functions at the origin |
+  | 5-7 | their steps per pixel in x |
+  | 8-10 | their steps per pixel in y (integers; floats with T_BIG) |
+  | 11 | 1 / area (float) |
+  | 12 | top-left rule bits 0-2, T_BIG 8, T_ZCONST 16, T_Z16 32 (a 16-bit depth buffer) |
+  | 13-39 | per vertex, in the set-up's order, 9 words: z, r, g, b, a, s (or u), t (or v), q (1.0 with u, v), fog |
+
+  Each vertex's `sx.x` holds the triangle's index in the batch.
+- In the pixel shader (`H_TRI`):
+  - **Coverage.** The edge functions at the pixel, with the GS's top-left rule; `discard`
+    when outside. The rasterizer may visit a pixel the GS does not draw, but it never decides
+    alone.
+  - **Colour** (gouraud). `v0 * b0 + v1 * b1 + v2 * b2` per channel, in the exact renderer's
+    order, as `precise` (the compiler must not reorder or fuse it).
+  - **Depth.** Only when it matters (`H_ZOUT`: depth tested or written). It is the integer
+    depth of vertex 0 plus the rounded interpolated difference, clamped to 16 or 24 bits, and
+    written as `SV_Depth` = z / 2^24, exact in a 32-bit float. Writing SV_Depth turns off the
+    GPU's early depth test for those draws; the cost is in the numbers below.
+  - **Fog** and **texture coordinates** (STQ, or UV) from the same weights; the STQ divide is
+    `precise` as well.
+- Sprites keep their own path (section 11): their texture coordinates already used the exact
+  renderer's formula.
+
+**Result.** On the regression set, pixels more than 2 levels off went from about 18,300 to
+1,965, and pixels more than 16 levels off from 188 to 0. GPU time on the regression set rose
+3.5 %.
+
+### 13.2 Exact edges (step 2)
+
+The question was whether the rasterizer's own edge rule ever leaves out a pixel that the GS
+draws. If it did, coverage in the shader could not add it back. `GS_HW_BBOX=1` is a check
+mode: each triangle is drawn as its whole pixel box (two triangles), so the shader's edge
+test alone decides coverage. The pictures were identical to the normal path on every frame:
+184 of 184 on the regression set and 20 of 20 on the PCSX2 dumps. So the rasterizer covers
+every pixel the GS draws, and no vertex snapping is needed. The check mode stays for future
+changes (it is slow: every triangle shades its whole box).
+
+### 13.3 Long runs and drift (step 3)
+
+A regression dump holds 2-4 frames. Some effects read the previous frame (afterimages, the
+soften pass, transitions), so a one-level difference could build up over a few hundred frames
+and never show in a short dump. `tools/gs_corpus.py --frames 240` writes long dumps of the
+scripted routes into build/gs_long (ws_battle_00-04, ws_town_00-17; about 2 GB; game data, kept
+out of the regression set and out of git). For any dump of 8 frames or more, tools/gs_compare.py
+adds a **drift** column: pixels > 2 per frame in the first quarter of the frames and in the
+last quarter, flagged `GROWS` when the last is more than twice the first plus 20.
+`--bisect --upto N` compares after N primitives instead of at the end, for a difference that
+is later drawn over.
+
+The long dumps found the damage-splash fault (13.5).
+
+### 13.4 Truncating blends (step 4)
+
+The GS blends `((A - B) * C >> 7) + D`: the product is truncated (rounded down). The GPU's
+blend unit computes in floats and rounds the result to nearest. For "normal" alpha blending
+the GPU's result was half a level too high on average, often one level. Layered effects add
+these up: the Victory screen's fade (6,201 pixels 3-6 levels too bright) was this.
+
+The fraction of `(A - B) * C / 128` is always a multiple of 1/128. So if the shader gives the
+blender a term that is (0.5 - 1/256) levels smaller, rounding to nearest lands exactly where
+truncation would. The four common forms get their own blend states, `BM_FLOOR` + 0..3, with
+flag `H_FLOOR`:
+
+| BM_FLOOR + | GS form | the shader outputs | blender |
+| --- | --- | --- | --- |
+| 0 | (Cs - Cd) F + Cd ("normal") | Cs F - δ | ONE, INV_SRC1_ALPHA, add |
+| 1 | Cs F + Cd ("add") | Cs F - δ | ONE, ONE, add |
+| 2 | Cd - Cs F ("subtract") | Cs F + δ | ONE, ONE, reverse subtract |
+| 3 | (Cd - Cs) F + Cs | Cs (1 - F) - δ | ONE, SRC1_ALPHA, add |
+
+δ = 0.5 - 1/256 levels; F = C / 128 from the second output, as before.
+
+Limits:
+
+- **The clamp case.** The shader's term cannot go below 0. When Cs F is smaller than δ (a dark
+  colour at low alpha), the term clamps to 0, and the result can be one level above the GS.
+  That is at most the error there was before. Over a long scene it can add up where an effect
+  feeds back: ws_town_05 shows drift 7 -> 407 pixels per frame (`GROWS`), all within 5 levels.
+  Bisected to this case. Left as it is: the alternative, shader blending from a snapshot,
+  costs a target copy per batch.
+- **Not on 16-bit targets** (the shadow mask has its own exact sum: section 12), and not with
+  `GS_HW_NO_FLOOR=1` (the blender's own rounding, for A/B checks).
+- The exact "pre" blends and shader blending (section 12) were already exact and are unchanged.
+
+### 13.5 Texture alpha above 128 (step 4)
+
+**What was wrong.** On the PS2, alpha 128 means 1.0, and textures normally stay at or below
+128. The GS still accepts up to 255. The blend unit clamps its factor to 1.0, so a blend whose
+source alpha exceeds 128 must be done in the shader (section 12). Through step 3, the renderer
+assumed texture alpha never exceeds 128, because it had no cheap way to know a texture's alpha
+(palettes live on the GPU). The long dumps showed the assumption is wrong for this game: the
+**damage splash** in the 3D attack view uses texture alpha above 128, and fast drew it too
+faint. It was a real fault from step 3 onwards, not a new one.
+
+Simply assuming 255 for every texture was correct but doubled the GPU time, because almost
+every textured blend then went to shader blending, with a target copy each.
+
+**What it does now: an alpha shadow.** Every upload passes through the CPU, so the CPU can
+record the alpha the data holds:
+
+- `g_ash`: one byte per 32-bit word of GS memory, the word's alpha byte; `g_bmax`: the largest
+  per 64-word block. Built from GS memory at start and after a reset (`alpha_from_vram`).
+- **Uploads** (`gs_hw_upload_alpha`, called from gs_gpu.c): PSMCT32 writes the real alpha
+  bytes; PSMCT24 leaves them alone; any other format marks the blocks unknown (255).
+- **Copies** inside GS memory (`gs_hw_copy_alpha`): 32-bit to 32-bit carries the source's
+  largest alpha; anything else is unknown.
+- **Draws.** Drawn pixels live on the GPU, so each surface keeps `amax`, the largest alpha
+  drawn to it: the primitive's alpha bound, +128 with FBA, 255 on 16-bit targets, 0 for CT24;
+  255 for depth buffers other than Z24. When a surface's memory is given to another surface,
+  its amax is merged into the shadow (`alpha_merge`). A primitive drawn by the exact renderer
+  (a fallback) marks its target unknown (`gs_hw_mark_unknown`).
+- **Palettes** (`gs_hw_clut_alpha`): a CLUT load takes the largest alpha of the words it reads
+  (CSM1, 32-bit: 16 x 16, or 8 x 2 for 16 entries), together with any surface drawn there.
+  `g_cmax` keeps it per 16 entries (`csa`). CSM2 and 16-bit palettes count as unknown or take
+  TEXA.
+- `tex_alpha_max(S)`: 32-bit textures take the shadow's largest alpha over their blocks (cached
+  until the shadow changes, `g_agen`); palette textures take the CLUT's; 24-bit takes TA0;
+  16-bit takes the larger of TA0 and TA1.
+- `alpha_bound` now uses that: modulate `(At * Af) >> 7`, highlight `At + Af`, decal and
+  highlight 2 `At`. A primitive whose bound exceeds 128 uses shader blending.
+
+The shadow can only be too high, never too low (unknown counts as 255), so it is safe. When it
+is too high, the only cost is speed.
+
+`GS_HW_ALPHALOG=1` logs each kind of primitive that needed shader blending for alpha above 128
+once to game.log (texture, formats, palette, texture function, the bound). `GS_HW_DEBUG=1`
+prints every one on stderr.
+
+### 13.6 Results
+
+**Accuracy** (exact renderer against fast, `tools/gs_compare.py --a 1 --b 3`):
+
+| set | before (step 3) | now |
+| --- | --- | --- |
+| regression set: 97 dumps, 204 frames, including the owner's recording_16 | ~18,300 pixels > 2, 188 > 16 | **187 > 2, 0 > 16**, no areas; largest difference 3 levels |
+| the Victory screen (recording_16) | 6,201 pixels 3-6 levels too bright | 17, 10 and 2 pixels > 2 in its three dumps, max 3 |
+| long dumps: 23, 5,496 frames | - | **63,330 > 2, 0 > 16**, no areas; largest 5 levels; only ws_town_05 grows (13.4) |
+
+The 3D attack, frame by frame (long dumps ws_battle_01-03, including Aero I): the largest
+difference is 3-4 levels, and in most frames no pixel is more than 2 levels off. Side-by-side
+screenshots of the lightning pillar and the hit flash (2026-12-11) were identical to the eye
+(largest difference 1 and 2).
+
+**Speed.** On the desktop, triangles cost 3.5 % more GPU time on the regression set (13.1). The
+alpha shadow sends real alpha-above-128 blends to shader blending, so target copies on the
+ws_battle route rose from 4,034 / 3,506 to 10,064 / 6,700 per 10 s.
+
+**Laptop** (Vega 8, owner's runs of test build 1.0.0-beta.3-test.3, 2026-12-11). GS busy per
+vblank:
+
+| | fast | exact |
+| --- | --- | --- |
+| the whole run | 3.6-8.5 ms average | |
+| the 3D attack | 6.6-8.5 ms average, worst 13 ms, 0 frames over 24 ms | 12-14 ms average, worst 44 ms, 57 frames over 24 ms (about 40 stutters) |
+
+Owner: "Steady 60FPS and able to speed up the game very well." The shipped shader cache
+loaded in 47 + 94 ms; nothing was compiled at the first start. One 231 ms pause on the very
+first frame, and slow disc reads during loading, remain on fast. Fast now costs more than at
+step 3 (4.2-5.7 ms in the attack), mostly from the shader blends the damage splash really
+needs, but it stays well inside 16.7 ms.
+
+### 13.7 Lessons
+
+- **To match a reference renderer, run its arithmetic, not an equivalent.** Hardware
+  interpolation and the GS's integer set-up are both "right", but they differ in the last bits,
+  and texture sampling, depth tests and truncation turn those bits into whole levels. Moving
+  the set-up into a shared function (`gs_gpu_tri_setup`), and doing the same operations in
+  the same order with `precise`, removed 90 % of the differences at once.
+- **Check the claim the design depends on with a mode that isolates it.** `GS_HW_BBOX` tested
+  "the rasterizer covers every pixel the GS draws" in one run, instead of guessing at vertex
+  snapping.
+- **A convention is not a guarantee.** "Texture alpha stays at or below 128" is a PS2 habit,
+  not a rule, and this game breaks it in a 3D attack effect. A bound that is cheap and always
+  safe (a CPU-side record of the alpha, updated from data the CPU already sees) beat both the
+  guess and the worst case.
+- **Short dumps hide drift.** Effects that read their own previous frame can grow a small
+  difference. Long dumps with a first-quarter/last-quarter figure find it, and they also found
+  the damage splash, which no short dump caught.
+- **Know which way each unit rounds.** The GS truncates, the blender rounds to nearest. When
+  the fraction's step is known (1/128), a bias just under half a level makes one behave like
+  the other.
