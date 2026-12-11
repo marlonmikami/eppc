@@ -163,7 +163,12 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
 - **After that:** textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
   target copies: measured 2026-12-11, small gain, parked (above).
 
-**Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
+**Release.** **1.0.0-beta.3 built 2026-12-11** (commit 9eda61d; build/release/1.0.0-beta.3: zip, .sha256,
+release_notes.md; the package test passed: setup from the image, then the ws_battle route), for
+the owner to publish (tag v1.0.0-beta.3 on 9eda61d, pre-release). New since beta.2.1: "GPU (fast)" the
+default, the game-of-skill crash, the sound mix, the reset combo off, F3, precompiled shaders.
+beta.2.1 (2026-12-10, branch hotfix-1.0.0-beta.2.1): the prologue battle freeze.
+**1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split
 (no visible change) and a presenter lock-order fix (deadlock risk with the software renderer);
 made with `tools/make_release.py` (zip + .sha256 in build/release/1.0.0-beta.2/). beta.1 came
