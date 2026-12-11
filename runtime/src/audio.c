@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include "runtime.h"
+#include "sound_check.h"
 #include "iso.h"
 
 #define RATE 44100
@@ -313,6 +314,7 @@ void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     if (index < 0 || index >= SE_BANKS || !g_ready) return;
     uint8_t *buf = (uint8_t *)malloc(size ? size : 1);
     size_t got = iso_read(lsn, 0, size, buf) ? size : 0;     /* before the lock: the mixer keeps running */
+    if (!got) snd_problem("SE bank %d: disc read failed", index);
     EnterCriticalSection(&g_lock);
     SeBank *b = &g_bank[index];
     if (getenv("EP_DUMP_BANKS")) {              /* game data: keep out of the repo */
@@ -339,7 +341,8 @@ void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
 
 /* sound effect: program <prog> of bank <bank>, volume 0..127, pan 0..127 (64 centre) */
 void audio_se_play(int bank, int prog, int vol, int pan) {
-    if (!g_ready || bank < 0 || bank >= SE_BANKS) return;
+    if (bank < 0 || bank >= SE_BANKS) { snd_problem("SE bank %d: out of range", bank); return; }
+    if (!g_ready) return;
     EnterCriticalSection(&g_lock);
     uint32_t vag, len, rate;
     const int16_t *pcm;
@@ -357,8 +360,9 @@ void audio_se_play(int bank, int prog, int vol, int pan) {
         if (getenv("EP_TRACE_SE"))
             ep_log("audio", "SE bank %d program %d -> sample %u (%u samples at %u Hz) vol %d pan %d", bank, prog, vag, len,
                    rate, vol, pan);
-    } else if (getenv("EP_TRACE_SE")) {
-        ep_log("audio", "SE bank %d program %d: not found", bank, prog);
+    } else {
+        if (getenv("EP_TRACE_SE")) ep_log("audio", "SE bank %d program %d: not found", bank, prog);
+        snd_problem("SE bank %d program %d: %s", bank, prog, g_bank[bank].th && g_bank[bank].bd ? "not in the bank" : "bank not loaded");
     }
     LeaveCriticalSection(&g_lock);
 }
@@ -396,6 +400,7 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
     if ((!g_ready && !ls) || size < 16 || size > (8u << 20)) return;
     uint8_t *raw = (uint8_t *)malloc(size);
     size_t got = iso_read(lsn, pos, size, raw) ? size : 0;   /* before the lock: the mixer keeps running */
+    if (!got) snd_problem("voice clip: disc read failed (sector %u +%u, %u bytes)", lsn, pos, size);
     if (ls) {                                  /* its length: blocks up to the end flag */
         uint32_t nb = 0, blocks = (uint32_t)got / 16;
         for (uint32_t k = 0; k < blocks; k++) { nb++; if (k && (raw[k * 16 + 1] & 1)) break; }
@@ -477,6 +482,7 @@ int audio_stream_done(int slot) {
 
 void audio_init(void) {
     InitializeCriticalSection(&g_lock);
+    snd_check_start();
     if (getenv("EP_NO_AUDIO")) return;
     if (!iso_ready()) { ep_log("audio", "no game data: no sound"); return; }
     g_master = audio_level_gain((int)config_num("Audio", "volume", 0, 10));

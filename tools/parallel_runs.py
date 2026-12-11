@@ -22,7 +22,8 @@ frame), VIF1 DMA count, runaway VU1 programs (STEP LIMIT), fatal errors, exit co
 Verdict: the watchdog's, when it stopped the run (HOST_HUNG, NO_FRAMES,
 SCRIPT_STALLED, GFX_ERRORS: exit codes 20-23, reason from watchdog_report.txt),
 else ok / STUCK (not reached, not drawing) / NOT REACHED (drawing: e.g. the
-script drifted) / CRASH. A summary.txt is written in the batch folder.
+script drifted) / CRASH; SOUND when it would be ok but the sound health check logged a
+problem (a sound the game asked for is missing or not modelled: docs/EZMIDI.md). A summary.txt is written in the batch folder.
 
 Cleanup (docs/AGENT_GUIDE_DRAFT.md): run folders of ok runs are deleted, failed
 runs keep only game.log (their saves copy is deleted); --keep keeps everything.
@@ -41,7 +42,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def summarise(log_path, expect):
-    s = {'reached': None, 'prims': None, 'vif1': None, 'steplimit': 0, 'fatal': 0, 'fps': []}
+    s = {'reached': None, 'prims': None, 'vif1': None, 'steplimit': 0, 'fatal': 0, 'fps': [], 'sound': 0,
+         'sound_lines': []}
     if not os.path.exists(log_path):
         return s
     last = None
@@ -54,6 +56,10 @@ def summarise(log_path, expect):
                 s['fps'].append(int(m.group(1)))
             if 'STEP LIMIT' in line:
                 s['steplimit'] += 1
+            if ' sound] PROBLEM: ' in line:      # the sound health check (docs/EZMIDI.md)
+                s['sound'] += 1
+                if len(s['sound_lines']) < 5:
+                    s['sound_lines'].append(line.split(' sound] PROBLEM: ', 1)[1].strip())
             if 'fatal' in line.lower() or 'crash' in line.lower():
                 s['fatal'] += 1
             # the goal text in the game's own lines: the watchdog's and the
@@ -118,6 +124,8 @@ def one_run(i, a, batch, base_env):
     s['verdict'] = verdict(s, code if code != 'timeout' else None)
     if code == 'timeout' and s['verdict'] == 'ok':
         s['verdict'] = 'TIMEOUT'
+    if s['verdict'] == 'ok' and s['sound']:
+        s['verdict'] = 'SOUND'         # ran fine, but a sound the game asked for is missing or wrong
     # cleanup: keep failures' logs only
     if not a.keep:
         if s['verdict'] == 'ok':
@@ -195,8 +203,10 @@ def main():
         for fu in cf.as_completed(futs):
             i, s = fu.result()
             results[i] = s
-            print('run %d: %-14s reached %-5s prims %-7s vif1 %-6s steplimit %d  (%.0f s)' % (
-                i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['secs']), flush=True)
+            print('run %d: %-14s reached %-5s prims %-7s vif1 %-6s steplimit %d sound %d  (%.0f s)' % (
+                i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['sound'], s['secs']), flush=True)
+            for t in s['sound_lines']:
+                print('       sound: ' + t, flush=True)
             if s['why']:
                 print('       ' + s['why'], flush=True)
             if a.fps and s['fps']:
@@ -211,8 +221,10 @@ def main():
     summary = 'label %s | %s | runs %d: %s\n' % (a.label, extra or '(no extra env)', a.runs, line)
     for i in sorted(results):
         s = results[i]
-        summary += 'run %d: %s reached %s prims %s vif1 %s steplimit %d code %s %s\n' % (
-            i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['code'], s['why'])
+        summary += 'run %d: %s reached %s prims %s vif1 %s steplimit %d sound %d code %s %s\n' % (
+            i, s['verdict'], s['reached'], s['prims'], s['vif1'], s['steplimit'], s['sound'], s['code'], s['why'])
+        for t in s['sound_lines']:
+            summary += '       sound: ' + t + '\n'
     with open(os.path.join(batch, 'summary.txt'), 'w') as f:
         f.write(summary)
     print(summary.splitlines()[0])

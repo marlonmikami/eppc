@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <windows.h>
 #include "runtime.h"
+#include "sound_check.h"
 #include "texmap.h"
 #include "sif.h"
 #include "iso.h"
@@ -110,6 +111,7 @@ static void file_request(SifRpcCall *c) {
     IsoFile dat;
     if (!archive_for(path, &dat)) {
         ep_log("ezmidi", "load \"%s\": no archive for it", path);
+        snd_problem("load \"%s\": no archive for it", path);
     } else if (dest) {
         /* into EE memory */
         uint32_t n = dest_size && dest_size < size ? dest_size : size;
@@ -162,6 +164,7 @@ static void file_request(SifRpcCall *c) {
          * attack banks went nowhere and their sounds (the hit of a spell) were silent. */
         void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size);
         int bank = (int)(rd32(r, 292) >> 16);
+        if (bank >= 16) snd_problem("SE bank file \"%s\" for bank %d: out of range", path, bank);
         audio_se_bank_file(bank, kind == 0x208, dat.lsn + offset, size);
         /* +296 EE address, +300 size: the start of a .th (the 1 KB SE table after
          * the 0x30-byte header) also goes to the EE (0x602028), which builds its
@@ -181,6 +184,7 @@ static void file_request(SifRpcCall *c) {
     } else {
         /* stays on the IOP: sound banks and sequences for the SPU2 */
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x, kind %x) -> IOP (kept for sound)", path, size, offset, kind);
+        snd_problem("data for the sound driver not used: \"%s\" (kind %x)", path, kind);
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x | +284 %08x", c->fno, rd32(r, 0), rd32(r, 4),
                    rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 284));
@@ -291,7 +295,12 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         return;
     }
     if (c->fno == 2) {
-        /* stream volume: {0, slot, volume 0..255, fade frames} */
+        /* stream volume: {0, slot, volume 0..255, fade frames}. The driver has more
+         * sub-commands by word 0 (docs/EZMIDI.md): 1, 2, 3 are not modelled */
+        if (rd32(c->in, 0) != 0) {
+            snd_problem("command 2 sub-command %u (not modelled)", rd32(c->in, 0));
+            return;
+        }
         void audio_stream_volume(int slot, int volume, int frames);
         int slot = (int)rd32(c->in, 4), vol = (int)rd32(c->in, 8), frames = (int)rd32(c->in, 12);
         if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "volume: slot %d -> %d over %d frames", slot, vol, frames);
@@ -324,6 +333,10 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
                 ep_log("ezmidi", "se cmd %x: %x %x %x %x %x %x %x %x %x", en[0], en[1], en[2], en[3], en[4], en[5],
                        en[6], en[7], en[8], en[9]);
             if (en[0] == 1) audio_se_play((int)en[2], (int)(en[3] & 0x7F), (int)(en[4] & 0x7F), 64);
+            else if (en[0] == 2) snd_gap(SND_GAP_SE_STOP);
+            else if (en[0] == 3) { if ((en[5] & 0xFF) != 0x40 || (en[6] & 0xFF) != 0x7F) snd_gap(SND_GAP_SE_LEVEL); }
+            else if (en[0] == 4) snd_gap(SND_GAP_SE_STOP_ALL);
+            else snd_problem("SE list entry type %u (the driver knows 1-4)", en[0]);
         }
         blk[0] = 0;
         return;
@@ -333,8 +346,47 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         ep_log("ezmidi", "cmd %x in %u: %08x %08x %08x %08x %08x %08x %08x %08x", c->fno, c->in_size, rd32(r, 0), rd32(r, 4),
                rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24), rd32(r, 28));
     }
+    /* the driver's commands the port does not carry out (docs/EZMIDI.md, from EZMIDI.IRX):
+     * 0 no effect on the sound; 1 a known gap (counted); 2 a problem (sound missing or wrong) */
+    static const struct { uint32_t fno; int cls; const char *what; } k_cmd[] = {
+        {0x000, 0, "bind the EE RPC server"},
+        {0x001, 1, "mixer: SE port volumes, music / voice master volumes, stereo"},
+        {0x003, 1, "reverb (effect) settings"},
+        {0x004, 2, "MIDI sequence (modmidi)"},
+        {0x005, 2, "MIDI sequence (modmidi)"},
+        {0x006, 0, "disc spin speed"},
+        {0x203, 0, "allocate a stream slot"},
+        {0x204, 0, "free a stream slot"},
+        {0x206, 2, "read a stream slot's volume (answered 0)"},
+        {0x300, 0, "start the driver"},
+        {0x301, 0, "driver version"},
+        {0x302, 2, "MIDI control (modmidi)"},
+        {0x303, 2, "MIDI / synth reset (modmidi, modhsyn)"},
+        {0x304, 2, "MIDI state query (answered 0)"},
+        {0x402, 0, "synth state flag (modhsyn), after SE bank loads"},
+        {0x500, 2, "SE sequence start (modsesq)"},
+        {0x501, 2, "SE sequence stop"},
+        {0x502, 2, "SE sequences: stop all"},
+        {0x503, 2, "SE voices: save"},
+        {0x504, 2, "SE voices: restore"},
+        {0x505, 2, "SE sequence change"},
+        {0x601, 0, "nothing (the driver ignores it)"},
+        {0x602, 0, "battle voice lines: start"},
+        {0x603, 0, "battle voice lines: end"},
+    };
+    int cls = 2;
+    const char *what = "not a command of the driver";
+    for (size_t k = 0; k < sizeof k_cmd / sizeof k_cmd[0]; k++)
+        if (k_cmd[k].fno == c->fno) { cls = k_cmd[k].cls; what = k_cmd[k].what; break; }
+    if (c->fno == 0x001) {
+        /* the port has one master volume: a mix other than all full (0x100) is the gap. The
+         * game's usual one is 0x100 / 0xff / 0x88 / 0xff (music at about half), lower at times */
+        cls = rd32(c->in, 0) >= 0xff && rd32(c->in, 4) >= 0xff && rd32(c->in, 8) >= 0xff && rd32(c->in, 12) >= 0xff ? 0 : 1;
+    }
+    if (cls == 1) snd_gap(c->fno == 0x001 ? SND_GAP_MIX : SND_GAP_REVERB);
+    if (cls == 2) snd_problem("command %x: %s (not modelled)", c->fno, what);
     static uint32_t seen[64]; static int nseen;
     for (int k = 0; k < nseen; k++) if (seen[k] == c->fno) return;
     if (nseen < 64) seen[nseen++] = c->fno;
-    ep_log("ezmidi", "command %x not modelled (answering zeros)", c->fno);
+    ep_log("ezmidi", "command %x not modelled (answering zeros): %s", c->fno, what);
 }

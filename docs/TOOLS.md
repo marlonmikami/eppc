@@ -38,6 +38,17 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TEXMAP=1` (`EP_TEXMAP_TRACE=1`: each new upload, GS copies) | the texture map: at each script `shot`, `texmap_shot_N.json` = every drawn texture's file and rectangle; the game's timing is unchanged (worker thread) | docs/TEXTURE_MAP.md |
 | `EP_GS_STUDY=1` | what the game does with GS memory (render targets, textures read from rendered pages, CLUTs, copies, read-backs, uploads over rendered pages, target x texture pairs with sample draws) and the GPU GS time per vblank (timestamp queries); `gsstudy]` lines in game.log, tables at exit | docs/UPSCALING_STUDY.md |
 
+## Sound
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| sound health check (always on) | every sound request the port cannot carry out: `sound] PROBLEM: ...` (first time each), known gaps counted, `sound] check: ...` summary at exit; tools/parallel_runs.py marks such runs **SOUND** and prints the first five problems | docs/EZMIDI.md |
+| `tools/irx_study.py <module.IRX> imports / tables / dis / tree / refs` | study an IOP module: imports, jump tables, disassembly, call trees with each function's debug texts and library calls, who reads a variable. How the sound driver's command list was found | docs/EZMIDI.md, docstring |
+| `EP_TRACE_SE=1` | each SE played (bank, program, sample, rate, volume) or not found; voice clips and clips from memory | runtime/src/audio.c |
+| `EP_DUMP_SEBLK=1` | each entry of the per-frame SE list (types 1-4) | runtime/src/iop_ezmidi.c |
+| `EP_DUMP_EZMIDI=1` | every driver request not otherwise logged (words), SE bank requests, voice and stream requests, 0x600 clips | runtime/src/iop_ezmidi.c |
+| `EP_DUMP_BANKS=1` | writes each SE bank file as loaded (bankN.th / .bd, game data) | runtime/src/audio.c |
+
 ## VU1
 
 | Tool | What it does | Details |

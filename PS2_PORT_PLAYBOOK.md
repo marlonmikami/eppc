@@ -644,3 +644,12 @@ is now handled.
   255 everywhere doubled GPU time. (5) Also replay long dumps (240 frames) and compare the
   first and last quarter: effects that read the previous frame can grow a small difference,
   and short dumps missed a real fault.
+- 2026-12-11 Eternal Poison: **read the sound driver, then make missing sound loud in the
+  logs.** Sound bugs were only found when the owner happened to hear them. The game's sound
+  driver is an IRX on the disc; a small analyzer (tools/irx_study.py: import stubs, jump
+  tables, call trees with each function's debug texts) turned its unoptimised RPC dispatcher
+  into a full command list in an afternoon (docs/EZMIDI.md). Then: every request the port
+  cannot carry out is a `PROBLEM` line once, known gaps are counted, the test runner marks
+  such runs SOUND. Prove the check with the last real bug put back. Also check the driver's
+  mixer command early: games set music / effect / voice balance there, and ignoring it makes
+  the whole mix wrong without any single sound being missing.
