@@ -61,3 +61,32 @@ fast_memory_card | code | 0020a7b4 0c081fee | c->r[19].ud[0] = c->r[4].ud[0]; { 
 # combo. Here the flag test always skips the check (the delay slot's t7 kept). Always on
 # (widescreen.c).
 no_reset_combo | code | 001e614c 11e00058 | c->r[15].ud[0] = SE32(0x4d0000u); goto L_001e62b0; | never check the reset combo
+
+# lace_seam: the lace border along the message box (event conversations, e.g. Iryth's
+# tavern) is drawn as rows of 7 sprites (f_00266568; the sprite set up by f_00266d00) from a
+# 112 px tile: 110 px of pattern (its motifs repeat every ~55 px), then 2 black columns. The
+# game steps them 103 px apart (the float at 0x5573c8), so 9 px of each tile land on the next
+# and the pattern breaks at every join (PCSX2 too). The pattern's first column is also
+# tinted (bluish) and showed as a line at each join. Here the tiles start one texel in
+# (u 128 -> 129, 111 px wide) and step 109 px: the motifs line up, the tinted column and
+# the black ones stay hidden. (Tile from a GS dump, joins composed in Python; sprite
+# fields from a log: +64 right x, +80 left u, +96 right u.) Owner (2026-12-11): line it
+# up, then smooth the line. Always on (widescreen.c).
+lace_seam | data | 005573c8 42ce0000 | 42da0000 | lace tile step 103 -> 109 px
+lace_seam | code | 00266d7c 0c074572 | c->r[31].ud[0] = 0x00266d84u; st32(c->r[16].uw[0] + 20u, c->f[0].u); f_001d15c8(c); { uint32_t o = c->r[16].uw[0]; if (ld32(o + 64u) == 0x42e00000u && ld32(o + 80u) == 0x3f000000u && ld32(o + 96u) == 0x3f700000u) { st32(o + 80u, 0x3f010000u); st32(o + 64u, 0x42de0000u); } } | lace tile: skip its first texel column (112 px from u 128 -> 111 px from u 129)
+
+# uzaporium_seam: the ornament border along the bottom of the Uzaporium's screens is a row of
+# 10 sprites from a 72 px tile: 70 px of pattern, then 2 black columns. The shop (f_002ae730)
+# places them from a table of positions (x at 0x535618 + 32*i: 0, 71, 142, ... 639), so one
+# black column shows at every join (PCSX2 too). The pattern's last column runs straight into
+# its first, so 70 px apart is seamless. (Found with EP_WATCH_WRITES / EP_WATCH_VALUE on the
+# last tile's x, Diag build; tile from a GS dump.) Owner (2026-12-11). Always on (widescreen.c).
+uzaporium_seam | data | 00535638 428e0000 | 428c0000 | border tile 1: x 71 -> 70
+uzaporium_seam | data | 00535658 430e0000 | 430c0000 | border tile 2: x 142 -> 140
+uzaporium_seam | data | 00535678 43550000 | 43520000 | border tile 3: x 213 -> 210
+uzaporium_seam | data | 00535698 438e0000 | 438c0000 | border tile 4: x 284 -> 280
+uzaporium_seam | data | 005356b8 43b18000 | 43af0000 | border tile 5: x 355 -> 350
+uzaporium_seam | data | 005356d8 43d50000 | 43d20000 | border tile 6: x 426 -> 420
+uzaporium_seam | data | 005356f8 43f88000 | 43f50000 | border tile 7: x 497 -> 490
+uzaporium_seam | data | 00535718 440e0000 | 440c0000 | border tile 8: x 568 -> 560
+uzaporium_seam | data | 00535738 441fc000 | 441d8000 | border tile 9: x 639 -> 630

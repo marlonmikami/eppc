@@ -194,9 +194,12 @@ frame check (it reads the written-back native frame when it is needed).
   (route2 / prologue dumps) and GPU memory with the square surfaces (up to 24 surfaces of
   6144 x 6144; step 4 sizes them to use).
 
-## 8. Questions for the owner
+## 8. Owner's decisions (2026-12-11)
 
-- With upscaling on, should the flicker filter (soften pass) default to off? It is the PS2's
-  vertical blur; at 6x it softens the picture the way PCSX2 does without its fix.
-- CRT shader presets at high resolution: scaled picture, or native?
-- Is 6x the top of the list, or should 8x be offered too?
+- **Flicker filter:** follows the menu / game.ini setting as it is; upscaling does not change
+  it. The default can be revisited later.
+- **CRT shader presets:** they are not made for an upscaled picture. With a preset on, the
+  presenter gets the native picture, and an on-screen message says that the preset and
+  upscaling do not work together.
+- **Top scale:** 6x for now; higher may be considered later.
+- PCSX2 reference captures at 6x (2880x2160, about 48 scenes) were supplied for step 6.

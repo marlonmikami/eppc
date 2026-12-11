@@ -27,7 +27,7 @@ it, here or in the playbook.
    finished investigations move to `docs/HISTORY.md` (dated, for the details).
 2. `PS2_PORT_PLAYBOOK.md`: method, solved pitfalls, the VU quirks checklist,
    lessons log. Read before any PS2 port work.
-3. `goals.md`: the owner's wishes (necessary / bonus).
+3. `goals.md`: the owner's wishes, by category, plus a "look into" list.
 4. The port's own player features (Eternal Poison: `docs/PORT_FEATURES.md`): menu,
    settings, hotkeys. Read before building anything the player would use.
 5. Topic documents in `docs/` (GPU renderer, VU1 recompiler, IPU, input
@@ -277,8 +277,8 @@ it, here or in the playbook.
 1. Update STATUS's "Resume here" / "Open items" (one line on the result and where it
    is documented; add any follow-up it produced). Move the finished investigation's
    notes (cause, method, measurements) to `docs/HISTORY.md`, dated, so STATUS stays short.
-   If it completes one of the owner's goals, tick that in `goals.md` too (with a
-   short note if only part of the goal is done).
+   If it completes one of the owner's goals, tick that in `goals.md` too. Keep goal
+   descriptions to one short line: dates, progress and method go in HISTORY.
 2. Update "Where things stand" if the state of an area changed, and the README /
    dist readme if players would notice.
 3. Check the next queued item still makes sense; say which one comes next.

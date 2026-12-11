@@ -61,6 +61,7 @@ someone could hit it by accident; the menu has Restart game). With a controller,
 | --- | --- |
 | `Eternal Poison Recomp.exe` | normal start; settings from game.ini next to the exe |
 | `Record.bat` / `--record` | records the player's input from the very start (docs/INPUT_RECORDING.md) |
+| `--iso PATH` | the disc image to use (same as `EP_ISO` or `[General] iso`); a plain argument is taken as a game executable (ELF) |
 | `--compile-shaders DIR` | build tool: compiles the shader cache shipped with the package |
 
 Saves: `saves\mc0`, `saves\mc1` (PCSX2 folder-card format), backups in `saves\backups` (made at

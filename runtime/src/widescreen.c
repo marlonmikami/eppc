@@ -30,6 +30,10 @@ void widescreen_vblank(void) {
             code_patch_set("dialog_text", fix);
             /* the game's reset combo (L1 + R1 + Select + Start) off: config/code_patches.txt */
             code_patch_set("no_reset_combo", 1);
+            /* the message box lace tiles lined up (config/code_patches.txt) */
+            code_patch_set("lace_seam", 1);
+            /* the Uzaporium's border tiles lined up (config/code_patches.txt) */
+            code_patch_set("uzaporium_seam", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {

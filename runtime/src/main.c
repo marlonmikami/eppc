@@ -30,6 +30,9 @@ static void load_elf(const char *path) {
     } else {
         FILE *f = fopen(path, "rb");
         if (!f) ep_fatal("cannot open %s", path);
+        char magic[4] = {0};
+        if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "\x7f" "ELF", 4) != 0)
+            ep_fatal("%s is not an ELF file (a disc image goes in --iso, EP_ISO or [General] iso)", path);
         fseek(f, 0, SEEK_END);
         long size = ftell(f);
         fseek(f, 0, SEEK_SET);
@@ -208,10 +211,16 @@ int main(int argc, char **argv) {
     output_dir_init();          /* before anything is written (game.log) */
     SetUnhandledExceptionFilter(crash_filter);
     /* switches: --record (record the player's input from the start: EP_RECORD,
-     * pad_script.c); the first other argument is an ELF to run (default: from the disc image) */
+     * pad_script.c), --iso PATH (the disc image: EP_ISO, as the tools pass it); the first
+     * other argument is an ELF to run (default: from the disc image) */
     const char *elf = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--record")) _putenv("EP_RECORD=1");
+        else if (!strcmp(argv[i], "--iso") && i + 1 < argc) {
+            static char env[1100];
+            snprintf(env, sizeof env, "EP_ISO=%s", argv[++i]);
+            _putenv(env);
+        }
         else if (!strncmp(argv[i], "--", 2)) ep_log("boot", "unknown switch %s", argv[i]);
         else if (!elf) elf = argv[i];
     }
