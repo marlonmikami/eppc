@@ -1052,7 +1052,8 @@ static void hitch_check(void) {
 volatile long g_vblank_count;      /* emulated vblanks so far (pad scripts count time in frames) */
 
 /* GS dumps in PCSX2's format (gsdump_N.gs): a "gsdump" pad-script step or
- * EP_GS_DUMP_AT=<vblank> starts one at the next vsync; EP_GS_DUMP_FRAMES vsyncs
+ * EP_GS_DUMP_AT=<vblank> starts one at the next vsync, EP_GS_DUMP_EVERY=<seconds> one
+ * every that many seconds of vblanks (tools/gs_corpus.py --recording); EP_GS_DUMP_FRAMES vsyncs
  * (default 4: our game can draw two frames in one vsync after a late one). Layout: 0xFFFFFFFF, header length, header (state version,
  * state size, serial offset/length, CRC, no screenshot) + serial, the GS state
  * (gs_save_pcsx2_state), 8 KB privileged registers, then packets: 0 = transfer
@@ -1077,12 +1078,16 @@ static void gsdump_record(int path, const void *data, uint32_t qwc) {
 static void gsdump_vsync(void) {
     extern volatile int g_gsdump_request;
     const uint32_t *hw_gs_priv_block(void);
-    static long start_at = -2;
-    if (start_at == -2) start_at = getenv("EP_GS_DUMP_AT") ? atol(getenv("EP_GS_DUMP_AT")) : -1;
+    static long start_at = -2, every = -1;
+    if (start_at == -2) {
+        start_at = getenv("EP_GS_DUMP_AT") ? atol(getenv("EP_GS_DUMP_AT")) : -1;
+        every = getenv("EP_GS_DUMP_EVERY") ? (long)(atof(getenv("EP_GS_DUMP_EVERY")) * 60) : -1;
+        if (every > 0 && start_at < 0) start_at = every;
+    }
     extern volatile long g_vblank_count;
     if (!g_gsdump && (g_gsdump_request || (start_at >= 0 && g_vblank_count >= start_at))) {
         g_gsdump_request = 0;
-        start_at = -1;
+        start_at = every > 0 ? g_vblank_count + every : -1;
         feed_drain();
         gs_flush();                     /* VRAM back from the GPU */
         char name[64];

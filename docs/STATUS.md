@@ -62,8 +62,14 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   game/shader_cache, compiled by the build's program (`--compile-shaders <folder>`,
   tools/make_package.py). The names hash only the sources (in libep_gs.a), so they match on
   every PC; tools/make_release.py fails if the first start compiles anything.
-- **Next:** textures read straight from drawn surfaces (about 3 write-backs per frame left),
-  fewer target copies.
+- Owner, 2026-12-11: prove "GPU (fast)" correct before more; the owner records playthroughs
+  (`--record`). `tools/gs_corpus.py --recording <file>` turns one into regression dumps (every
+  20 s and at each F12; game: EP_GS_DUMP_EVERY). recording_16: 4 dumps (rec_recording_16_*),
+  no areas; the battle-intro "Victory / Vanquish All Enemies" screen has 6,201 pixels 3-6 levels
+  brighter on fast (portrait and ornament, one frame of a fade): likely blend rounding (GS
+  truncates, the blender rounds); to confirm and, if so, match.
+- **Next:** that rounding; then textures read straight from drawn surfaces (about 3 write-backs
+  per frame left), fewer target copies.
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split

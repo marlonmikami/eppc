@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Collect a GS regression set: a GS dump at every screenshot of the scripted routes.
+"""Collect a GS regression set: a GS dump at every screenshot of the scripted routes, and
+along the owner's recordings.
 
     python tools/gs_corpus.py --iso <image.iso> [--routes ws_town,ws_battle,...] [--out DIR]
                               [--frames N] [--jobs N]
+    python tools/gs_corpus.py --iso <image.iso> --recording <recording_N.txt> [--recording ...]
+                              [--every SECONDS]
 
 For each route (tests/scripts/<route>.txt) a copy of the script gets a "+0:gsdump" step
 after every "shot" step; tools/parallel_runs.py plays it (own folder and saves copy,
@@ -17,6 +20,13 @@ The default routes and why (docs/HARDWARE_RENDERER.md section 2, the GS patterns
   ws_battle      battle map, a spell with the 3D attack view (shadow-volume mask, effects)
 (route2_battle has no "shot" steps, so it gives no dumps. ws_town stops early with
 SCRIPT_STALLED at its mz000.uad anchor; the dumps up to there are fine.)
+
+Recordings (--recording, repeatable; then no routes unless --routes is given): a
+recording made from the start (--record: lockstep, so the replay sees what the player
+saw) is replayed with its own saves (<recording>_saves next to it) and gives a dump every
+--every seconds (default 20; EP_GS_DUMP_EVERY, vblanks) plus one after each F12 ("shot")
+step: the player presses F12 where something new is on screen. Dumps are named
+rec_<recording>_<N>.gs. The replay ends with the recording (an exit step is added).
 
 The set is game data (frames of the game): it stays in build/ref/gscorpus (git-ignored),
 never in the repository. tools/gs_compare.py replays it through two renderers.
@@ -38,7 +48,9 @@ DEFAULT_ROUTES = "ws_newgame,ws_town,ws_rest,ws_traviata,ws_battle"
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--iso", required=True)
-    ap.add_argument("--routes", default=DEFAULT_ROUTES)
+    ap.add_argument("--routes", default=None, help="default: " + DEFAULT_ROUTES + " (none with --recording)")
+    ap.add_argument("--recording", action="append", default=[], help="a recording to replay (repeatable)")
+    ap.add_argument("--every", default="20", help="with --recording: seconds between dumps")
     ap.add_argument("--out", default=os.path.join(REPO, "build", "ref", "gscorpus"))
     ap.add_argument("--frames", default="2", help="EP_GS_DUMP_FRAMES (vsyncs per dump)")
     ap.add_argument("--jobs", type=int, default=3, help="routes at once")
@@ -48,10 +60,17 @@ def main():
     work = os.path.join(REPO, "build", "gscorpus_work")
     os.makedirs(work, exist_ok=True)
 
+    if a.routes is None:
+        a.routes = "" if a.recording else DEFAULT_ROUTES
+    jobs = [(r, os.path.join(REPO, "tests", "scripts", r + ".txt"), False) for r in a.routes.split(",") if r]
+    for r in a.recording:
+        stem = os.path.splitext(os.path.basename(r))[0]
+        jobs.append(("rec_" + stem, os.path.abspath(r), True))
     procs = []
-    for route in a.routes.split(","):
-        src = os.path.join(REPO, "tests", "scripts", route + ".txt")
+    for route, src, rec in jobs:
         text = open(src, encoding="utf-8").read()
+        if rec and "lockstep=1" not in text.split("\n", 1)[0]:
+            print(f"{route}: not recorded from the start (no lockstep header): the replay may drift", flush=True)
         # every "shot" step (with or without timing) gets a GS dump right after it
         steps = [s for s in re.split(r",\s*", text.strip()) if s]
         out_steps = []
@@ -59,16 +78,25 @@ def main():
             out_steps.append(s)
             if re.search(r":shot$", s.strip()):
                 out_steps.append("+0:gsdump")
+        if rec and not re.search(r":exit$", out_steps[-1].strip()):
+            out_steps.append("+3:exit")
         script = os.path.join(work, route + ".txt")
         with open(script, "w", encoding="utf-8") as f:
             f.write(",\n".join(out_steps) + "\n")
         # the route's own saves (as parallel_runs picks them for the original script)
         saves = os.path.splitext(src)[0] + "_saves"
+        if rec and os.path.isdir(saves):    # a copy: the recording may sit next to the player's own files
+            shutil.copytree(saves, os.path.join(work, route + "_saves"), dirs_exist_ok=True)
+            saves = os.path.join(work, route + "_saves")
         cmd = [sys.executable, os.path.join(TOOLS, "parallel_runs.py"), "--runs", "1", "--label",
                "gscorpus-" + route, "--exe", a.exe, "--iso", os.path.abspath(a.iso), "--script", script,
                "--expect", "", "--keep", "-e", "EP_GS_DUMP_FRAMES=" + a.frames]
+        if rec:      # a playthrough can be long: the recording's end closes the game
+            cmd += ["-e", "EP_GS_DUMP_EVERY=" + a.every, "--exit-after", "36000", "--timeout", "7200"]
         if os.path.isdir(saves):
             cmd += ["--saves", saves]
+        elif rec:
+            print(f"{route}: no {os.path.basename(saves)} next to the recording: using tests/saves", flush=True)
         procs.append((route, cmd))
 
     running, results = [], {}
