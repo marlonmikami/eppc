@@ -81,6 +81,10 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
 - **Known:** ws_town_05 drifts (7 -> 407 pixels > 2 per frame over 240 frames, all within
   5 levels): the truncation bias cannot go below 0 for a dark colour at low alpha (13.4). One
   231 ms pause on the first frame with fast (laptop); not looked into yet.
+- Test scripts on lockstep (2026-12-11): all 19 pass 3 of 3 and repeat exactly under
+  `EP_LOCKSTEP=1`; each now starts with `# lockstep=1` (ws_town used to stall 3 of 4 on the
+  real-time clock). Owner recordings 12, 14 and 15 cannot replay on either clock (12 not from the
+  start; 14 and 15 wait for a randomly chosen battle voice line); docs/DETERMINISTIC_RUNS.md.
 - **Next:** more of the owner's recordings through `gs_corpus.py --recording`; then textures
   read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 

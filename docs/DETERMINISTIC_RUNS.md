@@ -95,3 +95,29 @@ read the audio thread.
 
 Estimate: about a day (clock and idle jump half a day, audio done and presentation
 a few hours, the determinism checks a few hours).
+
+## Older scripts and recordings under lockstep (2026-12-11)
+
+The town route stalled in 3 of 4 runs on the real-time clock, on both renderers. The walk
+reached the tavern at a slightly different time and missed the next scene. So every script and
+recording was run 3 times with `EP_LOCKSTEP=1`:
+
+- **All 19 test scripts (tests/scripts): 3 of 3 ok each.** The three runs of each script came
+  out identical (primitive and VIF1 counts), every `shot` step was taken, the battle routes
+  reached the battle music, and the routes end where they should. Each script now starts with
+  `# lockstep=1`, so test runs repeat exactly without the environment variable.
+  (prologue_combo had it already.)
+- **The owner's recordings** (dist/recordings, not changed):
+  - recording_13: ok 3 of 3.
+  - recording_12: made with F9 during play, not from the start, so it cannot be replayed
+    from a fresh start. It stalls on either clock.
+  - recording_14 and 15: stall on either clock, at the same step every time. A character's
+    voice line when using an item in battle is chosen at random. The recording waits for the
+    line the player heard (v_90 / v_94), but the replay gets another one (v_91). The game's
+    random numbers in a real-time session cannot be reproduced. Recordings made with
+    lockstep (from recording_16 on, tools/record.bat) do not have this problem.
+  - recording_0-10 are the sources of the test scripts (same steps).
+
+Note: GS dumps of the scripted routes made before this (tools/gs_corpus.py, build/ref/gscorpus)
+were taken on the real-time clock. New ones come from the lockstep runs and can show slightly
+different moments.

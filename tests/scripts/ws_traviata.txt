@@ -1,3 +1,4 @@
+# lockstep=1 (the virtual clock: replays repeat exactly; docs/DETERMINISTIC_RUNS.md)
 @title_002.upm"+2.683:start/0.133,
 +1.883:cross/0.133,
 @BASLUS-21779"+2.167:cross/0.133,

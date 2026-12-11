@@ -31,7 +31,10 @@ partial progress is noted on the item.
 
 - [ ] Renderer? (Vulkan? DirectX?) (moved from Necessary 2026-12-09; today: Direct3D 11, the GS on the GPU.
       2026-12-10: a third renderer that uses the GPU's drawing hardware is being built, "GPU (fast)",
-      docs/HARDWARE_RENDERER.md)
+      docs/HARDWARE_RENDERER.md. 2026-12-11: it draws everything the scripted routes show
+      itself, within 3 shades of 255 of the exact renderer on the regression set, and holds 60 fps on
+      the owner's laptop; not released yet. Left: the owner's new playthrough recordings as the
+      final check, then the choice of default; polish in HARDWARE_RENDERER.md section 7)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
 - [x] 16:9 widescreen (2026-12-07, docs/WIDESCREEN.md): the PCSX2 patch (Arapapa) compiled in as code patches, [Video] widescreen live, movies 4:3. Checked with the owner's recordings.
@@ -80,7 +83,10 @@ partial progress is noted on the item.
 - [ ] Auto updater?
 - [ ] Runs well on modest PCs (owner, 2026-12-10: 7 fps on the title on a Ryzen 7 5700U laptop with
       Vega 8 graphics. Fixed the same day: title and field run well; battles with 3D attacks ~30 fps,
-      fine with battle animations off. Next: the hardware renderer, docs/HARDWARE_RENDERER.md)
+      fine with battle animations off. Next: the hardware renderer, docs/HARDWARE_RENDERER.md.
+      2026-12-11: with "GPU (fast)" (test build 1.0.0-beta.3-test.3) the laptop holds 60 fps
+      everywhere tested, 3D attacks included (6.6-8.5 ms GPU per frame), and fast forward works
+      well (owner). Done for players once "GPU (fast)" ships in a release)
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function
       override + names file first; docs/STATUS.md)
 - [ ] Import saves from PCSX2 memory cards (after the beta; for the README's planned features;
