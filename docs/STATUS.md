@@ -58,9 +58,12 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
 - Laptop run of the step-3 build done (2026-12-10): 3D attack GS busy 4.2-5.7 ms (fast) vs
   10-15 ms, max 40 (exact); **fast holds 60 fps in the 3D attack**, exact does not. Whole run
   4.3 vs 8.8 ms. First start compiled shaders for 11.4 s (cached afterwards).
-- **Next:** commit step 3; then the cold-start shader compile (11 s black screen on a first
-  laptop start), textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
-  target copies, and the cold-start shader compile.
+- Step 3 committed (3ae922b). Cold-start shader compile removed (2026-12-11): the package ships
+  game/shader_cache, compiled by the build's program (`--compile-shaders <folder>`,
+  tools/make_package.py). The names hash only the sources (in libep_gs.a), so they match on
+  every PC; tools/make_release.py fails if the first start compiles anything.
+- **Next:** textures read straight from drawn surfaces (about 3 write-backs per frame left),
+  fewer target copies.
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split
@@ -125,8 +128,8 @@ controller yet).
 
 `[Video] renderer = gpu | software` (EP_RENDERER), read at start:
 - `gpu` (default since 2026-11-30): the GS in Direct3D 11 compute shaders on a copy of GS memory
-  (docs/GPU_RENDERER.md), bit-exact with the software GS. Shaders compile once into
-  shader_cache next to the exe.
+  (docs/GPU_RENDERER.md), bit-exact with the software GS. Shaders are cached in shader_cache
+  next to the exe; the package ships them precompiled.
 - `software`: the threaded CPU GS, the reference.
 - planned `hardware`: docs/HARDWARE_RENDERER.md.
 

@@ -12,6 +12,10 @@
  * create one (tools). Returns 0 when compute is not available. */
 int gs_gpu_init(void *device, void *context);
 int gs_gpu_ready(void);
+/* compiles every shader of both renderers into dir (no device; the package ships the
+ * result so a first start does not wait for the compiler). Returns the number that
+ * failed. */
+int gs_gpu_compile_shaders(const char *dir);
 /* the hardware renderer on top (docs/HARDWARE_RENDERER.md, gs_hw.c): triangles and
  * sprites it supports drawn with the graphics card's rasterizer, the rest by the exact
  * renderer. After gs_gpu_init; 0 when it cannot start. */

@@ -63,6 +63,20 @@ static void execute(void);
 /* ---- set-up ------------------------------------------------------------------- */
 int gs_gpu_ready(void) { return g_ok; }
 
+int gs_gpu_compile_shaders(const char *dir) {
+    gsm_set_cache_dir(dir);
+    CreateDirectoryA(dir, NULL);
+    static const char *const mem[] = {"cs_upload", "cs_copy", "cs_clut", "cs_display"};   /* gsm_init */
+    int bad = 0;
+    for (int k = 0; k < 4; k++) bad += !gsm_precompile(NULL, NULL, NULL, 0, mem[k], "cs_5_0");
+    const char *src[1] = {g_gs_gpu_hlsl};
+    unsigned size[1] = {g_gs_gpu_hlsl_size};
+    bad += !gsm_precompile(NULL, src, size, 1, "cs_draw", "cs_5_0");
+    bad += gs_hw_compile_shaders();
+    gsm_set_cache_dir(NULL);
+    return bad;
+}
+
 int gs_gpu_init(void *device, void *context) {
     if (g_ok) return 1;
     double t0 = (double)GetTickCount64();

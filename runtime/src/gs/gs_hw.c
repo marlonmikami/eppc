@@ -141,6 +141,20 @@ static void *shader(const char *entry, const char *profile, size_t *n) {
     return gsm_shader_code(profile[0] == 'c' ? NULL : "#define GS_PS 1", src, size, 1, entry, profile, n);
 }
 
+/* the shaders gs_hw_init uses (keep the two lists together) */
+int gs_hw_compile_shaders(void) {
+    static const char *const gfx[][2] = {{"vs_draw", "vs_5_0"}, {"vs_full", "vs_5_0"}, {"ps_draw", "ps_5_0"},
+                                         {"ps_load_depth", "ps_5_0"}};
+    static const char *const cs[] = {"cs_load_color", "cs_resolve_color", "cs_resolve_depth", "cs_load_c16",
+                                     "cs_resolve_c16"};
+    const char *src[1] = {g_gs_hw_hlsl};
+    unsigned size[1] = {g_gs_hw_hlsl_size};
+    int bad = 0;
+    for (int k = 0; k < 4; k++) bad += !gsm_precompile("#define GS_PS 1", src, size, 1, gfx[k][0], gfx[k][1]);
+    for (int k = 0; k < 5; k++) bad += !gsm_precompile(NULL, src, size, 1, cs[k], "cs_5_0");
+    return bad;
+}
+
 int gs_hw_init(void) {
     if (g_ok) return 1;
     g_dbg = getenv("GS_HW_DEBUG") != NULL;

@@ -28,6 +28,11 @@ int gsm_init(void *device, void *context);
  * to the program; free() the result */
 void *gsm_shader_code(const char *defines, const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry,
                       const char *profile, size_t *size);
+/* the cache folder (default: shader_cache next to the program) */
+void gsm_set_cache_dir(const char *dir);
+/* compiles a shader into the cache without a device; 0 when it does not compile */
+int gsm_precompile(const char *defines, const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry,
+                   const char *profile);
 ID3D11ComputeShader *gsm_compute_shader(const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry);
 
 typedef struct GsmRing {

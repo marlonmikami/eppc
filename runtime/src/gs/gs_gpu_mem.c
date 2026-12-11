@@ -112,11 +112,15 @@ void gsm_tq_vblank(void) {
 /* Compiled shaders are cached in shader_cache next to the program, named by the
  * entry point and a hash of the sources: fxc takes seconds even without its
  * optimizer (with it, minutes; the driver optimizes the bytecode again anyway). */
+static const char *g_cache_dir;     /* gsm_set_cache_dir */
+void gsm_set_cache_dir(const char *dir) { g_cache_dir = dir; }
+
 static void cache_path(char *out, size_t n, const char *entry, uint64_t h) {
     char dir[MAX_PATH];
     DWORD len = GetModuleFileNameA(NULL, dir, sizeof dir);
     char *slash = len ? strrchr(dir, '\\') : NULL;
-    if (slash) strcpy(slash, "\\shader_cache"); else strcpy(dir, "shader_cache");
+    if (g_cache_dir) snprintf(dir, sizeof dir, "%s", g_cache_dir);
+    else if (slash) strcpy(slash, "\\shader_cache"); else strcpy(dir, "shader_cache");
     CreateDirectoryA(dir, NULL);
     snprintf(out, n, "%s\\%s_%016llx.cso", dir, entry, (unsigned long long)h);
 }
@@ -172,6 +176,14 @@ void *gsm_shader_code(const char *defines, const char *const *srcs, const unsign
     if (f && out) fwrite(out, 1, *size, f);
     if (f) fclose(f);
     return out;
+}
+
+int gsm_precompile(const char *defines, const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry,
+                   const char *profile) {
+    size_t n;
+    void *code = gsm_shader_code(defines, srcs, sizes, nsrc, entry, profile, &n);
+    free(code);
+    return code != NULL;
 }
 
 ID3D11ComputeShader *gsm_compute_shader(const char *const *srcs, const unsigned *sizes, int nsrc, const char *entry) {
@@ -247,6 +259,7 @@ int gsm_init(void *device, void *context) {
     D3D11_FEATURE_DATA_D3D11_OPTIONS opt = {0};
     if (SUCCEEDED(ID3D11Device_CheckFeatureSupport(g_dev, D3D11_FEATURE_D3D11_OPTIONS, &opt, sizeof opt)))
         g_no_overwrite = opt.MapNoOverwriteOnDynamicBufferSRV != FALSE;
+    /* gs_gpu_compile_shaders compiles the same list */
     cs_upload = gsm_compute_shader(NULL, NULL, 0, "cs_upload");
     cs_copy = gsm_compute_shader(NULL, NULL, 0, "cs_copy");
     cs_clut = gsm_compute_shader(NULL, NULL, 0, "cs_clut");

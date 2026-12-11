@@ -292,7 +292,11 @@ Shader compilation: fxc with optimization needs **minutes** for this shader
 optimizer (`D3DCOMPILE_SKIP_OPTIMIZATION`) ~6 s, and the driver optimizes
 the bytecode anyway. Compiled kernels are cached in
 `shader_cache\<kernel>_<hash of the source>.cso` next to the program, so
-only the first start after a shader change pays.
+only the first start after a shader change pays. The hash covers only the
+sources and the profile (not the device), so the player package ships the
+cache: tools/make_package.py runs the build's program with
+`--compile-shaders <folder>` (every shader of both GPU renderers, no
+device; on a laptop the first start otherwise showed a black screen for 11 s).
 
 ## 10. Pitfalls met on the way
 

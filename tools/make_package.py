@@ -13,8 +13,11 @@ our own code and third-party tools, never anything from the game:
     <out>/game/                  librashader.dll + librashader.txt; shaders/ (the presets
                                  of config/shader_list.txt and what they need, by
                                  tools/shader_pack.py from the collection, default
-                                 build/slang-shaders); the setup writes the program and
-                                 data/ here
+                                 build/slang-shaders); shader_cache/ (the GPU renderers'
+                                 shaders compiled by the build's program, --compile-shaders:
+                                 the same sources as lib/libep_gs.a, so a first start does
+                                 not wait ~10 s for the compiler); the setup writes the
+                                 program and data/ here
     <out>/setup/                 what the setup needs (tools/setup.py):
         recomp/                  the recompiler (Python)
         tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py;
@@ -138,6 +141,14 @@ def main(argv):
     os.makedirs(game)
     copy(os.path.join(build, "librashader.dll"), os.path.join(game, "librashader.dll"))
     copy(os.path.join(REPO, "licenses", "librashader.txt"), os.path.join(game, "librashader.txt"))
+    # the shaders as the player's program will name them (a hash of the sources in libep_gs.a,
+    # which the build's program links too)
+    exe = os.path.join(build, info()["GAME_EXE"])
+    if not os.path.isfile(exe) or os.path.getmtime(exe) < os.path.getmtime(os.path.join(build, "libep_gs.a")):
+        sys.exit(f"{exe}: missing or older than libep_gs.a (build first)")
+    r = subprocess.run([exe, "--compile-shaders", os.path.join(game, "shader_cache")])
+    if r.returncode != 0:
+        sys.exit(f"{r.returncode} GPU shaders do not compile (--compile-shaders)")
     subprocess.run([sys.executable, os.path.join(TOOLS, "shader_pack.py"), shaders,
                     os.path.join(REPO, "config", "shader_list.txt"), os.path.join(game, "shaders"),
                     "--overlay", os.path.join(REPO, "config", "shaders")], check=True)

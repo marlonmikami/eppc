@@ -9,6 +9,7 @@
 #include "gs_internal.h"
 
 int gs_hw_init(void);
+int gs_hw_compile_shaders(void);    /* gs_gpu_compile_shaders: the number that failed */
 
 /* draws the primitive (1), or makes GS memory current for the exact renderer
  * to draw it (0) */

@@ -623,3 +623,8 @@ is now handled.
   dump. A regression set of dumps (tools/gs_corpus.py) and a two-renderer table
   (tools/gs_compare.py, also A vs A) found it in minutes. Also: a debug mode that "hangs" may be
   a lock-order deadlock; resolve the watchdog's host stacks with llvm-nm before guessing.
+- 2026-12-11 Eternal Poison: **ship the shader cache in the package.** Even unoptimized, fxc took
+  11 s on a laptop at the first start (a black screen). Name cached bytecode by a hash of the
+  sources and profile only (not the device): then a cache compiled at package time by the
+  build's own program (`--compile-shaders <folder>`) is valid on every PC. Have the release
+  test fail if the first start compiles anything new.

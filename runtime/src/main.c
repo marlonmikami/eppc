@@ -178,6 +178,13 @@ static void output_dir_init(void) {
 int g_restarted;                /* started by the settings menu's Restart (gfx.c window_show) */
 
 int main(int argc, char **argv) {
+    /* --compile-shaders <folder>: the GPU renderers' shaders compiled into the folder, then
+     * exit (tools/make_package.py: the package ships them, so a first start does not wait
+     * ~10 s for the compiler on a slow PC). The exit code is the number that failed. */
+    if (argc == 3 && !strcmp(argv[1], "--compile-shaders")) {
+        extern int gs_gpu_compile_shaders(const char *dir);
+        return gs_gpu_compile_shaders(argv[2]);
+    }
     {   /* Windows display scaling (150%/200% on 4K screens) would otherwise give us a
          * smaller virtual screen and stretch the finished picture: CRT shader scanlines
          * and masks drawn at the low size came out as bands (owner, 2026-12-07) */

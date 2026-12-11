@@ -87,11 +87,15 @@ def main(argv):
             problems.append(f"port_version.txt says {built!r}")
         if not os.path.isfile(os.path.join(game, "data", "disc_index.txt")):
             problems.append("data/ incomplete")
+        cache = os.path.join(game, "shader_cache")
+        shipped = set(os.listdir(cache)) if os.path.isdir(cache) else set()
+        if not shipped:
+            problems.append("no precompiled shaders (game/shader_cache)")
         if not problems:
-            # the built game plays a scripted route into a battle (muted, minimized). A fresh
-            # package has no shader cache: the first start compiles the GPU renderer's shaders
+            # the built game plays a scripted route into a battle (muted, minimized). Without
+            # the package's shader cache the first start compiled the GPU renderer's shaders
             # on the game thread (~8 s on the desktop, 2026-12-10), which the watchdog's 10 s
-            # "host silent" limit took for a hang. Players never run the watchdog.
+            # "host silent" limit took for a hang; the 60 s limit stays as a margin.
             r = subprocess.run([sys.executable, os.path.join(TOOLS, "parallel_runs.py"), "--runs", "1",
                                 "--label", "release", "--exe", exe, "--iso", os.path.abspath(iso),
                                 "-e", "EP_WATCHDOG_HOST=60",
@@ -100,6 +104,9 @@ def main(argv):
             print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr, flush=True)
             if r.returncode or "ok 1" not in r.stdout:
                 problems.append("the built game did not finish the ws_battle route:\n" + r.stdout + r.stderr)
+            new = set(os.listdir(cache)) - shipped
+            if new:      # the program names its shaders differently from the package's cache
+                problems.append("the first start compiled shaders: " + ", ".join(sorted(new)))
         shutil.rmtree(test)              # game data: never left lying around
         if problems:
             sys.exit("package test failed: " + "; ".join(problems))
