@@ -1145,7 +1145,9 @@ the controller (iop_pad.c).
   computed: they sit in a table the shop copies at 0x535618 (x = 0, 71, ... 639, 32 bytes
   apart). Found with the Diag build: EP_WATCH_WRITES over all RAM with EP_WATCH_VALUE = the
   last tile's x as a float (637.0 led to the scene-graph transform, 639.0, the local x, to
-  f_002ae730 and its table). `uzaporium_seam` rewrites the 9 entries to steps of 70.
+  f_002ae730 and its table). `uzaporium_seam` rewrites the entries to steps of 70, and moves
+  the row 2 px right (owner: the narrower step left it off centre; 3 px would uncover screen
+  column 0, as the row starts at -2).
   Recording 5 shows the screen at its first Cross in the shop (Uzakori's greeting).
 
 ## The old goals list with its progress notes (until 2026-12-11)

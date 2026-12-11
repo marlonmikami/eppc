@@ -80,13 +80,15 @@ lace_seam | code | 00266d7c 0c074572 | c->r[31].ud[0] = 0x00266d84u; st32(c->r[1
 # places them from a table of positions (x at 0x535618 + 32*i: 0, 71, 142, ... 639), so one
 # black column shows at every join (PCSX2 too). The pattern's last column runs straight into
 # its first, so 70 px apart is seamless. (Found with EP_WATCH_WRITES / EP_WATCH_VALUE on the
-# last tile's x, Diag build; tile from a GS dump.) Owner (2026-12-11). Always on (widescreen.c).
-uzaporium_seam | data | 00535638 428e0000 | 428c0000 | border tile 1: x 71 -> 70
-uzaporium_seam | data | 00535658 430e0000 | 430c0000 | border tile 2: x 142 -> 140
-uzaporium_seam | data | 00535678 43550000 | 43520000 | border tile 3: x 213 -> 210
-uzaporium_seam | data | 00535698 438e0000 | 438c0000 | border tile 4: x 284 -> 280
-uzaporium_seam | data | 005356b8 43b18000 | 43af0000 | border tile 5: x 355 -> 350
-uzaporium_seam | data | 005356d8 43d50000 | 43d20000 | border tile 6: x 426 -> 420
-uzaporium_seam | data | 005356f8 43f88000 | 43f50000 | border tile 7: x 497 -> 490
-uzaporium_seam | data | 00535718 440e0000 | 440c0000 | border tile 8: x 568 -> 560
-uzaporium_seam | data | 00535738 441fc000 | 441d8000 | border tile 9: x 639 -> 630
+# last tile's x, Diag build; tile from a GS dump.) Owner (2026-12-11); then the whole row 2 px right to
+# keep it centred (the narrower step had moved it left; 2 px is the most: the row starts at
+# -2 on screen, so 3 px uncovers screen column 0). Always on (widescreen.c).
+uzaporium_seam | data | 00535618 00000000 | 40000000 | border tile 0: x 0 -> 2
+uzaporium_seam | data | 00535638 428e0000 | 42900000 | border tile 1: x 71 -> 72
+uzaporium_seam | data | 00535678 43550000 | 43540000 | border tile 3: x 213 -> 212
+uzaporium_seam | data | 00535698 438e0000 | 438d0000 | border tile 4: x 284 -> 282
+uzaporium_seam | data | 005356b8 43b18000 | 43b00000 | border tile 5: x 355 -> 352
+uzaporium_seam | data | 005356d8 43d50000 | 43d30000 | border tile 6: x 426 -> 422
+uzaporium_seam | data | 005356f8 43f88000 | 43f60000 | border tile 7: x 497 -> 492
+uzaporium_seam | data | 00535718 440e0000 | 440c8000 | border tile 8: x 568 -> 562
+uzaporium_seam | data | 00535738 441fc000 | 441e0000 | border tile 9: x 639 -> 632
