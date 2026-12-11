@@ -594,6 +594,7 @@ prints every one on stderr.
 | --- | --- | --- |
 | regression set: 97 dumps, 204 frames, including the owner's recording_16 | ~18,300 pixels > 2, 188 > 16 | **187 > 2, 0 > 16**, no areas; largest difference 3 levels |
 | the Victory screen (recording_16) | 6,201 pixels 3-6 levels too bright | 17, 10 and 2 pixels > 2 in its three dumps, max 3 |
+| the owner's recordings 0-8 (2026-12-11, final check): 40 dumps, 80 frames | - | **177 > 2, 0 > 16**, no areas; largest 4 levels (recording_0 and _3/_4 menus: 10-30 pixels a frame, max 3) |
 | long dumps: 23, 5,496 frames | - | **63,330 > 2, 0 > 16**, no areas; largest 5 levels; only ws_town_05 grows (13.4) |
 
 The 3D attack, frame by frame (long dumps ws_battle_01-03, including Aero I): the largest

@@ -34,7 +34,8 @@ partial progress is noted on the item.
       docs/HARDWARE_RENDERER.md. 2026-12-11: it draws everything the scripted routes show
       itself, within 3 shades of 255 of the exact renderer on the regression set, and holds 60 fps on
       the owner's laptop; not released yet. Left: the owner's new playthrough recordings as the
-      final check (recorded 2026-12-11: dist/recordings 0-8, not yet compared), then the choice of
+      final check (recorded 2026-12-11: dist/recordings 0-8; compared the same day: 40 dumps, largest
+      difference 4 levels, none above 16), then the choice of
       default; polish in HARDWARE_RENDERER.md section 7)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [x] Skip logos: in the game's own logo sequence (2026-12-07; replaces the fast-forward hack)
