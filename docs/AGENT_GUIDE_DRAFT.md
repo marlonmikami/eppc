@@ -138,6 +138,11 @@ it, here or in the playbook.
   more than one. Compare a failed run with a good one step by step to find the
   first point where they differ, then test the explanation by changing only that
   (a margin, a setting) and running the same batch again.
+- **"Not repeatable while the PC is busy": test the load before blaming it.** Reproduce
+  with the load alone (busy cores, a busy GPU) and diff the logs line by line. If the
+  load changes nothing, look at what else the busy period had: a person using the PC.
+  Input APIs that read devices globally (game controllers, global key-state calls) reach
+  every background test instance; tests must ignore all live input, not only the keyboard.
 - **A crash message names the last step, not the cause.** Before implementing what
   a fatal message says is missing, find who called it and why: walk the guest call
   chain (a debug build's call stack, or return addresses on the guest stack) back to

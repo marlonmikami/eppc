@@ -121,3 +121,18 @@ recording was run 3 times with `EP_LOCKSTEP=1`:
 Note: GS dumps of the scripted routes made before this (tools/gs_corpus.py, build/ref/gscorpus)
 were taken on the real-time clock. New ones come from the lockstep runs and can show slightly
 different moments.
+
+## The "leak" under a busy PC (2026-12-11): the player's controller
+
+Seen: with the owner's game running, ws_rest and ws_town stalled at different steps from run
+to run; with the PC idle every run was identical. The check this study planned (runs under
+load) was run: ws_rest 4 times at once with all 12 cores busy, and ws_rest / ws_town 3 times
+each with the GPU busy (two gsreplay comparisons). Every run was identical; game.log differed
+only in lines that report real time (shader set-up ms, hitch lines, the card header path).
+
+So the load was not the cause; the owner's playing was. A scripted run ignored the keyboard
+(`EP_PAD_SCRIPT`: a test window takes the focus when it opens), but `pad_read_host` still read
+controller 0 through XInput, and XInput reads the controller whatever window has the focus.
+Every test run saw the owner's presses and stick. Fix (iop_pad.c): scripted runs and replays
+do not read the controller. Recording sessions (`--record`, no `EP_PAD_SCRIPT`) still do. The
+settings menu's Back + Start check was already off in scripted runs.

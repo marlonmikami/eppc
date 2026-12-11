@@ -71,7 +71,10 @@ static void pad_read_host(PadState *s) {
     memset(s, 0, sizeof *s);
     s->lx = s->ly = s->rx = s->ry = 0x80;
     XINPUT_STATE x;
-    if (XInputGetState(0, &x) == ERROR_SUCCESS) {
+    /* a scripted run ignores the controller too: XInput reads it whatever window has
+     * the focus, so a player's game beside the tests steered every test run
+     * (found 2026-12-11: lockstep runs "not repeatable while the PC is busy") */
+    if (!getenv("EP_PAD_SCRIPT") && XInputGetState(0, &x) == ERROR_SUCCESS) {
         WORD b = x.Gamepad.wButtons;
         ff = controls_pad_down(CTL_FF, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
         fps = controls_pad_down(CTL_FPS, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);

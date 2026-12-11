@@ -204,6 +204,7 @@ busy-waits let interrupts in.
 | Pad never reads buttons; the game stays in "pad setup" | libpad (4.0) reads results of SetMainMode/actuator/info commands from reply **word 5**, others from word 3 | write the result to both |
 | Every frame drawn twice (double primitives vs PCSX2), outlines/halos from stale alpha in the undrawn buffer | after a source chain the DMAC leaves TADR on the END tag (refe: past it) and MADR at the data end; games restart the channel without setting TADR ("continue") to flush | write TADR/MADR back after every chain (EP: vif.h dma_run_chain); compare primitives per vblank with a PCSX2 GS dump |
 | (same family, not yet seen) a game polls how far a DMA got, or reads how a chain ended | the DMAC leaves MADR/TADR/QWC and CHCR.TAG (bits 16-31: the last tag's upper half) at the transfer's end state; a port that completes DMAs at once but leaves the registers as written hands the game a stale picture | for every channel you model, write back MADR, TADR, QWC (0) and CHCR.TAG exactly as the hardware would (PCSX2 Dmac.cpp / the EE User's Manual DMAC chapter); EP status: docs/STATUS.md 'DMA register state' |
+| Scripted test runs go differently only while someone plays on the same PC | XInput (and GetAsyncKeyState) read devices whatever window has the focus; the test ignored only the keyboard | scripted runs read no live input at all: no XInput, no keys |
 
 ## 7. Debugging tools in the runtime
 
@@ -405,6 +406,11 @@ per component (the frame profiler) before deciding, and build missing tools firs
   (`gsreplay` + `pngtool.py diff`), including threaded vs single-threaded.
 
 ## Lessons log
+
+- 2026-12-11 Eternal Poison: **a "timing leak" was a person.** Lockstep runs differed only
+  while the owner played. Runs under full CPU and GPU load were identical, which ruled out
+  the clock; the tests were reading the owner's controller (XInput ignores the focus).
+  Reproduce with the suspected cause alone before digging into it.
 
 - 2026-12-07 Eternal Poison: **generation-time constants beat clever runtime code.**
   The recompiled VU1 code re-checked on every pair things the generator knows for

@@ -119,6 +119,11 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   with the stick. Run as the "GPU (fast)" renderer's final check the same day: 40 GS dumps
   (every 20 s; recordings 1 and 2 every 3 s), exact vs fast: 177 pixels > 2 levels, 0 > 16,
   largest 4, no areas (docs/HARDWARE_RENDERER.md 13.6). Item 1 below is done.
+- The "real-time leak" (item 2, found 2026-12-11): it was the owner's controller. Scripted
+  runs ignored the keyboard but still read controller 0 (XInput reads it whatever window has
+  the focus), so playing beside the tests steered them. Scripted runs now ignore it
+  (iop_pad.c). Checked: ws_rest 4 runs under full CPU load and ws_rest / ws_town 3 runs each
+  with the GPU busy: identical to the baseline. Tests may run while the owner plays.
 - **Owner's order (2026-12-11):** 1. the new recordings through `gs_corpus.py --recording`,
   exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
   (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's
@@ -158,13 +163,6 @@ hardware renderer: docs/HARDWARE_RENDERER.md section 9); PlayStation controllers
 controller yet).
 
 ## Open items
-
-- **Lockstep runs are not repeatable while the PC is busy** (found 2026-12-11): with the
-  owner's game running, ws_rest and ws_town stalled at different steps from run to run, on
-  both GPU renderers and with or without the day's sound changes; with the PC otherwise idle
-  all 19 scripts passed 3 of 3, identical. So something still follows real time under
-  lockstep (docs/DETERMINISTIC_RUNS.md planned a check under CPU load that was never run).
-  Until found: run tests while the game is closed.
 
 - **CPU-side performance** (not needed on desktop PCs; for weak CPUs): 2a split the graphics
   thread (VIF1+VU1 / GS submission), 2b VU1 runs in parallel when independent, 3a reuse VU1

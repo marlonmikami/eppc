@@ -1100,3 +1100,11 @@ crashed silently after the jump: clang kept the `Cpu` pointer in rbx across
 replay). The resumed path now takes the `Cpu` from a global. 120 of the functions with
 landing pads were not function starts for the recompiler; `.eh_frame` FDE starts are now
 seeds (+180 functions in all).
+
+## Test runs steered by the owner's controller (fixed 2026-12-11)
+
+Lockstep runs stalled at different steps only while the owner played. Runs under full CPU
+load and with the GPU busy were identical, so the clock was fine. Scripted runs ignored the
+keyboard but still read controller 0 through XInput, which reads the controller whatever
+window has the focus: the owner's presses reached every test game. Scripted runs now ignore
+the controller (iop_pad.c).
