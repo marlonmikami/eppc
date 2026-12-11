@@ -21,7 +21,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, Xbox button prompts, the title's copyright lines drawn smooth |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view) |
 | Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); released by hand on GitHub Releases |
-| Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on, playable with them off. The hardware renderer is the answer being built |
+| Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", not released yet) holds 60 fps there (2026-12-10) |
 | Tools | input recording/replay, parallel test runs and the watchdog, VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
@@ -47,10 +47,20 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   the first start's ~8 s shader compile (it tripped the watchdog: HOST_HUNG); players never
   run the watchdog, but the 8 s cold start itself is a candidate fix (ship a compiled shader
   cache with the package).
-- **Next:** the owner's laptop checkpoint (the point of the work: GPU time in battle on the
-  Vega 8, renderer = hardware vs gpu); then step 3 (16-bit targets, the remaining blend modes,
-  alpha-fail modes) driven by the fallback counts the renderer logs every ~10 s
-  (`[gs] hardware renderer: ...`).
+- Laptop checkpoint done (2026-12-10): battle GS busy 4.4-5.5 ms (fast) vs 9.4-10.7 (exact),
+  both 60 fps there; the remaining cost was mostly syncing around the primitives that still
+  fell back.
+- Step 3 **working, not committed yet** (2026-12-10; HARDWARE_RENDERER.md section 12): DATE,
+  every blend form (exact "pre" blends, shader blending from a target snapshot), the soften
+  pass, 16-bit frames (the shadow mask as a float sum that wraps), lazy loads. **No primitive
+  of the scripted routes falls back**; loads per 10 s 1,000-1,950 -> 0. Regression set: no
+  areas, 11,353 > 2, 151 > 16. Desktop GPU time 0.43 ms vs 0.59 exact.
+- Laptop run of the step-3 build done (2026-12-10): 3D attack GS busy 4.2-5.7 ms (fast) vs
+  10-15 ms, max 40 (exact); **fast holds 60 fps in the 3D attack**, exact does not. Whole run
+  4.3 vs 8.8 ms. First start compiled shaders for 11.4 s (cached afterwards).
+- **Next:** commit step 3; then the cold-start shader compile (11 s black screen on a first
+  laptop start), textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
+  target copies, and the cold-start shader compile.
 
 **Release.** **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split

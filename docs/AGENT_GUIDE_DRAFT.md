@@ -157,6 +157,14 @@ it, here or in the playbook.
   split the batch into a second draw call, and second draw calls were the bug
   (SV_VertexID). Vary one thing that keeps the batching the same, or log the
   draw calls, before building a workaround.
+- **A fallback can hide a difference; give each change its own off switch.** When a
+  fast path takes over cases from an exact one, the cases bring every other
+  feature they use (EP: moving destination-alpha-test sprites to the hardware
+  renderer exposed an alpha-above-1.0 blend the exact path had been covering, 1,200
+  pixels off). Add a temporary switch per change, run the regression set with each
+  off, compare per item: the differences are attributed in minutes, and "all off"
+  reproducing the old numbers proves the switch faithful. Remove the switches
+  after.
 
 **Shell and edit scripts**
 - Write multi-line patch scripts to a file (scratchpad) and run that; heredocs

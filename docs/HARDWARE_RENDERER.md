@@ -231,8 +231,8 @@ The exact renderer is the reference. Nothing is judged by eye alone.
 | 1 | split `gs_gpu.c` (memory part / exact drawing part); exact renderer unchanged (gsreplay identical). **Done 2026-12-10**: `gs_gpu_mem.c` + `gs_mem.hlsl`, 20 dump frames byte-identical | 1 | nothing visible: groundwork |
 | 1b | tools: a GS regression set (one dump per pattern, one command, a difference table between two renderers), a first-differing-draw finder in gsreplay. **Done 2026-12-10**: tools/gs_corpus.py, tools/gs_compare.py (`--bisect`), EP_GS_GPU_CHECK fixed (route screenshots dropped: runs are not frame-exact) | 1 | faster, surer steps 2-6 |
 | 2 | hardware backend basics: targets, depth, vertices, records, texture lookup from memory, the common blend modes; display; the setting. **Working 2026-12-10** (section 11): the whole regression set without differing areas, 98 % of primitives on the new path | 4 | **the field map and town on the new renderer**. Checkpoint: GPU time on the desktop against the exact renderer (done: about equal, both under 1 ms); the owner's laptop run next (owner, 2026-12-10) |
-| 3 | the whole pixel pipeline: all texture functions, alpha-fail modes, fog, every blend mode in the tables (shader blending where needed), write masks | 3 | menus, UI, fades, movies |
-| 4 | tracker and drawn-pixel reads: shadow mask, soften pass, transitions; the resolve fallback and its log line | 3 | battle shadows, the soften filter, screen transitions |
+| 3 | the whole pixel pipeline: all texture functions, alpha-fail modes, fog, every blend mode in the tables (shader blending where needed), write masks. **Mostly done 2026-12-10** (section 12): DATE, every blend form (shader blending), 16-bit frames; no primitive of the scripted routes falls back. Left: alpha-fail modes other than KEEP, frame masks other than 0 / ff000000 / ffffffff, points and lines (none seen) | 3 | menus, UI, fades, movies |
+| 4 | tracker and drawn-pixel reads: shadow mask, soften pass, transitions; the resolve fallback and its log line. **Partly done 2026-12-10** (section 12): the shadow mask and the soften pass on the new path, no reloads; textures still read from GS memory (a write-back first), about 3 write-backs per frame | 3 | battle shadows, the soften filter, screen transitions |
 | 5 | display details: late black frames, screenshots, test tools on the new backend | 1 | |
 | 6 | the scripted routes on both renderers; fix what shows up; the owner's laptop test | 3-4 | the go / no-go for offering it |
 | 7 | docs: this file finalised, GPU_RENDERER.md, README (players), playbook | 0.5 | |
@@ -339,4 +339,79 @@ scattered (triangle edges, depth and colour interpolation). The ws_battle route:
 pictures look right. GPU time per vblank on the RTX: 0.54 ms against 0.56 ms for the exact
 renderer (both small there); the heaviest battle seconds have clearly fewer frames above
 1 ms. The real test is the Vega 8 laptop.
+
+## 12. As built: step 3 (2026-12-10)
+
+What still went to the exact renderer after step 2, measured on the laptop (per 10 s of
+battle): DATE sprites (up to 17,000), the 16-bit shadow mask (5,000; 80,000 in the 3D attack
+view), the blend that reads it (5,000) and the soften pass (500). Each one costs more than its
+own drawing: the surface is written back first and loaded again before the next draw. That
+syncing, about 4 loads and 8 write-backs per frame, was most of the remaining cost. Now:
+
+- **Feedback (the soften pass).** Textures are read from GS memory, and a surface read as a
+  texture is written back first, so a primitive that samples its own target already sees the
+  picture from before it, as the exact renderer's snapshot does. The restriction is gone. The
+  pass is blended by the shader (below): the blender's rounding would otherwise show over the
+  whole picture (1-3 levels).
+- **The target snapshot.** A copy of one colour surface (`snap_need`) that the pixel shader
+  reads for the destination: DATE, C = destination alpha, shader blending. It matches the
+  surface outside two rectangles (colour and alpha drawn since it was taken); a primitive whose
+  box meets the one it needs flushes the batch and copies them again. DATE sprites that leave
+  alpha alone share one copy. Counted as "target copies" in the log line.
+- **Exact blends in the shader ("pre").** When A and B are Cs or 0, the shader computes
+  `(A - B) * C >> 7` in the GS's integer arithmetic and the blender only adds it to Cd or
+  takes it from Cd (ONE/ONE add or reverse subtract), or nothing when D is not Cd. Exact for
+  any C, including FIX above 128 and destination alpha, and with COLCLAMP off when D is not Cd.
+- **Shader blending.** Every other form the blender cannot do (C = destination alpha with Cd in
+  the sum, PABE, 2Cs and 2Cd forms, COLCLAMP off) is blended entirely by the shader from the
+  snapshot. So is a Cd*As form whose As can exceed 128 (the blender clamps its factor to 1.0).
+  The renderer cannot cheaply know a texture's alpha (CLUTs live on the GPU), so the bound
+  assumes texture alpha up to 0x80, the PS2 convention: As exceeds 128 only through the vertex
+  alpha (modulate) or highlight's sum.
+- **16-bit frames: the shadow mask.** Faces add and subtract a colour into a 16-bit target with
+  COLCLAMP off: a count that wraps. The surface is a float texture holding `c << 3` per channel;
+  the shader rounds an amount added down and one subtracted up to a multiple of 8; the blender
+  sums without clamping (exact in float); the write-back takes the sum modulo 256 and packs
+  5:5:5:1. That is the GS's result exactly (`((Cd +- x) & 255) >> 3`). A clamped sum, DATE or
+  shader blending on a 16-bit target goes to the exact renderer (none seen).
+- **Lazy loads.** Every frame the game uploads textures over the mask's memory, then clears the
+  mask with ten opaque strips. A stale surface is no longer loaded before an opaque fill (a
+  sprite writing every pixel of its rectangle, all channels, reading nothing): the filled
+  rectangle grows, and the first draw that keeps older pixels loads only the rest, or nothing.
+  Counted as "loads (N not needed)".
+
+**Results.** Regression set against the exact renderer: no areas; 11,353 pixels > 2 levels
+and 151 > 16 (step 2: 10,759 and 135, while 1-2 % of primitives still went to the exact
+renderer). The additions are the blob shadows under units (DATE sprites with As up to 128 on
+the blender: GS truncation against the blender's rounding, a few layers, up to 3 levels) and
+triangle edges of the DATE glow under the selected unit. Every scripted route: no primitive
+falls back, no errors. Per 10 s of the ws_battle route: loads 1,000-1,950 -> 0, write-backs
+2,000-3,600 -> 1,550-2,100, target copies 1,000-3,900 (each one flushes a batch). GPU time per
+vblank on the desktop (RTX, EP_GS_STUDY): 0.43 ms average against 0.59 for the exact renderer
+(step 2: 0.57); the worst 3D-attack frame 6.3 ms against 9.2.
+
+**Laptop (Vega 8, owner's run, 2026-12-10, normal speed, same route).** GS busy per vblank,
+fast against exact: title 3.0 / 5.9 ms; field 4.8 / 8.9-10.3; 2D battle 3.7-3.9 / 6.4-7.6;
+3D attack 4.2-5.7 (max 8.3) / 10.0-15.1 (max 28.6, then 40.3). Whole run 4.26 / 8.79 ms.
+With fast the 3D attack held 60 fps with no hitch lines; with exact it logged dozens of
+25-60 ms frames (present waiting on the GPU). Zero fallbacks, zero loads, about 3.5
+write-backs per vblank, target copies up to ~4,200 per 10 s in the 3D attack. The first
+start on the laptop compiled shaders for 11.4 s (exact renderer 10.7 s, fast 0.7 s); the
+second start took 47 ms (driver cache).
+
+**Lessons.**
+
+- **A fallback can hide a difference.** The DATE glow under the selected unit has vertex alpha
+  255, so As reaches 255; while DATE went to the exact renderer, the blender's clamp of As to
+  1.0 never met it. Moving DATE over showed it at once (1,200 pixels off by more than 16). When
+  a path takes over primitives, check what else they use.
+- **An A/B switch per change** (a temporary environment variable that turns each new path off)
+  attributed the differences in minutes: run the set with each off and compare per dump. With
+  all of them off it reproduced the step-2 numbers exactly, which also showed the switch was
+  faithful.
+- **Check the surface itself, not only the picture.** The shadow mask was compared in GS memory
+  just before the soften pass reads it: non-trivial (7 values, including wrapped counts), and
+  146 of 573,440 bytes differing (triangle edges).
+- `GS_HW_DEBUG=1` (gsreplay or the game's stderr): each fallback with its reason and state, and
+  each primitive that reads the target snapshot.
 
