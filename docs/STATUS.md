@@ -14,7 +14,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md): every primitive of the scripted routes on the fast path, within 3 levels of the exact renderer on the regression set (section 13), not released yet |
 | Movies | IPU IDEC, movies with sound |
-| Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. Not modelled yet: the game's mixer (music at about half volume), SE volume / pan changes and stops, reverb |
+| Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. The game's mixer, SE volume / pan and stops, looping SEs (2026-12-11, waiting for the owner's PCSX2 comparison). Not modelled yet: reverb |
 | Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.2 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
@@ -98,6 +98,12 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   turned down) are ignored, so effects and music may be too loud against PCSX2; SE stops
   ignored. Next for sound: map the mixer's slot kinds and apply it, SE volume; then the
   spectrogram comparison (owner: later).
+- Sound mix (2026-12-11, same day): the mixer (0x001) now scales SEs, music and voices by the
+  game's own values (music at 0x88 of 0x100, 0x48 in battle), with the slot kinds from 0x203;
+  SE list types 2-4 stop (with each sample's release from the bank) and set volume / pan by
+  the game's handle; looping SE samples loop until stopped. 5 routes ok, 0 problems.
+  **Owner to compare with PCSX2 by ear**, mainly whether quiet SEs (velocity and volume both
+  applied) are too soft: docs/EZMIDI.md "Open".
 - **Next:** more of the owner's recordings through `gs_corpus.py --recording`; then textures
   read straight from drawn surfaces (about 3 write-backs per frame left), fewer target copies.
 

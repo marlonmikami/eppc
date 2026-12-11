@@ -319,11 +319,14 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         /* per-frame command list the EE SIF-DMAed to IOP 0 / 0x1400 (half in
          * w0), as EZMIDI's msin thread reads it: up to 127 entries of 10 words,
          * ended by command 0; afterwards the driver clears word 0.
-         *   {1, port, bank, id, velocity, pan?, volume, ...}  SE on (modsein
-         *      message 0xA0|bank, id, note 60, velocity)
-         *   {2, port, bank, ...} note off, {3, ...} volume/pan controls,
-         *   {4, ...} all off. Only command 1 is modelled (one-shot SEs). */
-        void audio_se_play(int bank, int prog, int vol, int pan);
+         *   {1, handle, bank, id, velocity, pan, volume, ...}  SE on (modsein
+         *      message 0xA0|bank, id, note 60, velocity); the handle is the game's
+         *      number for the sound (one more each time)
+         *   {2, handle, ...} note off, {3, handle, ..., pan +20, volume +24} controls,
+         *   {4, ...} all off. Each entry repeats the start's fields. */
+        void audio_se_play(int handle, int bank, int prog, int vel);
+        void audio_se_control(int handle, int vol, int pan);
+        void audio_se_stop(int handle);
         uint32_t *blk = (uint32_t *)(g_iop_ram + (rd32(c->in, 0) & 1) * 0x1400);
         int dump = getenv("EP_DUMP_SEBLK") != NULL;
         for (int e = 0; e < 127; e++) {
@@ -332,13 +335,32 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
             if (dump)
                 ep_log("ezmidi", "se cmd %x: %x %x %x %x %x %x %x %x %x", en[0], en[1], en[2], en[3], en[4], en[5],
                        en[6], en[7], en[8], en[9]);
-            if (en[0] == 1) audio_se_play((int)en[2], (int)(en[3] & 0x7F), (int)(en[4] & 0x7F), 64);
-            else if (en[0] == 2) snd_gap(SND_GAP_SE_STOP);
-            else if (en[0] == 3) { if ((en[5] & 0xFF) != 0x40 || (en[6] & 0xFF) != 0x7F) snd_gap(SND_GAP_SE_LEVEL); }
-            else if (en[0] == 4) snd_gap(SND_GAP_SE_STOP_ALL);
+            if (en[0] == 1) audio_se_play((int)en[1], (int)en[2], (int)(en[3] & 0x7F), (int)(en[4] & 0x7F));
+            else if (en[0] == 2) audio_se_stop((int)en[1]);
+            else if (en[0] == 3) {
+                audio_se_control((int)en[1], (int)(en[6] & 0x7F), (int)(en[5] & 0x7F));
+                if ((en[6] & 0xFF) != 0x7F) snd_gap(SND_GAP_SE_LEVEL);   /* without the per-sound factor */
+            } else if (en[0] == 4) audio_se_stop(-1);
             else snd_problem("SE list entry type %u (the driver knows 1-4)", en[0]);
         }
         blk[0] = 0;
+        return;
+    }
+    if (c->fno == 0x001) {
+        /* the mixer: +0 synth port 0 (not used by the game's sounds: SE banks are set on
+         * port 1), +4 ports 1-3 (SEs), +8 / +12 the two stream slot kinds, +16 stereo */
+        void audio_mix(uint32_t se, uint32_t kind0, uint32_t kind1);
+        audio_mix(rd32(c->in, 4), rd32(c->in, 8), rd32(c->in, 12));
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "mixer: %x %x %x %x stereo %u", rd32(c->in, 0), rd32(c->in, 4), rd32(c->in, 8), rd32(c->in, 12), rd32(c->in, 16));
+        return;
+    }
+    if (c->fno == 0x203) {
+        /* allocate a stream slot: +0 slot, +4 stereo, +8 rate, +20 kind (which mixer volume) */
+        void audio_slot_kind(int slot, int kind);
+        audio_slot_kind((int)rd32(c->in, 0), (int)rd32(c->in, 20));
+        if (getenv("EP_DUMP_EZMIDI"))
+            ep_log("ezmidi", "slot %u: %s, %u Hz, kind %u", rd32(c->in, 0), rd32(c->in, 4) ? "stereo" : "mono", rd32(c->in, 8), rd32(c->in, 20));
         return;
     }
     if (getenv("EP_DUMP_EZMIDI")) {
@@ -350,12 +372,10 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
      * 0 no effect on the sound; 1 a known gap (counted); 2 a problem (sound missing or wrong) */
     static const struct { uint32_t fno; int cls; const char *what; } k_cmd[] = {
         {0x000, 0, "bind the EE RPC server"},
-        {0x001, 1, "mixer: SE port volumes, music / voice master volumes, stereo"},
         {0x003, 1, "reverb (effect) settings"},
         {0x004, 2, "MIDI sequence (modmidi)"},
         {0x005, 2, "MIDI sequence (modmidi)"},
         {0x006, 0, "disc spin speed"},
-        {0x203, 0, "allocate a stream slot"},
         {0x204, 0, "free a stream slot"},
         {0x206, 2, "read a stream slot's volume (answered 0)"},
         {0x300, 0, "start the driver"},
@@ -378,12 +398,7 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
     const char *what = "not a command of the driver";
     for (size_t k = 0; k < sizeof k_cmd / sizeof k_cmd[0]; k++)
         if (k_cmd[k].fno == c->fno) { cls = k_cmd[k].cls; what = k_cmd[k].what; break; }
-    if (c->fno == 0x001) {
-        /* the port has one master volume: a mix other than all full (0x100) is the gap. The
-         * game's usual one is 0x100 / 0xff / 0x88 / 0xff (music at about half), lower at times */
-        cls = rd32(c->in, 0) >= 0xff && rd32(c->in, 4) >= 0xff && rd32(c->in, 8) >= 0xff && rd32(c->in, 12) >= 0xff ? 0 : 1;
-    }
-    if (cls == 1) snd_gap(c->fno == 0x001 ? SND_GAP_MIX : SND_GAP_REVERB);
+    if (cls == 1) snd_gap(SND_GAP_REVERB);
     if (cls == 2) snd_problem("command %x: %s (not modelled)", c->fno, what);
     static uint32_t seen[64]; static int nseen;
     for (int k = 0; k < nseen; k++) if (seen[k] == c->fno) return;

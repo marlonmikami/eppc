@@ -11,7 +11,8 @@
 
 void snd_problem(const char *fmt, ...);
 
-enum { SND_GAP_SE_STOP, SND_GAP_SE_LEVEL, SND_GAP_SE_STOP_ALL, SND_GAP_MIX, SND_GAP_REVERB, SND_GAP_COUNT };
+/* SE_LEVEL: an SE volume change, played without the driver's per-sound factor (EZMIDI.md) */
+enum { SND_GAP_SE_LEVEL, SND_GAP_REVERB, SND_GAP_COUNT };
 void snd_check_start(void);   /* at start: the summary line at exit even when all is well */
 void snd_gap(int gap);
 

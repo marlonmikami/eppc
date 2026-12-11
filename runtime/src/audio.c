@@ -57,9 +57,23 @@ typedef struct SeBank {
     uint32_t th_size, bd_size, hd;          /* hd: offset of the HD part in th */
     int16_t *pcm[256];                      /* decoded samples by Vagi index */
     uint32_t pcm_len[256], rate[256];
+    uint32_t loop[256];                     /* sample a looping sample repeats from; NO_LOOP: plays once */
 } SeBank;
+#define NO_LOOP 0xFFFFFFFFu
 static SeBank g_bank[SE_BANKS];
-typedef struct Voice { const int16_t *pcm; uint32_t len; double pos, step; float vl, vr; int active, slot; } Voice;   /* slot: -1 for SEs */
+
+/* The game's mixer (EZMIDI 0x001) has a volume per kind of sound: SEs (synth ports 1-3),
+ * the streams of one slot kind (music) and of the other (voice clips, battle voice lines) */
+enum { MIX_SE, MIX_MUSIC, MIX_VOICE, MIX_KINDS };
+static float g_mix[MIX_KINDS] = {1, 1, 1}, g_mix_now[MIX_KINDS] = {1, 1, 1};   /* set; reached (mixer thread) */
+static int g_slot_kind[SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1};             /* EZMIDI 0x203; -1: not set */
+
+/* vl, vr: the voice's own volume; gain: what SE controls (0x401 type 3) set; env: 1, or
+ * falling by rel per output sample after a stop (rel = fall, the sample's release) */
+typedef struct Voice {
+    const int16_t *pcm; uint32_t len, loop; double pos, step; float vl, vr, gain, env, rel, fall;
+    int active, slot, kind, handle;         /* slot: -1 for SEs and clips from memory; handle: the game's, SEs */
+} Voice;
 static Voice g_voice[SE_VOICES];
 
 static uint32_t rd32le(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
@@ -81,7 +95,20 @@ static const uint8_t *hd_entry(const SeBank *b, uint32_t chunk, uint32_t k) {
     return c + off;
 }
 
-static int se_resolve(SeBank *b, int prog, uint32_t *vag) {
+/* release time of a voice from the sample's ADSR2 (SPU envelope, 48 kHz steps): bits 0-4 the
+ * rate, bit 5 exponential (taken as linear). The game's SE samples use rate 0 (a cut), some 4
+ * or 10 (1 ms, 43 ms). A 3 ms floor keeps a cut from clicking. Seconds. */
+static float adsr_release(uint16_t adsr2) {
+    int r = adsr2 & 31;
+    double per = r <= 11 ? (double)(8 << (11 - r)) : 8.0 / (double)(1 << (r - 11));   /* level drop per SPU sample */
+    double s = 32768.0 / per / 48000.0;
+    return (float)(s < 0.003 ? 0.003 : s);
+}
+
+/* program -> its sample (Vagi index), the sample's volume (0x80 full) and release time. Sample
+ * entry (Smpl): +0 Vagi index, +16 volume, +18 ADSR1, +20 ADSR2 (read from the game's banks:
+ * every program has volume 0x80, one tone, centre pan, so the sample entry carries the level) */
+static int se_resolve(SeBank *b, int prog, uint32_t *vag, float *svol, float *rel) {
     if (!b->th || !b->bd) return 0;
     uint32_t cprog = hd_chunk(b, 0), csset = hd_chunk(b, 1), csmpl = hd_chunk(b, 2);
     if (!cprog || !csset || !csmpl) return 0;
@@ -93,12 +120,14 @@ static int se_resolve(SeBank *b, int prog, uint32_t *vag) {
     if (!se) return 0;
     uint16_t smpl = rd16le(se + 4);
     const uint8_t *sm = hd_entry(b, csmpl, smpl);
-    if (!sm) return 0;
+    if (!sm || sm + 22 > b->th + b->th_size) return 0;
     *vag = rd16le(sm);
+    *svol = sm[16] >= 0x80 ? 1.0f : sm[16] / 128.0f;
+    *rel = adsr_release(rd16le(sm + 20));
     return 1;
 }
 
-static const int16_t *se_sample(SeBank *b, uint32_t vag, uint32_t *len, uint32_t *rate) {
+static const int16_t *se_sample(SeBank *b, uint32_t vag, uint32_t *len, uint32_t *rate, uint32_t *loop) {
     if (vag >= 256) return NULL;
     if (!b->pcm[vag]) {
         uint32_t cvagi = hd_chunk(b, 3);
@@ -107,15 +136,23 @@ static const int16_t *se_sample(SeBank *b, uint32_t vag, uint32_t *len, uint32_t
         if (!ve) return NULL;
         uint32_t off = rd32le(ve), r = rd16le(ve + 4);
         if (off >= b->bd_size) return NULL;
-        /* decode until the end flag (flag bit 0) or the end of the bank */
-        uint32_t blocks = 0;
-        for (uint32_t o = off; o + 16 <= b->bd_size; o += 16) { blocks++; if (o > off && (b->bd[o + 1] & 1)) break; }
+        /* decode until the end flag (flag bit 0) or the end of the bank. Flags 1|2 at the end
+         * (repeat): the sample loops from the last block marked loop start (flag 4) until the
+         * game stops it. Of the game's SE samples about 15 loop, all from a point inside;
+         * the rest end with flag 1 (then a silent flag-7 block that is not part of them) */
+        uint32_t blocks = 0, loop = NO_LOOP;
+        for (uint32_t o = off; o + 16 <= b->bd_size; o += 16) {
+            if (b->bd[o + 1] & 4) loop = blocks * 28;
+            blocks++;
+            if (o > off && (b->bd[o + 1] & 1)) { if (!(b->bd[o + 1] & 2)) loop = NO_LOOP; break; }
+        }
+        if (loop != NO_LOOP && loop >= blocks * 28 - 28) loop = NO_LOOP;   /* nothing to repeat */
         int16_t *out = (int16_t *)malloc((size_t)blocks * 28 * 2);
         int32_t hist[2] = {0, 0};
         for (uint32_t k = 0; k < blocks; k++) adpcm_block(b->bd + off + k * 16, out + k * 28, hist);
-        b->pcm[vag] = out; b->pcm_len[vag] = blocks * 28; b->rate[vag] = r ? r : 22050;
+        b->pcm[vag] = out; b->pcm_len[vag] = blocks * 28; b->rate[vag] = r ? r : 22050; b->loop[vag] = loop;
     }
-    *len = b->pcm_len[vag]; *rate = b->rate[vag];
+    *len = b->pcm_len[vag]; *rate = b->rate[vag]; *loop = b->loop[vag];
     return b->pcm[vag];
 }
 static CRITICAL_SECTION g_lock;
@@ -229,9 +266,18 @@ static void mix(int16_t *out, int frames) {
     float acc[BUF_FRAMES * 2];
     memset(acc, 0, sizeof acc);
     EnterCriticalSection(&g_lock);
+    /* the mixer volumes move to a new setting over this buffer (~23 ms): the game sets
+     * them in a few steps at once, and a jump would click */
+    float m0[MIX_KINDS], md[MIX_KINDS];
+    for (int k = 0; k < MIX_KINDS; k++) {
+        m0[k] = g_mix_now[k];
+        md[k] = (g_mix[k] - m0[k]) / (float)frames;
+        g_mix_now[k] = g_mix[k];
+    }
     for (int k = 0; k < SLOTS; k++) {
         Stream *s = &g_slot[k];
         if (!s->active || s->paused || s->held) continue;
+        int mk = g_slot_kind[k] >= 0 ? g_slot_kind[k] : MIX_MUSIC;
         for (int i = 0; i < frames; i++) {
             if (s->cursor >= s->avail) { stream_refill(s); if (!s->active) break; }
             if (s->step != 0) {
@@ -241,8 +287,9 @@ static void mix(int16_t *out, int frames) {
                     s->step = 0;
                 }
             }
-            acc[2 * i] += s->pcm[0][s->cursor] * s->vol;
-            acc[2 * i + 1] += s->pcm[1][s->cursor] * s->vol;
+            float g = s->vol * (m0[mk] + md[mk] * (float)i);
+            acc[2 * i] += s->pcm[0][s->cursor] * g;
+            acc[2 * i + 1] += s->pcm[1][s->cursor] * g;
             s->cursor++;
         }
     }
@@ -250,11 +297,20 @@ static void mix(int16_t *out, int frames) {
         Voice *vo = &g_voice[v];
         if (!vo->active) continue;
         if (vo->slot >= 0 && (g_slot[vo->slot].paused || g_slot[vo->slot].held)) continue;   /* a clip waits with its slot */
+        int mk = vo->kind;
         for (int i = 0; i < frames; i++) {
             uint32_t k = (uint32_t)vo->pos;
-            if (k + 1 >= vo->len) { vo->active = 0; break; }
+            if (k + 1 >= vo->len) {
+                if (vo->loop == NO_LOOP) { vo->active = 0; break; }
+                vo->pos -= (double)(vo->len - 1 - vo->loop);         /* a looping sample: until stopped */
+                k = (uint32_t)vo->pos;
+            }
+            if (vo->rel > 0) {                                       /* stopped: the release */
+                vo->env -= vo->rel;
+                if (vo->env <= 0) { vo->active = 0; break; }
+            }
             float fr = (float)(vo->pos - k);
-            float x = vo->pcm[k] * (1 - fr) + vo->pcm[k + 1] * fr;
+            float x = (vo->pcm[k] * (1 - fr) + vo->pcm[k + 1] * fr) * vo->gain * vo->env * (m0[mk] + md[mk] * (float)i);
             acc[2 * i] += x * vo->vl;
             acc[2 * i + 1] += x * vo->vr;
             vo->pos += vo->step;
@@ -339,27 +395,41 @@ void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     LeaveCriticalSection(&g_lock);
 }
 
-/* sound effect: program <prog> of bank <bank>, volume 0..127, pan 0..127 (64 centre) */
-void audio_se_play(int bank, int prog, int vol, int pan) {
+/* a voice ready to play, everything else left as the caller sets it */
+static void voice_init(Voice *vo, const int16_t *pcm, uint32_t len, uint32_t rate, int kind) {
+    vo->pcm = pcm; vo->len = len; vo->loop = NO_LOOP; vo->pos = 0; vo->step = (double)rate / RATE;
+    vo->vl = vo->vr = vo->gain = vo->env = 1.0f; vo->rel = 0; vo->fall = 1.0f / (0.003f * RATE);
+    vo->active = 1; vo->slot = -1; vo->kind = kind; vo->handle = -1;
+}
+
+/* left / right gains of a pan 0..127 (64 centre) */
+static void pan_gains(int pan, float *l, float *r) {
+    *l = pan <= 64 ? 1.0f : (127 - pan) / 63.0f;
+    *r = pan >= 64 ? 1.0f : pan / 64.0f;
+}
+
+/* sound effect (EZMIDI 0x401 type 1): program <prog> of bank <bank>, velocity 0..127;
+ * handle: the game's number for it, which later controls and stops name */
+void audio_se_play(int handle, int bank, int prog, int vel) {
     if (bank < 0 || bank >= SE_BANKS) { snd_problem("SE bank %d: out of range", bank); return; }
     if (!g_ready) return;
     EnterCriticalSection(&g_lock);
-    uint32_t vag, len, rate;
+    uint32_t vag, len, rate, loop;
+    float svol, rel;
     const int16_t *pcm;
-    if (se_resolve(&g_bank[bank], prog, &vag) && (pcm = se_sample(&g_bank[bank], vag, &len, &rate))) {
+    if (se_resolve(&g_bank[bank], prog, &vag, &svol, &rel) && (pcm = se_sample(&g_bank[bank], vag, &len, &rate, &loop))) {
         int v;
         for (v = 0; v < SE_VOICES && g_voice[v].active; v++) {}
         if (v == SE_VOICES) v = 0;
         Voice *vo = &g_voice[v];
-        vo->pcm = pcm; vo->len = len; vo->pos = 0; vo->step = (double)rate / RATE;
-        float g = (float)vol / 127.0f;
-        vo->vl = g * (pan <= 64 ? 1.0f : (127 - pan) / 63.0f);
-        vo->vr = g * (pan >= 64 ? 1.0f : pan / 64.0f);
-        vo->active = 1;
-        vo->slot = -1;
+        voice_init(vo, pcm, len, rate, MIX_SE);
+        vo->loop = loop;
+        vo->vl = vo->vr = (float)vel / 127.0f * svol;
+        vo->handle = handle;
+        vo->fall = 1.0f / (rel * RATE);
         if (getenv("EP_TRACE_SE"))
-            ep_log("audio", "SE bank %d program %d -> sample %u (%u samples at %u Hz) vol %d pan %d", bank, prog, vag, len,
-                   rate, vol, pan);
+            ep_log("audio", "SE %d: bank %d program %d -> sample %u (%u samples at %u Hz%s) velocity %d, sample volume %.2f, release %.0f ms",
+                   handle, bank, prog, vag, len, rate, loop == NO_LOOP ? "" : ", loops", vel, svol, rel * 1000);
     } else {
         if (getenv("EP_TRACE_SE")) ep_log("audio", "SE bank %d program %d: not found", bank, prog);
         snd_problem("SE bank %d program %d: %s", bank, prog, g_bank[bank].th && g_bank[bank].bd ? "not in the bank" : "bank not loaded");
@@ -422,10 +492,9 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
     free(g_clip_pcm[v]);
     g_clip_pcm[v] = pcm;
     Voice *vo = &g_voice[v];
-    vo->pcm = pcm; vo->len = n; vo->pos = 0; vo->step = (double)rate / RATE;
+    int kind = slot >= 0 && slot < SLOTS && g_slot_kind[slot] >= 0 ? g_slot_kind[slot] : MIX_VOICE;
+    voice_init(vo, pcm, n, rate, kind);
     vo->vl = vo->vr = (float)vol / 127.0f;
-    vo->active = 1;
-    vo->slot = -1;
     if (slot >= 0 && slot < SLOTS) {
         g_slot_voice[slot] = v + 1;
         g_slot[slot].active = 0;
@@ -456,11 +525,64 @@ void audio_clip_play_mem(const uint8_t *raw, uint32_t size, uint32_t rate, float
     free(g_clip_pcm[v]);
     g_clip_pcm[v] = pcm;
     Voice *vo = &g_voice[v];
-    vo->pcm = pcm; vo->len = n; vo->pos = 0; vo->step = (double)rate / RATE;
+    voice_init(vo, pcm, n, rate, MIX_VOICE);    /* the driver scales these by the voice volume (mixer +12) */
     vo->vl = vl; vo->vr = vr;
-    vo->active = 1;
-    vo->slot = -1;
     if (getenv("EP_TRACE_SE")) ep_log("audio", "clip from memory: %u bytes -> %u samples at %u Hz", size, n, rate);
+    LeaveCriticalSection(&g_lock);
+}
+
+/* EZMIDI 0x401 type 3: the controls of the SE with this handle: volume 0..127 and pan
+ * 0..127 (64 centre). The driver scales the volume by a per-sound value from a table the
+ * game sends at run time (not modelled: taken as full, docs/EZMIDI.md) */
+void audio_se_control(int handle, int vol, int pan) {
+    if (!g_ready) return;
+    EnterCriticalSection(&g_lock);
+    for (int v = 0; v < SE_VOICES; v++) {
+        Voice *vo = &g_voice[v];
+        if (!vo->active || vo->kind != MIX_SE || vo->handle != handle) continue;
+        float l, r;
+        pan_gains(pan, &l, &r);
+        float base = vo->vl > vo->vr ? vo->vl : vo->vr;     /* velocity x sample volume */
+        vo->vl = base * l; vo->vr = base * r;
+        vo->gain = (float)vol / 127.0f;
+    }
+    LeaveCriticalSection(&g_lock);
+}
+
+/* EZMIDI 0x401 type 2 (handle >= 0) and type 4 (every SE, handle -1): stop, with the
+ * sample's release. Most SE samples are shorter than the game's ~2 s until it stops them;
+ * the longer ones and the looping ones end here, as on the PS2 */
+void audio_se_stop(int handle) {
+    if (!g_ready) return;
+    EnterCriticalSection(&g_lock);
+    for (int v = 0; v < SE_VOICES; v++) {
+        Voice *vo = &g_voice[v];
+        if (vo->active && vo->kind == MIX_SE && (handle < 0 || vo->handle == handle) && vo->rel == 0) vo->rel = vo->fall;
+    }
+    LeaveCriticalSection(&g_lock);
+}
+
+/* EZMIDI 0x001, the game's mixer: +4 the SE ports' volume, +8 and +12 the master volumes of
+ * the two stream slot kinds (0x100 = full) */
+void audio_mix(uint32_t se, uint32_t kind0, uint32_t kind1) {
+    float g[3] = {se / 256.0f, kind0 / 256.0f, kind1 / 256.0f};
+    for (int k = 0; k < 3; k++) g[k] = g[k] > 1 ? 1 : g[k];
+    if (!g_ready) return;
+    EnterCriticalSection(&g_lock);
+    g_mix[MIX_SE] = g[0]; g_mix[MIX_MUSIC] = g[1]; g_mix[MIX_VOICE] = g[2];
+    LeaveCriticalSection(&g_lock);
+}
+
+/* EZMIDI 0x203: a stream slot's kind (+20): 0 takes the mixer's +8 (the game's music slots
+ * 3 and 4, stereo), 1 its +12 (voice clips: slots 1 and 2, mono) */
+void audio_slot_kind(int slot, int kind) {
+    if (slot < 0 || slot >= SLOTS) return;
+    if (kind != 0 && kind != 1) { snd_problem("stream slot %d: kind %d (the driver's are 0 and 1)", slot, kind); return; }
+    if (!g_ready) return;
+    EnterCriticalSection(&g_lock);
+    g_slot_kind[slot] = kind ? MIX_VOICE : MIX_MUSIC;
+    for (int v = 0; v < SE_VOICES; v++)
+        if (g_voice[v].active && g_voice[v].slot == slot) g_voice[v].kind = g_slot_kind[slot];
     LeaveCriticalSection(&g_lock);
 }
 

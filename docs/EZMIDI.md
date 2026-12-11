@@ -31,7 +31,7 @@ A request is 308 bytes (`in` below, words +0, +4, ...). "Port" is what the port 
 | command | the driver | port |
 | --- | --- | --- |
 | 0x000 | binds the EE RPC server (start) | ignored: no effect on sound |
-| 0x001 | **mixer**: +0 volume of synth port 0, +4 of ports 1-3, +8 master volume of one kind of stream, +12 of the other kind and of the battle voice lines (0x600), +16 stereo (1) or mono. 0x100 = full. | **known gap**: the port has one master volume. The game's usual mix is 0x100 / 0xff / 0x88 / 0xff (one stream kind at about half), and lower at times (0x100 / 0x88 / 0x48 / 0x88). Which slots are which kind: a flag of the stream slot (+68 in the driver's slot), set by 0x203, still to map |
+| 0x001 | **mixer**: +0 volume of synth port 0, +4 of ports 1-3, +8 master volume of one kind of stream, +12 of the other kind and of the battle voice lines (0x600), +16 stereo (1) or mono. 0x100 = full. | modelled (2026-12-11): +4 scales every SE, +8 the music slots (kind 0), +12 the voice clips (kind 1) and the battle voice lines. +0 is not used: SE banks are set on port 1. A change is reached over one 23 ms buffer. The game's usual mix is 0x100 / 0xff / 0x88 / 0xff (music at about half); the battle mix 0x100 / 0x88 / 0x48 / 0x88 |
 | 0x002 | sub-command in +0: 0 stream volume {slot +4, volume 0-255 +8, fade frames +12}; 1, 2, 3 other stream controls (not studied); 4 nothing | 0 modelled; 1-3 reported as problems |
 | 0x003 | **reverb** ("ChgEffParam"): +0 core, +4 mode, +8/+10 depth, +12, +16 | **known gap**: no reverb. Seen twice per run, with mode 0 (off) so far |
 | 0x004, 0x005 | MIDI sequence load / control (modmidi) | problem if ever seen (never so far: music is streamed) |
@@ -39,7 +39,8 @@ A request is 308 bytes (`in` below, words +0, +4, ...). "Port" is what the port 
 | 0x101, 0x102 | file loads into IOP memory (sound banks) | modelled (iop_ezmidi.c `file_request`) |
 | 0x201 | play a stream or voice clip ("PlayStreamReq") | modelled |
 | 0x202 | stop a stream ("StopStreamReq") | modelled |
-| 0x203, 0x204 | allocate / free a stream slot (stereo or mono) | ignored (the port opens slots itself) |
+| 0x203 | allocate a stream slot: +0 slot, +4 stereo (1) or mono, +8 rate, +20 its kind (which mixer volume, kept at +68 of the driver's slot) | the kind is kept (2026-12-11). The game makes slots 1, 2 mono kind 1 (voice clips) and 3, 4 stereo kind 0 (music) |
+| 0x204 | free a stream slot | ignored (the port opens slots itself) |
 | 0x205 | is a stream playing? | modelled |
 | 0x206 | a slot's stream volume (answer word 1) | problem if seen (answered 0) |
 | 0x207 | hold / resume streams ("PauseStream") | modelled |
@@ -64,10 +65,20 @@ type:
 
 | type | the driver | port |
 | --- | --- | --- |
-| 1 | start a sound effect: message 0xA0 \| bank (+8), program (+12), note 60, velocity (+16); +20 a further parameter (0x40 seen: centre) | modelled: bank, program, velocity; centred |
-| 2 | stop that sound (velocity 0: the release) | **known gap**: the sample plays to its end |
-| 3 | set the playing sound's controls: +20 (pan, 0x40 = centre), +24 volume, scaled by a per-program value the driver looks up (`f0d858`), +28, +32, +36 flags | **known gap**: counted when +20 is not 0x40 or +24 not 0x7f. On the scripted routes about half the sounds are turned down to 0x45 or 0x59 of 0x7f, so the port plays those louder than the PS2 |
-| 4 | stop all sounds of a port | **known gap** |
+| 1 | start a sound effect: +4 the game's handle for it (one more each sound), message 0xA0 \| bank (+8), program (+12), note 60, velocity (+16); +20 pan, +24 volume (repeated in the type 3 that follows) | modelled: velocity x the sample's volume (below) |
+| 2 | stop the sound with handle +4 (velocity 0: the release) | modelled: the sample's release (below). The game stops every SE about 2 s after its start |
+| 3 | set the controls of the sound with handle +4: +20 pan (0x40 = centre), +24 volume, scaled by a per-program value the driver looks up (`f0d858`), +28, +32, +36 flags | modelled: pan, and volume / 127 on top of the velocity. The per-program value comes from a table the game builds and sends at run time (RPC 0x8002); taken as full. Counted as a known gap when +24 is not 0x7f |
+| 4 | stop all sounds of a port | modelled: every SE, with its release |
+
+The banks themselves (read from the game's .th files, 2026-12-11): every program has volume
+0x80, one tone and centre pan, so the level is in the sample entry (Smpl): +16 volume (0x64
+or 0x80 of 0x80), +18 ADSR1 (0x80ff: instant attack, full sustain), +20 ADSR2 (0x5fc0,
+some 0x5fc4 / 0x5fca: linear release at rate 0, 4 or 10 = about 0, 1 or 43 ms). So on the
+PS2 a stop cuts a sound; the port fades over at least 3 ms (no click). About 15 SE samples
+loop (end block flags 1|2, back to the last block flagged 4, inside the sample): they repeat
+until stopped. Every other sample ends with flag 1, then a silent flag-7 block that is not
+part of it (an earlier count took those for 168 more loops). On the scripted routes no SE is
+longer than its stop and none loops, so stops are not heard there.
 
 ## The bank number (fixed 2026-12-11)
 
@@ -85,8 +96,8 @@ runtime/src/sound_check.c. Every request the port cannot carry out is reported:
   message occurs. Kinds: an SE whose bank or program is missing, a bank number out of range,
   a disc read that failed, data sent to the driver and not used, command 2 sub-commands 1-3,
   SE list entries of another type, and the commands marked "problem" above.
-- **known gap**: something listed above as not modelled yet (SE stops, SE volume / pan,
-  stop-all, mixer settings other than all full, reverb). Only counted.
+- **known gap**: something listed above as not modelled yet (SE volume changes without
+  the per-program value, reverb). Only counted.
 - At exit: `sound] check: N problems of K kinds; known gaps: ...`, then each kind with its
   count.
 
@@ -99,10 +110,11 @@ recording_0.
 
 ## Open
 
-- The mixer (0x001): which stream slots take +8 and which +12 (the 0x203 flag), then apply
-  them, and the SE port volumes.
-- SE entry type 3: the per-program volume the driver multiplies by (`f0d858`'s table), then
-  volume and pan of playing sounds; type 2 needs the release part of each sample's envelope
-  (ADSR in the HD's Sset / tone data).
-- Both change how loud things are, so check them against PCSX2 (owner's ears, or the planned
-  spectrogram comparison).
+- Mixer, SE controls and stops were modelled on 2026-12-11 and wait for the owner's
+  comparison with PCSX2. The doubtful part: velocity and the type 3 volume are both
+  applied (the game sends the same value in both, so a sound at 0x45 plays at 0.30, not
+  0.54). If quiet SEs (the most frequent, bank 0 program 1, uses 0x45) sound too soft, the
+  synth applies only one of them.
+- SE entry type 3: the per-program volume the driver multiplies by (`f0d858`'s table, sent
+  by the game at run time).
+- Reverb (0x003): not modelled; mode 0 (off) so far.
