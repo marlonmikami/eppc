@@ -206,7 +206,7 @@ busy-waits let interrupts in.
 | (same family, not yet seen) a game polls how far a DMA got, or reads how a chain ended | the DMAC leaves MADR/TADR/QWC and CHCR.TAG (bits 16-31: the last tag's upper half) at the transfer's end state; a port that completes DMAs at once but leaves the registers as written hands the game a stale picture | for every channel you model, write back MADR, TADR, QWC (0) and CHCR.TAG exactly as the hardware would (PCSX2 Dmac.cpp / the EE User's Manual DMAC chapter); EP status: docs/STATUS.md 'DMA register state' |
 | Scripted test runs go differently only while someone plays on the same PC | XInput (and GetAsyncKeyState) read devices whatever window has the focus; the test ignored only the keyboard | scripted runs read no live input at all: no XInput, no keys |
 | A threaded software GS changes a few pixels from run to run | 4-bit texel writes are half a byte; workers splitting an upload row by row share bytes across rows | split uploads in block-high (16-row) groups; check with dumps: workers vs one thread, GS memory byte for byte |
-| The game "crashes" on L1+R1+Select+Start (or its own reset combo) | SoftReset = LoadExecPS2 of its own ELF, often with arguments | restart the port as a new process and give the arguments to the game's argv (SetupThread) |
+| The game "crashes" on L1+R1+Select+Start (or its own reset combo) | SoftReset = LoadExecPS2 of its own ELF, checked every frame | ask the owner; Eternal Poison: switch the combo off with a code patch on the check (accidental presses; the port's menu restarts) |
 
 ## 7. Debugging tools in the runtime
 
@@ -411,7 +411,9 @@ per component (the frame profiler) before deciding, and build missing tools firs
 
 - 2026-12-11 Eternal Poison: **search the main loop for LoadExecPS2 callers before calling
   SoftReset rare.** The "rare" restart turned out to be a button combo checked every frame
-  (L1 + R1 + Select + Start), so any player could hit it.
+  (L1 + R1 + Select + Start), so any player could hit it. And before building a feature
+  for the player, check what the port already has: a restart was built twice (the menu had
+  one). Keep a list of the port's own features (Eternal Poison: docs/PORT_FEATURES.md).
 
 - 2026-12-11 Eternal Poison: **a "timing leak" was a person.** Lockstep runs differed only
   while the owner played. Runs under full CPU and GPU load were identical, which ruled out

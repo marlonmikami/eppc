@@ -132,13 +132,13 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
     gscorpus_rec1211) give the same GS memory on the workers as on one thread.
   - **Reverb: nothing to model.** Every script and recording sends 0x003 only with mode 0
     (off). The sound check now reports any other mode with its values.
-  - **SoftReset: supported.** L1 + R1 + Select + Start (game mask 0x90c) makes the game
-    restart itself: LoadExecPS2 of its own program with the arguments "40" and "R" (with
-    them it skips the logos). This used to stop the port with a FATAL message. The port now
-    starts a new copy of itself (same command line and window state, the arguments in
-    EP_BOOT_ARGS, log appended to game.log) and exits. Scripted runs end there instead, or
-    hand the new copy the script in EP_RESET_SCRIPT. Tested: the new copy got both
-    arguments, reached the title without logos and played 86 steps of ws_rest.
+  - **SoftReset: the combo is switched off.** L1 + R1 + Select + Start (game mask 0x90c)
+    made the game restart itself (LoadExecPS2 of its own program, arguments "40" and "R"),
+    which stopped the port with a FATAL message. Owner (2026-12-11): no reset combo, it can
+    be hit by accident, and the settings menu has "Restart game". A code patch
+    (`no_reset_combo`, always on) skips the game's check. A restart through a new process
+    was built first and removed again: it duplicated the menu's restart, which I had not
+    checked. The port's player features are now listed in docs/PORT_FEATURES.md.
 - **Owner's order (2026-12-11):** 1. the new recordings through `gs_corpus.py --recording`,
   exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
   (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's

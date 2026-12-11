@@ -52,3 +52,12 @@ fast_memory_card | code | 002f0cf8 240f003c | c->r[15].ud[0] = 10; | message box
 fast_memory_card | code | 002095cc 0c081fee | c->r[16].ud[0] = 6; { int k = 0; do { c->r[31].ud[0] = 0x002095d4u; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done (save menu?)
 fast_memory_card | code | 00209fbc 0c081fee | c->r[17].ud[0] = c->r[4].ud[0]; { int k = 0; do { c->r[31].ud[0] = 0x00209fc4u; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done
 fast_memory_card | code | 0020a7b4 0c081fee | c->r[19].ud[0] = c->r[4].ud[0]; { int k = 0; do { c->r[31].ud[0] = 0x0020a7bcu; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done (Load menu)
+
+# no_reset_combo: the game's SoftReset. f_001e6130 runs every frame; when its "reset
+# allowed" flag (gp-18920 bit 0) is set and L1 + R1 + Select + Start are held (mask 0x90c),
+# it shuts its systems down and restarts its own program (LoadExecPS2 with "40" "R").
+# Easy to hit by accident, and with a controller Back + Start also opens the settings
+# menu, whose "Restart game" is the port's way to restart. Owner (2026-12-11): no reset
+# combo. Here the flag test always skips the check (the delay slot's t7 kept). Always on
+# (widescreen.c).
+no_reset_combo | code | 001e614c 11e00058 | c->r[15].ud[0] = SE32(0x4d0000u); goto L_001e62b0; | never check the reset combo

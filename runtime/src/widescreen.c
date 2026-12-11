@@ -28,6 +28,8 @@ void widescreen_vblank(void) {
             const char *e = getenv("EP_DIALOG_FIX");
             fix = !(e && e[0] == '0');
             code_patch_set("dialog_text", fix);
+            /* the game's reset combo (L1 + R1 + Select + Start) off: config/code_patches.txt */
+            code_patch_set("no_reset_combo", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {

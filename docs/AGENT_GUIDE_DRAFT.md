@@ -28,7 +28,9 @@ it, here or in the playbook.
 2. `PS2_PORT_PLAYBOOK.md`: method, solved pitfalls, the VU quirks checklist,
    lessons log. Read before any PS2 port work.
 3. `goals.md`: the owner's wishes (necessary / bonus).
-4. Topic documents in `docs/` (GPU renderer, VU1 recompiler, IPU, input
+4. The port's own player features (Eternal Poison: `docs/PORT_FEATURES.md`): menu,
+   settings, hotkeys. Read before building anything the player would use.
+5. Topic documents in `docs/` (GPU renderer, VU1 recompiler, IPU, input
    recording, test scripts, tools).
 
 ## Working rules
@@ -143,6 +145,12 @@ it, here or in the playbook.
   load changes nothing, look at what else the busy period had: a person using the PC.
   Input APIs that read devices globally (game controllers, global key-state calls) reach
   every background test instance; tests must ignore all live input, not only the keyboard.
+- **Check the port's own features before adding one for the player.** Keep a list of
+  everything the port adds (menu buttons, settings, hotkeys, switches) and read it first.
+  A second restart was once built next to the menu's, and the owner had to point it out.
+- **A "gap" in a list of open items is not an order to build it.** When the owner lists
+  something as unsupported and adds "it hasn't come up", ask how they want it handled
+  (support it, switch it off, leave it) before writing code.
 - **Bisecting a race: repeat each point.** A race may not show on a given run, so one
   clean result proves little. Compare against a single-threaded reference and count a
   point as clean only after several clean repeats; then look at *where* the bytes differ,

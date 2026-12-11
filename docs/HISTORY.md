@@ -1119,4 +1119,7 @@ the controller (iop_pad.c).
   dealt to the workers one by one. Rows now go out in 16-row groups.
 - **Reverb.** Checked every script and recording: the game only turns reverb off.
 - **SoftReset** (L1 + R1 + Select + Start): the game calls LoadExecPS2 on its own program
-  with "40" and "R". The port restarts as a new process with those arguments.
+  with "40" and "R"; this stopped the port. A restart as a new process was built, then
+  removed at the owner's word: a reset combo is easy to hit by accident, and the settings
+  menu already had "Restart game" (missed: the port's own features were not listed
+  anywhere; now docs/PORT_FEATURES.md). The combo is switched off with a code patch.

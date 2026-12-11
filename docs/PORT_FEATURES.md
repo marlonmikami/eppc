@@ -1,0 +1,67 @@
+# The port's own features (what the player can do)
+
+Everything the port adds around the game, in one place. **Check this before building anything
+the player would use.** A feature that already exists (the menu's "Restart game", for example)
+should not get a second implementation. Keep this file up to date when a feature is added or
+changed. Sources: runtime/src/overlay.cpp (the menu), config.c (game.ini keys and defaults),
+controls.c (buttons), gfx.c (window keys), main.c (switches). Last checked 2026-12-11.
+
+## Settings menu (F1, Esc, or Back + Start on a controller)
+
+The game pauses while the menu is open (clock stopped, sound silent). Changes are written to
+game.ini at once. Settings marked "after restart" apply at the next start; the rest apply
+at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB to change tabs.
+
+**Top row:**
+
+| Button | What it does |
+| --- | --- |
+| Resume | closes the menu |
+| Restart game | asks first ("Unsaved progress is lost"), then starts a new copy with the same command line and closes this one (`restart_game`; the new copy waits for the old one to close: `EP_RESTART_WAIT`, main.c). Also how "after restart" settings get applied |
+| Quit game | asks first, then closes the game |
+
+**Tabs:**
+
+| Tab | Contents (game.ini key; L = applies at once, R = after restart) |
+| --- | --- |
+| Controls | remap every PS2 button to a controller button and a key; also Fast forward and FPS counter. Esc cancels a capture (or 5 s). "Reset to defaults" |
+| Video | Renderer (`renderer`: GPU (exact) / GPU (fast) / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Xbox button prompts (R); Original anti-flicker filter (L); Show FPS (L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
+| Shader | shader preset (`shader`, L), Shader cache (L), the preset's parameters with a Reset each and "Reset all to the preset"; background picture, brightness and blur (L) |
+| Audio | Volume 0-10 (L) |
+| General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
+| About | version, beta note (report problems with game.log), buttons: Open the program folder / screenshots folder / saves folder; credits |
+
+## Keys and buttons outside the menu
+
+| Input | What it does | Where |
+| --- | --- | --- |
+| F1 or Esc; Back + Start | open / close the settings menu | overlay.cpp |
+| F3 (default; remappable, no controller default) | FPS counter on / off (saved as [Video] show_fps) | iop_pad.c |
+| Tab; LS click (defaults, remappable) | fast forward on / off | iop_pad.c |
+| F11 or Alt + Enter | fullscreen on / off | gfx.c |
+| F8 | shader on / off | gfx.c |
+| F12 | screenshot into `screenshots\` | gfx.c |
+| Shift + F12 | debug: RAM dump, a picture and the threads' state into `debug\` (ram_F12_N.bin, shot_F12_N.png) | gfx.c |
+| F9 | start / stop recording the player's input (`recordings\`) | pad_script.c |
+
+Defaults for the game's buttons, controller / keyboard: Cross A / Z, Circle B / X, Square X / A,
+Triangle Y / S, L1 LB / Q, R1 RB / W, L2 LT / 1, R2 RT / 2, Start Start / Enter, Select Back /
+Backspace, d-pad / arrow keys; left stick = the PS2 left stick. Keyboard input only counts while
+the game window (or its console) has the focus. The controller is read whatever window has
+the focus, except in scripted runs.
+
+**Combinations the game itself would react to:** its SoftReset (L1 + R1 + Select + Start) is
+switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no reset combo,
+someone could hit it by accident; the menu has Restart game). With a controller, Back + Start
+(Select + Start) also opens the menu, so the game sees Select + Start too.
+
+## Starting the game
+
+| How | What |
+| --- | --- |
+| `Eternal Poison Recomp.exe` | normal start; settings from game.ini next to the exe |
+| `Record.bat` / `--record` | records the player's input from the very start (docs/INPUT_RECORDING.md) |
+| `--compile-shaders DIR` | build tool: compiles the shader cache shipped with the package |
+
+Saves: `saves\mc0`, `saves\mc1` (PCSX2 folder-card format), backups in `saves\backups` (made at
+each start). Logs: `game.log` next to the exe.

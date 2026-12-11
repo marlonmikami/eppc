@@ -91,9 +91,9 @@ reliable when it returns the second time: read them through a pointer.
 
 - Syscalls 0x55-0x59 (TLB entries) are accepted and do nothing. The port's memory map is
   fixed, and the SDK's `Exit` and `LoadExecPS2` wrappers rebuild the TLB first.
-- `LoadExecPS2` (syscall 6) logs its file and arguments. The game's own program (its
-  SoftReset, L1 + R1 + Select + Start) restarts the port (kernel.c `soft_reset`, 2026-12-11);
-  any other program stops the run with a clear message.
+- `LoadExecPS2` (syscall 6) logs its file and arguments, then stops the run with a clear
+  message. The game's only caller is its SoftReset (L1 + R1 + Select + Start), which is
+  switched off (config/code_patches.txt `no_reset_combo`, 2026-12-11).
 - `Exit` with a non-zero status logs a FATAL line ("the game ended itself"). 6 means
   `abort()`, for example an exception nobody caught.
 
