@@ -8,7 +8,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # The recompiled game code is generated from the user's own executable:
 #   python tools/extract_disc.py "<your Eternal Poison (USA).iso>"
 #   python recomp/codegen.py build/disc/SLUS_217.79 generated
-set(EP_GENERATED_DIR ${CMAKE_SOURCE_DIR}/generated)
+# (another executable, e.g. a test of another disc: -DEP_GENERATED_DIR=... -DEP_GAME_ELF=...)
+if(NOT EP_GENERATED_DIR)
+    set(EP_GENERATED_DIR ${CMAKE_SOURCE_DIR}/generated)
+endif()
+if(EP_GAME_ELF)
+    add_compile_definitions(GAME_ELF="${EP_GAME_ELF}")
+endif()
 if(NOT EXISTS ${EP_GENERATED_DIR}/sources.cmake)
     message(FATAL_ERROR "generated/ is missing: run recomp/codegen.py first (see README.md)")
 endif()

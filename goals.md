@@ -26,11 +26,13 @@ partial progress is noted on the item.
 - [ ] Discord integration? On hold (owner, 2026-12-07: later, given the grey area). Route when wanted: Rich Presence over the local IPC pipe (no SDK), needs an application the owner registers in the Discord Developer Portal (its ID; name = what "Playing" shows); no-code option: Discord's Registered Games list.
 - [ ] Renderer? (Vulkan? DirectX?)
 - [ ] Look into running on Linux
+- [ ] Look into running on Mac
 - [ ] Testing tools: savestate-like snapshots
 - [ ] Testing tools: a bug-report mode for players
 - [ ] Testing tools: a thread checker.
 - [ ] Testing tools: sound-to-image tool
 - [ ] Can we use select as a hotkey button? Game doesn't use it
+- [ ] Supports the japanese version
 
 ### Performance
 

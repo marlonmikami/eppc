@@ -26,6 +26,16 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Parked (2026-12-12, owner: no priority): the Japanese disc (Poison Pink, SLPS_258.54,
+VER 1.03; the USA disc is VER 1.00).** Tested: its executable recompiles (14,747 functions
+against 14,756) and runs on our runtime: title, menu (circle confirms), the prologue movie,
+no crash in ~50 s. Test build: `cmake -S . -B build/jp -DEP_GENERATED_DIR=<its generated>
+-DEP_GAME_ELF=SLPS_258.54` (both default to the USA ones), plus stubs for the five USA
+functions runtime/src/target_info.c calls. Missing for real support: the setup accepting
+both discs, and the address-based features (code patches, logo skip, monster info) moved to
+the Japanese executable's addresses, best with a tool matching functions between the two
+executables; recordings of the Japanese version to test them.
+
 **Done (2026-12-12): monster info while targeting** (owner's goal "press Y to see an enemy's
 weakness while targeting"). Triangle while choosing a target opens the unit's STATUS, circle
 goes back to the same targeting; runtime/src/target_info.c with five code patches; attack,
