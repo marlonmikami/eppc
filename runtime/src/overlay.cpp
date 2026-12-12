@@ -66,6 +66,7 @@ static const Hint k_hints[] = {
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
     {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
+    {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"General", "in_background", K_LIST, "pause\0mute\0run\0", 0, 0, true, "When another window is in front"},
     {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},

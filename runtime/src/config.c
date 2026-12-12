@@ -36,6 +36,10 @@ static const Option k_options[] = {
     {"General", "fast_memory_card", "true", "EP_FAST_MC",
      "Short memory card screens (true/false): the card answers at once here, so the \"Checking\" / "
      "\"Loading\" / saving messages only show briefly instead of the PS2's minimum time."},
+    {"General", "fast_dialog", "true", "EP_FAST_DIALOG",
+     "Faster conversations (true/false): a conversation line takes X after 5 frames instead of the "
+     "game's 20, so mashing X moves through the lines faster. The pauses the scene "
+     "itself makes (a character walking, a portrait moving) stay."},
     {"General", "fast_forward_speed", "1.5", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"General", "in_background", "pause", "EP_IN_BACKGROUND",

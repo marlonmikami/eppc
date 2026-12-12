@@ -50,7 +50,8 @@ __attribute__((constructor)) static void watch_init(void) {
     g_watch_len = *end == ',' ? (uint32_t)strtoul(end + 1, NULL, 16) : 4;
 }
 /* EP_WATCH_READS="addr,len" (hex): each read with the guest call stack (the first
- * EP_WATCH_READS_MAX, default 200) */
+ * EP_WATCH_READS_MAX, default 200; from vblank EP_WATCH_READS_FROM on; EP_WATCH_READS_SKIP
+ * leaves out reads under the given functions) */
 uint32_t g_rwatch_lo = 0xFFFFFFFFu, g_rwatch_len;
 __attribute__((constructor)) static void rwatch_init(void) {
     const char *e = getenv("EP_WATCH_READS");
@@ -61,12 +62,40 @@ __attribute__((constructor)) static void rwatch_init(void) {
 }
 __attribute__((noinline)) void ep_rwatch_hit(uint32_t a, int bytes) {
     static int n, max = -1;
-    if (max < 0) max = getenv("EP_WATCH_READS_MAX") ? atoi(getenv("EP_WATCH_READS_MAX")) : 200;
-    if (n++ >= max) return;
+    static long from = -1;
     extern volatile long g_vblank_count;
-    ep_log("watch", "read%d %08x at vblank %ld", bytes * 8, a, g_vblank_count);
+    /* EP_WATCH_READS_FROM=<vblank>: only reads from that vblank on (a moment in a replay) */
+    if (from < 0) from = getenv("EP_WATCH_READS_FROM") ? atol(getenv("EP_WATCH_READS_FROM")) : 0;
+    if (g_vblank_count < from) return;
     Cpu *kernel_current_cpu(void);
     Cpu *c = kernel_current_cpu();
+#ifdef EP_DEBUG_STACK
+    /* EP_WATCH_READS_SKIP="f1,f2" (hex): not reads made by these functions or the
+     * functions they call (e.g. a copy loop that reads the range every frame) */
+    {
+        static uint32_t skip[8];
+        static int nskip = -1;
+        if (nskip < 0) {
+            nskip = 0;
+            const char *e = getenv("EP_WATCH_READS_SKIP");
+            while (e && *e && nskip < 8) {
+                char *end;
+                skip[nskip++] = (uint32_t)strtoul(e, &end, 16);
+                if (end == e) break;
+                e = *end == ',' ? end + 1 : end;
+            }
+        }
+        if (c && nskip) {
+            int depth = c->depth < 512 ? c->depth : 512;
+            for (int k = 0; k < depth; k++)
+                for (int j = 0; j < nskip; j++)
+                    if (c->stack[k] == skip[j]) return;
+        }
+    }
+#endif
+    if (max < 0) max = getenv("EP_WATCH_READS_MAX") ? atoi(getenv("EP_WATCH_READS_MAX")) : 200;
+    if (n++ >= max) return;
+    ep_log("watch", "read%d %08x at vblank %ld", bytes * 8, a, g_vblank_count);
     if (c) ep_log_stack(c);
     /* EP_WATCH_READS_DUMP=reg,bytes: the registers, and memory at that register
      * (e.g. 18,128: the object the reading function works on, in s2) */

@@ -19,7 +19,7 @@ partial progress is noted on the item.
 ### Technical
 
 - [x] Supports the undubbed version
-- [ ] Detailed fps and performance overlay
+- [x] Detailed fps and performance overlay
 - [ ] Auto updater?
 - [ ] Easy, copy/paste import and export saves from PCSX2 memory cards
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
@@ -32,9 +32,9 @@ partial progress is noted on the item.
 - [x] Skip logos: skips through the game's own logo sequence
 - [x] Fast forward: speeds up the gameplay while the audio still plays at the correct speed
 - [x] Faster loading of saves
+- [x] Speed up dialog (being able to press X to skip sooner)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] Being able to press Y to see an enemy's weakness while targeting with an attack
-- [ ] Speed up dialog (being able to press X to skip sooner)
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
 
 ### Graphics
@@ -45,7 +45,7 @@ partial progress is noted on the item.
 - [x] Xbox button prompts: Swap the original ps2 prompts with xbox
 - [-] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text, work on having smoother text
-- [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefi that much from being played in 16:9)
+- [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
 
 ### Fixes from the original game
 
@@ -56,6 +56,8 @@ partial progress is noted on the item.
     - [x] Uzaporium rope texture had a dark shadow in it
     - [x] Some letters had odd visual artifacts beneath them
 
-### Look into
+### Issues to look into
 
-- [ ] Slight choppiness when walking up and down the stairs?
+- [x] Slight choppiness when walking up and down the stairs
+- [x] Lottes shader black border
+- [ ] Mega bezel loads twice?

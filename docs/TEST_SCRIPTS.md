@@ -90,6 +90,7 @@ specific place: pick from this list before writing a new route.
 | `tests/scripts/rec6_traviata.txt` | load slot 2 > Traviata House (a 3D scene) |
 | `tests/scripts/rec7_pub_minigame.txt` | load slot 2 > the pub > talk to the barista > the game of skill (mini game) > back to the pub |
 | `tests/scripts/rec8_town_walk.txt` | load slot 2 > walking around town with the analog stick (stairs included) |
+| `tests/scripts/rec9_duphaston_dialog.txt` | load slot 2 > talk to Duphaston, mashing X: many lines; his portrait moves about the city between some (that pace must stay) (2026-12-12) |
 
 Older routes:
 
@@ -167,7 +168,7 @@ run that drifts or idles at the end is stopped instead of running on.
   replay1 / replay1m 67, replay_gsdump 55, replay_map 56, replay_ram 59,
   replay_shots 64, route2_battle 42, route2_capture 44, route2_ff 57,
   route2_measure 49, route2_shots 46, ws_battle 58, ws_newgame 53, ws_rest 173,
-  ws_town 125, ws_traviata 65; rec0..rec8: 123, 20, 50, 114, 105, 58, 127, 87, 40.
+  ws_town 125, ws_traviata 65; rec0..rec9: 123, 20, 50, 114, 105, 58, 127, 87, 40, 60.
 
 ## Where test files live
 

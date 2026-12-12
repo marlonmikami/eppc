@@ -15,6 +15,7 @@ What the port does beyond running the game:
 - **Fast forward**: press a key (Tab, or click the left stick on a controller; both can be changed) to switch it on and off; it speeds up the game while music and voices keep their normal speed.
 - **Performance overlay**: press F3 (can be changed, also to a controller button) to cycle between off, the frames per second in the corner, and a detailed view with frame times and a graph, for when something feels off; also in fullscreen.
 - **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by (can be turned off).
+- **Faster conversations**: a conversation line takes X sooner (5 frames instead of 20), so mashing X moves through lines faster; the scene's own pauses stay (can be turned off).
 - **Quick start**: skips the company logos at startup (optional).
 - **Xbox button prompts**: replaces the game's PlayStation button prompts with Xbox ones (optional).
 - **CRT and other shaders**: five RetroArch shader presets come with the game, tuned for it: CRT Consumer (best at 1080p), CRT Lottes, two Mega Bezel presets (best at 4K) and FSR sharp upscaling. F8 turns the shader off and on.

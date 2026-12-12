@@ -54,6 +54,8 @@ void widescreen_vblank(void) {
         }
         static int fmc = -1; int m = config_bool("General", "fast_memory_card");
         if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }
+        static int fdl = -1; int fd = config_bool("General", "fast_dialog");
+        if (fd != fdl) { code_patch_set("fast_dialog", fd); fdl = fd; }
         static int at_start = -1;
         if (at_start < 0) at_start = config_bool("Video", "widescreen");
         int on = g_test >= 0 ? g_test : at_start;

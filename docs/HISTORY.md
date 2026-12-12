@@ -1186,6 +1186,26 @@ the controller (iop_pad.c).
   presents and slow disc reads. Note: `g_gs_time` uses the game clock, which stands still in
   lockstep runs; the overlay measures graphics work with the cycle counter instead.
 
+## Faster conversations (2026-12-12)
+
+- Owner's goal "Speed up dialog": mashing X, conversation lines came no faster than about
+  0.67 s apart. Owner's recording 9 (rec9_duphaston_dialog: Duphaston, whose portrait moves
+  about the city between some lines; that pace must stay).
+- Found: X is read by f_00265a80 (EP_WATCH_READS on the game's pad state at 0x4cabe0, its
+  every-frame readers skipped with the new EP_WATCH_READS_SKIP); RAM dumps at a line showed
+  a counter (the message object + 192, here 0x6328f0) set to 20 when a line is shown
+  (f_00265898) and again when X is taken (0x00265d48), counting down in f_00265a80, which
+  takes X only at 0. So a line is 20 frames of waiting for X, then 20 frames to the next
+  line: 40 frames when mashing. The portrait's moves are the event script's own waits.
+- Done: code patch set fast_dialog (config/code_patches.txt): the wait after a line is shown
+  5 frames (both copies of the instruction: 0x002658ec and the delay slot at 0x002658d4);
+  the 20 frames after X kept. `[General] fast_dialog` (default on, live; menu: Faster
+  conversations). First 12 frames (rec9 at 8x: gaps while mashing 0.53-0.70 s, off:
+  0.67-0.83); the owner tried 5 ("doesn't feel that different from the 12, guess it's hard
+  to mash that fast"; about 5-6 s off that conversation, nothing broken) and kept it. The 27
+  lines and the portrait's pauses as before. The decomp was not needed: the limit is a constant in
+  the code, and code patches already replace single instructions.
+
 ## Uneven pictures with the GPU renderers (2026-12-12)
 
 - Owner: walking on the town stairs felt choppy, "a bit like a full screen flicker", with

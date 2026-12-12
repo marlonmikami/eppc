@@ -28,7 +28,7 @@ at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB t
 | Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; docs/HIGH_RESOLUTION.md); Xbox button prompts (R); Original anti-flicker filter (L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
 | Shader | shader preset (`shader`, L), Shader cache (L), the preset's parameters with a Reset each and "Reset all to the preset"; background picture, brightness and blur (L) |
 | Audio | Volume 0-10 (L) |
-| General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
+| General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Faster conversations (`fast_dialog`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
 | About | version, beta note (report problems with game.log), buttons: Open the program folder / screenshots folder / saves folder; credits |
 
 ## Keys and buttons outside the menu
