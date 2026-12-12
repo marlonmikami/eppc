@@ -245,6 +245,18 @@ anything in alpha) the picture texture is blended over the target (d3d.c, ps_alp
 ONE / INV_SRC_ALPHA) instead of copied. Checked at 1920x1080 and 3840x2160: the wall
 shows up to the curved, rounded edge, smooth.
 
+CRT Lottes the same way (owner, 2026-12-12: the same black border around its curved
+picture): `eternal-poison/crt-lottes.slangp` is now a full preset with our copy of the pass,
+`shaders/crt-lottes-transparent.slang` (the collection's crt-lottes.slang plus alpha =
+coverage of the warped screen, anti-aliased over about one output pixel with fwidth,
+colour premultiplied), and the `transparent-outside` comment. Settings stay the
+collection's defaults. Also: a transparent-outside preset now always draws into its own
+texture and is blended (shaders.c), so the corners outside the curve show the background
+when the picture fills the window too (before, the shader then drew straight into the
+window and the corners stayed black; crt-consumer had the same). Checked (present shots):
+3840x2054 with side bars and 1280x896 filling the window, the scene background up to the
+curved edge, smooth, no dark rim.
+
 ### Scene backgrounds, brightness, blur, Mega Bezel (2026-12-09)
 
 - **Pictures**: `tools/bezel_bg.py --all` makes the wall plus the owner's nine scene picks

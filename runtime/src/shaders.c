@@ -715,7 +715,9 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
     }
     int alpha = g_preset_alpha && !hdr10;
     int copy = 0;
-    if (dst && (x != 0 || y != 0 || (UINT)w != dd.Width || (UINT)h != dd.Height) && x >= 0 && y >= 0 &&
+    /* a transparent-outside preset always draws into its own texture, to be blended over the
+     * background (also when the picture fills the window: the corners outside its curve) */
+    if (dst && (alpha || x != 0 || y != 0 || (UINT)w != dd.Width || (UINT)h != dd.Height) && x >= 0 && y >= 0 &&
         (UINT)(x + w) <= dd.Width && (UINT)(y + h) <= dd.Height) {
         ID3D11RenderTargetView *pic = picture_target((ID3D11Device *)dev, dst, (UINT)w, (UINT)h);
         if (pic) { target = pic; copy = 1; }

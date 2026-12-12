@@ -1,3 +1,12 @@
-# crt-lottes as the collection has it, default settings (owner, 2026-12-09: replaces
+# crt-lottes with the collection's default settings (owner, 2026-12-09: replaces
 # CRT Royale).
-#reference "../crt/crt-lottes.slangp"
+# - shaders/crt-lottes-transparent.slang: the collection's pass, plus alpha 0 outside
+#   the curved screen.
+# - eternal-poison: transparent-outside (2026-12-12): the program shows [Video]
+#   background around the curved screen instead of black (runtime/src/shaders.c,
+#   preset_transparent; as crt-consumer).
+shaders = 1
+
+shader0 = shaders/crt-lottes-transparent.slang
+filter_linear0 = false
+scale_type0 = viewport
