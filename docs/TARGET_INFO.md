@@ -11,15 +11,11 @@ targeting cursor, exactly as the free cursor opens it (same sound, same screen, 
 the tabs work); circle closes it and targeting goes on where it was. Triangle on an empty
 tile does nothing, as before. Always on, no setting.
 
-Test recordings (owner, made with the feature; load slot 1, a battle: choose a target,
-triangle: STATUS, circle back, then do it): `tests/scripts/rec14_target_skill.txt` (a skill on
-Caprus D), `rec15_target_attack.txt` (an attack on Caprus C), `rec16_target_combo.txt` (a
-combo on Caprus C, up to "Who will perform the combo?"). The owner plans one recording for
-all three once the feature is done. Copies with screenshots (not committed):
-`build/rec14/rec14_shots.txt` (8 shots after circle, 2 after the attack),
-`build/rec14/rec14_fine.txt` (one shot per frame from 0.3 s after circle: the card sliding
-in), `build/rec15/rec15_shots.txt` and `build/rec16/rec16_shots.txt` (shot 0 STATUS, 1-12
-after circle every 0.1 s, 13-14 after the action). `tests/scripts/rec13_target_info.txt` was recorded before the feature
+Test recording: `tests/scripts/rec14_target_all.txt` (owner, made with the feature: load
+slot 1, a battle: a skill, a combo and attacks, each used after triangle while targeting and
+circle back; 106 s). It replaced three single-action recordings (skill, attack, combo) used
+while the feature was built. A copy with a shot 0.6 s after each circle that closes STATUS
+(not committed): `build/rec14/rec14_all_shots.txt`. `tests/scripts/rec13_target_info.txt` was recorded before the feature
 (triangle x5 while targeting did nothing): with it the first triangle opens STATUS and the
 rest of the recording no longer lines up (it runs into its time cap; its copy
 `build/rec13/rec13_shots.txt` still shows STATUS over targeting in shot 3).
@@ -72,7 +68,7 @@ as it opens and off as it closes): no effect on the card, and it lost the target
 (the red crystal and tile); removed. And skipping the targeting code (f_0011bd30) while
 STATUS was open: not needed; removed.
 
-Verified 2026-12-12: rec14 with shots (STATUS from targeting; back to targeting with the
+Verified 2026-12-12 (with the single-action recordings): rec14 with shots (STATUS from targeting; back to targeting with the
 marker; the card slides in once, frame by frame; the attack is Ranunculus' Aero I, Caprus D
 80 -> 50 HP), rec13 shots (nothing over STATUS), rec0, rec11, rec12 reach their exit steps.
 

@@ -1374,3 +1374,5 @@ controller states 7, 8 and 11; 7 and 8 share the input f_0011bd30, combo has its
 (f_0011fac8, found by watching reads of the input object's pressed buttons), with the
 targeted position in the battle HUD's cursor object. Combo targeting also has a button prompt
 line, a tree node of its own (type 0x004f59e8, drawn by its callback), hidden like the banner.
+The owner then made one recording of all three (tests/scripts/rec14_target_all.txt), which
+replaced the single-action ones.

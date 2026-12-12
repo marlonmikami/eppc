@@ -97,9 +97,7 @@ more specific one when it covers the place.
 | `tests/scripts/rec11_battle_no_anim.txt` | load slot 1 > a short battle with the 3D attack animations off |
 | `tests/scripts/rec12_battle_3d_skill.txt` | Options: battle animations on > load slot 1 > a battle: one skill use with its 3D animation (the old 3D battle performance route) |
 | `tests/scripts/rec13_target_info.txt` | load slot 1 > a battle: monster info (triangle), choose a target, triangle while targeting (nothing happens in the original). Recorded before the monster info feature: with it the recording stops lining up after that triangle (runs into its time cap); use rec14 |
-| `tests/scripts/rec14_target_skill.txt` | load slot 1 > a battle: target select with a skill, triangle (STATUS, the monster info feature), circle back, use the skill |
-| `tests/scripts/rec15_target_attack.txt` | load slot 1 > a battle: target select with an attack, triangle (STATUS), circle back, attack |
-| `tests/scripts/rec16_target_combo.txt` | load slot 1 > a battle: target select with a combo, triangle (STATUS), circle back, choose it (to "Who will perform the combo?"). rec14-16: to be replaced by one recording of all three (owner) |
+| `tests/scripts/rec14_target_all.txt` | load slot 1 > a battle: attacks, skills and combos, each used after triangle while targeting (STATUS, the monster info feature) and circle back |
 
 ### Older scripts: being retired (owner, 2026-12-12)
 
@@ -182,7 +180,7 @@ run that drifts or idles at the end is stopped instead of running on.
   replay1 / replay1m 67, replay_gsdump 55, replay_map 56, replay_ram 59,
   replay_shots 64, route2_battle 42, route2_capture 44, route2_ff 57,
   route2_measure 49, route2_shots 46, ws_battle 58, ws_newgame 53, ws_rest 173,
-  ws_town 125, ws_traviata 65; rec0..rec16: 123, 20, 50, 114, 105, 58, 127, 87, 40, 60, 233, 108, 38, 61, 40, 41, 59.
+  ws_town 125, ws_traviata 65; rec0..rec14: 123, 20, 50, 114, 105, 58, 127, 87, 40, 60, 233, 108, 38, 61, 106.
 
 ## Where test files live
 
