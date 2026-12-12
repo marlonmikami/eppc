@@ -40,6 +40,8 @@ void widescreen_vblank(void) {
             code_patch_set("uzaporium_seam", 1);
             /* the rope above the Uzaporium's cursor joins the gem (config/code_patches.txt) */
             code_patch_set("uzaporium_rope", 1);
+            /* triangle while targeting opens STATUS (runtime/src/target_info.c) */
+            code_patch_set("target_info", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {

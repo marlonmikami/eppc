@@ -104,6 +104,12 @@ extern uint8_t *g_ram;          /* 32 MB of EE main RAM */
 extern uint8_t g_spr[0x4000];   /* 16 KB scratchpad */
 #define CODE_PATCH_SETS 16
 extern volatile uint8_t g_code_patch[CODE_PATCH_SETS];   /* code_patches.c: patched instructions' switches */
+/* code patches that call the runtime (config/code_patches.txt) */
+void target_info_buttons(Cpu *c);   /* target_info.c */
+void target_info_combo_buttons(Cpu *c);
+void target_info_input(Cpu *c);
+void target_info_tree(Cpu *c);
+void target_info_popped(Cpu *c);
 
 uint8_t mem_read8_slow(uint32_t a);
 uint16_t mem_read16_slow(uint32_t a);

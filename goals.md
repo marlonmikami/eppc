@@ -46,8 +46,8 @@ partial progress is noted on the item.
 - [x] Fast forward: speeds up the gameplay while the audio still plays at the correct speed
 - [x] Faster loading of saves
 - [x] Speed up dialog (being able to press X to skip sooner)
+- [x] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
-- [ ] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
 
 ### Graphics

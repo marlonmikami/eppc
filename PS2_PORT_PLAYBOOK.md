@@ -726,6 +726,25 @@ is now handled.
   register (rbx rbp rdi rsi r12-r15 rsp, return address, xmm6-15). A silent death with no
   crash log: run the program under the toolchain's lldb (batch mode, `-o run -o bt`) and
   read the registers at the fault.
+- 2026-12-12 Eternal Poison: **a gameplay feature from the game's own pieces, and who
+  really draws a sprite.** To open a screen from a state where the game does not offer it,
+  find the code that opens it elsewhere (a Diag break on its loader gives the stack) and
+  repeat its steps from C (save every guest register, call the recompiled functions, restore);
+  a state machine that runs only its top state then resumes the old state by itself. When
+  something stays drawn over the new screen, do not assume the paused state draws it: find
+  the sprite's rect in the loaded table (search a RAM dump for its x, y, w, h), watch reads
+  of that entry (EP_WATCH_READS) and read the stack. Here a UI tree drawn by the parent
+  controller after every state, not the targeting code. Hide the one node, not the whole
+  tree: skipping a draw function also stops what it updates, and the frozen parts came
+  back stale (a card shown where it was, then sliding in again). Check what the borrowed
+  code writes into shared fields: the screen's "unit shown" field was also the attacker
+  in the state it was opened from. Look at returns frame by frame (one shot per frame).
+- 2026-12-12 Eternal Poison: **C++ games name their own classes.** An object's first word is
+  its vtable; the word before the vtable points at its typeinfo, whose +4 is the mangled
+  class name (`N9TURN_CTRL12EvUnitWindowE` = TURN_CTRL::EvUnitWindow). Reading the names
+  of a run of vtables named a whole state machine (21 battle states) at once; numbers seen
+  in runs then fix which is which. Keep what is learned in one names file
+  (docs/GAME_NAMES.md here), not only in feature docs.
 - 2026-12-11 Eternal Poison: **upscaling shows what native hides at sprite edges, and some
   marks are in the game's data.** Letters packed in a font atlas with no gap, drawn bilinear:
   from 3x the sub-samples past a letter's last native pixel blend in the letter below (PCSX2

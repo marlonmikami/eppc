@@ -26,6 +26,12 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-12): monster info while targeting** (owner's goal "press Y to see an enemy's
+weakness while targeting"). Triangle while choosing a target opens the unit's STATUS, circle
+goes back to the same targeting; runtime/src/target_info.c with five code patches; attack,
+skill and combo targeting; the owner tried it ("working fine") (docs/TARGET_INFO.md, PORT_FEATURES.md "Changes to the gameplay").
+The first readable-C piece of the targeted decomp: it calls the game's own functions by name.
+
 **Done (2026-12-12): choppy walking with the GPU renderers** (town stairs; owner: "Feels
 awesome!"). The present raced the graphics thread (HISTORY.md "Uneven pictures with the GPU
 renderers"); the overlay now counts skipped pictures, so this shows on screen if it comes back.
@@ -201,7 +207,8 @@ recompiled game keeps running; no full / matching decomp). First two pieces:
 1. **Function override**: recomp/codegen.py leaves out a listed function and the build links a
    hand-written C version with the same entry (signature `void f_XXXXXXXX(Cpu *c)` like the
    generated ones); a list file (address, name, source file). About a day.
-2. **Names file**: address -> function / variable name, struct layouts; used by the generated
+2. **Names file** (started 2026-12-12 as docs/GAME_NAMES.md: the battle controller and its
+   states, the battle map, UI tree, input): address -> function / variable name, struct layouts; used by the generated
    code (comments or names), the tools (traces, profiler, disassembler) and the overrides, so
    what is learned accumulates.
 Then a first feature to rewrite (suggested: the text renderer, for the sharper-text goal);

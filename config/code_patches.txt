@@ -73,6 +73,15 @@ fast_dialog | code | 002658d4 240f0014 | c->r[15].ud[0] = 5; | the same, in the 
 # (widescreen.c).
 no_reset_combo | code | 001e614c 11e00058 | c->r[15].ud[0] = SE32(0x4d0000u); goto L_001e62b0; | never check the reset combo
 
+# target_info: in battle, triangle while choosing a target opens the unit's STATUS screen,
+# as it does from the free cursor (owner, 2026-12-12). The logic is runtime/src/target_info.c
+# (docs/TARGET_INFO.md). Always on (widescreen.c).
+target_info | code | 0011c4b8 95ce000e | c->r[14].ud[0] = ld16((uint32_t)(c->r[14].uw[0] + 14u)); target_info_buttons(c); | attack and skill targeting: the pressed buttons read; triangle opens STATUS
+target_info | code | 0011fd70 956a000e | c->r[10].ud[0] = ld16((uint32_t)(c->r[11].uw[0] + 14u)); target_info_combo_buttons(c); | combo targeting: the pressed buttons read; triangle opens STATUS
+target_info | code | 0037ea8c 860f0012 | target_info_input(c); c->r[15].ud[0] = (uint64_t)(int64_t)(int16_t)ld16((uint32_t)(c->r[16].uw[0] + 18u)); | the pad copied for targeting: none while its STATUS is open
+target_info | code | 003133e8 27bdff90 | target_info_tree(c); c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-112); | the battle UI tree drawn: while STATUS opened from targeting is on top, the targeting banner (SKILL, ATTACK!, COMBO) and combo targeting's button prompt line hidden; they showed over STATUS
+target_info | code | 00147680 8e0d0000 | target_info_popped(c); c->r[13].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[16].uw[0] + 0u))); | a finished state record about to be deleted: after STATUS opened from targeting, the unit taking its turn back in controller+132
+
 # lace_seam: the lace border along the message box (event conversations, e.g. Iryth's
 # tavern) is drawn as rows of 7 sprites (f_00266568; the sprite set up by f_00266d00) from a
 # 112 px tile: 110 px of pattern (its motifs repeat every ~55 px), then 2 black columns. The

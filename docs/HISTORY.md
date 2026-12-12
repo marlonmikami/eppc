@@ -1353,3 +1353,24 @@ list is kept here for its dated progress notes.
       docs/STATUS.md)
 - [x] Supports the undubbed version ("Eternal Poison (USA)(Undub v1.1a)": Japanese voices and movie
       audio; same game executable, only the sound and movie archives differ; tested 2026-12-06)
+
+## Monster info while targeting (2026-12-12)
+
+Owner: triangle shows a unit's STATUS from the battle's free cursor but not while choosing a
+target. Recording rec13 (tests/scripts/rec13_target_info.txt). Found the battle controller's
+state stack (state 8 targeting, 20 STATUS) and the targeting input (f_0011bd30); a patch there
+pushes STATUS the free cursor's way and the controller resumes targeting when it closes. The
+targeting SKILL banner showed over STATUS: it is a node of the controller's UI tree, drawn
+after the top record (found by watching reads of its sys001.uad rect); the tree is not drawn
+while STATUS from targeting is open. Details: docs/TARGET_INFO.md.
+
+Owner's test (rec14): the attack after STATUS was the enemy's ("attacked, missed"): opening
+STATUS overwrote controller+132, which during targeting is the attacker; now put back when
+STATUS goes. And the target's card slid in twice: skipping the whole tree froze it; now only
+the banner node is hidden (its "shown" flag), and the card slides in once.
+
+Owner: attack, skill and combo targeting are three things (recordings 15, 16). They are
+controller states 7, 8 and 11; 7 and 8 share the input f_0011bd30, combo has its own
+(f_0011fac8, found by watching reads of the input object's pressed buttons), with the
+targeted position in the battle HUD's cursor object. Combo targeting also has a button prompt
+line, a tree node of its own (type 0x004f59e8, drawn by its callback), hidden like the banner.

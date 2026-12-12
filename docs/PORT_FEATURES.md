@@ -55,6 +55,12 @@ switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no res
 someone could hit it by accident; the menu has Restart game). With a controller, Back + Start
 (Select + Start) also opens the menu, so the game sees Select + Start too.
 
+## Changes to the gameplay
+
+| Change | What | Where |
+| --- | --- | --- |
+| Monster info while targeting (owner, 2026-12-12) | in battle, triangle while choosing the target of an attack, a skill or a combo opens STATUS for the unit under the cursor, as from the free cursor; circle goes back to the same targeting. Always on | runtime/src/target_info.c, config/code_patches.txt `target_info`, docs/TARGET_INFO.md |
+
 ## Fixes to the original game
 
 Faults of the PS2 game itself (seen on a PS2 and in PCSX2) that the port mends. The owner's
