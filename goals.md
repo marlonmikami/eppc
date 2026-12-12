@@ -49,6 +49,7 @@ partial progress is noted on the item.
 - [x] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
+- [ ] More save slots?
 
 ### Graphics
 
