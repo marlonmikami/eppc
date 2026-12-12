@@ -83,3 +83,18 @@ Targeting input: f_0011bd30 (attack, skill), f_0011fac8 (combo).
   object, x, y at +32, +36).
 - f_00196438(n): play a menu sound (1 confirm, 3 cancel). f_00343e48: operator new.
 - f_00376080: a unit reference -> the unit as STATUS takes it.
+
+## ROOT.DAT: the game's start settings
+
+A text script inside DATA/ROOT.DAT (found by the owner, 2026-12-12; the same on the USA
+disc): `frame={1}` (display mode, 14 listed: 0 NTSC interlaced 640x448, 1 NTSC
+non-interlaced 640x224, 4 480p 720x480 16-bit, ...), `language={1}` (0 Japanese, 1 English,
+2-6 German, French, Spanish, Italian, Korean), `country={1}`, `framemode_debug={0}` (R3
+cycles display modes; said to crash). Checked 2026-12-12:
+- Mode 1 is the signal to the TV (240p): the game still draws 640x448 (both framebuffers;
+  neighbouring lines differ), and the PS2 showed it as 224 lines through the anti-flicker
+  pass. The port shows all 448 lines progressive without that pass, so the other modes give
+  nothing; 480p would also draw in 16-bit colour, and is said to run movies too fast.
+- The language number has nothing to switch to on the USA disc: SYSTEM's text is only in
+  /system/us (278 files), plus /system/eng.dat and eng_pro.dat (English font) and the
+  kanji font files.
