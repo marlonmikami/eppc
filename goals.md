@@ -26,6 +26,19 @@ partial progress is noted on the item.
 - [ ] Discord integration? On hold (owner, 2026-12-07: later, given the grey area). Route when wanted: Rich Presence over the local IPC pipe (no SDK), needs an application the owner registers in the Discord Developer Portal (its ID; name = what "Playing" shows); no-code option: Discord's Registered Games list.
 - [ ] Renderer? (Vulkan? DirectX?)
 - [ ] Look into running on Linux
+- [ ] Testing tools: savestate-like snapshots
+- [ ] Testing tools: a bug-report mode for players
+- [ ] Testing tools: a thread checker.
+- [ ] Testing tools: sound-to-image tool
+- [ ] Can we use select as a hotkey button? Game doesn't use it
+
+### Performance
+
+- [ ] Performance: Skipping re-uploads of textures that haven't changed
+- [ ] Splitting that graphics thread in two;
+- [ ] Running VU1 programs in parallel;
+- [ ] Reusing VU1 results when the inputs repeat;
+- [ ] VU1 on the GPU.
 
 ### Quality of life / Gameplay
 
@@ -43,9 +56,10 @@ partial progress is noted on the item.
 - [x] 16:9 widescreen (PCSX2 patch (Arapapa))
 - [x] HDR suport: an SDR-to-HDR expansion with brightness / peak / saturation in the settings menu
 - [x] Xbox button prompts: swap the original ps2 prompts with xbox
-- [-] Higher rendering resolution and PCSX2-like graphics options
+- [-] Higher rendering resolution and PCSX2-like graphics options (The game doesn't benefit much from it)
 - [-] Sharper text: work on having smoother text (turn off anti-flicker, lot's of baked in fonts)
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
+- [ ] Depth effects on the 3D maps? (very small gain)
 
 ### Fixes from the original game
 
@@ -60,4 +74,4 @@ partial progress is noted on the item.
 
 - [x] Slight choppiness when walking up and down the stairs
 - [x] Lottes shader black border
-- [ ] Mega bezel loads twice?
+- [x] Mega bezel loads twice?

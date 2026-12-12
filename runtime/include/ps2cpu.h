@@ -68,7 +68,7 @@ typedef struct Cpu {
  * GCC's unwinder ends by "returning" into a landing pad of a function further up
  * the guest stack (__builtin_eh_return). Recompiled, that function is a C frame
  * further up the host stack: each function with landing pads records a resume
- * point on entry (EH_FRAME), and ee_eh_install jumps back to it (__builtin_longjmp,
+ * point on entry (EH_FRAME), and ee_eh_install jumps back to it (eh_ctx_restore,
  * same fiber), which then runs the landing pad as a secondary entry. */
 typedef struct EhFrame {
     struct EhFrame *prev;
@@ -77,18 +77,24 @@ typedef struct EhFrame {
     uint32_t sp;          /* guest sp on entry */
     uint32_t target;      /* the landing pad to resume at */
     int32_t depth;        /* shadow call stack depth (EP_DEBUG_STACK) */
-    void *jb[5];          /* __builtin_setjmp buffer */
+    /* eh_ctx_save's buffer (eh.c): every register a Windows x64 function must keep
+     * (rbx rbp rdi rsi r12-r15, rsp, the return address, xmm6-15). __builtin_setjmp
+     * kept only sp and fp, and its fp was wrong where a function sets rbp to an offset
+     * inside its frame: the Diag build died after the pub's game of skill (2026-12-12) */
+    uint64_t jb[30] __attribute__((aligned(16)));
 } EhFrame;
 static inline void eh_pop(EhFrame *f) { f->cpu->eh_top = f->prev; }
 #define EH_FRAME(c, s, e)                                                                 \
     EhFrame eh_frame __attribute__((cleanup(eh_pop))) = {                                 \
         (EhFrame *)(c)->eh_top, (c), (s), (e), (c)->r[29].uw[0], 0, (c)->depth, {0}};    \
     (c)->eh_top = &eh_frame
-/* __builtin_longjmp restores only the stack and frame pointers: after it, nothing the
- * function kept in a register can be trusted (not even c). The resumed path takes the
- * Cpu from eh_resume_cpu and the pad from it; the function's own exit then restores the
- * caller's registers from the stack as usual. */
-#define EH_RESUMED() __builtin_setjmp(eh_frame.jb)
+/* eh_ctx_save returns 0 when called and 1 when ee_eh_install comes back to it, with
+ * the registers it had (like setjmp: locals changed after it are not to be trusted).
+ * The resumed path takes the Cpu from eh_resume_cpu and the pad from it; the
+ * function's own exit then restores the caller's registers as usual. */
+int eh_ctx_save(uint64_t *jb) __attribute__((returns_twice));
+__attribute__((noreturn)) void eh_ctx_restore(uint64_t *jb);
+#define EH_RESUMED() eh_ctx_save(eh_frame.jb)
 #define EH_TARGET(c) (((EhFrame *)(c)->eh_top)->target)
 Cpu *eh_resume_cpu(void);
 void ee_eh_install(Cpu *c);   /* the unwinder's exit with ra = a landing pad: never returns */

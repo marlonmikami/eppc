@@ -46,6 +46,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_DISP_DIAG=1`, `EP_KEEP_BLACK=1` | late/black frame handling | docs/GPU_RENDERER.md |
 | `EP_PRESENT_LOG=<first vblank>` | every vblank's presented picture as a 160x112 grey thumbnail in `present_log.raw` (8-byte header: vblank, presented 0/1): what the window really showed, to compare renderers frame by frame (repeats, skips, lag). With `EP_LOCKSTEP=0` for live timing (lockstep turns the feed thread off) | runtime/src/gfx.c; HISTORY.md "Uneven pictures with the GPU renderers" |
 | `EP_TEXMAP=1` (`EP_TEXMAP_TRACE=1`: each new upload, GS copies) | the texture map: at each script `shot`, `texmap_shot_N.json` = every drawn texture's file and rectangle; the game's timing is unchanged (worker thread) | docs/TEXTURE_MAP.md |
+| `EP_TEXMAP_WATCH=<file>:x,y,w,h` (with `EP_TEXMAP=1`) | whether a part of a sheet is ever drawn: a `texmap] WATCH` line in each second it is (file rectangle, screen place, count), the window's picture the first three times (`present_shot_900..902.png`). Run a known-drawn cell beside it as a control | runtime/src/gs/texmap.c |
 | `EP_GS_STUDY=1` | what the game does with GS memory (render targets, textures read from rendered pages, CLUTs, copies, read-backs, uploads over rendered pages, target x texture pairs with sample draws) and the GPU GS time per vblank (timestamp queries; at exit also per kind: GS memory work, hardware draws, write-backs, loads, target copies); `gsstudy]` lines in game.log, tables at exit | docs/UPSCALING_STUDY.md |
 
 ## Sound

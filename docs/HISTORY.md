@@ -613,7 +613,7 @@ history):
       (sys027), Twilight's Rest menus "Move" (sys040, also Items / Equip), Character Select
       (csl_bg1). Options' "Select" (sys009) left plain (not on the owner's list; left/right
       change values there); Lexicon "Type" (sys021) plain. Checked in game (ws_town).
-  - [ ] (owner, playing) a SELECT prompt in game has not been seen yet; check the View
+  - [x] (2026-12-12: never shown, docs/STATUS.md) a SELECT prompt in game has not been seen yet; check the View
       icon there when it turns up (sysicn 73,47 is the only SELECT picture found).
 - [x] **Saves usable in PCSX2 as they are** (owner, 2026-12-07): saves/mc0 has the layout of a
       PCSX2 "folder" memory card (one subfolder per save). PCSX2 (MemoryCardFolder.cpp) also

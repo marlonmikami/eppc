@@ -73,11 +73,13 @@ window (RAM, screenshot and thread states into game.log).
 | `/movie/` | a movie's video starts loading |
 | `s04.ag` | the opening movie's sound starts (New Game) |
 
-## Reference routes (owner's recordings)
+## Reference routes (owner's recordings): the ones in use
 
 The owner's recording set of 2026-12-11 (lockstep: replays exactly at any speed;
-each with its saves in `<name>_saves/`, local only). Often the best test for a
-specific place: pick from this list before writing a new route.
+each with its saves in `<name>_saves/`, local only; the originals are
+`dist/recordings/recording_0..9.txt`; rec10-13 of 2026-12-12 from `recording_10..13`).
+Pick from this list before writing a new route; rec10 is long (233 s): use a shorter,
+more specific one when it covers the place.
 
 | file | route |
 | --- | --- |
@@ -91,18 +93,27 @@ specific place: pick from this list before writing a new route.
 | `tests/scripts/rec7_pub_minigame.txt` | load slot 2 > the pub > talk to the barista > the game of skill (mini game) > back to the pub |
 | `tests/scripts/rec8_town_walk.txt` | load slot 2 > walking around town with the analog stick (stairs included) |
 | `tests/scripts/rec9_duphaston_dialog.txt` | load slot 2 > talk to Duphaston, mashing X: many lines; his portrait moves about the city between some (that pace must stay) (2026-12-12) |
+| `tests/scripts/rec10_town_tour.txt` | load slot 2 > a full tour of the town (replaces ws_town and rec8's walk; long) |
+| `tests/scripts/rec11_battle_no_anim.txt` | load slot 1 > a short battle with the 3D attack animations off |
+| `tests/scripts/rec12_battle_3d_skill.txt` | Options: battle animations on > load slot 1 > a battle: one skill use with its 3D animation (the old 3D battle performance route) |
+| `tests/scripts/rec13_target_info.txt` | load slot 1 > a battle: monster info (triangle), choose a target, triangle while targeting (nothing happens in the original): the monster info feature |
 
-Older routes:
+### Older scripts: being retired (owner, 2026-12-12)
 
-| file | route | notes |
-| --- | --- | --- |
-| `dist/recordings/recording_2.txt` | title -> options (battle animations ON) -> load -> first battle -> move -> attack (skill) into the 3D view | game-frame clock; 8x reaches the attack in ~21 s; append `+0:ff,` before screenshots |
-| `dist/recordings/recording_1.txt`, `recording_0.txt` | the same route, older | vblank clock: `EP_SCRIPT_CLOCK=vblank` |
-| `tests/scripts/ws_town.txt` | Twilight's Rest menus, Refugees, Lexicon, Options, Load, town, the Uzaporium, Iryth's tavern, Traviata House (18 shots) | saves `tests/saves_ws`; replay at 1x (`--ff 0`); widescreen checks |
-| `tests/scripts/ws_battle.txt` | load -> battle map -> skill -> 3D attack (5 shots) | same saves and speed |
-| `tests/scripts/dialog_grey.txt` | load -> Twilight's Rest -> a conversation (Raki, 1 shot) | same saves; the dialog text fix |
-| `tests/scripts/prologue_enemy_attack.txt` | New Game with no saves -> the prologue battle -> an enemy's 3D attack on the player (voice v_90) -> back to the map | an empty card (`prologue_enemy_attack_saves/`: empty mc0 and mc1; the prologue is only offered without saves); replay at 1x; the EZMIDI no-autoplay hang (2026-12-10) |
-| `tests/scripts/prologue_combo.txt` | from launch: New Game with no saves -> the prologue battle -> moves, an enemy attack -> a combo attack in the 3D view (owner's recording 16) | lockstep recording (header): replays exactly at any speed, 8x in ~21 s; empty card in `prologue_combo_saves/` |
+Not for new tests: use the list above. They stay until the tools that name them move
+to the new recordings; then they are deleted.
+
+| file | still used by |
+| --- | --- |
+| `tests/scripts/route2_battle.txt` (title > load > first battle) | tools/parallel_runs.py (the default script), tools/gs_corpus.py |
+| `tests/scripts/route2_capture.txt` | tools/parallel_runs.py (an example in its help) |
+| `tests/scripts/ws_town.txt` (Twilight's Rest menus, town, the Uzaporium, the tavern, Traviata House; 18 shots; saves `tests/saves_ws`) | tools/gs_corpus.py, prims_at.py, sprite_tex.py, texmap.py, tile_seam.py (examples); replaced by rec10_town_tour |
+| `tests/scripts/ws_battle.txt` (load > battle map > skill > 3D attack) | tools/make_release.py (the package test), tools/gs_corpus.py |
+| `tests/scripts/ws_rest.txt`, `ws_newgame.txt`, `ws_traviata.txt` | tools/gs_corpus.py |
+| `route2_ff`, `route2_measure`, `route2_shots`, `dialog_grey`, `prologue_combo`, `prologue_enemy_attack`, `replay1`, `replay1m`, `replay_gsdump`, `replay_map`, `replay_ram`, `replay_shots` | nothing (named in older docs only) |
+
+The old route recordings of 2026-12-02 to 12-07 (`recording_0..2`, battle routes) are
+gone: those names now hold the 2026-12-11 set.
 
 Always replay on a copy of the saves the recording was made with (`dist/saves`).
 
@@ -168,7 +179,7 @@ run that drifts or idles at the end is stopped instead of running on.
   replay1 / replay1m 67, replay_gsdump 55, replay_map 56, replay_ram 59,
   replay_shots 64, route2_battle 42, route2_capture 44, route2_ff 57,
   route2_measure 49, route2_shots 46, ws_battle 58, ws_newgame 53, ws_rest 173,
-  ws_town 125, ws_traviata 65; rec0..rec9: 123, 20, 50, 114, 105, 58, 127, 87, 40, 60.
+  ws_town 125, ws_traviata 65; rec0..rec13: 123, 20, 50, 114, 105, 58, 127, 87, 40, 60, 233, 108, 38, 61.
 
 ## Where test files live
 

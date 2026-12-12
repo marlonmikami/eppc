@@ -512,6 +512,35 @@ static void add(Frame *fr, const Rec *r, const GsStudyDraw *d) {
     e->sx0 = d->x0; e->sy0 = d->y0; e->sx1 = d->x1; e->sy1 = d->y1;
 }
 
+/* EP_TEXMAP_WATCH=<file>:x,y,w,h (with EP_TEXMAP=1): log each second in which a draw
+ * uses that part of a file whose game path contains <file> (e.g.
+ * sysicn.tm2:72,48,48,24, a sheet's cell), with where it went on screen; the window's
+ * picture is saved the first three times (present_shot_900..902.png). Finds whether
+ * and where a sprite is ever drawn (2026-12-12: the SELECT prompt). */
+static char g_watch_file[64];
+static int g_watch_r[4], g_watch_on, g_watch_shots;
+static long g_watch_last = -1000;
+static unsigned long long g_watch_n;
+
+static void watch_check(const Rec *r, const GsStudyDraw *d) {
+    if (!g_watch_on || r->src < 0 || r->src >= g_nf || !strstr(g_files[r->src].path, g_watch_file)) return;
+    if (r->x1 < g_watch_r[0] || r->x0 >= g_watch_r[0] + g_watch_r[2] || r->y1 < g_watch_r[1] ||
+        r->y0 >= g_watch_r[1] + g_watch_r[3])
+        return;
+    extern volatile long g_vblank_count;
+    g_watch_n++;
+    long vb = g_vblank_count;
+    if (vb - g_watch_last < 60) return;
+    g_watch_last = vb;
+    ep_log("texmap", "WATCH %s (%d,%d)-(%d,%d) drawn at screen (%d,%d)-(%d,%d), vblank %ld (%llu draws so far)",
+           g_files[r->src].path, r->x0, r->y0, r->x1, r->y1, d->x0, d->y0, d->x1, d->y1, vb, g_watch_n);
+    if (g_watch_shots < 3) {
+        extern volatile int g_present_shot;
+        g_present_shot = 900 + g_watch_shots + 1;
+        g_watch_shots++;
+    }
+}
+
 static void on_draw_(const GsStudyDraw *d);
 static void do_draw(const GsStudyDraw *d) {
     uint64_t c0 = __builtin_ia32_rdtsc();
@@ -553,6 +582,7 @@ static void on_draw_(const GsStudyDraw *d) {
             r.x0 = x0 < x1 ? x0 : x1; r.x1 = x0 < x1 ? x1 : x0;
             r.y0 = y0 < y1 ? y0 : y1; r.y1 = y0 < y1 ? y1 : y0;
             add(&g_fr[g_cur], &r, d);
+            watch_check(&r, d);
         } else if ((t = target_of(d->tbp)) >= 0) {
             r.src = -2; r.key2 = g_tgt[t].fbp;
             r.x0 = d->u0; r.y0 = d->v0; r.x1 = d->u1; r.y1 = d->v1;
@@ -723,4 +753,9 @@ __attribute__((constructor)) static void texmap_init(void) {
     g_gs_study_hooks.draw = on_draw;
     g_gs_study_hooks.upload = on_upload;
     if (getenv("EP_TEXMAP_TRACE")) g_gs_study_hooks.trx = on_trx;
+    const char *w = getenv("EP_TEXMAP_WATCH");
+    if (w && sscanf(w, "%63[^:]:%d,%d,%d,%d", g_watch_file, &g_watch_r[0], &g_watch_r[1], &g_watch_r[2],
+                    &g_watch_r[3]) == 5) {
+        g_watch_on = 1;
+    }
 }

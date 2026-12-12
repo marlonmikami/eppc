@@ -139,8 +139,8 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   game's own values (music at 0x88 of 0x100, 0x48 in battle), with the slot kinds from 0x203;
   SE list types 2-4 stop (with each sample's release from the bank) and set volume / pan by
   the game's handle; looping SE samples loop until stopped. 5 routes ok, 0 problems.
-  **Owner to compare with PCSX2 by ear**, mainly whether quiet SEs (velocity and volume both
-  applied) are too soft: docs/EZMIDI.md "Open".
+  Owner compared with PCSX2 by ear (2026-12-12): sounds fine; the spectrogram comparison is
+  not needed.
 - C++ exceptions (2026-12-11, owner's recording_7: crash at the end of the pub's game of
   skill): the game throws and catches a C++ exception there (its script code), the first one
   the port met. The recompiled unwinder could find the handler but not jump to it, so the
@@ -193,8 +193,8 @@ tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), th
 (no visible change) and a presenter lock-order fix (deadlock risk with the software renderer);
 made with `tools/make_release.py` (zip + .sha256 in build/release/1.0.0-beta.2/). beta.1 came
 out 2026-12-09. Release notes are written on the GitHub release page (title "vX - summary",
-pre-release; layout as beta.1: what's new, updating, install, beta note). Still to do: a test on
-a clean PC.
+pre-release; layout as beta.1: what's new, updating, install, beta note). Clean-PC test: passed
+(owner's laptop, 2026-12-12).
 
 **TODO soon (owner, 2026-12-10): targeted decomp** (rewrite only what a feature needs; the
 recompiled game keeps running; no full / matching decomp). First two pieces:
@@ -211,7 +211,15 @@ verify each rewrite against the recompiled original with replays.
 on for recordings from the start (tools/record.bat, `--record`) and their replays; a recording
 session and its 8x replay match line for line. Older recordings replay as before.
 
-**Waiting on the owner:** a SELECT prompt in game (check the View icon when one turns up);
+**SELECT prompt: never shown (checked 2026-12-12).** The sheet's SELECT cell is sysicn sprite 12. The
+game's icon drawer (0026a780, 22 calls) never asks for it; text escapes (`@ N`, `@ ` + space for
+START/SELECT, in 0026a068) only ever use START ("Give Up" in Stones of Fate) in every file and the
+executable; the one other screen loading the sheet (the pub's Stones of Fate) never drew it in
+rec7 (EP_TEXMAP_WATCH, with a control). The Diag build died right after the game's C++
+exception in rec7: fixed the same day (the resume now restores every register;
+docs/CPP_EXCEPTIONS.md, "The second trap").
+
+**Waiting on the owner:**
 trying saves/mc0 as a folder card in PCSX2.
 
 **After the beta:** PCSX2 save import (copy saves from a .ps2 card image, tools/mcd.py reads
@@ -237,8 +245,9 @@ controller yet).
   `logs/fonts/`. `kanji.dat` / `kantable.dat` not decoded.
 - Owner's goals still open (goals.md): widescreen menus, icon tooltips, sharper text, higher
   resolution, auto updater, Linux, more than 60 fps, runs well on modest PCs.
-- Longer-term ideas (2026-12-10): HD texture packs through mods/ (the mechanism exists), save
-  states, depth-buffer post effects (AO, depth of field on the 3D maps).
+- Longer-term ideas (2026-12-10): save states, depth-buffer post effects (AO, depth of field on
+  the 3D maps). HD texture packs: dropped (owner, 2026-12-12: the existing AI-upscaled pack
+  looks bad; not supported).
 
 ## Renderers
 

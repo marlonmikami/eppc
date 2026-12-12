@@ -60,7 +60,7 @@ Recompiler (recomp/ehtables.py, recomp/codegen.py):
   function starts. This found 180 functions the other rules had missed. Without it, 120
   functions with landing pads could not have been resumed.
 - A function with landing pads records a resume point when it is entered (`EH_FRAME`: its
-  guest range, the guest sp, a `__builtin_setjmp` buffer) in a list on its `Cpu`.
+  guest range, the guest sp, an `eh_ctx_save` buffer) in a list on its `Cpu`.
 - A `jr ra` with `addu sp, sp, v1` in its delay slot (the unwinder's exits) checks whether
   ra is still the address the function was called from. If not, it calls `ee_eh_install`.
 
@@ -69,8 +69,8 @@ Runtime (runtime/src/eh.c, runtime/include/ps2cpu.h):
 - `ee_eh_install` takes the landing pad (ra) and the target sp. It finds the innermost
   running function whose range holds the pad and whose entry sp is above the target sp: a
   deeper call of the same function has a lower entry sp, so recursion is handled. It then
-  `__builtin_longjmp`s to that function's resume point, within the same fiber (each guest
-  thread is a fiber with its own `Cpu`).
+  jumps back to that function's resume point (`eh_ctx_restore`), within the same fiber
+  (each guest thread is a fiber with its own `Cpu`).
 - The resumed function calls the landing pad's entry, and returns when the guest code
   does. A cleanup pad that ends in `_Unwind_Resume` jumps on to the next frame the same way.
 - If no running function owns the pad, the run ends with "C++ exception: no running
@@ -86,6 +86,18 @@ it gets the `Cpu` from `eh_resume_cpu()` (a global set just before the jump) and
 through it. The function's normal exit then restores the caller's registers from the stack.
 For the same reason, locals written after a setjmp, such as `eh_frame.target`, are not
 reliable when it returns the second time: read them through a pointer.
+
+The second trap (2026-12-12): `__builtin_longjmp` restored a wrong frame pointer. On Windows
+x64, clang often sets rbp to an offset inside the frame (`rbp = rsp + 0x80`), and after the
+jump rbp held garbage (0x816ae4 instead of the frame). The release build got by because its
+functions did not read their locals through rbp after resuming; the Diag build's shadow call
+stack made them, and it died with an access violation in the cleanup at the function's exit
+(`eh_frame.cpu` read as 0), at the end of the pub's game of skill, with no crash log. Found
+with lldb (tools/toolchain/.../lldb.exe, a breakpoint on `eh_resume_cpu`, the registers
+there). Now `eh_ctx_save` / `eh_ctx_restore` (eh.c, a few lines of assembly) save and restore
+every register a Windows x64 function must keep (rbx, rbp, rdi, rsi, r12-r15, rsp, the return
+address, xmm6-15): the resumed function has exactly the registers it had. Checked: rec7 to
+its exit on Release and Diag; rec0 and rec12 unchanged.
 
 ## Related changes
 

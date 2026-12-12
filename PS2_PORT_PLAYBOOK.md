@@ -144,7 +144,8 @@ Function discovery without symbols (`recomp/program.py`):
    `.gcc_except_table` is a secondary entry point, and the unwinder's
    `__builtin_eh_return` (MIPS: `jr ra` with `addu sp, sp, v1` in the delay slot,
    ra overwritten with the pad) must jump back to the owning function's C frame
-   (docs/CPP_EXCEPTIONS.md: resume records + `__builtin_longjmp`).
+   (docs/CPP_EXCEPTIONS.md: resume records + a setjmp / longjmp of your own that saves
+   every callee-saved register; not `__builtin_longjmp`, see the 2026-12-12 lesson).
 
 Code generation (`recomp/codegen.py`): evaluate the branch condition, then the
 delay slot, then jump; likely branches run the slot only when taken; label
@@ -717,6 +718,14 @@ is now handled.
   Before implementing what the message names, find who called it and why. Also: with
   `__builtin_setjmp` / `__builtin_longjmp`, trust no register after the jump (clang kept a
   pointer in rbx across it); take what you need from memory.
+- 2026-12-12 Eternal Poison: **do not resume recompiled frames with `__builtin_longjmp` on
+  Windows x64.** It restores rsp and a frame pointer, and the frame pointer came back wrong
+  where clang sets rbp to an offset inside the frame; a build that read locals through rbp
+  after resuming (the Diag build's shadow call stack) died silently, the release build only
+  worked by luck. Use a few lines of assembly that save and restore every callee-saved
+  register (rbx rbp rdi rsi r12-r15 rsp, return address, xmm6-15). A silent death with no
+  crash log: run the program under the toolchain's lldb (batch mode, `-o run -o bt`) and
+  read the registers at the fault.
 - 2026-12-11 Eternal Poison: **upscaling shows what native hides at sprite edges, and some
   marks are in the game's data.** Letters packed in a font atlas with no gap, drawn bilinear:
   from 3x the sub-samples past a letter's last native pixel blend in the letter below (PCSX2
