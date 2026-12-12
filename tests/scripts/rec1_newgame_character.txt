@@ -1,0 +1,17 @@
+# from start: skip_logos=1 lockstep=1
+# content (owner, 2026-12-11): main menu, new game, skip movie, character choice
+# normal speed: 20 s (timed 2026-12-12, --ff 0, launch to exit step)
+@title_002.upm"+1.733:start/0.200,
++1.283:up/0.117,
++0.717:cross/0.167,
+@s04.ipu"+2.167:cross/0.150,
+@s04.ipu"+1.317:start/0.133,
+@csl_tb4.uad"+1.867:triangle/0.217,
++0.750:triangle/0.167,
++0.617:down/0.100,
++0.267:triangle/0.183,
++0.483:triangle/0.183,
++0.433:down/0.117,
++0.333:triangle/0.233,
++0.517:triangle/0.167,
++3:exit,

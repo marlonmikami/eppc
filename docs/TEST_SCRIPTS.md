@@ -75,6 +75,24 @@ window (RAM, screenshot and thread states into game.log).
 
 ## Reference routes (owner's recordings)
 
+The owner's recording set of 2026-12-11 (lockstep: replays exactly at any speed;
+each with its saves in `<name>_saves/`, local only). Often the best test for a
+specific place: pick from this list before writing a new route.
+
+| file | route |
+| --- | --- |
+| `tests/scripts/rec0_prologue_battle.txt` | from start: the prologue battle: a skill (wolf, into the 3D attack scene), an enemy attack, a combo attack, an enemy capture |
+| `tests/scripts/rec1_newgame_character.txt` | main menu > New Game > skip the movie > character choice |
+| `tests/scripts/rec2_newgame_movie.txt` | main menu > New Game > skip the movie > first option > the full movie |
+| `tests/scripts/rec3_newgame_dialogue.txt` | main menu > New Game > skip the movie > first option > skip the movie > a dialogue scene (no combat) |
+| `tests/scripts/rec4_twilights_rest.txt` | load slot 2 > Twilight's Rest |
+| `tests/scripts/rec5_uzaporium.txt` | load slot 2 > the Uzaporium |
+| `tests/scripts/rec6_traviata.txt` | load slot 2 > Traviata House (a 3D scene) |
+| `tests/scripts/rec7_pub_minigame.txt` | load slot 2 > the pub > talk to the barista > the game of skill (mini game) > back to the pub |
+| `tests/scripts/rec8_town_walk.txt` | load slot 2 > walking around town with the analog stick (stairs included) |
+
+Older routes:
+
 | file | route | notes |
 | --- | --- | --- |
 | `dist/recordings/recording_2.txt` | title -> options (battle animations ON) -> load -> first battle -> move -> attack (skill) into the 3D view | game-frame clock; 8x reaches the attack in ~21 s; append `+0:ff,` before screenshots |
@@ -149,7 +167,7 @@ run that drifts or idles at the end is stopped instead of running on.
   replay1 / replay1m 67, replay_gsdump 55, replay_map 56, replay_ram 59,
   replay_shots 64, route2_battle 42, route2_capture 44, route2_ff 57,
   route2_measure 49, route2_shots 46, ws_battle 58, ws_newgame 53, ws_rest 173,
-  ws_town 125, ws_traviata 65; recording_0..8: 123, 20, 50, 114, 105, 58, 127, 87, 40.
+  ws_town 125, ws_traviata 65; rec0..rec8: 123, 20, 50, 114, 105, 58, 127, 87, 40.
 
 ## Where test files live
 

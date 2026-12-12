@@ -1,0 +1,9 @@
+# from start: skip_logos=1 lockstep=1
+# content (owner, 2026-12-11): main menu, new game, skip movie, select first option, watch the full movie
+# normal speed: 50 s (owner, 2026-12-12: the movie has ended by then)
+@title_002.upm"+1.933:start/0.133,
++1.000:up/0.117,
++0.250:cross/0.133,
+@s04.ipu"+4.167:start/0.133,
+@csl_tb4.uad"+0.983:cross/0.133,
++36:exit,
