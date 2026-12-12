@@ -78,7 +78,7 @@ skipped pictures counted), the font mark fixes, the uneven-motion
 fix, the Uzaporium border and rope fixes, faster conversations (5 frames), the anti-flicker
 filter off by default, settings menu groups, the CRT Lottes and Mega Bezel fixes, the Diag
 C++ exception fix, monster info while targeting. The next release is the owner's call
-(the version in runtime/src/game_info.h is still 1.0.0-beta.3). New in beta.3 over beta.2.1: "GPU (fast)" the
+(version bumped to 1.0.0-beta.4, 2026-12-12). New in beta.3 over beta.2.1: "GPU (fast)" the
 default, the game-of-skill crash, the sound mix, the reset combo off, F3, precompiled shaders.
 beta.2.1 (2026-12-10, branch hotfix-1.0.0-beta.2.1): the prologue battle freeze.
 **1.0.0-beta.2 is out** (published by the owner on GitHub 2026-12-10, pre-release,
