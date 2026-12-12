@@ -26,12 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Waiting for the owner (2026-12-12): do the town stairs feel smooth now** with "GPU (fast)" /
-"GPU (exact)"? Fixed: the GPU renderers presented before the feed thread had handled the
-vblank's display request, so a picture was sometimes a vblank late and the next skipped
-(HISTORY.md "Uneven pictures with the GPU renderers"). Software felt fine to the owner. If the
-stairs still feel off: compare with a PCSX2 video capture of the same stairs (the camera's
-vertical scroll steps up to ~2 px a frame for 2-3 frames at each step, also in lockstep).
+**Done (2026-12-12): choppy walking with the GPU renderers** (town stairs; owner: "Feels
+awesome!"). The present raced the graphics thread (HISTORY.md "Uneven pictures with the GPU
+renderers"); the overlay now counts skipped pictures, so this shows on screen if it comes back.
+Next: ask the owner.
 
 **Done (2026-12-11/12): higher internal resolution** for "GPU (fast)", 1x-6x
 (`[Video] resolution_scale`, default Native), steps 1-6 of docs/HIGH_RESOLUTION.md (7.1, the

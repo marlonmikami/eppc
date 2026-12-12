@@ -33,8 +33,9 @@ double perf_now(void);                          /* real seconds (not the game cl
 
 /* once per vblank on the game thread, after the present: dispfb identifies the displayed
  * buffer (a change is a new game frame), present_s this vblank's present, shown whether a
- * frame was presented */
-void perf_vblank(uint64_t dispfb, double present_s, int shown);
+ * frame was presented, pic the number of the presented picture (gs_picture_id: a gap
+ * means a finished picture never reached the screen) */
+void perf_vblank(uint64_t dispfb, double present_s, int shown, uint32_t pic);
 
 /* for drawing (overlay.cpp) */
 #define PERF_HIST 240                           /* vblanks in the graph (4 s) */
@@ -42,13 +43,14 @@ typedef struct PerfView {
     int n;                                      /* samples in the arrays, oldest first */
     float frame_ms[PERF_HIST];                  /* real time between shown frames (held between) */
     float game_ms[PERF_HIST];                   /* time the current game frame stayed (held) */
-    uint8_t mark[PERF_HIST];                    /* 1 dropped present, 2 disc read, 4 shader compile, 8 uneven */
+    uint8_t mark[PERF_HIST];                    /* 1 dropped present, 2 disc read, 4 shader compile, 8 uneven,
+                                                   16 skipped picture */
     /* the last second */
     float fps_shown, fps_game, vps, speed;
     float frame_avg, frame_min, frame_max;      /* ms between shown frames */
     float game_ms_avg, gfx_ms, wait_ms, present_ms, idle_ms, feed_ms, gpu_ms;   /* per vblank */
     int gaps[6];                                /* game frames lasting 1..5 vblanks, 6: more */
-    int uneven, drops, disc_reads, disc_slow, shaders;   /* over the graph's span */
+    int uneven, drops, disc_reads, disc_slow, shaders, skipped;   /* over the graph's span */
     int async, gpu;                             /* feed thread on; GPU time known */
     char renderer[64];
 } PerfView;

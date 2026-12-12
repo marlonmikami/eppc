@@ -1451,6 +1451,7 @@ int gs_display(uint32_t **pixels, int *width, int *height) {
 static CRITICAL_SECTION g_disp_lock;
 static uint32_t *g_disp_img[2];
 static int g_disp_cap[2], g_disp_w, g_disp_h, g_disp_front = -1;
+static uint32_t g_disp_pic[2], g_pic_next, g_gpu_pic;     /* gs_picture_id */
 
 volatile LONG g_gs_new_frames_shown;     /* captures of a different buffer than the previous one */
 static void disp_capture(void *arg) {
@@ -1465,6 +1466,7 @@ static void disp_capture(void *arg) {
     disp_read(d, g_disp_img[back]);
     InterlockedDecrement(&g_disp_pending);
     EnterCriticalSection(&g_disp_lock);
+    g_disp_pic[back] = ++g_pic_next;
     g_disp_front = back; g_disp_w = d->w; g_disp_h = d->h;
     LeaveCriticalSection(&g_disp_lock);
     free(d);
@@ -1557,12 +1559,12 @@ static void gpu_display_request(void) {
         int shown = gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h, suspect && hold < 4);
         if (diag) fprintf(stderr, "disp fbp %05x: %u prims (before %u)%s\n", d.fbp, drawn, last_drawn,
                           suspect ? (shown ? ", few but lit" : ", black: previous picture kept") : "");
-        if (shown) { hold = 0; last_drawn = drawn; }
+        if (shown) { hold = 0; last_drawn = drawn; g_gpu_pic = ++g_pic_next; }
         else hold++;
     } else if (hold > 0 && hold < 4) {
         hold++;                         /* still holding the previous picture */
     } else {
-        gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h, 0);
+        if (gs_gpu_display(d.fbp, d.fbw, d.psm, d.dbx, d.dby, d.w, d.h, 0)) g_gpu_pic = ++g_pic_next;
         hold = 0;
     }
     gs_gpu_submit();
@@ -1605,6 +1607,11 @@ int gs_display_lock(uint32_t **pixels, int *width, int *height) {
     if (g_disp_front < 0) { LeaveCriticalSection(&g_disp_lock); return 0; }
     *pixels = g_disp_img[g_disp_front]; *width = g_disp_w; *height = g_disp_h;
     return 1;
+}
+
+uint32_t gs_picture_id(void) {
+    if (g_gs_backend == 1) return g_gpu_pic;
+    return g_disp_front < 0 ? 0 : g_disp_pic[g_disp_front];
 }
 
 void gs_display_unlock(void) { if (g_gs_backend != 1) LeaveCriticalSection(&g_disp_lock); }

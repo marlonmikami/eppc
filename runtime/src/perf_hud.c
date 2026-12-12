@@ -98,7 +98,8 @@ static void breakdown(int k, char *out, size_t n) {
              k, k == 1 ? "" : "s", s[0], s[1], s[2], s[3], s[4], s[5], s[6], (double)g_perf_gpu_ms);
 }
 
-void perf_vblank(uint64_t dispfb, double present_s, int shown) {
+void perf_vblank(uint64_t dispfb, double present_s, int shown, uint32_t pic) {
+    static uint32_t last_pic;
     static double last_t, last_shown_t, last_flip_t, last_idle;
     static uint64_t last_tsc, last_feed, last_wait, last_gfx, last_fb = ~0ull;
     static int64_t last_drops, last_reads, last_bytes, last_slow, last_shaders;
@@ -150,6 +151,17 @@ void perf_vblank(uint64_t dispfb, double present_s, int shown) {
         g_gap_hist[g_ngap++ % 60] = (uint8_t)(since_flip < 255 ? since_flip : 255);
         since_flip = 0;
     }
+    /* skipped pictures: a finished picture that was never presented (the one before it
+     * was shown late, or twice). Fast forward shows only some vblanks on purpose. */
+    if (shown && pic) {
+        if (last_pic && pic > last_pic + 1 && pic - last_pic < 60 && !ff) {
+            r.mark |= 16;
+            if (level == 2)
+                perf_logf("skipped picture: %u finished picture%s never shown (the one before was shown late)",
+                          pic - last_pic - 1, pic - last_pic - 1 == 1 ? "" : "s");
+        }
+        last_pic = pic;
+    }
     int64_t drops = g_perf_present_drops, reads = g_perf_disc_reads, bytes = g_perf_disc_bytes, slow = g_perf_disc_slow,
             shaders = g_perf_shader_compiles;
     if (drops != last_drops) r.mark |= 1;
@@ -191,6 +203,7 @@ void perf_view(PerfView *v) {
         if (r->mark & 2) v->disc_reads++;
         if (r->mark & 4) v->shaders++;
         if (r->mark & 8) v->uneven++;
+        if (r->mark & 16) v->skipped++;
     }
     /* the last second (real time) */
     double span = 0;

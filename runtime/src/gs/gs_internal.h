@@ -131,4 +131,11 @@ void gs_buf_range(uint32_t bp, uint32_t bw, uint32_t psm, uint32_t w, uint32_t h
 extern void (*gs_log_hook)(const char *line);
 void gs_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+/* the number of the picture the presenter would show now (each finished display
+ * picture gets the next number; 0: none yet). A gap between two presented numbers is
+ * a finished picture that never reached the screen (the performance overlay's
+ * "skipped pictures"). Read while holding what the present holds (the GPU lock, or
+ * gs_display_lock). */
+uint32_t gs_picture_id(void);
+
 #endif

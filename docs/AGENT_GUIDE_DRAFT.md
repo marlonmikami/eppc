@@ -66,6 +66,11 @@ it, here or in the playbook.
   `-e EP_FAST_FORWARD=1` is overridden by the runner and, in the game, would
   mean "fast forward at the ini's speed", not 1x. Check the speed the run
   really had (the overlay's "speed", the log) before reading its timings.
+- **When a renderer feels worse but the numbers are perfect, check what was presented.**
+  Frame counters count presents and game frames, not whether each present showed the newest
+  finished picture. Number the pictures and count gaps, or log a thumbnail of every present
+  and compare renderers frame by frame. Replay on the live clock too: a deterministic
+  (lockstep) mode that serialises threads hides races between them.
 - **Cap every run at the script's known length.** Time each test script and
   recording once at normal speed, write the time into the script itself, and
   let the runner stop any run of it at that time plus a few seconds, whatever the

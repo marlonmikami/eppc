@@ -422,6 +422,17 @@ per component (the frame profiler) before deciding, and build missing tools firs
 
 ## Lessons log
 
+- 2026-12-12 Eternal Poison: **measure what reaches the screen, not what is drawn.** Walking
+  felt choppy with the GPU renderers only, while the overlay showed 60 presents and 60 game
+  frames a second and every GS dump changed each frame. The present raced the graphics
+  thread's display request, so the picture shown was 0 or 1 vblank old at random: a hold,
+  then a skip. Lockstep replays hid it (they turn the graphics thread off). What found it:
+  a thumbnail of every presented picture (EP_PRESENT_LOG) on a live-clock replay
+  (EP_LOCKSTEP=0) of the owner's recording, compared between renderers. What would have
+  caught it at once: number each finished picture and count gaps in the numbers presented
+  (the overlay's "skipped"). A renderer that "feels worse" with perfect frame-rate numbers
+  is a presentation-order problem until shown otherwise.
+
 - 2026-12-11 Eternal Poison: **search the main loop for LoadExecPS2 callers before calling
   SoftReset rare.** The "rare" restart turned out to be a button combo checked every frame
   (L1 + R1 + Select + Start), so any player could hit it. And before building a feature

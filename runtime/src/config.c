@@ -70,7 +70,7 @@ static const Option k_options[] = {
      "Performance overlay, also in fullscreen: false (off), true (frames per second in the top-left "
      "corner: white at full speed, yellow below 58, red below 45; \">>\" in fast forward) or detailed "
      "(top right: frame rates, the renderer, frame times and a graph of the last 4 seconds, where the "
-     "time goes, dropped frames, disc reads; uneven frames are also written to game.log). The hotkey "
+     "time goes, skipped and dropped frames, disc reads; uneven and skipped frames are also written to game.log). The hotkey "
      "cycles through the three."},
     {"Video", "button_prompts", "false", "EP_PROMPTS",
      "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "

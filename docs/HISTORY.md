@@ -1200,7 +1200,12 @@ the controller (iop_pad.c).
 - Fix: the GPU path waits for the feed thread (feed_drain) before presenting. The frame's
   drawing is already waited for at the vblank (vblank_sync_hook), so this waits for the
   display copy only; after it the hardware renderer's repeats match software's (341), no lag
-  added (the picture is now never a vblank late), no uneven frames in the perf log.
+  added (the picture is now never a vblank late), no uneven frames in the perf log. Owner:
+  "Feels awesome! That did it."
+- What would have caught it: the overlay now numbers each finished picture (gs_picture_id) and
+  counts gaps in the numbers presented, "skipped" in the detailed view (cyan marks, `perf]
+  skipped picture` lines). Recording 8 live: 85 with the old present (`EP_PRESENT_NO_WAIT=1`),
+  0 fixed, 5 with the software renderer (its picture is occasionally late too).
 
 ## The old goals list with its progress notes (until 2026-12-11)
 

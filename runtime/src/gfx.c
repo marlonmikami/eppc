@@ -608,6 +608,7 @@ static void window_show(void) {
 }
 
 static unsigned g_black_presents, g_presents;
+static uint32_t g_present_pic;   /* gs_picture_id of the last presented picture (performance overlay) */
 static uint64_t g_present_cyc;   /* host cycles presenting since the last vblank */
 /* Before the game starts: wait for the [Video] shader to finish compiling
  * (shaders.c), showing "Compiling shader..." and keeping the window alive.
@@ -795,11 +796,14 @@ static void present_body(void) {
          * town stairs, owner 2026-12-12). The frame's drawing was already
          * waited for at the vblank (vblank_sync_hook): this is the display
          * copy only. */
-        feed_drain();
+        /* EP_PRESENT_NO_WAIT=1: the old behaviour, to test the overlay's skipped pictures */
+        static int no_wait = -1;
+        if (no_wait < 0) no_wait = getenv("EP_PRESENT_NO_WAIT") != NULL;
+        if (!no_wait) feed_drain();
         uint64_t c0 = __builtin_ia32_rdtsc();
         AcquireSRWLockExclusive(&g_gpu_lock);
         void *srv = gs_gpu_display_srv(&w, &h);
-        if (srv) { d3d_present_srv(srv, w, h); g_presents++; }
+        if (srv) { d3d_present_srv(srv, w, h); g_presents++; g_present_pic = gs_picture_id(); }
         if (getenv("EP_PRESENT_LOG")) {
             uint32_t *lp = NULL; int lw = 0, lh = 0;
             if (!srv || !gs_gpu_display_read(&lp, &lw, &lh)) lp = NULL;
@@ -820,6 +824,7 @@ static void present_body(void) {
         return;
     }
     present_log(px, w, h);
+    g_present_pic = gs_picture_id();
     {
         /* count presented frames that are (almost) entirely black */
         uint32_t lit = 0;
@@ -1242,7 +1247,8 @@ static void vsync(void) {
         unsigned presents0 = g_presents;
         double tp = perf_now();
         present();
-        perf_vblank(g_gs_priv_regs.dispfb2 ^ (g_gs_priv_regs.dispfb1 << 1), perf_now() - tp, g_presents != presents0);
+        perf_vblank(g_gs_priv_regs.dispfb2 ^ (g_gs_priv_regs.dispfb1 << 1), perf_now() - tp, g_presents != presents0,
+                    g_present_pic);
     }
     overlay_poll_pad();
     { extern volatile int g_menu_request; if (g_menu_request) { g_menu_request = 0; overlay_tour_start(); } }

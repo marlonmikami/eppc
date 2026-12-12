@@ -289,8 +289,9 @@ static void draw_perf(int width, int height) {
         if (v.async) perf_text(dl, fs, p, white, "graphics thread %.1f ms   GPU %s", v.feed_ms, gpu);
         else perf_text(dl, fs, p, white, "graphics on the game thread   GPU %s", gpu);
     }
-    perf_text(dl, fs, p, v.drops || v.uneven ? IM_COL32(255, 160, 80, 255) : grey,
-              "last 4 s: uneven %d  dropped %d  disc reads %d  shaders %d", v.uneven, v.drops, v.disc_reads, v.shaders);
+    perf_text(dl, fs, p, v.drops || v.uneven || v.skipped ? IM_COL32(255, 160, 80, 255) : grey,
+              "last 4 s: uneven %d  skipped %d  dropped %d  disc %d  shaders %d", v.uneven, v.skipped, v.drops,
+              v.disc_reads, v.shaders);
     /* the graph: ms against time, newest on the right; guides at 1, 2 and 3 vblanks */
     ImVec2 g0(o.x + pad, p.y + fs * 0.2f), g1(o.x + pw - pad, p.y + fs * 0.2f + gh);
     float top = 50.0f;
@@ -320,12 +321,13 @@ static void draw_perf(int width, int height) {
             dl->AddLine(ImVec2(x0 + dx * (k - 1), ya), ImVec2(x0 + dx * k, yb), c, pass ? fs * 0.1f : fs * 0.3f);
         }
     }
-    /* events under the graph: dropped present red, uneven game frame orange, disc yellow, shader violet */
+    /* events under the graph: dropped present red, uneven game frame orange, disc yellow, shader violet,
+     * skipped picture cyan */
     for (int k = 0; k < v.n; k++) {
-        static const ImU32 mc[4] = {IM_COL32(255, 70, 70, 255), IM_COL32(240, 220, 60, 255), IM_COL32(200, 120, 255, 255),
-                                    IM_COL32(255, 150, 50, 255)};
+        static const ImU32 mc[5] = {IM_COL32(255, 70, 70, 255), IM_COL32(240, 220, 60, 255), IM_COL32(200, 120, 255, 255),
+                                    IM_COL32(255, 150, 50, 255), IM_COL32(60, 220, 240, 255)};
         int row = 0;
-        for (int b = 0; b < 4; b++) {
+        for (int b = 0; b < 5; b++) {
             if (!(v.mark[k] & (1 << b))) continue;
             float y = g1.y + fs * 0.15f + row * fs * 0.3f;
             dl->AddRectFilled(ImVec2(x0 + dx * k - 1, y), ImVec2(x0 + dx * k + 1, y + fs * 0.25f), mc[b]);
