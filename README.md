@@ -31,13 +31,17 @@ The game boots, plays its movies and is playable from the title screen through t
 
 ## Running
 
-Download the latest release and unzip it into a folder of your choice.
+1. Download the latest release and unzip it into a folder of your choice.
 
-Run `Eternal Poison Recomp.exe`. On the first run, it looks for a disc image in the `place_game_iso_here` folder (or asks you to choose one) and builds the game from it. This takes a few minutes and needs about 4 GB of free space; afterwards, the ISO is no longer needed and can be deleted. Once the game is built, the same executable starts the game.
+2. Run `Eternal Poison Recomp.exe`. On the first run, it looks for a disc image in the `place_game_iso_here` folder (or asks you to choose one) and builds the game from it. This takes a few minutes and needs about 4 GB of free space; afterwards, the ISO is no longer needed and can be deleted. Once the game is built, the same executable starts the game.
 
-To update, unzip the new release over the old folder: your saves and settings are kept, and the game is rebuilt on the next start (no ISO needed).
+That's it!
 
 Take some time to set up the game to your liking in the settings menu (F1 or Esc on the keyboard, Back + Start on a controller).
+
+## Updating it
+
+To update, unzip the new release over the old folder: your saves and settings are kept, and the game is rebuilt on the next start (no ISO needed).
 
 ## Building
 

@@ -13,7 +13,7 @@ Each run:
     <script>_saves, else tests/saves),
     so runs never touch each other's memory cards or the owner's dist/saves;
   - runs the pad script (EP_PAD_SCRIPT, absolute path) at EP_FAST_FORWARD (default 8)
-    until the script's exit step (EP_EXIT_AFTER, default 600 game seconds, is a safety net), muted (EP_VOLUME, default 0),
+    until the script's exit step, muted (EP_VOLUME, default 0),
     minimized and without focus (scripted runs always are), no VU1 image capture.
 
 Summary per run, from its game.log: did it reach --expect (a log text, e.g. a file
@@ -24,6 +24,14 @@ SCRIPT_STALLED, GFX_ERRORS: exit codes 20-23, reason from watchdog_report.txt),
 else ok / STUCK (not reached, not drawing) / NOT REACHED (drawing: e.g. the
 script drifted) / CRASH; SOUND when it would be ok but the sound health check logged a
 problem (a sound the game asked for is missing or not modelled: docs/EZMIDI.md). A summary.txt is written in the batch folder.
+
+Time cap: a script's header line "# normal speed: N s" is how long it takes at
+normal speed (--ff 0), from launch to its exit step. No run of it may last longer
+than N + 10 s (real time; the game also gets EP_EXIT_AFTER N + 10 game seconds),
+whatever the speed: a run that drifts, or idles at the end, is stopped instead of
+running on. --timeout / --exit-after can only lower the cap. A script without the
+line is capped at 600 s and prints a warning: time it first with --retime (one run
+at normal speed, no cap but 600 s; writes the header line).
 
 Cleanup (docs/AGENT_GUIDE_DRAFT.md): run folders of ok runs are deleted, failed
 runs keep only game.log (their saves copy is deleted); --keep keeps everything.
@@ -37,6 +45,44 @@ import shutil
 import subprocess
 import sys
 import time
+
+NORMAL_RE = re.compile(r'^# normal speed: (\d+) s')
+GRACE = 10
+
+
+def known_time(script):
+    """The script's normal-speed time (header line "# normal speed: N s"), or None."""
+    if not script or not os.path.exists(script):
+        return None
+    with open(script, 'rb') as f:
+        for raw in f:
+            line = raw.decode('ascii', 'replace').rstrip('\r\n')
+            if not line.startswith('#'):
+                break
+            m = NORMAL_RE.match(line)
+            if m:
+                return int(m.group(1))
+    return None
+
+
+def write_time(script, secs):
+    """Put "# normal speed: N s (timed DATE, --ff 0)" in the header (replacing an old one)."""
+    data = open(script, 'rb').read().decode('ascii')
+    nl = '\r\n' if '\r\n' in data else '\n'
+    lines = data.split(nl)
+    entry = '# normal speed: %d s (timed %s, --ff 0, launch to exit step)' % (round(secs), time.strftime('%Y-%m-%d'))
+    head = 0
+    while head < len(lines) and lines[head].startswith('#'):
+        head += 1
+    for k in range(head):
+        if NORMAL_RE.match(lines[k]):
+            lines[k] = entry
+            break
+    else:
+        lines.insert(head, entry)
+    out = nl.join(lines).encode('ascii')
+    with open(script, 'wb') as f:
+        f.write(out)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -154,15 +200,39 @@ def main():
                          'recording started from (<script>_saves next to the script, written by F9), '
                          'else tests/saves')
     ap.add_argument('--ff', default='8', help='EP_FAST_FORWARD')
-    ap.add_argument('--exit-after', default='600', help='EP_EXIT_AFTER (game seconds): a safety net; the script exit step and the watchdog end runs')
+    ap.add_argument('--exit-after', type=float, default=None,
+                    help='EP_EXIT_AFTER (game seconds); default and maximum: the script\'s normal-speed time + %d' % GRACE)
     ap.add_argument('--volume', default='0', help='EP_VOLUME')
     ap.add_argument('--expect', default='bgm038.ag', help="log text that means the goal was reached ('' = none)")
-    ap.add_argument('--timeout', type=float, default=600, help='seconds per run')
+    ap.add_argument('--timeout', type=float, default=None,
+                    help='seconds per run; default and maximum: the script\'s normal-speed time + %d' % GRACE)
+    ap.add_argument('--retime', action='store_true',
+                    help='time the script: one run at normal speed (cap 600 s), then write its '
+                         '"# normal speed: N s" header line')
     ap.add_argument('--keep', action='store_true', help='keep every run folder')
     ap.add_argument('--fps', action='store_true',
                     help='frame-rate summary per run (EP_FPS; runs one at a time unless --jobs)')
     a = ap.parse_args()
     a.exe = os.path.abspath(a.exe)
+    # the time cap (owner, 2026-12-12): never longer than the normal-speed time + GRACE
+    known = None if a.retime else known_time(a.script)
+    if a.retime:
+        a.runs, a.ff, cap = 1, '0', 600.0
+        if not a.script:
+            sys.exit('--retime needs a --script')
+    elif known is not None:
+        cap = float(known + GRACE)
+    else:
+        cap = 600.0
+        print('WARNING: %s has no "# normal speed: N s" line; capped at 600 s. Time it first: --retime'
+              % a.script, flush=True)
+    for name in ('timeout', 'exit_after'):
+        v = getattr(a, name)
+        if v is not None and v > cap:
+            print('--%s %g is over the cap; using %g' % (name.replace('_', '-'), v, cap), flush=True)
+        setattr(a, name, cap if v is None else min(v, cap))
+    print('cap: %g s real time, %g game seconds%s' % (a.timeout, a.exit_after,
+          ' (normal speed %d s + %d)' % (known, GRACE) if known is not None else ''), flush=True)
     if a.saves is None:
         # a recording's own copy (F9 writes recordings\recording_N_saves; it is copied again for each run)
         own = os.path.splitext(os.path.abspath(a.script))[0] + '_saves'
@@ -177,7 +247,7 @@ def main():
         a.env.append('EP_FPS=1')
     batch = os.path.join(ROOT, 'logs', 'runs', '%s-%s' % (a.label, time.strftime('%Y%m%d-%H%M%S')))
     env = dict(os.environ)
-    env.update({'EP_FAST_FORWARD': a.ff, 'EP_EXIT_AFTER': a.exit_after, 'EP_VOLUME': a.volume,
+    env.update({'EP_FAST_FORWARD': a.ff, 'EP_EXIT_AFTER': '%g' % a.exit_after, 'EP_VOLUME': a.volume,
                 'EP_VU1_NO_CAPTURE': '1'})
     if a.script:
         env['EP_PAD_SCRIPT'] = os.path.abspath(a.script)
@@ -228,6 +298,13 @@ def main():
     with open(os.path.join(batch, 'summary.txt'), 'w') as f:
         f.write(summary)
     print(summary.splitlines()[0])
+    if a.retime:
+        s = results[1]
+        if s['verdict'] == 'ok' and s['code'] == 0:
+            write_time(a.script, s['secs'])
+            print('timed: %.0f s at normal speed; written to %s' % (s['secs'], a.script))
+        else:
+            print('not timed: the run did not end cleanly at its exit step (%s, code %s)' % (s['verdict'], s['code']))
     if not a.keep and all(s['verdict'] == 'ok' for s in results.values()):
         print('all ok: batch folder keeps only summary.txt')
 

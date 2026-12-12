@@ -19,8 +19,10 @@ partial progress is noted on the item.
 ### Technical
 
 - [x] Supports the undubbed version
+- [ ] Detailed fps and performance overlay
 - [ ] Auto updater?
 - [ ] Easy, copy/paste import and export saves from PCSX2 memory cards
+- [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
 - [ ] Discord integration? On hold (owner, 2026-12-07: later, given the grey area). Route when wanted: Rich Presence over the local IPC pipe (no SDK), needs an application the owner registers in the Discord Developer Portal (its ID; name = what "Playing" shows); no-code option: Discord's Registered Games list.
 - [ ] Renderer? (Vulkan? DirectX?)
 - [ ] Look into running on Linux
@@ -29,12 +31,11 @@ partial progress is noted on the item.
 
 - [x] Skip logos: skips through the game's own logo sequence
 - [x] Fast forward: speeds up the gameplay while the audio still plays at the correct speed
-- [ ] Sped up loading of saves
+- [x] Faster loading of saves
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
-- [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
-- [ ] More than 60 fps (maybe? Game does not benefit much from that)
 - [ ] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [ ] Speed up dialog (being able to press X to skip sooner)
+- [ ] More than 60 fps (maybe? Game does not benefit much from that)
 
 ### Graphics
 
@@ -42,7 +43,7 @@ partial progress is noted on the item.
 - [x] 16:9 widescreen (PCSX2 patch (Arapapa))
 - [x] HDR suport: an SDR-to-HDR expansion with brightness / peak / saturation in the settings menu
 - [x] Xbox button prompts: Swap the original ps2 prompts with xbox
-- [ ] Higher rendering resolution and PCSX2-like graphics options
+- [-] Higher rendering resolution and PCSX2-like graphics options
 - [ ] Sharper text: investigate how the game draws text, work on having smoother text
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefi that much from being played in 16:9)
 
@@ -53,6 +54,7 @@ partial progress is noted on the item.
     - [x] Dialogue lace texture overlaping issue
     - [x] Uzaporium bottom texture had gaps in it
     - [x] Uzaporium rope texture had a dark shadow in it
+    - [x] Some letters had odd visual artifacts beneath them
 
 ### Look into
 

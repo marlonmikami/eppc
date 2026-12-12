@@ -131,7 +131,25 @@ EP_ISO); required when that folder holds several images, so runs stay
 reproducible. `--expect` is the log text that means the goal was reached (default: the battle
 BGM of the reference route); without it a run is judged by whether it still
 draws at the end. Passing runs' folders are deleted; failed runs keep game.log.
-Defaults: build/Release exe, `tests/scripts/route2_battle.txt`, saves from `tests/saves`, 8x; a run ends at the script's `exit` step or when the watchdog stops it (EP_EXIT_AFTER 600 as a safety net).
+Defaults: build/Release exe, `tests/scripts/route2_battle.txt`, saves from `tests/saves`, 8x; a run ends at the script's `exit` step or when the watchdog stops it.
+
+### Time cap (owner, 2026-12-12)
+
+Every script and recording has a header line `# normal speed: N s`: how long it
+takes at normal speed (`--ff 0`) from launch to its `exit` step. The runner never
+lets a run of it last longer than **N + 10 s** (real time, and EP_EXIT_AFTER N + 10
+game seconds), at any speed; `--timeout` / `--exit-after` can only lower that. A
+run that drifts or idles at the end is stopped instead of running on.
+
+- A new script or recording (F9) has no time yet: the runner warns and caps it at
+  600 s. Time it first: `python tools/parallel_runs.py --script X --retime` (one run
+  at normal speed; writes the line). Retime after changing a script's steps.
+- Every script needs an `exit` step (recordings get `+3:exit,` appended).
+- Times (2026-12-12): dialog_grey 40, prologue_combo 104, prologue_enemy_attack 85,
+  replay1 / replay1m 67, replay_gsdump 55, replay_map 56, replay_ram 59,
+  replay_shots 64, route2_battle 42, route2_capture 44, route2_ff 57,
+  route2_measure 49, route2_shots 46, ws_battle 58, ws_newgame 53, ws_rest 173,
+  ws_town 125, ws_traviata 65; recording_0..8: 123, 20, 50, 114, 105, 58, 127, 87, 40.
 
 ## Where test files live
 

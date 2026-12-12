@@ -1,4 +1,5 @@
 # lockstep=1 (the virtual clock: replays repeat exactly; docs/DETERMINISTIC_RUNS.md)
+# normal speed: 40 s (timed 2026-12-12, --ff 0, launch to exit step)
 @title_002.upm"+1.233:start/0.133,
 +1.217:start/0.167,
 +1.150:start/0.100,

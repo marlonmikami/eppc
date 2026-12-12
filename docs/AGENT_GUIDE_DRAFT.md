@@ -66,6 +66,13 @@ it, here or in the playbook.
   `-e EP_FAST_FORWARD=1` is overridden by the runner and, in the game, would
   mean "fast forward at the ini's speed", not 1x. Check the speed the run
   really had (the overlay's "speed", the log) before reading its timings.
+- **Cap every run at the script's known length.** Time each test script and
+  recording once at normal speed, write the time into the script itself, and
+  let the runner stop any run of it at that time plus a few seconds, whatever the
+  speed. Generous safety nets (an exit after 10 game hours, a 20 minute timeout)
+  let a run that drifted or reached its end idle on, with dumps or captures
+  piling up. Every script ends with an exit step. Say the speed before
+  starting a run.
 - **Shorten the loop first.** When a task needs many iterations (an optimisation,
   a hunt for an intermittent bug), first make one iteration cheap: capture the
   inputs once and replay them offline, make the slow build incremental, run runs
