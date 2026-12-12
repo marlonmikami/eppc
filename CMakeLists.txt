@@ -43,9 +43,9 @@ foreach(hlsl gs_mem gs_gpu gs_hw)
     list(APPEND EP_GS_HLSL_C ${out})
 endforeach()
 add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c
-    runtime/src/gs/gs_gpu_mem.c runtime/src/gs/gs_gpu.c runtime/src/gs/gs_hw.c ${EP_GS_HLSL_C})
+    runtime/src/gs/gs_gpu_mem.c runtime/src/gs/gs_gpu.c runtime/src/gs/gs_hw.c runtime/src/gs/font_hi.c ${EP_GS_HLSL_C})
 target_include_directories(ep_gs PUBLIC runtime/include runtime/src/gs)
-target_link_libraries(ep_gs PUBLIC synchronization d3d11 d3dcompiler dxguid)
+target_link_libraries(ep_gs PUBLIC synchronization d3d11 d3dcompiler dxguid gdi32)
 # no FMA contraction: the GPU GS must be able to repeat the arithmetic exactly
 target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 

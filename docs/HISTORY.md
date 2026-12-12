@@ -1186,6 +1186,25 @@ the controller (iop_pad.c).
   presents and slow disc reads. Note: `g_gs_time` uses the game clock, which stands still in
   lockstep runs; the overlay measures graphics work with the cycle counter instead.
 
+## The sharper dialog font (2026-12-12)
+
+Owner: "revisit that idea of trying to build a higher resolution version of the game's fonts".
+Prototypes (build/font_proto, game data): the game's letters upscaled and sharpened ("too messy",
+owner), then computer fonts placed where the game's letters sit. Windows fonts and 14 free ones
+(Google Fonts) compared side by side; fonts missing letters the game has were left out (Kosugi:
+all accents; Sawarabi: circumflex, tilde, euro; Zen Kaku: S/Z caron, f hook, daggers, TM), as a
+missing letter would fall back to the game's soft one. Owner's choice: BIZ UDPGothic Bold, the
+only font, no setting. Built into the hardware renderer (HIGH_RESOLUTION.md 4.8).
+
+- The prototype's MS Gothic width factor (x0.91) came from PIL's box, which for a monospaced
+  font is the advance, not the ink; GDI's ink gives x1.11. Measure ink, not boxes.
+- The first gsreplay comparison showed no change: short dumps never write the scaled picture
+  (`out_NN_xS.png` needs a surface holding the displayed frame); the long dumps do.
+- The game draws the font from GS memory that it partly overwrites (rows 240-287 held another
+  picture in town), so each cell is checked against the disc's eng.dat before it is replaced.
+- Owner saw letters "rendered twice": the anti-flicker filter's shifted blend at scale
+  (gsreplay `GS_NO_DEFLICKER=1` showed it). Left as is: upscaling parked the same day.
+
 ## Faster conversations (2026-12-12)
 
 - Owner's goal "Speed up dialog": mashing X, conversation lines came no faster than about

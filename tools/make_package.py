@@ -152,6 +152,7 @@ def main(argv):
     subprocess.run([sys.executable, os.path.join(TOOLS, "shader_pack.py"), shaders,
                     os.path.join(REPO, "config", "shader_list.txt"), os.path.join(game, "shaders"),
                     "--overlay", os.path.join(REPO, "config", "shaders")], check=True)
+    copy_tree(os.path.join(REPO, "config", "fonts"), os.path.join(game, "fonts"))   # [Video] text_font
     copy(os.path.join(REPO, "place_game_iso_here", "README.txt"), os.path.join(out, "place_game_iso_here", "README.txt"))
     # the launcher players start (runtime/launcher; our own code, prebuilt)
     launcher = info()["GAME_LAUNCHER_EXE"]

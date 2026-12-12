@@ -152,6 +152,40 @@ row took part of the first row of the cell below (the caron of S-caron under eve
 the same). It also keeps atlas neighbours out of icon and digit edges. Sample (0, 0) is
 unchanged, so checks 1 and 2 hold.
 
+### 4.8 The sharper dialog font
+
+At scale 2 and up the dialog font's letters are drawn from BIZ UDPGothic Bold instead of the
+game's 24 x 24 cells (owner's choice, 2026-12-12, from MS Gothic and the free Japanese gothics;
+no setting). runtime/src/gs/font_hi.c, the shader's `font_texel` (gs_hw.hlsl).
+
+- **The game's font:** eng.dat (DATA/SYSTEM.DAT at 0xf4000), 256 x 288 4-bit texels at TBP
+  0x3dc0 (width 4): two 2-bit fonts, low bits = even codes, high bits = odd codes, ten 24 x 24
+  cells to a row; the CLUT picks one (CSA 0 / 1: white with alpha 0, 0x20, 0x40, 0x80). Each
+  letter is a sprite over its cell (bilinear), drawn twice: a black shadow at (+1, +1), then the
+  letter.
+- **The replacement:** the same cells S times finer, two coverage channels (even / odd codes),
+  drawn with Windows GDI (GetGlyphOutline, 65 grey levels) when the scale or the font changes
+  (~50 ms). Each letter: the game's cap height (H, 17 texels), its baseline (row 20), the
+  centre of the game letter's ink; widths squeezed by one factor per font (the median of the
+  game's ink widths over the font's: x0.78 for BIZ UDPGothic Bold); a letter wider than the
+  game's (+1 texel) is narrowed, one over the cell's top or bottom is fitted to the game's ink
+  height. Codes the font lacks (the empty boxes) keep the game's letter, smoothed up.
+- **The shader:** a sprite flagged in its record (texmode bit 20) samples the replacement
+  (linear) and turns the two coverages back into colour through the game's own CLUT, blending
+  the entries on either side of each level: colours, shadow and fades stay the game's.
+- **Only where the font really is:** the game puts other pictures over the font's last rows
+  (from e with grave, 0xE8) in places. A copy of GS memory follows every upload and copy that
+  reaches the font's blocks (gs.c hooks, any renderer); each 24 x 24 cell is compared with
+  eng.dat (read from the disc at start), and only an identical cell is replaced (100 of 112 in
+  town). A sprite must lie inside one cell.
+- **Known:** with the anti-flicker filter on, sharp letters show a faint grey second copy one
+  pixel down and right (the soften pass blends in 37.5 % of the picture shifted by about a
+  pixel; at native that is a blur, at scale a copy). Off: clean. Not handled: upscaling is
+  parked (owner, 2026-12-12: a CRT shader looks better almost everywhere, and much of the
+  game's text is baked into pictures).
+- **Tests:** gsreplay `GS_FONT=<font or file>` with `GS_FONT_REF=<eng.dat>`; the game
+  `EP_TEXT_FONT=<font or file>` (`game`: the game's letters).
+
 ## 5. How it is checked
 
 1. **Exactness at every scale (automatic):** gsreplay at scale S writes GS memory

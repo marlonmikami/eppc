@@ -422,6 +422,18 @@ per component (the frame profiler) before deciding, and build missing tools firs
 
 ## Lessons log
 
+- 2026-12-12 Eternal Poison: **a sharper font at higher internal resolution, and its limits.**
+  Upscaling the game's own 24 px letters looked messy; drawing a computer font into the same
+  cells, S times finer, placed by the game letter's ink (cap height, baseline, ink centre, one
+  width factor per font) and coloured through the game's own CLUT, looked right. Three traps:
+  (1) the game can overwrite parts of its font page, so replace a cell only while GS memory
+  holds exactly the disc's data there (follow uploads into a CPU copy of those blocks);
+  (2) measure the font's ink, not its boxes (PIL's box of a monospaced font is the advance);
+  (3) a "soften" pass that blends the frame with a one-pixel-shifted copy is a blur at native
+  but a visible second copy of sharp edges at scale. Choose only fonts that have every letter
+  the game uses: a missing one falls back to the soft original. Also: games bake much text
+  into pictures, so a font swap covers less than it seems; check how much before starting.
+
 - 2026-12-12 Eternal Poison: **measure what reaches the screen, not what is drawn.** Walking
   felt choppy with the GPU renderers only, while the overlay showed 60 presents and 60 game
   frames a second and every GS dump changed each frame. The present raced the graphics

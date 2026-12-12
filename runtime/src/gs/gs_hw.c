@@ -33,6 +33,7 @@
 #include "gs_gpu.h"
 #include "gs_gpu_mem.h"
 #include "gs_hw.h"
+#include "font_hi.h"
 
 extern const char g_gs_hw_hlsl[];           /* gs_hw.hlsl, embedded at build time */
 extern const unsigned g_gs_hw_hlsl_size;
@@ -147,6 +148,10 @@ static ID3D11InputLayout *g_layout;
  * load of the surface drops it. */
 typedef struct Rect { int x0, y0, x1, y1; } Rect;   /* inclusive; x0 > x1: empty */
 static ID3D11Texture2D *g_snap;
+/* the sharper dialog font (font_hi.c): its cells at scale S, read by font sprites (t8, s0) */
+static ID3D11Texture2D *g_font_tex;
+static ID3D11ShaderResourceView *g_font_srv;
+static ID3D11SamplerState *g_font_smp;
 static ID3D11ShaderResourceView *g_snap_srv;
 static const Surf *g_snap_of;
 static Rect g_snap_rgb, g_snap_a;
@@ -758,6 +763,10 @@ static void hw_flush(void) {
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 4, 1, &r_tris.srv);
     if (g_snap_srv) ID3D11DeviceContext_PSSetShaderResources(g_ctx, 3, 1, &g_snap_srv);
     if (H.tsurf) ID3D11DeviceContext_PSSetShaderResources(g_ctx, 1, 1, &H.tsurf->srv);
+    if (g_font_srv) {
+        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 8, 1, &g_font_srv);
+        ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_font_smp);
+    }
     ID3D11DeviceContext_VSSetShader(g_ctx, vs_draw, NULL, 0);
     ID3D11DeviceContext_PSSetShader(g_ctx, ps_draw, NULL, 0);
     gsm_tq_mark(1);
@@ -1128,6 +1137,35 @@ static Surf *direct_surf(const Setup *S, const Vtx *v, int bx0, int by0, int bx1
     return o;
 }
 
+/* the font replacement as a texture, made again when font_hi.c draws it again (another font or
+ * scale): 1 when there is one */
+static int font_ready(void) {
+    int changed = 0, w = 0, h = 0;
+    const uint8_t *a = font_hi_atlas(g_scale, &changed, &w, &h);
+    if (changed) {
+        hw_flush();                          /* queued draws keep the one they were made with */
+        if (g_font_srv) { ID3D11ShaderResourceView_Release(g_font_srv); g_font_srv = NULL; }
+        if (g_font_tex) { ID3D11Texture2D_Release(g_font_tex); g_font_tex = NULL; }
+        if (a) {
+            D3D11_TEXTURE2D_DESC d = {0};
+            d.Width = (UINT)w; d.Height = (UINT)h; d.MipLevels = 1; d.ArraySize = 1;
+            d.Format = DXGI_FORMAT_R8G8_UNORM; d.SampleDesc.Count = 1;
+            d.Usage = D3D11_USAGE_IMMUTABLE; d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            D3D11_SUBRESOURCE_DATA sd = {a, (UINT)w * 2, 0};
+            if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, &sd, &g_font_tex)))
+                ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_font_tex, NULL, &g_font_srv);
+        }
+        if (!g_font_smp) {
+            D3D11_SAMPLER_DESC s = {0};
+            s.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+            s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+            s.MaxLOD = D3D11_FLOAT32_MAX;
+            ID3D11Device_CreateSamplerState(g_dev, &s, &g_font_smp);
+        }
+    }
+    return a && g_font_srv && g_font_smp;
+}
+
 int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     if (!g_ok) return 0;
     if (S->zte && S->ztst == 0) { st.hw++; return 1; }      /* the depth test never passes */
@@ -1220,6 +1258,14 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         if (sprite_texels(S, v, bx0, by0, bx1, by1, (int)S->tw, (int)S->th, tr))
             gs_buf_range(S->tbp, S->tbw, S->tpsm, (uint32_t)tr[2] + 1, (uint32_t)tr[3] + 1, &tlo, &thi);
     }
+    /* a letter of the dialog font: read from the sharper replacement (font_hi.c) */
+    int font = 0;
+    if (S->tme && type == 6 && g_scale > 1) {
+        float u0, v0t, u1, v1t;
+        tex_coords(S, v[0].s, v[0].t, v[1].q, v[0].u, v[0].v, &u0, &v0t);
+        tex_coords(S, v[1].s, v[1].t, v[1].q, v[1].u, v[1].v, &u1, &v1t);
+        font = font_hi_sprite(S->tbp, S->tbw, S->tpsm, u0, v0t, u1, v1t) && font_ready();
+    }
     size_for(S->fbw * 64, h);                /* before either surface: growing drops them all */
     Surf *rt = get_surf(0, S->fbp, S->fbw, S->fpsm, h);
     Surf *ds = need_z ? get_surf(1, S->zbp, S->fbw, S->zpsm, h) : NULL;
@@ -1309,7 +1355,7 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         rec[0] = S->tbp; rec[1] = S->tbw; rec[2] = S->tpsm; rec[3] = S->tw; rec[4] = S->th;
         rec[5] = (uint32_t)S->tfx | ((uint32_t)S->tcc << 2) | (S->cpsm << 4) | (S->csa << 8) |
                  ((uint32_t)S->bilinear << 13) | ((uint32_t)S->wms << 14) | ((uint32_t)S->wmt << 16) |
-                 ((uint32_t)dmode << 18);
+                 ((uint32_t)dmode << 18) | ((uint32_t)font << 20);
         rec[6] = (uint32_t)S->minu; rec[7] = (uint32_t)S->maxu; rec[8] = (uint32_t)S->minv; rec[9] = (uint32_t)S->maxv;
         rec[10] = BITS(S->texa, 0, 8) | (BITS(S->texa, 15, 1) << 8) | (BITS(S->texa, 32, 8) << 16);
         rec[11] = gsm_clut_slot();

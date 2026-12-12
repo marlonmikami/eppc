@@ -9,6 +9,9 @@ In the program (game\Eternal Poison Recomp.exe, built from setup\):
   dear-imgui-MIT.txt          Dear ImGui (the settings menu), by Omar Cornut and contributors, MIT
   pl_mpeg-MIT.txt             pl_mpeg, by Dominic Szablewski: MPEG code tables of the movie decoder, MIT
   16:9 widescreen             based on the PCSX2 widescreen patch by Arapapa
+  game\fonts\                 BIZ UDPGothic Bold (the dialog text at higher internal
+                              resolution), The BIZ UDGothic Project Authors, SIL Open Font
+                              License 1.1 (game\fonts\OFL-BIZUDPGothic.txt); a subset
 
 Shaders (game\librashader.dll, game\shaders\):
   librashader.txt             librashader, Mozilla Public License 2.0 (librashader-MPL-2.0.txt)

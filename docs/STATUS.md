@@ -38,8 +38,13 @@ to native at every scale (gs_compare `--scale`), the PCSX2 6x comparison, GPU ti
 frame at 6x in the 3D attack (desktop). Found along the way and fixed: marks under letters
 (the font's own data, and sub-samples reading the next font cell; HIGH_RESOLUTION.md 4.7).
 In dist, not released yet. Owner's rule since: faults of the original game are fixed when
-found (PORT_FEATURES.md "Fixes to the original game"). Possible later: a sharper font
-(rebuilt from the game's own letters at start-up, as distance fields).
+found (PORT_FEATURES.md "Fixes to the original game").
+
+**Parked (2026-12-12): upscaling.** The dialog font is redrawn sharp at 2x and up (BIZ UDPGothic
+Bold, HIGH_RESOLUTION.md 4.8); the menu's "Upscaling (Work in progress)" group holds Internal
+resolution. Owner: a CRT shader looks better almost everywhere, and much of the text is baked
+into pictures; no more upscaling work for now. Open if it comes back: the anti-flicker filter
+doubles sharp letters (4.8 "Known").
 
 **Now (2026-12-11 evening): textures for "GPU (fast)"** (owner: "We can start on 3"); the
 owner's three items are done, and "GPU (fast)" is the default renderer.

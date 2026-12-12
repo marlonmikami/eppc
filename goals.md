@@ -42,9 +42,9 @@ partial progress is noted on the item.
 - [x] CRT shaders: CRT Consumer, CRT Lottes, two Mega Bezel presets and FSR are included. Some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader.
 - [x] 16:9 widescreen (PCSX2 patch (Arapapa))
 - [x] HDR suport: an SDR-to-HDR expansion with brightness / peak / saturation in the settings menu
-- [x] Xbox button prompts: Swap the original ps2 prompts with xbox
+- [x] Xbox button prompts: swap the original ps2 prompts with xbox
 - [-] Higher rendering resolution and PCSX2-like graphics options
-- [ ] Sharper text: investigate how the game draws text, work on having smoother text
+- [-] Sharper text: work on having smoother text (turn off anti-flicker, lot's of baked in fonts)
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
 
 ### Fixes from the original game

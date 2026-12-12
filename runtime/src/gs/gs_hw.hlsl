@@ -8,7 +8,7 @@
 
 #define REC_WORDS 16
 // record words (gs_hw.c, rec_of): 0 tbp, 1 tbw, 2 tpsm, 3 tw, 4 th, 5 texmode (bits 18-19:
-// the direct read mode, gs_mem.hlsl Tex.direct),
+// the direct read mode, gs_mem.hlsl Tex.direct; bit 20: a letter of the sharper font, font_texel),
 // 6-9 minu maxu minv maxv, 10 texa, 11 clut slot, 12 flags, 13 fog colour,
 // 14 alpha test (ate | atst << 1 | aref << 4), 15 blend: FIX | C << 8 | A << 10 | B << 12 |
 // D << 14 | COLCLAMP << 16 | PABE << 17
@@ -115,6 +115,24 @@ int edge_sign(int w, int sx, int sy, int s, int si, int sj) {
     h += l >> 16;
     l &= 0xFFFF;
     return h < 0 ? -1 : (h > 0 || l > 0) ? 1 : 0;
+}
+
+// the sharper dialog font (font_hi.c, docs/HIGH_RESOLUTION.md 4.8): the font's cells at scale S,
+// the coverage of the even codes' letter (r) and of the odd codes' one (g), 0-1 for levels 0-3
+Texture2D<float2> font_hi : register(t8);
+SamplerState font_smp : register(s0);
+
+// the font texel at (tu, tv) through the game's CLUT: the 4-bit index is the even letter's
+// level | the odd one's << 2; between levels, the CLUT colours on either side, blended
+uint font_texel(Tex T, float tu, float tv) {
+    float2 lv = saturate(font_hi.SampleLevel(font_smp, float2(tu / 256.0f, tv / 288.0f), 0)) * 3.0f;
+    uint2 a = min((uint2)lv, uint2(2, 2));
+    float2 f = lv - (float2)a;
+    uint wx = (uint)(f.x * 256.0f + 0.5f), wy = (uint)(f.y * 256.0f + 0.5f);
+    uint cpsm = (T.texmode >> 4) & 15, csa = (T.texmode >> 8) & 31, i = a.x | (a.y << 2);
+    uint c00 = clut_lookup(T.clut, i, cpsm, csa, true, T.texa), c10 = clut_lookup(T.clut, i + 1, cpsm, csa, true, T.texa);
+    uint c01 = clut_lookup(T.clut, i + 4, cpsm, csa, true, T.texa), c11 = clut_lookup(T.clut, i + 5, cpsm, csa, true, T.texa);
+    return lerp4(lerp4(c00, c10, wx), lerp4(c01, c11, wx), wy);
 }
 
 // the range a sprite's sub-samples may read on one axis, from its outermost native sample
@@ -233,7 +251,8 @@ POut ps_draw(VOut i) {
                 // the centre of the outermost texel the first and last GS pixels read (bilinear)
                 // or inside it (nearest); a letter does not take the top of the one below it in
                 // the font, and its edge still fades smoothly (docs/HIGH_RESOLUTION.md 4.7)
-                bool bil = ((T.texmode >> 13) & 1) != 0;
+                // (the sharper font: within the texels, as its letters fill them)
+                bool bil = ((T.texmode >> 13) & 1) != 0 && ((T.texmode >> 20) & 1) == 0;
                 int px0 = (x0 + 15) >> 4, px1 = (((int)i.stq.x + 15) >> 4) - 1;
                 int py0 = (y0 + 15) >> 4, py1 = (((int)i.stq.y + 15) >> 4) - 1;
                 if (px1 >= px0) {
@@ -253,7 +272,8 @@ POut ps_draw(VOut i) {
             precise float su = stq.x / q * (float)T.tw, sv = stq.y / q * (float)T.th;
             tu = su; tv = sv;
         }
-        tex_function(tex_sample(T, tu, tv), T.texmode, cr, cg, cb, ca);
+        uint tc = ((T.texmode >> 20) & 1) ? font_texel(T, tu, tv) : tex_sample(T, tu, tv);
+        tex_function(tc, T.texmode, cr, cg, cb, ca);
     }
     if (flags & H_FGE) fog_apply((int)fogv, rw(r, 13), cr, cg, cb);
     uint bw = rw(r, 15);

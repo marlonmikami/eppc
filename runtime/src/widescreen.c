@@ -4,9 +4,13 @@
  * middle of the game well); a pad script "toggle" step still switches it (tests:
  * 4:3 / 16:9 shots of the same moment). The other code patch settings here stay
  * live: checked at each vblank (game thread, between frames). */
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "runtime.h"
 #include "gs.h"
+#include "iso.h"
+#include "font_hi.h"
 
 static int g_wide, g_movie;
 static volatile int g_test = -1;    /* a pad script "toggle" step: overrides the setting */
@@ -51,6 +55,28 @@ void widescreen_vblank(void) {
             int sc = atoi(config_str("Video", "resolution_scale"));   /* read each frame: no log */
             sc = sc < 1 ? 1 : sc > 6 ? 6 : sc;
             if (sc != g_gs_scale_request) g_gs_scale_request = sc;
+        }
+        /* the sharper dialog font at internal resolution 2x and up (gs/font_hi.c): BIZ UDPGothic
+         * Bold, no choice (owner, 2026-12-12); EP_TEXT_FONT for tests ("game": the game's own
+         * letters). The disc's own font (eng.dat in DATA/SYSTEM.DAT) is read once to compare */
+        {
+            static int ref;
+            if (!ref && iso_ready()) {
+                static uint8_t eng[FONT_HI_W * FONT_HI_H / 2];
+                IsoFile f;
+                ref = 1;
+                if (iso_find("/DATA/SYSTEM.DAT", &f) && !f.is_dir && f.size >= 0xf4000 + sizeof eng &&
+                    iso_read(f.lsn, 0xf4000, sizeof eng, eng))
+                    font_hi_set_reference(eng, sizeof eng);
+            }
+            static int face;
+            if (!face) {
+                const char *tf = getenv("EP_TEXT_FONT");
+                if (!tf) tf = "BIZUDPGothic-Bold.ttf";
+                face = 1;
+                font_hi_set_face(tf);
+                ep_log("gfx", "text font at internal resolution 2x and up: %s", tf);
+            }
         }
         static int fmc = -1; int m = config_bool("General", "fast_memory_card");
         if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }

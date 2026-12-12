@@ -660,9 +660,10 @@ static void page_groups(const char *section, const Group *groups, int ngroups, b
 }
 static const Group k_video_groups[] = {
     {"Display", {"fullscreen", "scale", "widescreen", "smooth", "vsync", "show_fps"}, NULL},
-    {"Game picture", {"resolution_scale", "flicker_filter", "button_prompts"}, NULL},
+    {"Game picture", {"flicker_filter", "button_prompts"}, NULL},
     {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}, NULL},
     {"Performance", {"renderer", "graphics_thread", "frame_skip"}, NULL},
+    {"Upscaling (Work in progress)", {"resolution_scale"}, NULL},   /* owner, 2026-12-12 */
 };
 static const Group k_shader_groups[] = {
     {"Shader", {"shader", "shader_cache"},

@@ -118,6 +118,8 @@ int main(int argc, char **argv) {
     p += 8192;
     gif_reset();
     g_gs_debug = getenv("GS_DEBUG") ? atoi(getenv("GS_DEBUG")) : 0;
+    extern volatile int g_gs_no_deflicker;   /* GS_NO_DEFLICKER=1: as [Video] flicker_filter = false */
+    if (getenv("GS_NO_DEFLICKER")) g_gs_no_deflicker = 1;
     if (getenv("GS_PROBE")) sscanf(getenv("GS_PROBE"), "%d,%d", &g_gs_probe_x, &g_gs_probe_y);
     int frame = 0;
     unsigned transfers = 0;
