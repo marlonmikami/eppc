@@ -727,7 +727,7 @@ static void page_about(void) {
  * 2026-12-08: tune them in the menu). The page shows as a side panel without the
  * dark backdrop, so the picture can be seen while tuning. */
 static void page_shader(void) {
-    page_groups("Video", k_shader_groups, 2, false);
+    page_groups("Video", k_shader_groups, (int)(sizeof k_shader_groups / sizeof k_shader_groups[0]), false);
     ImGui::SeparatorText("Shader parameters");
     static bool advanced;               /* owner, 2026-12-09: the parameters behind a switch */
     ImGui::Checkbox("Show advanced", &advanced);
@@ -962,7 +962,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
                 g_tab = t;
                 ImGui::BeginChild("page", ImVec2(0, -fs * 4.2f), ImGuiChildFlags_NavFlattened);   /* the controller can move into the page */
                 if (t == 0) page_controls();
-                else if (t == 1) page_groups("Video", k_video_groups, 4, true);
+                else if (t == 1) page_groups("Video", k_video_groups, (int)(sizeof k_video_groups / sizeof k_video_groups[0]), true);
                 else if (t == 2) page_shader();
                 else if (t == 5) page_about();
                 else page_options(tabs[t]);
