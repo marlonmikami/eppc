@@ -1186,6 +1186,22 @@ the controller (iop_pad.c).
   presents and slow disc reads. Note: `g_gs_time` uses the game clock, which stands still in
   lockstep runs; the overlay measures graphics work with the cycle counter instead.
 
+## Uneven pictures with the GPU renderers (2026-12-12)
+
+- Owner: walking on the town stairs felt choppy, "a bit like a full screen flicker", with
+  "GPU (fast)" and "GPU (exact)", fine with "Software (CPU)"; the performance overlay showed
+  perfect pacing. Lockstep replays (and GS dumps) could not show it: there the feed thread is
+  off. Found with `EP_PRESENT_LOG` (a thumbnail of every presented picture) on recording 8
+  (rec8_town_walk) with `EP_LOCKSTEP=0`: the hardware renderer repeated a picture at scattered
+  vblanks while walking (405 repeats against software's 343, all of software's at stops).
+- Cause: at each vblank gfx.c queues the display request for the feed thread and presents at
+  once; the GPU path presented the newest display texture, so the picture was 0 or 1 vblank
+  late at random (hold, then skip). The software path's delay is steady.
+- Fix: the GPU path waits for the feed thread (feed_drain) before presenting. The frame's
+  drawing is already waited for at the vblank (vblank_sync_hook), so this waits for the
+  display copy only; after it the hardware renderer's repeats match software's (341), no lag
+  added (the picture is now never a vblank late), no uneven frames in the perf log.
+
 ## The old goals list with its progress notes (until 2026-12-11)
 
 On 2026-12-11 the owner replaced goals.md with a shorter list, sorted by category. The old

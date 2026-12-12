@@ -729,6 +729,40 @@ static void background_check(void) {
     g_pad_hold_off = 1;          /* buttons held while away do not reach the game */
 }
 
+/* EP_PRESENT_LOG=<first vblank>: a test tool. From that vblank on, each vblank's
+ * presented picture goes to present_log.raw as a 160x112 grey thumbnail after an
+ * 8-byte header (vblank number, 1 = a picture was presented, 0 = none): the
+ * pictures the window really showed, for comparing renderers frame by frame. */
+static void present_log(const uint32_t *px, int w, int h) {
+    static int on = -1;
+    static long first;
+    static FILE *f;
+    static long vb;
+    if (on < 0) {
+        const char *e = getenv("EP_PRESENT_LOG");
+        on = e && *e;
+        first = on ? atol(e) : 0;
+    }
+    if (!on) return;
+    long n = vb++;
+    if (n < first) return;
+    if (!f) f = fopen("present_log.raw", "wb");
+    if (!f) { on = 0; return; }
+    uint32_t hdr[2] = {(uint32_t)n, px && w >= 160 && h >= 112};
+    fwrite(hdr, 4, 2, f);
+    static uint8_t th[160 * 112];
+    memset(th, 0, sizeof th);
+    if (hdr[1])
+        for (int y = 0; y < 112; y++)
+            for (int x = 0; x < 160; x++) {
+                const uint32_t *q = px + (size_t)(y * h / 112) * w + (size_t)(x * w / 160);
+                uint32_t c = *q;
+                th[y * 160 + x] = (uint8_t)(((c & 255) * 77 + ((c >> 8) & 255) * 150 + ((c >> 16) & 255) * 29) >> 8);
+            }
+    fwrite(th, 1, sizeof th, f);
+    fflush(f);
+}
+
 static void present_body(void);
 static void present(void) {
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
@@ -754,11 +788,23 @@ static void present_body(void) {
         ff_acc -= 1.0;
     }
     if (g_d3d && g_gs_backend == 1) {
-        /* the picture is already on the GPU: no copy, no statistics */
+        /* the picture is already on the GPU: no copy, no statistics.
+         * With the feed thread, wait for this vblank's display request first:
+         * presenting at once raced it, so a picture was sometimes shown one
+         * vblank late and the next one skipped (uneven motion while walking,
+         * town stairs, owner 2026-12-12). The frame's drawing was already
+         * waited for at the vblank (vblank_sync_hook): this is the display
+         * copy only. */
+        feed_drain();
         uint64_t c0 = __builtin_ia32_rdtsc();
         AcquireSRWLockExclusive(&g_gpu_lock);
         void *srv = gs_gpu_display_srv(&w, &h);
         if (srv) { d3d_present_srv(srv, w, h); g_presents++; }
+        if (getenv("EP_PRESENT_LOG")) {
+            uint32_t *lp = NULL; int lw = 0, lh = 0;
+            if (!srv || !gs_gpu_display_read(&lp, &lw, &lh)) lp = NULL;
+            present_log(lp, lw, lh);
+        }
         ReleaseSRWLockExclusive(&g_gpu_lock);
         g_present_cyc += __builtin_ia32_rdtsc() - c0;
         return;
@@ -769,9 +815,11 @@ static void present_body(void) {
     int d3d = g_d3d && g_wnd;
     if (d3d) AcquireSRWLockExclusive(&g_gpu_lock);
     if (!gs_display_lock(&px, &w, &h)) {
+        present_log(NULL, 0, 0);
         if (d3d) ReleaseSRWLockExclusive(&g_gpu_lock);
         return;
     }
+    present_log(px, w, h);
     {
         /* count presented frames that are (almost) entirely black */
         uint32_t lit = 0;
