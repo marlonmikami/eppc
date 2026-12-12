@@ -111,6 +111,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/iop_pad.c
     runtime/src/pad_script.c
     runtime/src/frame_prof.c
+    runtime/src/perf_hud.c
     runtime/src/watchdog.c
     runtime/src/iop_mc.c
     runtime/src/gfx.c

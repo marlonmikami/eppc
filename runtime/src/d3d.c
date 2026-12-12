@@ -24,6 +24,7 @@
 #include "overlay.h"
 #include "png.h"
 #include "gs/gs_gpu.h"
+#include "perf_hud.h"
 
 ID3D11Device *g_dev;
 ID3D11DeviceContext *g_ctx;
@@ -998,7 +999,8 @@ static void finish(int scene_in_bb) {
     /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
      * would block us when the queue is full (always, when the window is hidden
      * behind others): DO_NOT_WAIT drops the frame instead, the game never waits */
-    IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+    HRESULT hr = IDXGISwapChain1_Present(g_swap, 0, g_tearing ? DXGI_PRESENT_ALLOW_TEARING : DXGI_PRESENT_DO_NOT_WAIT);
+    if (hr == DXGI_ERROR_WAS_STILL_DRAWING) g_perf_present_drops++;     /* the performance overlay */
 }
 
 void d3d_present(void) {

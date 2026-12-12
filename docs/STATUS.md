@@ -5,34 +5,42 @@ solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root). Keep this file short a
 update "Where things stand" and "Resume here" whenever a piece lands. Finished investigations
 (causes, methods, measurements) go to `docs/HISTORY.md`, dated.
 
-## Where things stand (2026-12-11)
+## Where things stand (2026-12-12)
 
 | Area | State |
 | --- | --- |
 | Recompiler | complete for this game, 14,756 functions (C++ exception landing pads included, 2026-12-11) (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; Shift+F12 / EP_EXIT_AFTER dump every thread's state |
 | SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
-| Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md): every primitive of the scripted routes on the fast path, within 3 levels of the exact renderer on the regression set (section 13), not released yet |
+| Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. **In progress:** a third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md): every primitive of the scripted routes on the fast path, within 3 levels of the exact renderer on the regression set (section 13), not released yet. Internal resolution 2x-6x for "GPU (fast)" (`resolution_scale`, docs/HIGH_RESOLUTION.md; done 2026-12-11, not released yet) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. The game's mixer, SE volume / pan and stops, looping SEs (2026-12-11, waiting for the owner's PCSX2 comparison). Not modelled yet: reverb |
-| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.2 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, FPS counter, F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.2 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
-| Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, Xbox button prompts, the title's copyright lines drawn smooth |
+| Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, Xbox button prompts, the title's copyright lines drawn smooth, the font's stray marks under z and ~ (data fixes as the disc is read, iso.c), the message box lace seam; list: docs/PORT_FEATURES.md "Fixes to the original game" |
 | Gameplay | first battle to the end, the next scenes, saving, battle animations ON (3D attack view) |
 | Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); released by hand on GitHub Releases |
 | Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", not released yet) holds 60 fps there, the 3D attack included (test.3, 2026-12-11: 6.6-8.5 ms GS busy, no frame over 24 ms) |
-| Tools | input recording/replay, parallel test runs and the watchdog, VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, Diag tracing (docs/TOOLS.md) |
+| Tools | input recording/replay, parallel test runs and the watchdog, VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, the performance overlay's hitch log, gs_compare `--scale`, Diag tracing (docs/TOOLS.md) |
 
 ## Resume here
 
-**Now (2026-12-11, after beta.3): higher internal resolution** for "GPU (fast)", up to 6x
-(about 4K) on the owner's desktop (RTX 5070 Ti); the laptop stays native. Design:
-docs/HIGH_RESOLUTION.md (plan in its section 7, questions for the owner in section 8). The
-owner is collecting PCSX2 captures at native and 6x of the same scenes. PCSX2's game database
-gives this game `halfPixelOffset: 2` for upscaling (the design's 4.3 covers it).
-Steps 1 and 2 done (design 7.1): gsreplay `GS_SCALE`, GS memory identical at 2x/3x/6x on all
-132 dumps, about 3.8 ms GPU per frame at 6x. Next: step 3, direct reads of drawn surfaces.
+**Next (owner, 2026-12-12): choppiness walking up and down the town's stairs.** First ask the
+owner for the performance overlay's view there (F3 twice) and the `perf]` lines in game.log:
+they tell whether the game delivers frames unevenly (`uneven`), Windows drops presents
+(`present dropped`; presents use DO_NOT_WAIT) or frames arrive unevenly to the display. The
+scripted town route at normal speed showed 60 game frames a second and no uneven frames.
+
+**Done (2026-12-11/12): higher internal resolution** for "GPU (fast)", 1x-6x
+(`[Video] resolution_scale`, default Native), steps 1-6 of docs/HIGH_RESOLUTION.md (7.1, the
+owner's decisions in section 8). Checks: GS memory and the picture at sample (0, 0) identical
+to native at every scale (gs_compare `--scale`), the PCSX2 6x comparison, GPU time 3.55 ms per
+frame at 6x in the 3D attack (desktop). Found along the way and fixed: marks under letters
+(the font's own data, and sub-samples reading the next font cell; HIGH_RESOLUTION.md 4.7).
+In dist, not released yet. Owner's rule since: faults of the original game are fixed when
+found (PORT_FEATURES.md "Fixes to the original game"). Possible later: a sharper font
+(rebuilt from the game's own letters at start-up, as distance fields).
 
 **Now (2026-12-11 evening): textures for "GPU (fast)"** (owner: "We can start on 3"); the
 owner's three items are done, and "GPU (fast)" is the default renderer.

@@ -67,8 +67,11 @@ static const Option k_options[] = {
      "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
      "with the one below, made for interlaced TVs. Off: a sharper picture."},
     {"Video", "show_fps", "false", "EP_SHOW_FPS",
-     "Show the frames per second in the top-left corner, also in fullscreen (true/false): white at "
-     "full speed, yellow below 58, red below 45; \">>\" in fast forward."},
+     "Performance overlay, also in fullscreen: false (off), true (frames per second in the top-left "
+     "corner: white at full speed, yellow below 58, red below 45; \">>\" in fast forward) or detailed "
+     "(top right: frame rates, the renderer, frame times and a graph of the last 4 seconds, where the "
+     "time goes, dropped frames, disc reads; uneven frames are also written to game.log). The hotkey "
+     "cycles through the three."},
     {"Video", "button_prompts", "false", "EP_PROMPTS",
      "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "
      "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). Takes effect after a "
@@ -179,9 +182,9 @@ static const Option k_options[] = {
     {"Controls", "key_fast_forward", "Tab", NULL,
      "Keyboard key that turns fast forward on/off (empty: none)."},
     {"Controls", "fps_counter", "", NULL,
-     "Controller button that shows or hides the FPS counter ([Video] show_fps; any name above, or empty for none)."},
+     "Controller button that cycles the performance overlay: off, FPS, detailed ([Video] show_fps; any name above, or empty for none)."},
     {"Controls", "key_fps_counter", "F3", NULL,
-     "Keyboard key that shows or hides the FPS counter ([Video] show_fps; empty: none)."},
+     "Keyboard key that cycles the performance overlay: off, FPS, detailed ([Video] show_fps; empty: none)."},
 };
 #define NOPT (int)(sizeof k_options / sizeof k_options[0])
 

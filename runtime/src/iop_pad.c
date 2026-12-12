@@ -98,11 +98,13 @@ static void pad_read_host(PadState *s) {
     if (focused) s->buttons |= controls_from_keys(key_game);
     if (focused && controls_key_down(CTL_FF, key)) ff = 1;
     if (focused && controls_key_down(CTL_FPS, key)) fps = 1;
-    /* the FPS counter on/off at a press: [Video] show_fps, saved like the menu's
-     * checkbox (not in scripted runs) */
+    /* the performance overlay at a press: off -> FPS -> detailed -> off ([Video] show_fps,
+     * saved like the menu's choice; perf_hud.h), not in scripted runs */
     static int fps_down;
-    if (fps && !fps_down && !getenv("EP_PAD_SCRIPT"))
-        config_set("Video", "show_fps", config_bool("Video", "show_fps") ? "false" : "true");
+    if (fps && !fps_down && !getenv("EP_PAD_SCRIPT")) {
+        const char *perf_level_next(void);
+        config_set("Video", "show_fps", perf_level_next());
+    }
     fps_down = fps;
     /* fast forward on/off at a press (not in scripted runs: they have ff steps) */
     static int ff_down;

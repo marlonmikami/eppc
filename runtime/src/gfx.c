@@ -28,6 +28,7 @@
 #include "d3d.h"
 #include "gs_gpu.h"
 #include "gs_internal.h"
+#include "perf_hud.h"
 
 const uint8_t *dma_ram_base(void) { return g_ram; }
 const uint8_t *dma_spr_base(void) { return g_spr; }
@@ -139,7 +140,7 @@ static void feed_put(uint32_t type, const void *a, uint32_t na, const void *b, u
             memcpy(g_feed + off, hdr, 16);
             __atomic_store_n(&g_feed_w, w + need, __ATOMIC_RELEASE);
             if (g_feed_sleeping) WakeByAddressAll((void *)&g_feed_w);
-            if (tries) { g_feed_wait_cyc += __builtin_ia32_rdtsc() - t0; FP_POP(); }
+            if (tries) { uint64_t dw = __builtin_ia32_rdtsc() - t0; g_feed_wait_cyc += dw; g_perf_ee_wait_cyc += dw; FP_POP(); }
             /* EP_FEED_SERIAL=1 (diagnosis): wait until the feed thread has done
              * this item: the work stays on that thread but never overlaps the EE */
             if (g_feed_inline > 0) { while (feed_process_one()) {} }
@@ -217,7 +218,9 @@ static int feed_process_one(void) {
     }
     ReleaseSRWLockExclusive(&g_gpu_lock);
     FP_POP();
-    g_feed_busy_cyc += __builtin_ia32_rdtsc() - c0;
+    uint64_t busy = __builtin_ia32_rdtsc() - c0;
+    g_feed_busy_cyc += busy;
+    g_perf_feed_cyc += busy;
     __atomic_store_n(&g_feed_r, r + 16 + ((hdr[1] + 15) & ~15u), __ATOMIC_SEQ_CST);
     if (g_feed_drainers) WakeByAddressAll((void *)&g_feed_r);     /* an EE thread waits in feed_drain */
     return 1;
@@ -261,6 +264,7 @@ static void feed_drain(void) {
     /* sleep, do not spin: a spinning EE thread on the feed thread's core
      * twin (SMT) slows the feed thread down by a third. The feed thread
      * wakes us when it advances (feed_process_one). */
+    uint64_t t0 = __builtin_ia32_rdtsc();
     InterlockedIncrement(&g_feed_drainers);
     for (;;) {
         uint64_t r = __atomic_load_n(&g_feed_r, __ATOMIC_SEQ_CST);
@@ -268,6 +272,7 @@ static void feed_drain(void) {
         WaitOnAddress((volatile void *)&g_feed_r, &r, sizeof r, 2);
     }
     InterlockedDecrement(&g_feed_drainers);
+    g_perf_ee_wait_cyc += __builtin_ia32_rdtsc() - t0;
     FP_POP();
 }
 
@@ -342,6 +347,7 @@ static void dma_vif1_run(int ch) {
 
 static void dma_vif1_run_body(int ch) {
     double t0 = host_seconds();
+    uint64_t c0 = __builtin_ia32_rdtsc();
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
     g_vif_dmas++;
@@ -357,6 +363,7 @@ static void dma_vif1_run_body(int ch) {
     }
     *dma_reg(ch, 0x20) = 0;
     g_gs_time += host_seconds() - t0;
+    g_perf_gfx_cyc += __builtin_ia32_rdtsc() - c0;
     dma_complete(ch);
 }
 
@@ -378,11 +385,13 @@ static void dma_gif_body(int ch) {
     static int logged;
     if (logged++ < 5) ep_log("gfx", "GIF DMA chcr %08x madr %08x qwc %x tadr %08x", chcr, madr, qwc, tadr);
     double t0 = host_seconds();
+    uint64_t c0 = __builtin_ia32_rdtsc();
     uint32_t et, em;
     dma_run_chain(chcr, madr, qwc, tadr, 0, g_async ? feed_path3 : proc_path3, &et, &em);
     *dma_reg(ch, 0x30) = et;
     *dma_reg(ch, 0x10) = em;
     g_gs_time += host_seconds() - t0;
+    g_perf_gfx_cyc += __builtin_ia32_rdtsc() - c0;
     *dma_reg(ch, 0x20) = 0;
     dma_complete(ch);
 }
@@ -1181,7 +1190,12 @@ static void vsync(void) {
             last_prims = g_gs_prims;
         }
     }
-    present();
+    {
+        unsigned presents0 = g_presents;
+        double tp = perf_now();
+        present();
+        perf_vblank(g_gs_priv_regs.dispfb2 ^ (g_gs_priv_regs.dispfb1 << 1), perf_now() - tp, g_presents != presents0);
+    }
     overlay_poll_pad();
     { extern volatile int g_menu_request; if (g_menu_request) { g_menu_request = 0; overlay_tour_start(); } }
     if (g_d3d && overlay_active()) gfx_overlay_loop();

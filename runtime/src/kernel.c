@@ -19,6 +19,7 @@
 #include "game_info.h"
 #include "watchdog.h"
 #include "frame_prof.h"
+#include "perf_hud.h"
 #include "hw.h"
 #include "sif.h"
 
@@ -272,7 +273,9 @@ static void wait_for_event(void) {
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
     if (fp_cat < 0) fp_cat = frame_prof_category("wait");
     FP_PUSH(fp_cat);
+    double t0 = perf_now();
     wait_for_event_body();
+    g_perf_idle_s += perf_now() - t0;      /* the performance overlay (perf_hud.h) */
     FP_POP();
 }
 

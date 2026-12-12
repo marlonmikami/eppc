@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <xinput.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
@@ -34,6 +35,7 @@ extern "C" {
 #include "overlay.h"
 #include "shaders.h"
 #include "game_info.h"
+#include "perf_hud.h"
 int gs_gpu_hw_on(void);                     /* gs/gs_gpu.h */
 void audio_set_volume(int level);
 }
@@ -77,7 +79,8 @@ static const Hint k_hints[] = {
      "1=Native (640x448)\0" "2=2x (1280x896, ~720p)\0" "3=3x (1920x1344, ~1080p)\0" "4=4x (2560x1792, ~1440p)\0"
      "5=5x (3200x2240)\0" "6=6x (3840x2688, ~4K)\0", 0, 0, true, "Internal resolution"},
     {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker filter (softer)"},
-    {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
+    {"Video", "show_fps", K_LIST, "false=Off\0" "true=FPS\0" "detailed=Detailed (frame times, for odd moments)\0", 0, 0, true,
+     "Performance overlay"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, true, "Smooth scaling"},
     {"Video", "background", K_BACKGROUND, NULL, 0, 0, true, "Background"},
@@ -199,11 +202,7 @@ extern "C" int overlay_active(void) { return g_open; }
 
 /* the FPS counter ([Video] show_fps, live: read again when a setting changes, e.g.
  * by its hotkey [Controls] key_fps_counter, and twice a second) */
-static int fps_wanted(void) {
-    static int on, frames, gen = -1;
-    if (frames++ % 30 == 0 || gen != config_generation()) { on = config_bool("Video", "show_fps"); gen = config_generation(); }
-    return on;
-}
+static int fps_wanted(void) { return perf_level(); }     /* 1 the counter, 2 detailed (perf_hud.c) */
 
 /* a short note in the top-right corner ("Screenshot saved", "Paused") */
 static char g_toast[64];
@@ -242,13 +241,107 @@ static void draw_fps(int width, int height) {
     (void)width;
 }
 
+/* the detailed overlay ([Video] show_fps = detailed, perf_hud.h): numbers and a frame-time
+ * graph in the top-right corner, on a dark panel */
+static void perf_text(ImDrawList *dl, float fs, ImVec2 &p, ImU32 col, const char *fmt, ...) {
+    char t[192];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(t, sizeof t, fmt, ap);
+    va_end(ap);
+    dl->AddText(NULL, fs, p, col, t);
+    p.y += fs * 1.15f;
+}
+static float g_perf_panel_bottom;      /* a note goes below the panel */
+static void draw_perf(int width, int height) {
+    static PerfView v;
+    perf_view(&v);
+    float fs = height / 50.0f;
+    if (fs < 12) fs = 12;
+    if (fs > 26) fs = 26;
+    float pw = fs * 25.0f, gh = fs * 5.0f, pad = fs * 0.5f;
+    int lines = 7;
+    float ph = pad * 2 + lines * fs * 1.15f + gh + fs * 1.4f;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    ImVec2 o(width - pw - fs * 0.6f, fs * 0.4f);
+    dl->AddRectFilled(o, ImVec2(o.x + pw, o.y + ph), IM_COL32(0, 0, 0, 170), fs * 0.3f);
+    g_perf_panel_bottom = o.y + ph;
+    ImVec2 p(o.x + pad, o.y + pad);
+    const ImU32 white = IM_COL32(235, 235, 235, 255), grey = IM_COL32(160, 160, 160, 255);
+    const ImU32 c_frame = IM_COL32(80, 180, 255, 255), c_game = IM_COL32(90, 220, 90, 255);
+    ImU32 fcol = v.fps_shown >= 58 || fast_forward_active() ? white : v.fps_shown >= 45 ? IM_COL32(255, 220, 90, 255)
+                                                                                          : IM_COL32(255, 90, 80, 255);
+    perf_text(dl, fs, p, fcol, "%.0f FPS   game %.0f   VPS %.0f   speed %.0f%%", v.fps_shown, v.fps_game, v.vps, v.speed);
+    perf_text(dl, fs, p, grey, "%s", v.renderer);
+    perf_text(dl, fs, p, c_frame, "frame %.1f ms  (min %.1f, max %.1f)", v.frame_avg, v.frame_min, v.frame_max);
+    {
+        char g[96] = "", *q = g;
+        static const char *const nm[6] = {"1", "2", "3", "4", "5", "6+"};
+        for (int k = 0; k < 6; k++)
+            if (v.gaps[k]) q += snprintf(q, sizeof g - (q - g), "%s%sv x%d", q == g ? "" : ", ", nm[k], v.gaps[k]);
+        perf_text(dl, fs, p, c_game, "game frames: %s", g[0] ? g : "none");
+    }
+    perf_text(dl, fs, p, white, "game thread: game %.1f  graphics %.1f  present %.1f  idle %.1f ms", v.game_ms_avg,
+              v.gfx_ms + v.wait_ms, v.present_ms, v.idle_ms);
+    {
+        char gpu[32];
+        if (v.gpu) snprintf(gpu, sizeof gpu, "%.1f ms", v.gpu_ms); else snprintf(gpu, sizeof gpu, "-");
+        if (v.async) perf_text(dl, fs, p, white, "graphics thread %.1f ms   GPU %s", v.feed_ms, gpu);
+        else perf_text(dl, fs, p, white, "graphics on the game thread   GPU %s", gpu);
+    }
+    perf_text(dl, fs, p, v.drops || v.uneven ? IM_COL32(255, 160, 80, 255) : grey,
+              "last 4 s: uneven %d  dropped %d  disc reads %d  shaders %d", v.uneven, v.drops, v.disc_reads, v.shaders);
+    /* the graph: ms against time, newest on the right; guides at 1, 2 and 3 vblanks */
+    ImVec2 g0(o.x + pad, p.y + fs * 0.2f), g1(o.x + pw - pad, p.y + fs * 0.2f + gh);
+    float top = 50.0f;
+    for (int k = 0; k < v.n; k++) {
+        float m = v.frame_ms[k] > v.game_ms[k] ? v.frame_ms[k] : v.game_ms[k];
+        if (m * 1.1f > top) top = m * 1.1f;
+    }
+    if (top > 200) top = 200;
+    dl->AddRectFilled(g0, g1, IM_COL32(20, 20, 20, 200));
+    for (int k = 1; k <= 3; k++) {
+        float ms = k * 1000.0f / 59.94f;
+        if (ms > top) break;
+        float y = g1.y - (g1.y - g0.y) * ms / top;
+        dl->AddLine(ImVec2(g0.x, y), ImVec2(g1.x, y), IM_COL32(90, 90, 90, 255));
+        char t[16];
+        snprintf(t, sizeof t, "%.1f", ms);
+        dl->AddText(NULL, fs * 0.7f, ImVec2(g0.x + 2, y - fs * 0.75f), IM_COL32(130, 130, 130, 255), t);
+    }
+    float dx = (g1.x - g0.x) / (PERF_HIST - 1);
+    float x0 = g1.x - dx * (v.n - 1);
+    for (int pass = 0; pass < 2; pass++) {      /* game frames first, wider: visible under an equal frame line */
+        const float *a = pass ? v.frame_ms : v.game_ms;
+        ImU32 c = pass ? c_frame : c_game;
+        for (int k = 1; k < v.n; k++) {
+            float ya = g1.y - (g1.y - g0.y) * (a[k - 1] < top ? a[k - 1] : top) / top;
+            float yb = g1.y - (g1.y - g0.y) * (a[k] < top ? a[k] : top) / top;
+            dl->AddLine(ImVec2(x0 + dx * (k - 1), ya), ImVec2(x0 + dx * k, yb), c, pass ? fs * 0.1f : fs * 0.3f);
+        }
+    }
+    /* events under the graph: dropped present red, uneven game frame orange, disc yellow, shader violet */
+    for (int k = 0; k < v.n; k++) {
+        static const ImU32 mc[4] = {IM_COL32(255, 70, 70, 255), IM_COL32(240, 220, 60, 255), IM_COL32(200, 120, 255, 255),
+                                    IM_COL32(255, 150, 50, 255)};
+        int row = 0;
+        for (int b = 0; b < 4; b++) {
+            if (!(v.mark[k] & (1 << b))) continue;
+            float y = g1.y + fs * 0.15f + row * fs * 0.3f;
+            dl->AddRectFilled(ImVec2(x0 + dx * k - 1, y), ImVec2(x0 + dx * k + 1, y + fs * 0.25f), mc[b]);
+            row++;
+        }
+    }
+    (void)lines;
+}
+
 static void draw_toast(int width, int height) {
     float fs = height / 30.0f;
     if (fs < 14) fs = 14;
     if (fs > 40) fs = 40;
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     ImVec2 sz = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, g_toast);
-    ImVec2 p(width - sz.x - fs * 0.6f, fs * 0.4f);
+    ImVec2 p(width - sz.x - fs * 0.6f, fs * 0.4f + (fps_wanted() == 2 ? g_perf_panel_bottom : 0));
     float o = fs / 14;
     if (o < 1) o = 1;
     for (int dy = -1; dy <= 1; dy++)
@@ -780,13 +873,15 @@ static void render_to(void *rtv, int width, int height);
 extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
     if (!g_open) {                    /* only the FPS counter and a note */
-        bool fps = fps_wanted(), toast = toast_on();
+        int fps = fps_wanted();
+        bool toast = toast_on();
         if (!fps && !toast) return;
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);
         ImGui::NewFrame();
-        if (fps) draw_fps(width, height);
+        if (fps == 2) draw_perf(width, height);
+        else if (fps) draw_fps(width, height);
         if (toast) draw_toast(width, height);
         ImGui::Render();
         render_to(rtv, width, height);

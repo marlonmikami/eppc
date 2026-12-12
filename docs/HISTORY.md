@@ -1158,6 +1158,34 @@ the controller (iop_pad.c).
   prims_at.py then got "stacks" (gaps between pieces one above another) so the next such
   gap is reported directly.
 
+## Marks under letters (2026-12-11/12)
+
+- The owner saw faint marks under some letters: under z even at native (on PCSX2 too),
+  under v from 3x. The dialog font is one 4-bit 256x256 texture (DATA/SYSTEM.DAT at
+  0xf4000, found by searching the extracted data for texture rows read from GS memory), two
+  fonts in the two bit pairs of each texel, 24x24 cells with no gap, drawn bilinear.
+- z and ~: the caron of Z-caron starts one row up, in the last row of z's cell, and three
+  stray dots sit in the last row of ~'s. Mended as the file is read (iso.c `k_fixes`: each
+  byte checked first). A test drawing "s" under the "_" cell showed a cell's top row never
+  reads the row above, so the cells below are unaffected.
+- v from 3x: sub-samples past a letter's last native pixel blended in the top of the next
+  cell (S-caron). First fix snapped them to the last pixel's sample (0, 0); the owner then saw
+  g, p, y tails end in a doubled-looking band (the half-blended last row repeated). Final:
+  the texture coordinate stops at the centre of the outermost texel the native pixels read
+  (gs_hw.hlsl, HIGH_RESOLUTION.md 4.7). Also cleans icon and digit edges.
+
+## The performance overlay (2026-12-12)
+
+- The owner asked for something like PCSX2's on-screen statistics, to look at odd moments
+  (first use: stair choppiness in town). `[Video] show_fps` = false / true / detailed, F3
+  cycles. perf_hud.c records each vblank on the game thread (real time, the game thread's
+  game / graphics / waiting / present / idle time, feed thread busy, GPU time from the
+  timestamp queries while shown, new game frames from the displayed buffer, dropped presents
+  from Present's return, disc reads, shader compiles); overlay.cpp draws numbers and a 4 s
+  graph. While on, game.log gets `perf]` lines for uneven game frames, long vblanks, dropped
+  presents and slow disc reads. Note: `g_gs_time` uses the game clock, which stands still in
+  lockstep runs; the overlay measures graphics work with the cycle counter instead.
+
 ## The old goals list with its progress notes (until 2026-12-11)
 
 On 2026-12-11 the owner replaced goals.md with a shorter list, sorted by category. The old

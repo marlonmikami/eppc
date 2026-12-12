@@ -10,9 +10,10 @@ What the port does beyond running the game:
 
 - **Runs natively at 60 fps**: game logic and rendering, with no emulator in between.
 - **Two GPU renderers**: "GPU (fast)", the default, draws with the graphics card's own hardware and runs well on laptops and integrated graphics; "GPU (exact)" reproduces the PS2's drawing exactly and needs a stronger graphics card. The picture is the same to the eye. Choose in the settings menu (Video).
+- **Higher internal resolution**: with "GPU (fast)", the game can be drawn at 2x to 6x the PS2's resolution (up to about 4K), for sharper 3D, edges and effects (Video, "Internal resolution"; Native by default).
 - **16:9 widescreen**: based on the PCSX2 widescreen patch by Arapapa.
 - **Fast forward**: press a key (Tab, or click the left stick on a controller; both can be changed) to switch it on and off; it speeds up the game while music and voices keep their normal speed.
-- **FPS counter**: press F3 (can be changed, also to a controller button) to show or hide the frames per second in the corner, also in fullscreen.
+- **Performance overlay**: press F3 (can be changed, also to a controller button) to cycle between off, the frames per second in the corner, and a detailed view with frame times and a graph, for when something feels off; also in fullscreen.
 - **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by (can be turned off).
 - **Quick start**: skips the company logos at startup (optional).
 - **Xbox button prompts**: replaces the game's PlayStation button prompts with Xbox ones (optional).
@@ -20,7 +21,7 @@ What the port does beyond running the game:
 - **Background picture**: instead of black bars, a picture made from the game's own art can surround the game's image.
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set brightness, highlights up to the TV's peak), adjustable live in the settings menu.
 - **Sharper picture option**: turns off the game's anti-flicker filter, which blends each line with the next to suit interlaced TVs and softens the picture on modern screens.
-- **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.
+- **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read, and stray marks under some letters (z, ~) that come from the game's font.
 
 ## Status
 

@@ -60,8 +60,12 @@ static struct { ID3D11Query *disjoint, *ts[TQ_PAIRS][3]; uint8_t kind[TQ_PAIRS];
 static int g_tq_cur = -1;
 int g_tq_kind;                               /* the kind of the next batch (GSM_TQ_*), reset after each */
 double g_gs_gpu_kind_ms[GSM_TQ_KINDS];       /* GPU time per kind, summed over the run */
+/* the performance overlay (runtime perf_hud.h): timing while it is shown, and shader compiles */
+volatile int g_perf_gpu_want;
+volatile float g_perf_gpu_ms;
+volatile int64_t g_perf_shader_compiles;
 void gsm_tq_begin_batch(void) {
-    if (!g_gs_study_hooks.gpu_frame || !g_dev) return;
+    if ((!g_gs_study_hooks.gpu_frame && !g_perf_gpu_want) || !g_dev) return;
     if (g_tq_cur < 0) {
         D3D11_QUERY_DESC qd = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
         for (int f = 0; f < TQ_FRAMES; f++) {
@@ -85,7 +89,7 @@ void gsm_tq_mark(int j) {
     if (j == 2) q->n++;
 }
 void gsm_tq_vblank(void) {
-    if (!g_gs_study_hooks.gpu_frame || !g_ok || g_tq_cur < 0) return;
+    if (!g_ok || g_tq_cur < 0) return;
     __typeof__(g_tq[0]) *q = &g_tq[g_tq_cur];
     if (!q->open) return;
     ID3D11DeviceContext_End(g_ctx, (ID3D11Asynchronous *)q->disjoint);
@@ -108,8 +112,11 @@ void gsm_tq_vblank(void) {
             }
             if (t[2] > t[1] && t[1] >= t[0]) draw += (double)(t[2] - t[1]);
         }
-        if (!dj.Disjoint && dj.Frequency)
-            g_gs_study_hooks.gpu_frame(sum * 1000.0 / (double)dj.Frequency, draw * 1000.0 / (double)dj.Frequency, r->n);
+        if (!dj.Disjoint && dj.Frequency) {
+            g_perf_gpu_ms = (float)(sum * 1000.0 / (double)dj.Frequency);
+            if (g_gs_study_hooks.gpu_frame)
+                g_gs_study_hooks.gpu_frame(sum * 1000.0 / (double)dj.Frequency, draw * 1000.0 / (double)dj.Frequency, r->n);
+        }
         r->open = 0;
     }
 }
@@ -165,6 +172,7 @@ void *gsm_shader_code(const char *defines, const char *const *srcs, const unsign
         fclose(f);
     }
     ID3DBlob *code = NULL, *err = NULL;
+    g_perf_shader_compiles++;
     HRESULT hr = D3DCompile(src, at, "gs_mem.hlsl", NULL, NULL, entry, profile, D3DCOMPILE_SKIP_OPTIMIZATION, 0, &code,
                             &err);
     free(src);

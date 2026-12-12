@@ -150,5 +150,6 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_FLICKER_FILTER=true\|false` | overrides [Video] flicker_filter (the game's anti-flicker pass) | runtime/src/gs/gs.c |
 | `EP_TEST_BACKUPS=1` | save backups also in scripted runs (normally skipped there) | runtime/src/iop_mc.c |
 | perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
+| performance overlay, `EP_SHOW_FPS=detailed` (F3 cycles Off / FPS / Detailed) | on screen: shown / game frame rates, VPS, speed, renderer, frame times with a 4 s graph (blue: between shown frames, green: game frames), the game thread's time (game, graphics, present, idle), feed thread, GPU, uneven frames, dropped presents, disc reads, shader compiles. In game.log while on (not in fast forward): `perf] uneven: a game frame lasted N vblanks (usual U)` with that frame's breakdown, `long vblank` (> 25 ms), `present dropped`, `slow disc read`. Test screenshots (present_shot) cost about 20 ms each: a long vblank right after one is the test's | runtime/src/perf_hud.c |
 | `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_CLOCK_CALLERS=1` | who reads the clock how often | src/log.c |

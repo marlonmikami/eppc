@@ -16,6 +16,7 @@
 #include <windows.h>
 #include "runtime.h"
 #include "iso.h"
+#include "perf_hud.h"
 
 static HANDLE g_img = INVALID_HANDLE_VALUE;     /* image mode */
 static uint32_t g_root_lsn, g_root_size;
@@ -139,6 +140,9 @@ static int disc_read_raw(uint64_t off, uint32_t size, void *dst) {
         }
     }
     double dt = real_ms() - t0;
+    InterlockedIncrement64((volatile LONG64 *)&g_perf_disc_reads);       /* the performance overlay */
+    InterlockedAdd64((volatile LONG64 *)&g_perf_disc_bytes, size);
+    if (dt > 4.0) InterlockedIncrement64((volatile LONG64 *)&g_perf_disc_slow);
     if (dt > 4.0)
         ep_log("iso", "slow disc read: %u bytes at sector %llu took %.1f ms", size,
                (unsigned long long)(off / ISO_SECTOR), dt);

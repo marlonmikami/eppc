@@ -25,7 +25,7 @@ at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB t
 | Tab | Contents (game.ini key; L = applies at once, R = after restart) |
 | --- | --- |
 | Controls | remap every PS2 button to a controller button and a key; also Fast forward and FPS counter. Esc cancels a capture (or 5 s). "Reset to defaults" |
-| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; docs/HIGH_RESOLUTION.md); Xbox button prompts (R); Original anti-flicker filter (L); Show FPS (L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
+| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; docs/HIGH_RESOLUTION.md); Xbox button prompts (R); Original anti-flicker filter (L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
 | Shader | shader preset (`shader`, L), Shader cache (L), the preset's parameters with a Reset each and "Reset all to the preset"; background picture, brightness and blur (L) |
 | Audio | Volume 0-10 (L) |
 | General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
@@ -36,7 +36,7 @@ at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB t
 | Input | What it does | Where |
 | --- | --- | --- |
 | F1 or Esc; Back + Start | open / close the settings menu | overlay.cpp |
-| F3 (default; remappable, no controller default) | FPS counter on / off (saved as [Video] show_fps) | iop_pad.c |
+| F3 (default; remappable, no controller default) | performance overlay: Off -> FPS -> Detailed (saved as [Video] show_fps) | iop_pad.c |
 | Tab; LS click (defaults, remappable) | fast forward on / off | iop_pad.c |
 | F11 or Alt + Enter | fullscreen on / off | gfx.c |
 | F8 | shader on / off | gfx.c |

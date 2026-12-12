@@ -61,6 +61,11 @@ it, here or in the playbook.
   `tests/saves`; never `dist/saves`), muted, minimised, keyboard ignored,
   the disc named explicitly (`--iso`), the watchdog on (stuck runs end with a
   report). Batches of 6-12 runs in parallel for anything timing-dependent.
+  Runs play in fast forward (8x) by default; for anything about timing or
+  smoothness run at normal speed with the runner's own option (`--ff 0`): an
+  `-e EP_FAST_FORWARD=1` is overridden by the runner and, in the game, would
+  mean "fast forward at the ini's speed", not 1x. Check the speed the run
+  really had (the overlay's "speed", the log) before reading its timings.
 - **Shorten the loop first.** When a task needs many iterations (an optimisation,
   a hunt for an intermittent bug), first make one iteration cheap: capture the
   inputs once and replay them offline, make the slow build incremental, run runs
