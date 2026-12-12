@@ -19,7 +19,14 @@
  * window offers "Close Setup" and "Launch Game" (owner, 2026-12-09); later starts go
  * straight to the game. The setup and everything it starts run in a job object, so stopping
  * the launcher stops them; at below-normal priority, so the PC stays usable while
- * it compiles on every core. Our own code only: nothing from the game. */
+ * it compiles on every core. Our own code only: nothing from the game.
+ *
+ * RecompLauncher (recomplauncher.json at the package's top, docs/RECOMPLAUNCHER.md):
+ * "--prepare [--iso=<image>]" is the same setup without a window: "progress 0.42 text"
+ * lines on stdout, "wrong-input game <why>" when the disc image is the problem, the
+ * reason last when it fails, "progress 1 Already built" when the game is current. With
+ * RECOMPLAUNCHER=1 the launcher waits for the game (so RecompLauncher sees it running)
+ * and keeps setup/ (an update is rebuilt from game/data without the disc). */
 #define UNICODE
 #define _UNICODE
 #define _WIN32_WINNT 0x0A00
@@ -27,6 +34,7 @@
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +61,13 @@ static wchar_t g_error[2048];
 static wchar_t g_heading[512];
 
 static int exists(const wchar_t *p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; }
+
+/* started by RecompLauncher (it sets RECOMPLAUNCHER=1 for the game and the setup step) */
+static int under_recomplauncher(void)
+{
+    const wchar_t *v = _wgetenv(L"RECOMPLAUNCHER");
+    return v && !wcscmp(v, L"1");
+}
 
 /* MessageBoxW's arguments, shown as a task dialog: the same look, but silent
  * (message boxes with an icon play the Windows sound; owner, 2026-12-09) */
@@ -211,8 +226,14 @@ static int run_game(void)
         return 1;
     }
     CloseHandle(pi.hThread);
+    DWORD code = 0;
+    if (under_recomplauncher()) {
+        /* RecompLauncher follows this process: play time, and the save backup when it ends */
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        GetExitCodeProcess(pi.hProcess, &code);
+    }
     CloseHandle(pi.hProcess);
-    return 0;
+    return (int)code;
 }
 
 /* setup/ is no longer needed once the game is built (an update brings a new one) */
@@ -282,7 +303,8 @@ static DWORD WINAPI reader(void *pipe)
     return 0;
 }
 
-static int start_setup(const wchar_t *iso)
+/* the setup (tools/setup.py) in a job, its output into *rd; g_proc its process */
+static int spawn_setup(const wchar_t *iso, HANDLE *rd_out)
 {
     static wchar_t cmd[PL * 4];
     /* -X utf8: the output is UTF-8 (paths in messages); -I ignores the player's
@@ -322,6 +344,15 @@ static int start_setup(const wchar_t *iso)
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     g_proc = pi.hProcess;
+    *rd_out = rd;
+    return 1;
+}
+
+static int start_setup(const wchar_t *iso)
+{
+    HANDLE rd;
+    if (!spawn_setup(iso, &rd))
+        return 0;
     g_running = 1;
     CloseHandle(CreateThread(NULL, 0, reader, rd, 0, NULL));
     return 1;
@@ -402,7 +433,10 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
             SendMessageW(g_bar, PBM_SETPOS, 100, 0);
             SetWindowTextW(g_status, L"Removing the setup files");
             EnableWindow(g_cancel, FALSE);
-            CloseHandle(CreateThread(NULL, 0, cleanup_thread, NULL, 0, NULL));
+            if (under_recomplauncher())
+                PostMessageW(h, APP_CLEANED, 0, 0);   /* setup/ stays: updates rebuild from it */
+            else
+                CloseHandle(CreateThread(NULL, 0, cleanup_thread, NULL, 0, NULL));
             return 0;
         }
         DestroyWindow(h);
@@ -555,6 +589,161 @@ static int run_setup(HINSTANCE hi, const wchar_t *iso, int update, int have_data
     return 0;
 }
 
+/* ---- RecompLauncher's setup step: --prepare, no window ---- */
+
+static char g_perr[4096];                 /* the setup's last @error / @error-image text */
+static int g_perr_image;
+
+static void out(const char *fmt, ...)
+{
+    char b[8192];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(b, sizeof b - 2, fmt, ap);
+    va_end(ap);
+    if (n < 0)
+        return;
+    if (n > (int)sizeof b - 3)
+        n = (int)sizeof b - 3;
+    b[n++] = '\n';
+    DWORD w;
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (h && h != INVALID_HANDLE_VALUE)
+        WriteFile(h, b, (DWORD)n, &w, NULL);
+}
+
+static void to_utf8(const wchar_t *w, char *o, int n)
+{
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, o, n, NULL, NULL))
+        o[0] = 0;
+}
+
+/* a setup line (UTF-8): "@progress N text" -> "progress 0.NN text" */
+static void prepare_line(const char *s)
+{
+    if (!strncmp(s, "@progress ", 10)) {
+        char *end;
+        long p = strtol(s + 10, &end, 10);
+        while (*end == ' ')
+            end++;
+        out("progress %.2f %s", p / 100.0, end);
+    } else if (!strncmp(s, "@error-image ", 13)) {
+        snprintf(g_perr, sizeof g_perr, "%s", s + 13);
+        g_perr_image = 1;
+    } else if (!strncmp(s, "@error ", 7)) {
+        snprintf(g_perr, sizeof g_perr, "%s", s + 7);
+    } else if (!strncmp(s, "@warning ", 9)) {
+        out("Warning: %s", s + 9);
+    }
+}
+
+/* the value of --iso=<path> or --iso <path>, or NULL */
+static const wchar_t *iso_arg(wchar_t **argv, int argc)
+{
+    for (int i = 1; i < argc; i++) {
+        if (!wcsncmp(argv[i], L"--iso=", 6))
+            return argv[i] + 6;
+        if (!wcscmp(argv[i], L"--iso") && i + 1 < argc)
+            return argv[i + 1];
+    }
+    return NULL;
+}
+
+static int prepare(wchar_t **argv, int argc, int have_setup, int have_game)
+{
+    char built[64], want[64], u[PL * 3];
+    wchar_t p[PL];
+    swprintf(p, PL, L"%ls\\port_version.txt", g_game);
+    read_line(p, built, sizeof built);
+    setup_version(want, sizeof want);
+    if (have_game && (!have_setup || (want[0] && !strcmp(built, want)))) {
+        out("progress 1 Already built");
+        return 0;
+    }
+    if (!have_setup) {
+        out("The setup folder is missing. Install the game again (your saves in the game folder are kept).");
+        return 1;
+    }
+    HANDLE mtx = CreateMutexW(NULL, TRUE, L"Local\\EternalPoisonRecompSetup");
+    if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) {
+        out("The setup is already running.");
+        return 1;
+    }
+    int have_data = data_complete();
+    static wchar_t found[PL];
+    const wchar_t *iso = iso_arg(argv, argc);
+    if (iso && *iso) {
+        if (!exists(iso)) {
+            to_utf8(iso, u, sizeof u);
+            out("wrong-input game This file cannot be found: %s", u);
+            return 1;
+        }
+    } else if (!have_data) {
+        if (!find_iso(found)) {
+            out("wrong-input game No disc image was given. Choose your Eternal Poison (USA) disc image (.iso).");
+            return 1;
+        }
+        iso = found;
+    } else {
+        iso = NULL;                              /* an update: game/data is complete */
+    }
+    ULARGE_INTEGER avail;
+    double need = have_data ? 1.0 : 4.0;
+    if (GetDiskFreeSpaceExW(g_root, &avail, NULL, NULL) && avail.QuadPart / 1073741824.0 < need) {
+        out("Not enough free space on this drive: the setup needs about %.0f GB, %.1f GB are free.", need,
+            avail.QuadPart / 1073741824.0);
+        return 1;
+    }
+    CreateDirectoryW(g_game, NULL);
+    swprintf(p, PL, L"%ls\\setup.log", g_game);
+    g_log = CreateFileW(p, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    out("progress 0 Starting the setup");
+    HANDLE rd;
+    if (!spawn_setup(iso, &rd)) {
+        out("The setup could not be started (error %lu). Install the game again.", GetLastError());
+        return 1;
+    }
+    static char buf[4096], line[16384];
+    size_t ln = 0;
+    DWORD got;
+    while (ReadFile(rd, buf, sizeof buf, &got, NULL) && got) {
+        if (g_log != INVALID_HANDLE_VALUE) {
+            DWORD w;
+            WriteFile(g_log, buf, got, &w, NULL);
+        }
+        for (DWORD i = 0; i < got; i++) {
+            if (buf[i] == '\n') {
+                line[ln] = 0;
+                prepare_line(line);
+                ln = 0;
+            } else if (buf[i] != '\r' && ln < sizeof line - 1) {
+                line[ln++] = buf[i];
+            }
+        }
+    }
+    if (ln) {
+        line[ln] = 0;
+        prepare_line(line);
+    }
+    CloseHandle(rd);
+    DWORD code = 1;
+    WaitForSingleObject(g_proc, INFINITE);
+    GetExitCodeProcess(g_proc, &code);
+    if (g_log != INVALID_HANDLE_VALUE)
+        CloseHandle(g_log);
+    if (code == 0 && exists(g_exe)) {
+        out("progress 1 Done");
+        return 0;
+    }
+    if (g_perr_image) {
+        out("wrong-input game %s", g_perr);
+        return 1;
+    }
+    out("The setup did not finish: %s (The details are in game\\setup.log.)",
+        g_perr[0] ? g_perr : "it stopped unexpectedly.");
+    return 1;
+}
+
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
 {
     (void)prev; (void)cmdline; (void)show;
@@ -572,6 +761,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
 
     int have_setup = exists(g_python) && exists(g_script);
     int have_game = exists(g_exe);
+    int argc = 0;
+    wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    for (int i = 1; argv && i < argc; i++)
+        if (!wcscmp(argv[i], L"--prepare"))
+            return prepare(argv, argc, have_setup, have_game);
     if (!have_setup) {
         if (have_game)
             return run_game();
@@ -588,7 +782,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     read_line(vf, built, sizeof built);
     setup_version(want, sizeof want);
     if (have_game && want[0] && !strcmp(built, want)) {
-        delete_setup();                               /* left over (an earlier delete failed) */
+        if (!under_recomplauncher())
+            delete_setup();                           /* left over (an earlier delete failed) */
         return run_game();
     }
 

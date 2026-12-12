@@ -522,8 +522,11 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     filter_chain_d3d11_opt_t opt = {0};
     opt.version = LIBRASHADER_CURRENT_VERSION;
     /* [Video] shader_cache (owner 2026-12-08: optional, off by default): librashader's
-     * cache lives in %LOCALAPPDATA%\librashader, a fixed place (no setting moves it) */
-    opt.disable_cache = !config_bool("Video", "shader_cache");
+     * cache lives in %LOCALAPPDATA%\librashader, a fixed place (no setting moves it).
+     * Off under RecompLauncher (RECOMPLAUNCHER=1): a game it manages writes only in its
+     * own folder (docs/RECOMPLAUNCHER.md) */
+    const char *rl = getenv("RECOMPLAUNCHER");
+    opt.disable_cache = !config_bool("Video", "shader_cache") || (rl && !strcmp(rl, "1"));
     err = g_lib.d3d11_filter_chain_create_deferred(&preset, g_device, dc, &opt, &b.chain);
     if (err) { log_error("compiling the shader", err); b.chain = NULL; free(b.params); b.params = NULL; b.nparams = 0; goto done; }
     ID3D11DeviceContext_FinishCommandList(dc, FALSE, &b.setup);

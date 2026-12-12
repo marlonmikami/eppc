@@ -585,7 +585,9 @@ static void window_show(void) {
     if (g_wnd && test_window_hidden()) { ShowWindow(g_wnd, SW_SHOWMINNOACTIVE); return; }
     if (!g_wnd) return;
     g_shown = 1;
-    if (config_bool("Video", "fullscreen")) fullscreen_set(1);
+    /* RecompLauncher's Big Picture mode (a controller on the couch): always fullscreen */
+    const char *rl_mode = getenv("RECOMPLAUNCHER_MODE");
+    if (config_bool("Video", "fullscreen") || (rl_mode && !strcmp(rl_mode, "bigpicture"))) fullscreen_set(1);
     if (g_d3d) d3d_present_srv(NULL, 0, 0);     /* black (or "Compiling shader...") before it shows */
     ShowWindow(g_wnd, SW_SHOW);
     if (g_d3d) d3d_present_srv(NULL, 0, 0);

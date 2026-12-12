@@ -319,6 +319,16 @@ static void append_missing(void) {
     }
 }
 
+/* RecompLauncher (docs/RECOMPLAUNCHER.md): on the first start (no game.ini yet) the
+ * button prompts follow the controller it saw, RECOMPLAUNCHER_PAD xbox / playstation;
+ * later the player's own choice stays */
+static void launcher_first_start(void) {
+    const char *rl = getenv("RECOMPLAUNCHER"), *pad = getenv("RECOMPLAUNCHER_PAD");
+    if (!rl || strcmp(rl, "1") || !pad || strcmp(pad, "xbox")) return;
+    config_set("Video", "button_prompts", "true");
+    ep_log("config", "RecompLauncher: an Xbox controller, so Xbox button prompts");
+}
+
 void config_init(void) {
     DWORD n = GetModuleFileNameA(NULL, g_path, sizeof g_path);
     char *slash = n ? strrchr(g_path, '\\') : NULL;
@@ -332,7 +342,7 @@ void config_init(void) {
         if (MoveFileA(old, g_path)) ep_log("config", "renamed eternal-poison.ini to game.ini");
     }
     FILE *f = fopen(g_path, "r");
-    if (!f) { write_defaults(); return; }
+    if (!f) { write_defaults(); launcher_first_start(); return; }
     char line[1200], section[64] = "";
     int lineno = 0;
     while (fgets(line, sizeof line, f)) {
