@@ -1,0 +1,161 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Eternal Poison Recomp",
+  "repo": "marlonmikami/eppc",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of the North American release, serial SLUS-21779. The undub (Undub v1.1a) works too.",
+      "help": "The Japanese release (Poison Pink) is not supported. The disc image is only needed once: the game is built from it.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "ids": ["SLUS-21779"] }
+    }
+  ],
+  "start": {
+    "program": ["Eternal Poison Recomp.exe"]
+  },
+  "prepare": {
+    "program": ["Eternal Poison Recomp.exe"],
+    "args": ["--prepare", "--iso={input:game}"],
+    "label": "Building the game from your disc image",
+    "done": ["{install}/game/Eternal Poison Recomp.exe", "{install}/game/port_version.txt"],
+    "keeps_copy": true
+  },
+  "saves": ["{install}/game/saves"],
+  "folders": {
+    "game": [{ "path": "{install}/game" }],
+    "saves": [{ "path": "{install}/game/saves" }],
+    "logs": [{ "path": "{install}/game" }],
+    "screenshots": [{ "path": "{install}/game/screenshots" }],
+    "mods": [{ "path": "{install}/game/mods" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "screenshots", "label": "Open Screenshots Folder", "open": "screenshots" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{install}/game/game.ini" }]
+    }
+  ],
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "settings": [
+    {
+      "id": "renderer", "label": "Renderer", "group": "Video",
+      "help": "GPU (fast) runs well on laptops; GPU (exact) draws exactly as the PS2 and needs a stronger graphics card.",
+      "choices": [
+        { "label": "GPU (fast)", "set": { "Video/renderer": "hardware" } },
+        { "label": "GPU (exact)", "set": { "Video/renderer": "gpu" } },
+        { "label": "Software (CPU)", "set": { "Video/renderer": "software" } }
+      ],
+      "defaults": { "Video/renderer": "hardware" }
+    },
+    {
+      "id": "resolution", "label": "Internal Resolution", "group": "Video",
+      "help": "Sharper 3D, edges and effects (GPU (fast) only). Native is the PS2's own.",
+      "when": { "Video/renderer": "hardware" },
+      "choices": [
+        { "label": "Native", "set": { "Video/resolution_scale": "1" } },
+        { "label": "2x", "set": { "Video/resolution_scale": "2" } },
+        { "label": "3x", "set": { "Video/resolution_scale": "3" } },
+        { "label": "4x", "set": { "Video/resolution_scale": "4" } },
+        { "label": "5x", "set": { "Video/resolution_scale": "5" } },
+        { "label": "6x", "set": { "Video/resolution_scale": "6" } }
+      ],
+      "defaults": { "Video/resolution_scale": "1" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen 16:9", "group": "Video",
+      "help": "Shows more at the sides of the 3D view. Some menus look stretched.",
+      "choices": [
+        { "label": "Off", "set": { "Video/widescreen": "false" } },
+        { "label": "On", "set": { "Video/widescreen": "true" } }
+      ],
+      "defaults": { "Video/widescreen": "false" }
+    },
+    {
+      "id": "fullscreen", "label": "Start in Fullscreen", "group": "Video",
+      "choices": [
+        { "label": "On", "set": { "Video/fullscreen": "true" } },
+        { "label": "Off", "set": { "Video/fullscreen": "false" } }
+      ],
+      "defaults": { "Video/fullscreen": "true" }
+    },
+    {
+      "id": "scale", "label": "Picture Size", "group": "Video",
+      "help": "How the picture fills the screen.",
+      "choices": [
+        { "label": "Stretch", "set": { "Video/scale": "stretch" } },
+        { "label": "Square pixels", "set": { "Video/scale": "stretch_aspect" } },
+        { "label": "Whole multiples", "set": { "Video/scale": "integer" } }
+      ],
+      "defaults": { "Video/scale": "stretch" }
+    },
+    {
+      "id": "prompts", "label": "Xbox Button Prompts", "group": "Video",
+      "help": "Xbox buttons in place of the game's PlayStation ones.",
+      "choices": [
+        { "label": "Off", "set": { "Video/button_prompts": "false" } },
+        { "label": "On", "set": { "Video/button_prompts": "true" } }
+      ],
+      "defaults": { "Video/button_prompts": "false" }
+    },
+    {
+      "id": "flicker", "label": "Original Anti-Flicker Filter", "group": "Video",
+      "help": "The game's line blending for interlaced TVs. Softer picture.",
+      "choices": [
+        { "label": "Off", "set": { "Video/flicker_filter": "false" } },
+        { "label": "On", "set": { "Video/flicker_filter": "true" } }
+      ],
+      "defaults": { "Video/flicker_filter": "false" }
+    },
+    {
+      "id": "logos", "label": "Skip Logos", "group": "Gameplay",
+      "choices": [
+        { "label": "On", "set": { "General/skip_logos": "true" } },
+        { "label": "Off", "set": { "General/skip_logos": "false" } }
+      ],
+      "defaults": { "General/skip_logos": "true" }
+    },
+    {
+      "id": "dialog", "label": "Faster Conversations", "group": "Gameplay",
+      "help": "Mash X to move through conversation lines faster.",
+      "choices": [
+        { "label": "On", "set": { "General/fast_dialog": "true" } },
+        { "label": "Off", "set": { "General/fast_dialog": "false" } }
+      ],
+      "defaults": { "General/fast_dialog": "true" }
+    },
+    {
+      "id": "memcard", "label": "Short Memory Card Screens", "group": "Gameplay",
+      "choices": [
+        { "label": "On", "set": { "General/fast_memory_card": "true" } },
+        { "label": "Off", "set": { "General/fast_memory_card": "false" } }
+      ],
+      "defaults": { "General/fast_memory_card": "true" }
+    },
+    {
+      "id": "ffspeed", "label": "Fast Forward Speed", "group": "Gameplay",
+      "help": "Tab or the left stick switches fast forward on and off.",
+      "slider": { "key": "General/fast_forward_speed", "min": 1.5, "max": 8, "step": 0.5, "format": "%g" },
+      "defaults": { "General/fast_forward_speed": "1.5" }
+    },
+    {
+      "id": "overlay", "label": "Performance Overlay", "group": "Advanced",
+      "help": "F3 cycles it in the game.",
+      "choices": [
+        { "label": "Off", "set": { "Video/show_fps": "false" } },
+        { "label": "FPS", "set": { "Video/show_fps": "true" } },
+        { "label": "Detailed", "set": { "Video/show_fps": "detailed" } }
+      ],
+      "defaults": { "Video/show_fps": "false" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+  }
+}

@@ -47,7 +47,7 @@ def main(argv):
     version = gi["GAME_PORT_VERSION"]
     tag = "v" + version
     rel = os.path.join(REPO, "build", "release", version)
-    zname = f"{gi['GAME_PORT_NAME'].replace(' ', '-')}-{version}.zip"
+    zname = f"{gi['GAME_PORT_NAME'].replace(' ', '-')}-{version}-Windows-x64.zip"   # as make_release.py
     zpath = os.path.join(rel, zname)
     iso = opt(argv, "--iso") or DEFAULT_ISO
 

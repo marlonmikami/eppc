@@ -8,6 +8,7 @@ Run tools/build.sh Release first (it makes lib*.a). The package holds only
 our own code and third-party tools, never anything from the game:
 
     <out>/<GAME_LAUNCHER_EXE>    the launcher (runtime/launcher): runs the setup, then the game
+    <out>/recomplauncher.json    how RecompLauncher sets the game up and starts it (docs/RECOMPLAUNCHER.md)
     <out>/place_game_iso_here/   README.txt (the player puts the image here)
     <out>/licenses/              the third-party licences (index: licenses/README.txt in the repo)
     <out>/game/                  librashader.dll + librashader.txt; shaders/ (the presets
@@ -154,6 +155,7 @@ def main(argv):
                     "--overlay", os.path.join(REPO, "config", "shaders")], check=True)
     copy_tree(os.path.join(REPO, "config", "fonts"), os.path.join(game, "fonts"))   # [Video] text_font
     copy(os.path.join(REPO, "place_game_iso_here", "README.txt"), os.path.join(out, "place_game_iso_here", "README.txt"))
+    copy(os.path.join(REPO, "recomplauncher.json"), os.path.join(out, "recomplauncher.json"))
     # the launcher players start (runtime/launcher; our own code, prebuilt)
     launcher = info()["GAME_LAUNCHER_EXE"]
     copy(os.path.join(build, "launcher", launcher), os.path.join(out, launcher))

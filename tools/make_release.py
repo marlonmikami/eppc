@@ -15,7 +15,7 @@ Steps:
      muted, minimized). The test folder is deleted afterwards (it holds game data);
   5. zip the package's contents (at the zip's top level: players unzip into a folder of
      their choice, or over the old one to update) as
-     build/release/<version>/<GAME_PORT_NAME with dashes>-<version>.zip, and write
+     build/release/<version>/<GAME_PORT_NAME with dashes>-<version>-Windows-x64.zip, and write
      <zip>.sha256 ("<hash> *<file name>", as sha256sum prints it).
 
 The version is GAME_PORT_VERSION in runtime/src/game_info.h: change it (and commit) first.
@@ -112,7 +112,8 @@ def main(argv):
             sys.exit("package test failed: " + "; ".join(problems))
         print(f"package test: setup built {gi['GAME_EXE']} {version} from the image")
 
-    zname = f"{name.replace(' ', '-')}-{version}.zip"
+    # the system and processor in the name: RecompLauncher picks the download by them
+    zname = f"{name.replace(' ', '-')}-{version}-Windows-x64.zip"
     zpath = os.path.join(rel, zname)
     if os.path.exists(zpath):
         os.remove(zpath)
