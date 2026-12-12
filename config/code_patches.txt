@@ -92,3 +92,14 @@ uzaporium_seam | data | 005356d8 43d50000 | 43d30000 | border tile 6: x 426 -> 4
 uzaporium_seam | data | 005356f8 43f88000 | 43f60000 | border tile 7: x 497 -> 492
 uzaporium_seam | data | 00535718 440e0000 | 440c8000 | border tile 8: x 568 -> 562
 uzaporium_seam | data | 00535738 441fc000 | 441e0000 | border tile 9: x 639 -> 632
+
+# uzaporium_rope: the rope that hangs from the Uzaporium's menu cursor (the gem) is a column
+# of sprites placed from a layout table (f_002b0038 copies it from 0x535898; 32-byte entries:
+# sprite, x, y, y flip). The pieces above the gem are flipped (their y is their bottom
+# edge) and end at 109, the gem starts at 110: row 109 stays empty and the dark backdrop
+# shows as a line across the rope (the pieces below join exactly). Here the three upper
+# pieces move down 1 px. (Found with tools/prims_at.py and find_placer.py --no-watch.)
+# Owner (2026-12-11). Always on (widescreen.c).
+uzaporium_rope | data | 0053589c c2860000 | c2840000 | top rope piece: bottom y -67 -> -66
+uzaporium_rope | data | 005358bc 42740000 | 42780000 | rope piece: bottom y 61 -> 62
+uzaporium_rope | data | 005358dc 42da0000 | 42dc0000 | end piece above the gem: bottom y 109 -> 110

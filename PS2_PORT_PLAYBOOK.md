@@ -408,7 +408,8 @@ per component (the frame profiler) before deciding, and build missing tools firs
   (`gsreplay` + `pngtool.py diff`), including threaded vs single-threaded.
 - **Moving or fixing a 2D sprite (tile seams, positions):** a GS dump of the screen,
   then `tools/prims_at.py dump x0,y0,x1,y1` (the sprites there, tiled rows and their
-  step/overlap), `tools/tile_seam.py dump --prim N` (padding and tinted edge columns,
+  step/overlap; stacks and their gaps), `tools/sprite_tex.py dump --prim N` (the texels
+  with alpha: is a dark edge in the art or a gap?), `tools/tile_seam.py dump --prim N` (padding and tinted edge columns,
   the step and start texel that join cleanly, how far the row may move), and
   `tools/find_placer.py --values ... --step ... --script <recording> --until-step K`
   (the value in the executable: constants and tables of positions with the code that

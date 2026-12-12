@@ -49,9 +49,10 @@ partial progress is noted on the item.
 ### Fixes from the original game
 
 - [x] Readable conversation text: fix a bug on the original game that had the text during conversations almost unreadable
-- [ ] Textures during dialogue overlaped
-    - [x] Dialogue lace texture
-    - [ ] Uzaporium texture
+- [x] Texture issues
+    - [x] Dialogue lace texture overlaping issue
+    - [x] Uzaporium bottom texture had gaps in it
+    - [x] Uzaporium rope texture had a dark shadow in it
 
 ### Look into
 

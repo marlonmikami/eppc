@@ -11,6 +11,10 @@ base), the texel rectangle it reads, and how big it is drawn relative to that
 (1:1 is the usual case for 2D art). Identical sprites drawn again in a later frame
 of the dump are listed once ("x2").
 
+Stacks: sprites in the same column (a rope, a scroll bar, a window side), top to bottom,
+with the gap or overlap at each join: a 1 px gap shows the backdrop as a dark line
+(the Uzaporium's cursor rope).
+
 Rows: sprites of the same texture rectangle and the same y range, side by side, are
 grouped as one tiled row, with each step between neighbours and the overlap
 (drawn width - step). A row whose steps are not its tiles' width shows joins:
@@ -134,6 +138,40 @@ def rows(sprites):
     return out
 
 
+def stacks(sprites, tol=2.0, min_w=20.0):
+    """Sprites one above another in the same column (one's x range inside the other's,
+    within tol, and at least half as wide), ordered by top edge, with the gap (> 0) or overlap (< 0) between neighbours."""
+    cols = []
+    for e in sprites:
+        x0, y0, x1, y1 = e['r'][:4]
+        lx, rx = min(x0, x1), max(x0, x1)
+        if rx - lx < min_w:
+            continue                     # glyphs and small icons: lines of text are not stacks
+        for c in cols:
+            if c['tbp'] != e['p']['tbp']:
+                continue                 # a stack's pieces come from one texture sheet
+            inside = (lx >= c['lx'] - tol and rx <= c['rx'] + tol) or (c['lx'] >= lx - tol and c['rx'] <= rx + tol)
+            if inside and min(rx - lx, c['rx'] - c['lx']) >= 0.5 * max(rx - lx, c['rx'] - c['lx']):
+                c['items'].append(e)     # same column, or a wider piece on it (a knot, a gem)
+                break
+        else:
+            cols.append({'lx': lx, 'rx': rx, 'tbp': e['p']['tbp'], 'items': [e]})
+    out = []
+    for c in cols:
+        it = sorted(c['items'], key=lambda e: min(e['r'][1], e['r'][3]))
+        if len(it) < 2:
+            continue
+        joins = []
+        for a_, b_ in zip(it, it[1:]):
+            a_bot = max(a_['r'][1], a_['r'][3])
+            b_top = min(b_['r'][1], b_['r'][3])
+            joins.append((a_, b_, b_top - a_bot))
+        if all(abs(g) > 3 for _, _, g in joins):
+            continue                 # not touching anywhere: separate items in a list
+        out.append((c, it, joins))
+    return out
+
+
 def fmt(v):
     return ('%d' % v) if abs(v - round(v)) < 1e-3 else ('%.2f' % v)
 
@@ -144,6 +182,7 @@ def main(argv):
     ap.add_argument('area', help='x0,y0,x1,y1 (screen pixels)')
     ap.add_argument('--all-types', action='store_true', help='also untextured sprites')
     ap.add_argument('--tex', help='only this texture base (tbp, hex)')
+    ap.add_argument('--stack-min-w', type=float, default=20, help='narrowest sprite counted in a stack')
     ap.add_argument('--gsreplay', default=GSREPLAY)
     a = ap.parse_args(argv)
     area = tuple(float(v) for v in a.area.split(','))
@@ -175,6 +214,19 @@ def main(argv):
         print('    x: %s' % ' '.join(fmt(x) for x in xs))
         print('    step %s, overlap %s px%s' % ('/'.join(fmt(s) for s in st), '/'.join(fmt(w - s) for s in st),
               '' if all(abs(w - s) < 1e-3 for s in st) else '  <- joins are not edge to edge'))
+    st = stacks(sp, min_w=a.stack_min_w)
+    if st:
+        print('\nStacks (same column, one above another; gap > 0 shows what is behind):')
+    for c, it, joins in st:
+        print('  x %s-%s: %s' % (fmt(c['lx']), fmt(c['rx']), ' '.join('%d' % e['p']['n'] for e in it)))
+        for a_, b_, g in joins:
+            if abs(g) > 3:
+                continue
+            tag = '' if abs(g) < 1e-3 else ('  <- %s px gap' % fmt(g) if g > 0 else '  (%s px overlap)' % fmt(-g))
+            print('    %d (y %s-%s) -> %d (y %s-%s): %s%s' % (
+                a_['p']['n'], fmt(min(a_['r'][1], a_['r'][3])), fmt(max(a_['r'][1], a_['r'][3])),
+                b_['p']['n'], fmt(min(b_['r'][1], b_['r'][3])), fmt(max(b_['r'][1], b_['r'][3])),
+                'touching' if abs(g) < 1e-3 else '', tag))
     return 0
 
 

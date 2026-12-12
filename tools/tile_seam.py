@@ -60,8 +60,9 @@ def rgba32(v):
     return (v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, min(a, 128) / 128.0)
 
 
-def read_tile(dump, p, rect, prefix, gsreplay):
-    """Rows of (r, g, b, a 0..1) for the sprite's texel rectangle."""
+def read_tile(dump, p, rect, prefix, gsreplay, with_index=False):
+    """Rows of (r, g, b, a 0..1) for the sprite's texel rectangle (with_index: also
+    the palette index rows, None for direct colour)."""
     tw, th = p['tw'], p['th']
     u0, v0, u1, v1 = (int(round(min(rect[4], rect[6]))), int(round(min(rect[5], rect[7]))),
                       int(round(max(rect[4], rect[6]))), int(round(max(rect[5], rect[7]))))
@@ -83,11 +84,15 @@ def read_tile(dump, p, rect, prefix, gsreplay):
                 return rgba32(clut[i & 15])
         pal = [col(i) for i in range(256 if p['psm'] == 0x13 else 16)]
         pix = [[pal[texels[y * tw + x]] for x in range(u0, u1)] for y in range(v0, v1)]
+        idx = [[texels[y * tw + x] for x in range(u0, u1)] for y in range(v0, v1)]
     elif p['psm'] in (0x00, 0x01):
         pix = [[rgba32(texels[y * tw + x] | (0x80000000 if p['psm'] == 1 else 0)) for x in range(u0, u1)]
                for y in range(v0, v1)]
+        idx = None
     else:
         sys.exit('texture format %02x not handled (8-bit, 4-bit indexed, 32/24-bit only)' % p['psm'])
+    if with_index:
+        return pix, (u0, v0, u1, v1), idx
     return pix, (u0, v0, u1, v1)
 
 

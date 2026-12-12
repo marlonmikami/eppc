@@ -1149,6 +1149,14 @@ the controller (iop_pad.c).
   the row 2 px right (owner: the narrower step left it off centre; 3 px would uncover screen
   column 0, as the row starts at -2).
   Recording 5 shows the screen at its first Cross in the shop (Uzakori's greeting).
+- The rope hanging from the Uzaporium's cursor had a dark line just above the gem (owner:
+  "a black shadow"). With the new tools: prims_at.py listed the rope's sprites,
+  sprite_tex.py showed the textures carry no shadow, the frame showed a 1-row gap: the
+  pieces above the gem are flipped (y = their bottom edge) and end at 109, the gem starts
+  at 110. find_placer.py --no-watch found 61/109/110 in a layout table (0x535898, read by
+  f_002b0038) in seconds; `uzaporium_rope` moves the three upper pieces down 1 px.
+  prims_at.py then got "stacks" (gaps between pieces one above another) so the next such
+  gap is reported directly.
 
 ## The old goals list with its progress notes (until 2026-12-11)
 
