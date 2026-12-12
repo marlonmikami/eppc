@@ -204,7 +204,7 @@ no setting). runtime/src/gs/font_hi.c, the shader's `font_texel` (gs_hw.hlsl).
 | Risk | Why | Answer |
 | --- | --- | --- |
 | Seams, lines or bleeding at 2D sprite edges | sub-samples read texture coordinates between texels; bilinear sprites can pull in a neighbouring atlas texel | happened (letters, from 3x): sub-samples kept within the native texel range (4.7) |
-| The soften pass looks soft | it blurs by one PS2 line by design, at any scale | it is the game's look; `flicker_filter` off gives the sharp picture. Owner: default with upscaling? |
+| The soften pass looks soft | it blurs by one PS2 line by design, at any scale | `flicker_filter` off gives the sharp picture; off by default since 2026-12-12 (owner) |
 | Text stays blocky | the font is a small texture | the "sharper text" goal (later; targeted decomp) |
 | Heavy frames at 6x | fill rate x 36 in the 3D attack | measure first (plan step 2); the setting is per player |
 | Exact triangle maths at sub-samples overflows | integer edge values grow by S | done (step 1): the sample's edge value `S * w + A * i + B * j` is only needed as a sign, computed exactly in 16-bit halves (gs_hw.hlsl `edge_sign`); checked by test 1 |

@@ -1186,6 +1186,14 @@ the controller (iop_pad.c).
   presents and slow disc reads. Note: `g_gs_time` uses the game clock, which stands still in
   lockstep runs; the overlay measures graphics work with the cycle counter instead.
 
+## Anti-flicker filter off by default (2026-12-12)
+
+Owner: it barely does anything, Smooth scaling is the softer look without shaders, and with a
+shader the game's pass only softened the picture the preset gets (shaders take the game's
+picture as drawn: no Smooth scaling, no resizing; the anti-flicker pass is drawn by the game
+itself, so it was in it). `[Video] flicker_filter` now defaults to false; a game.ini that already
+has the line keeps its value.
+
 ## The sharper dialog font (2026-12-12)
 
 Owner: "revisit that idea of trying to build a higher resolution version of the game's fonts".

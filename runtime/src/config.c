@@ -68,9 +68,10 @@ static const Option k_options[] = {
      "edges and effects; the dialog text is redrawn sharp (BIZ UDPGothic Bold); other 2D art and text "
      "keep their own resolution. Work in progress. Only with renderer = hardware (GPU "
      "(fast)). Shader presets get the native picture (they are made for it). Changes apply at once."},
-    {"Video", "flicker_filter", "true", "EP_FLICKER_FILTER",
+    {"Video", "flicker_filter", "false", "EP_FLICKER_FILTER",
      "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
-     "with the one below, made for interlaced TVs. Off: a sharper picture."},
+     "with the one below, made for interlaced TVs. Off (the default): a sharper picture, and shaders get it "
+     "unsoftened; Smooth scaling softens without shaders."},
     {"Video", "show_fps", "false", "EP_SHOW_FPS",
      "Performance overlay, also in fullscreen: false (off), true (frames per second in the top-left "
      "corner: white at full speed, yellow below 58, red below 45; \">>\" in fast forward) or detailed "
