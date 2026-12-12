@@ -47,6 +47,10 @@ it, here or in the playbook.
   screenshots (script `shot` steps).
 
 **Testing**
+- Before any investigation, not only tests, open docs/TOOLS.md and the playbook's
+  techniques (section 12): a task that feels like hand work (finding who writes a
+  value, which sprite is where) usually has a tool already, or should get one. Start
+  game runs through the test runner, never the exe by hand.
 - Before testing, look for the tool that answers the question (docs/TOOLS.md,
   the playbook's tool list) and pick the fastest one that is exact enough: an
   offline replay of captured data answers in seconds what a game run answers in

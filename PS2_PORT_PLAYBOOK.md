@@ -406,6 +406,18 @@ per component (the frame profiler) before deciding, and build missing tools firs
   reference and add a check mode that runs both from the same state (VU1:
   `EP_VU1_CHECK`); for the renderer, replay PCSX2 GS dumps and diff images
   (`gsreplay` + `pngtool.py diff`), including threaded vs single-threaded.
+- **Moving or fixing a 2D sprite (tile seams, positions):** a GS dump of the screen,
+  then `tools/prims_at.py dump x0,y0,x1,y1` (the sprites there, tiled rows and their
+  step/overlap), `tools/tile_seam.py dump --prim N` (padding and tinted edge columns,
+  the step and start texel that join cleanly, how far the row may move), and
+  `tools/find_placer.py --values ... --step ... --script <recording> --until-step K`
+  (the value in the executable: constants and tables of positions with the code that
+  reads them; then Diag runs watching writes of the value, grouped by call stack). 2D
+  positions pass through a scene graph (local -> world -> draw list): watch the local
+  value (x relative to the parent or the first tile) as well as the screen x. The fix is
+  then a data patch on the constant or table, or a code patch after the call that fills
+  the sprite (config/code_patches.txt). Two seams took a day by hand; with the tools, the
+  executable search alone named both in seconds.
 
 ## Lessons log
 

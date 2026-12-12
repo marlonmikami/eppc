@@ -21,6 +21,10 @@
  *   GS_NO_PNG=1       no PNG per frame
  *   GS_TIME=1         the GPU GS's busy time (EP_GS_STUDY's timestamp queries), summed
  *                     over the dump: "gpu busy X ms, draw Y ms" (renderer cost per scene)
+ * Textures (tools/tile_seam.py):
+ *   GS_TEX="tbp,tbw,psm,w,h" (hex tbp, psm)  at the end, that texture as out_prefix_tex.png
+ *   GS_TEX_RAW=1      also out_prefix_tex.bin: the raw uint32 per texel (indices, or
+ *                     colours with alpha); with GS_PRIM_LIMIT, memory as that draw saw it
  * The last line printed is "total prims N" (gs_compare.py reads it).
  */
 #include <stdio.h>
@@ -219,6 +223,15 @@ int main(int argc, char **argv) {
             snprintf(name, sizeof name, "%s_tex.png", argv[2]);
             write_png(name, img, (int)w, (int)h);
             printf("texture -> %s\n", name);
+            if (getenv("GS_TEX_RAW")) {
+                /* GS_TEX_RAW=1: also the raw values (indices, or colours with their alpha),
+                 * little-endian uint32 per texel, row by row: out_prefix_tex.bin */
+                for (unsigned y = 0; y < h; y++)
+                    for (unsigned x = 0; x < w; x++) img[y * w + x] = gs_debug_read(psm, tbp, tbw, x, y);
+                snprintf(name, sizeof name, "%s_tex.bin", argv[2]);
+                FILE *o = fopen(name, "wb");
+                if (o) { fwrite(img, 4, (size_t)w * h, o); fclose(o); }
+            }
         }
     }
     if (hw) { extern void gs_hw_log_stats(void); gs_hw_log_stats(); }
