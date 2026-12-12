@@ -117,6 +117,16 @@ int edge_sign(int w, int sx, int sy, int s, int si, int sj) {
     return h < 0 ? -1 : (h > 0 || l > 0) ? 1 : 0;
 }
 
+// the range a sprite's sub-samples may read on one axis, from its outermost native sample
+// coordinates (4.7): bilinear reads texels floor(c - 0.5) and the next, so the far one's centre
+// is the limit; nearest reads floor(c)
+float tex_lo(float c, bool bil) { return bil ? floor(c - 0.5f) + 0.5f : floor(c); }
+float tex_hi(float c, bool bil) {
+    if (!bil) return floor(c) + 0.99f;
+    float f = floor(c - 0.5f);
+    return (c - 0.5f > f ? f + 1.0f : f) + 0.5f;
+}
+
 POut ps_draw(VOut i) {
     uint r = i.rec;
     // the GS pixel and the sample in it (docs/HIGH_RESOLUTION.md 4.2); sample (0, 0) is the
@@ -211,28 +221,32 @@ POut ps_draw(VOut i) {
         float tu = stq.x, tv = stq.y;
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
-            // below a texel edge and take the neighbour.
-            // A sample outside the GS pixels the sprite covers (before the first: it starts
-            // off the grid; past the last: the rest of the last pixel) reads as that pixel's
-            // sample (0, 0): no texels beyond those native reads, so a letter does not take
-            // the top of the one below it in the font (docs/HIGH_RESOLUTION.md 4.7)
+            // below a texel edge and take the neighbour
             int x0 = asint(i.sx.x), y0 = asint(i.sx.y);
-            int px0 = (x0 + 15) >> 4, px1 = (((int)i.stq.x + 15) >> 4) - 1;
-            int py0 = (y0 + 15) >> 4, py1 = (((int)i.stq.y + 15) >> 4) - 1;
-            int cx = gx, cy = gy, ci = ti, cj = tj;
-            if (px1 >= px0) {
-                if (gx < px0) { cx = px0; ci = 0; }
-                else if (gx > px1 || (gx == px1 && ti > 0)) { cx = px1; ci = 0; }
-            }
-            if (py1 >= py0) {
-                if (gy < py0) { cy = py0; cj = 0; }
-                else if (gy > py1 || (gy == py1 && tj > 0)) { cy = py1; cj = 0; }
-            }
-            precise float fx = ((float)(cx * 16 - x0) + 16.0f * (float)ci / (float)S) * asfloat(i.sx.z);
-            precise float fy = ((float)(cy * 16 - y0) + 16.0f * (float)cj / (float)S) * asfloat(i.sx.w);
+            precise float fx = ((float)(gx * 16 - x0) + 16.0f * (float)ti / (float)S) * asfloat(i.sx.z);
+            precise float fy = ((float)(gy * 16 - y0) + 16.0f * (float)tj / (float)S) * asfloat(i.sx.w);
             precise float su = i.su.x + (i.su.y - i.su.x) * fx;
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;
+            if (S > 1) {
+                // sub-samples read no texel the native pixels do not: the coordinate stops at
+                // the centre of the outermost texel the first and last GS pixels read (bilinear)
+                // or inside it (nearest); a letter does not take the top of the one below it in
+                // the font, and its edge still fades smoothly (docs/HIGH_RESOLUTION.md 4.7)
+                bool bil = ((T.texmode >> 13) & 1) != 0;
+                int px0 = (x0 + 15) >> 4, px1 = (((int)i.stq.x + 15) >> 4) - 1;
+                int py0 = (y0 + 15) >> 4, py1 = (((int)i.stq.y + 15) >> 4) - 1;
+                if (px1 >= px0) {
+                    precise float a0 = i.su.x + (i.su.y - i.su.x) * ((float)(px0 * 16 - x0) * asfloat(i.sx.z));
+                    precise float a1 = i.su.x + (i.su.y - i.su.x) * ((float)(px1 * 16 - x0) * asfloat(i.sx.z));
+                    tu = clamp(tu, tex_lo(min(a0, a1), bil), tex_hi(max(a0, a1), bil));
+                }
+                if (py1 >= py0) {
+                    precise float b0 = i.su.z + (i.su.w - i.su.z) * ((float)(py0 * 16 - y0) * asfloat(i.sx.w));
+                    precise float b1 = i.su.z + (i.su.w - i.su.z) * ((float)(py1 * 16 - y0) * asfloat(i.sx.w));
+                    tv = clamp(tv, tex_lo(min(b0, b1), bil), tex_hi(max(b0, b1), bil));
+                }
+            }
         } else if (flags & H_STQ) {
             precise float q = stq.z;
             if (q == 0) q = 1e-10f;

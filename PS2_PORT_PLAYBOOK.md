@@ -698,7 +698,9 @@ is now handled.
   marks are in the game's data.** Letters packed in a font atlas with no gap, drawn bilinear:
   from 3x the sub-samples past a letter's last native pixel blend in the letter below (PCSX2
   has the same). Rule that cures it in general: no sub-sample reads texels beyond those the
-  sprite's native pixels read (sample (0, 0) unchanged, so exactness checks still pass). A
+  sprite's native pixels read (sample (0, 0) unchanged, so exactness checks still pass);
+  clamp the coordinate at the centre of the outermost texel read, not the sample to the last
+  native pixel's position (that flattened the ends of descenders into a doubled-looking band). A
   mark already visible at native was stray texels in the font file itself: find the file by
   searching the extracted data for a few texture rows taken from GS memory, and mend the bytes
   as the disc is read, each byte checked first so other disc versions are untouched.

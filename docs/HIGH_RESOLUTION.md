@@ -140,11 +140,13 @@ frame check (it reads the written-back native frame when it is needed).
 
 ### 4.7 Sprite edges at scale
 
-A sprite's sub-samples outside the GS pixels it covers at native (before the first, when it
-starts off the pixel grid, as every letter does at x + 0.5; and the rest of its last pixel)
-read as that pixel's sample (0, 0): no sub-sample reads texels beyond those the native pixels
-read (gs_hw.hlsl `ps_draw`; the sprite's far edges travel in the vertex's STQ, unused by
-sprites). Found on the dialog font (owner, 2026-12-11): letters sit in 24 x 24 cells with
+A sprite's sub-samples read no texel its native pixels do not: the texture coordinate stops
+at the centre of the outermost texel that the first and last GS pixels read (bilinear), or
+inside it (nearest), on each axis (gs_hw.hlsl `ps_draw`, `tex_lo` / `tex_hi`; the sprite's far
+edges travel in the vertex's STQ, unused by sprites). A first version snapped the sub-samples
+past the last pixel to that pixel's sample (0, 0) instead: the bottom of g, p, y ended in a
+flat band of half-blended rows that looked doubled, more so at higher scales (owner,
+2026-12-12); stopping at the texel centre keeps the fade smooth. Found on the dialog font (owner, 2026-12-11): letters sit in 24 x 24 cells with
 nothing between them and are drawn bilinear, so from 3x the sub-samples under a letter's last
 row took part of the first row of the cell below (the caron of S-caron under every v; PCSX2 does
 the same). It also keeps atlas neighbours out of icon and digit edges. Sample (0, 0) is
