@@ -58,7 +58,7 @@ cbuffer Hw : register(b1) {
 struct HwVert {
     float3 pos : POSITION;     // GS pixels (12.4 / 16), depth (z / 2^24)
     float4 col : COLOR;        // 0-255
-    float3 stq : TEXCOORD0;    // STQ, or u, v, 1 in texels
+    float3 stq : TEXCOORD0;    // STQ, or u, v, 1 in texels; sprites: x1, y1 (12.4), 0
     float f : TEXCOORD1;       // fog
     uint rec : TEXCOORD2;      // record (relative to hw_rec_base / REC_WORDS)
     float4 su : TEXCOORD3;     // sprites: u0, u1, v0, v1 (texels)
@@ -72,7 +72,7 @@ struct VOut {
     float4 pos : SV_Position;
     noperspective float4 col : COLOR0;            // Gouraud
     nointerpolation float4 fcol : COLOR1;         // flat (every vertex carries it)
-    noperspective float3 stq : TEXCOORD0;
+    nointerpolation float3 stq : TEXCOORD0;      // triangles compute their own (H_TRI)
     noperspective float fog : TEXCOORD1;
     nointerpolation uint rec : TEXCOORD2;
     nointerpolation float4 su : TEXCOORD3;
@@ -211,9 +211,25 @@ POut ps_draw(VOut i) {
         float tu = stq.x, tv = stq.y;
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
-            // below a texel edge and take the neighbour
-            precise float fx = ((float)(gx * 16 - asint(i.sx.x)) + 16.0f * (float)ti / (float)S) * asfloat(i.sx.z);
-            precise float fy = ((float)(gy * 16 - asint(i.sx.y)) + 16.0f * (float)tj / (float)S) * asfloat(i.sx.w);
+            // below a texel edge and take the neighbour.
+            // A sample outside the GS pixels the sprite covers (before the first: it starts
+            // off the grid; past the last: the rest of the last pixel) reads as that pixel's
+            // sample (0, 0): no texels beyond those native reads, so a letter does not take
+            // the top of the one below it in the font (docs/HIGH_RESOLUTION.md 4.7)
+            int x0 = asint(i.sx.x), y0 = asint(i.sx.y);
+            int px0 = (x0 + 15) >> 4, px1 = (((int)i.stq.x + 15) >> 4) - 1;
+            int py0 = (y0 + 15) >> 4, py1 = (((int)i.stq.y + 15) >> 4) - 1;
+            int cx = gx, cy = gy, ci = ti, cj = tj;
+            if (px1 >= px0) {
+                if (gx < px0) { cx = px0; ci = 0; }
+                else if (gx > px1 || (gx == px1 && ti > 0)) { cx = px1; ci = 0; }
+            }
+            if (py1 >= py0) {
+                if (gy < py0) { cy = py0; cj = 0; }
+                else if (gy > py1 || (gy == py1 && tj > 0)) { cy = py1; cj = 0; }
+            }
+            precise float fx = ((float)(cx * 16 - x0) + 16.0f * (float)ci / (float)S) * asfloat(i.sx.z);
+            precise float fy = ((float)(cy * 16 - y0) + 16.0f * (float)cj / (float)S) * asfloat(i.sx.w);
             precise float su = i.su.x + (i.su.y - i.su.x) * fx;
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;

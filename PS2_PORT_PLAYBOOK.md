@@ -694,3 +694,11 @@ is now handled.
   Before implementing what the message names, find who called it and why. Also: with
   `__builtin_setjmp` / `__builtin_longjmp`, trust no register after the jump (clang kept a
   pointer in rbx across it); take what you need from memory.
+- 2026-12-11 Eternal Poison: **upscaling shows what native hides at sprite edges, and some
+  marks are in the game's data.** Letters packed in a font atlas with no gap, drawn bilinear:
+  from 3x the sub-samples past a letter's last native pixel blend in the letter below (PCSX2
+  has the same). Rule that cures it in general: no sub-sample reads texels beyond those the
+  sprite's native pixels read (sample (0, 0) unchanged, so exactness checks still pass). A
+  mark already visible at native was stray texels in the font file itself: find the file by
+  searching the extracted data for a few texture rows taken from GS memory, and mend the bytes
+  as the disc is read, each byte checked first so other disc versions are untouched.

@@ -78,8 +78,42 @@ static HANDLE entry_handle(DiscEntry *e) {
     return h;
 }
 
+/* ---- fixes to the game's own data ----------------------------------------------
+ * Faults in the original files, mended as they are read (each byte checked first, so
+ * another version of the disc is left alone; docs/PORT_FEATURES.md, "Fixes").
+ *
+ * The dialog font (DATA/SYSTEM.DAT at 0xf4000: 4-bit, 256x256, two fonts in the two bit
+ * pairs of each texel, 24x24 cells): the caron of Z-caron starts one row up, in the last
+ * row of z's cell (row 119, x 124 and 128), and three stray dots sit in the last row of
+ * ~'s (x 171, 175, 176). The game draws that row with bilinear filtering, so a faint mark
+ * showed under every z and ~ (owner, 2026-12-11; PCSX2 too). The cells below never read
+ * row 119 (their top row samples row 120), so clearing it changes nothing else. */
+typedef struct DataFix {
+    const char *path;
+    uint32_t off;
+    uint8_t from, to;
+} DataFix;
+static const DataFix k_fixes[] = {
+    {"/DATA/SYSTEM.DAT", 0xf7bbe, 0x02, 0x00}, {"/DATA/SYSTEM.DAT", 0xf7bc0, 0x02, 0x00},   /* z */
+    {"/DATA/SYSTEM.DAT", 0xf7bd5, 0x10, 0x00}, {"/DATA/SYSTEM.DAT", 0xf7bd7, 0x10, 0x00},   /* ~ */
+    {"/DATA/SYSTEM.DAT", 0xf7bd8, 0x01, 0x00},
+};
+#define N_FIXES (sizeof k_fixes / sizeof k_fixes[0])
+static uint64_t g_fix_at[N_FIXES];      /* disc offsets; 0: not found */
+static uint64_t g_fix_lo = ~0ull, g_fix_hi;
+
+static void fixes_apply(uint64_t off, uint32_t size, uint8_t *dst) {
+    if (off >= g_fix_hi || off + size <= g_fix_lo) return;
+    for (size_t k = 0; k < N_FIXES; k++) {
+        uint64_t a = g_fix_at[k];
+        if (!a || a < off || a >= off + size) continue;
+        uint8_t *b = &dst[a - off];
+        if (*b == k_fixes[k].from) *b = k_fixes[k].to;
+    }
+}
+
 /* bytes [off, off + size) of the disc */
-static int disc_read(uint64_t off, uint32_t size, void *dst) {
+static int disc_read_raw(uint64_t off, uint32_t size, void *dst) {
     double t0 = real_ms();
     int ok = 0;
     if (!g_data) {
@@ -108,6 +142,12 @@ static int disc_read(uint64_t off, uint32_t size, void *dst) {
     if (dt > 4.0)
         ep_log("iso", "slow disc read: %u bytes at sector %llu took %.1f ms", size,
                (unsigned long long)(off / ISO_SECTOR), dt);
+    return ok;
+}
+
+static int disc_read(uint64_t off, uint32_t size, void *dst) {
+    int ok = disc_read_raw(off, size, dst);
+    if (ok) fixes_apply(off, size, (uint8_t *)dst);
     return ok;
 }
 
@@ -195,7 +235,7 @@ static int data_open(void) {
     return 1;
 }
 
-void iso_init(void) {
+static void disc_open(void) {
     if (data_open()) { g_data = 1; return; }
     char path[1024] = {0};
     const char *env = config_str("General", "iso");     /* or EP_ISO */
@@ -234,6 +274,24 @@ void iso_init(void) {
 }
 
 int iso_ready(void) { return g_data || g_img != INVALID_HANDLE_VALUE; }
+
+void iso_init(void) {
+    disc_open();
+    if (!iso_ready()) return;
+    int n = 0;
+    for (size_t k = 0; k < N_FIXES; k++) {
+        IsoFile f;
+        if (!iso_find(k_fixes[k].path, &f) || f.is_dir || k_fixes[k].off >= f.size) continue;
+        uint64_t a = (uint64_t)f.lsn * ISO_SECTOR + k_fixes[k].off;
+        uint8_t b;
+        if (!disc_read_raw(a, 1, &b) || b != k_fixes[k].from) continue;    /* another version */
+        g_fix_at[k] = a;
+        if (a < g_fix_lo) g_fix_lo = a;
+        if (a + 1 > g_fix_hi) g_fix_hi = a + 1;
+        n++;
+    }
+    ep_log("iso", "%d of %d data fixes apply", n, (int)N_FIXES);
+}
 
 /* ---- lookups ---------------------------------------------------------------------- */
 /* compare a path component with a directory record name, ignoring case and

@@ -1395,6 +1395,7 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         base.f = v1->f;
         base.rec = ri;
         base.su[0] = u0; base.su[1] = u1; base.su[2] = v0t; base.su[3] = v1t;
+        base.s = (float)x1; base.t = (float)y1;     /* the far edges: the shader's sample clamp */
         base.sx[0] = (uint32_t)x0; base.sx[1] = (uint32_t)y0;
         base.sx[2] = fbits(x1 > x0 ? 1.0f / (float)(x1 - x0) : 0);
         base.sx[3] = fbits(y1 > y0 ? 1.0f / (float)(y1 - y0) : 0);

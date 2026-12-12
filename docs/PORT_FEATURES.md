@@ -55,6 +55,17 @@ switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no res
 someone could hit it by accident; the menu has Restart game). With a controller, Back + Start
 (Select + Start) also opens the menu, so the game sees Select + Start too.
 
+## Fixes to the original game
+
+Faults of the PS2 game itself (seen on a PS2 and in PCSX2) that the port mends. The owner's
+rule: fix them when found.
+
+| Fault | Fix | Where |
+| --- | --- | --- |
+| Title screen copyright lines: stray pixels, uneven strokes (stretched 17% with no filtering) | drawn with bilinear filtering (that sprite only) | gs.c `is_title_copyright` |
+| A faint mark under every z and ~ in dialog text (font data: the caron of Z-caron and three dots in the last row of those cells) | the 5 bytes cleared as DATA/SYSTEM.DAT is read; each byte is checked first | iso.c `k_fixes` |
+| At higher internal resolution, marks under letters such as v (the next letter in the font bleeding in; PCSX2 too) | sprite sub-samples stay within the texels the native pixels read | gs_hw.hlsl, docs/HIGH_RESOLUTION.md 4.7 |
+
 ## Starting the game
 
 | How | What |

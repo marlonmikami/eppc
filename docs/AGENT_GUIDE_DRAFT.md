@@ -198,6 +198,10 @@ it, here or in the playbook.
   command reading stdin (`cat >`) hangs the shell. Patch scripts assert that each
   text to replace occurs exactly once, so a mismatch changes nothing; check the
   change landed (grep, build) before building on it.
+- **Build the new contents completely before opening the file for writing.**
+  `open(p, "w").write(s)` truncates first; when the write then failed (a non-ASCII
+  character in the system code page), the source file was left empty. Encode to
+  bytes first, then write in binary; keep comments in source files ASCII.
 - **Quote every path variable.** The project folder has a space in its name; an
   unquoted `$T` made `mkdir -p $T/out` create folders at the drive's level
   (`D:\Projects\Decomp`) and could as well have made an `rm -rf` hit the wrong

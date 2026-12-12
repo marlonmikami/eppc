@@ -138,6 +138,18 @@ frame check (it reads the written-back native frame when it is needed).
   new size); otherwise "after restart" like the renderer.
 - 8x and up: possible later (D3D11 allows 16384-pixel textures; 8x is 5120 x 3584), not planned.
 
+### 4.7 Sprite edges at scale
+
+A sprite's sub-samples outside the GS pixels it covers at native (before the first, when it
+starts off the pixel grid, as every letter does at x + 0.5; and the rest of its last pixel)
+read as that pixel's sample (0, 0): no sub-sample reads texels beyond those the native pixels
+read (gs_hw.hlsl `ps_draw`; the sprite's far edges travel in the vertex's STQ, unused by
+sprites). Found on the dialog font (owner, 2026-12-11): letters sit in 24 x 24 cells with
+nothing between them and are drawn bilinear, so from 3x the sub-samples under a letter's last
+row took part of the first row of the cell below (the caron of S-caron under every v; PCSX2 does
+the same). It also keeps atlas neighbours out of icon and digit edges. Sample (0, 0) is
+unchanged, so checks 1 and 2 hold.
+
 ## 5. How it is checked
 
 1. **Exactness at every scale (automatic):** gsreplay at scale S writes GS memory
@@ -155,7 +167,7 @@ frame check (it reads the written-back native frame when it is needed).
 
 | Risk | Why | Answer |
 | --- | --- | --- |
-| Seams, lines or bleeding at 2D sprite edges | sub-samples read texture coordinates between texels; bilinear sprites can pull in a neighbouring atlas texel | check with crops (menus, town, Twilight's Rest); if needed, round sprite coordinates to the native texel grid for point-sampled sprites (PCSX2 "round sprite") |
+| Seams, lines or bleeding at 2D sprite edges | sub-samples read texture coordinates between texels; bilinear sprites can pull in a neighbouring atlas texel | happened (letters, from 3x): sub-samples kept within the native texel range (4.7) |
 | The soften pass looks soft | it blurs by one PS2 line by design, at any scale | it is the game's look; `flicker_filter` off gives the sharp picture. Owner: default with upscaling? |
 | Text stays blocky | the font is a small texture | the "sharper text" goal (later; targeted decomp) |
 | Heavy frames at 6x | fill rate x 36 in the 3D attack | measure first (plan step 2); the setting is per player |
@@ -258,6 +270,21 @@ frame check (it reads the written-back native frame when it is needed).
     GS memory byte-identical to native, each stretch's pictures at its scale. In the game
     (ws_battle route, game.ini resolution_scale = 3): 3x from the first picture, screenshots
     1920x1344; the menu shows the row (and greyed out with renderer = gpu).
+- **Step 6 done (2026-12-11).** Checks 2-5 and the owner's PCSX2 captures:
+  - Routes ws_newgame / town / rest / traviata / battle at 1x and 6x: identical primitive and
+    VIF1 counts; all 90 screenshots equal native at sample (0, 0).
+  - Against PCSX2 6x (24 matched scenes): menus, Lexicon, battle interface, dialog box and
+    portraits essentially identical; 3D, characters and shadows alike (no blocky shadows, no
+    border seams, no text ghosting, which the owner had seen in PCSX2).
+  - GPU time per frame, ws_battle with the 3D attack (`EP_GS_STUDY`, RTX 5070 Ti), average /
+    worst: 1x 0.66 / 8.4 ms, 2x 0.89 / 7.9, 4x 1.90 / 10.0, 6x 3.55 / 13.0 (hardware draws
+    3.0 of the 3.55). Fast forward at 6x is GPU-bound, about half the 1x speed.
+  - Found by the owner: marks under letters. Under v from 3x: fixed by 4.7. Under z and ~ even
+    at native: faults in the game's font data, also on a PS2; mended as the file is read
+    (iso.c data fixes; docs/PORT_FEATURES.md "Fixes to the original game").
+  - **Checks after the fixes:** gs_compare `--scale` 0 differences at 2x and 6x (97 dumps);
+    native exact against hardware unchanged (187 > 2, 0 > 16); in the game the font in GS
+    memory differs from the disc's in exactly the 5 mended texels.
 
 ## 8. Owner's decisions (2026-12-11)
 
@@ -268,3 +295,6 @@ frame check (it reads the written-back native frame when it is needed).
   upscaling do not work together.
 - **Top scale:** 6x for now; higher may be considered later.
 - PCSX2 reference captures at 6x (2880x2160, about 48 scenes) were supplied for step 6.
+- **After step 6:** the default stays Native (1x); players turn upscaling on. Fast forward
+  being slower at high scales is accepted. The one frame at scale when a preset is switched on
+  is not an issue. Faults of the original game found along the way are fixed, not kept.
