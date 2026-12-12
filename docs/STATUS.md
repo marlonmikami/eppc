@@ -85,8 +85,10 @@ beta.2.1 (2026-12-10, branch hotfix-1.0.0-beta.2.1): the prologue battle freeze.
 tag v1.0.0-beta.2 = commit 60744d8): the integrated-GPU fix (commit d82bb85), the renderer split
 (no visible change) and a presenter lock-order fix (deadlock risk with the software renderer);
 made with `tools/make_release.py` (zip + .sha256 in build/release/1.0.0-beta.2/). beta.1 came
-out 2026-12-09. Release notes are written on the GitHub release page (title "vX - summary",
-pre-release; layout as beta.1: what's new, updating, install, beta note). Clean-PC test: passed
+out 2026-12-09. **Making a release (since 2026-12-12):** draft docs/releases/<version>.md (first line
+"# vX - summary", then the layout of beta.1: what's new, updating, install, beta note, the
+`{sha256}` line); the owner confirms it; bump GAME_PORT_VERSION, commit both; the owner runs
+`python tools/release.py` (docs/TOOLS.md). Clean-PC test: passed
 (owner's laptop, 2026-12-12).
 
 **Targeted decomp (owner, 2026-12-10; started 2026-12-12)** (rewrite only what a feature needs;
