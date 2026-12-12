@@ -947,13 +947,28 @@ static void background_feed(int bw, int bh) {
         shaders_feed_background(path, 100, 0);
         return;
     }
-    /* the processed texture (g_bgp_tex[1], RGBA8) read back */
+    /* the processed texture (g_bgp_tex[1], RGBA8) read back, cut to the window's shape (centred,
+     * as background_draw covers the window): Mega Bezel fits its background to the height and
+     * filled the sides of a narrower picture with mirrored copies (owner, 2026-12-12) */
     D3D11_TEXTURE2D_DESC d;
     ID3D11Texture2D_GetDesc(g_bgp_tex[1], &d);
+    UINT cx = 0, cy = 0, cwid = d.Width, chei = d.Height;
+    if ((double)d.Width * bh > (double)d.Height * bw) {          /* wider than the window */
+        cwid = (UINT)((double)d.Height * bw / bh + 0.5);
+        if (cwid < 1) cwid = 1;
+        cx = (d.Width - cwid) / 2;
+    } else {
+        chei = (UINT)((double)d.Width * bh / bw + 0.5);
+        if (chei < 1) chei = 1;
+        cy = (d.Height - chei) / 2;
+    }
+    D3D11_BOX box = {cx, cy, 0, cx + cwid, cy + chei, 1};
+    d.Width = cwid; d.Height = chei;
     d.Usage = D3D11_USAGE_STAGING; d.BindFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ; d.MiscFlags = 0;
     ID3D11Texture2D *st = NULL;
     if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &st))) return;
-    ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)st, (ID3D11Resource *)g_bgp_tex[1]);
+    ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)st, 0, 0, 0, 0, (ID3D11Resource *)g_bgp_tex[1], 0,
+                                              &box);
     D3D11_MAPPED_SUBRESOURCE m;
     BgJob *j = (BgJob *)calloc(1, sizeof *j);
     if (j && SUCCEEDED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m))) {

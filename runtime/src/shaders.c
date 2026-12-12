@@ -641,8 +641,11 @@ static void install(ID3D11DeviceContext *ctx) {
     g_params = b.chain ? b.params : NULL;
     g_nparams = b.chain ? b.nparams : 0;
     if (!b.chain) free(b.params);
+    /* the frame count starts over only for another preset: a recompile of the same one (Mega
+     * Bezel taking the blurred background a moment after start) goes on counting, or Mega
+     * Bezel showed its start-up logo a second time (owner, 2026-12-12) */
+    if (strcmp(g_params_key, b.key) != 0) g_frames = 0;
     snprintf(g_params_key, sizeof g_params_key, "%s", b.key);
-    g_frames = 0;
     g_state = b.chain ? 1 : -1;
 }
 

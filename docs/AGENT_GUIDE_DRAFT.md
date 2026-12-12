@@ -119,7 +119,9 @@ it, here or in the playbook.
 8. Before building a design on a third-party component's output (a shader chain's
    alpha, a library's output size), read the path to its final output, or test that
    one property first: a design resting on Mega Bezel's premultiplied alpha failed
-   because its last layer pass sets alpha to 1.
+   because its last layer pass sets alpha to 1. Before offering the owner options,
+   search the topic doc for what was already tried ("Tried first"): that same design
+   was offered and built again later (2026-12-12), though SHADERS.md recorded it as failed.
 
 **Performance work**
 - Use the hardware, do not brute-force: design so the port runs the console's
