@@ -2,7 +2,7 @@
 
 A native Windows port of **Eternal Poison** (PlayStation 2, Flight-Plan / Atlus USA, 2008), made by **static recompilation**: the game's own MIPS code is translated into C and compiled for x86-64, and a runtime stands in for the PS2's kernel and hardware. Over time, recompiled functions can be replaced with hand-written (decompiled) code.
 
-This port is being developed with great care for accuracy, while also adding quality of life changes, fixing bugs from the original game, providing modern graphical features and making sure that it runs well even on modest hardware configurations.
+This port is being developed with great care for accuracy, while also adding quality-of-life changes, fixing bugs in the original game, providing modern graphical features and making sure that it runs well even on modest hardware configurations.
 
 > This project contains no game code or data. You need your own disc image of the North American release (**SLUS-21779**); the fan-made undub of it (Japanese voices, "Undub v1.1a") works too. The Japanese release (Poison Pink) is not supported. Everything derived from it is produced on your machine.
 
@@ -23,13 +23,13 @@ What the port does beyond running the game:
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set brightness, highlights up to the TV's peak), adjustable live in the settings menu.
 - **Sharper picture**: the game's anti-flicker filter, which blends each line with the next to suit interlaced TVs and softens the picture on modern screens, is off by default (can be turned back on).
 
-### Quality of life: 
+### Quality of life
 
 - **Quick start**: skips the company logos at startup (optional).
-- **Fast forward**: speed up the game while music and voices keep their normal speed, at the press a key (hotkey and speed are configurable).
+- **Fast forward**: speed up the game while music and voices keep their normal speed, at the press of a key (hotkey and speed are configurable).
 - **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.
-- **Faster conversations**: You can mash though dialogue lines faster than before.
-- **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available on the free cursor).
+- **Faster conversations**: you can mash through dialogue lines faster than before.
+- **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available from the free cursor).
 - **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by.
 
 ## Status
