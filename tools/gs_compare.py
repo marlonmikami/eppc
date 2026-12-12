@@ -3,6 +3,7 @@
 
     python tools/gs_compare.py [dumps or folders ...] [--a 0] [--b 1] [--out DIR] [--keep]
     python tools/gs_compare.py --bisect dump.gs [--a 0] [--b 1] [--tol 4] [--upto N]
+    python tools/gs_compare.py --scale 6 [dumps or folders ...] [--jobs 4]
 
 Long dumps (gs_corpus.py --frames 300, kept apart from the regression set) also get a
 drift figure: pixels > 2 per frame in the first and the last quarter, "GROWS" when the
@@ -30,6 +31,13 @@ prints that primitive's state (gsreplay GS_DEBUG=2) and where in GS memory the
 difference is (block addresses, as fbp/tbp values: 2048-word pages are 0x20 apart).
 A difference can be drawn over later, so this finds a point where memory starts to
 differ, not necessarily the only one.
+
+Scale mode (docs/HIGH_RESOLUTION.md section 5, checks 1 and 2): every dump through the
+hardware renderer at native and at GS_SCALE=S. GS memory at the end must be byte-identical
+("mem": bytes that differ), and the scaled picture taken at sample (0, 0) of each pixel must
+be the native picture ("px": pixels that differ, over all frames). "native" counts the
+renderer's "native-resolution read of a drawn surface" lines (a surface read that the direct
+reads do not cover). Any non-zero figure is a bug. Default dumps as in table mode.
 """
 import argparse
 import concurrent.futures as cf
@@ -155,6 +163,51 @@ def table(a_args):
     return 1 if bad else 0
 
 
+def scale_one(dump, s, work):
+    name = os.path.splitext(os.path.basename(dump))[0]
+    p1, ps = os.path.join(work, name + "_1"), os.path.join(work, name + "_s")
+    replay(dump, 3, p1, {"GS_VRAM_OUT": p1 + ".bin"})
+    rs = replay(dump, 3, ps, {"GS_VRAM_OUT": ps + ".bin", "GS_SCALE": str(s)})
+    a, b = np.fromfile(p1 + ".bin", dtype=np.uint8), np.fromfile(ps + ".bin", dtype=np.uint8)
+    mem = int((a != b).sum()) if a.shape == b.shape else -1
+    px = frames = 0
+    for f1 in sorted(glob.glob(p1 + "_[0-9][0-9].png")):
+        fs = ps + f1[len(p1):-4] + f"_x{s}.png"
+        if not os.path.exists(fs):
+            continue
+        n = np.asarray(Image.open(f1).convert("RGB"))
+        x = np.asarray(Image.open(fs).convert("RGB"))[::s, ::s]
+        frames += 1
+        px += int((n != x).any(axis=2).sum()) if n.shape == x.shape else n.shape[0] * n.shape[1]
+    log = (rs.stdout + rs.stderr).splitlines()
+    native = sum("native-resolution read" in l for l in log)
+    for f in glob.glob(os.path.join(work, name + "_*")):
+        os.remove(f)
+    return name, frames, mem, px, native
+
+
+def scale(a_args):
+    dumps = []
+    for x in a_args.dumps or [os.path.join(REPO, "build", "ref", "gscorpus"), os.path.join(REPO, "build", "ref", "gsdumps")]:
+        dumps += sorted(glob.glob(os.path.join(x, "*.gs"))) if os.path.isdir(x) else [x]
+    if not dumps:
+        sys.exit("no dumps (tools/gs_corpus.py makes the regression set)")
+    work = os.path.join(os.path.abspath(a_args.out), "scale")
+    os.makedirs(work, exist_ok=True)
+    s = a_args.scale
+    print(f"hardware renderer, native against GS_SCALE={s}", flush=True)
+    print(f"{'dump':40} {'frames':>6} {'mem':>8} {'px':>8} {'native':>6}", flush=True)
+    bad = 0
+    with cf.ThreadPoolExecutor(a_args.jobs) as ex:
+        for name, frames, mem, px, native in ex.map(lambda d: scale_one(d, s, work), dumps):
+            flag = mem or px or native
+            bad += bool(flag)
+            print(f"{name:40} {frames:6} {mem:8} {px:8} {native:6}" + ("  <--" if flag else ""), flush=True)
+    print(f"{len(dumps)} dumps at {s}x: {bad} with a difference")
+    shutil.rmtree(work, ignore_errors=True)
+    return 1 if bad else 0
+
+
 def vram(dump, backend, limit, path):
     replay(dump, backend, path, {"GS_PRIM_LIMIT": str(limit), "GS_VRAM_OUT": path, "GS_NO_PNG": "1"})
     return np.fromfile(path, dtype=np.uint8)
@@ -220,10 +273,12 @@ def main():
     ap.add_argument("--min-bytes", type=int, default=0)
     ap.add_argument("--upto", type=int, default=0, help="bisect: compare after this many primitives, not at the end")
     ap.add_argument("--sw-threads", action="store_true", help="the software GS with its worker threads")
+    ap.add_argument("--scale", type=int, default=0, help="scale mode: native against GS_SCALE=S (hardware renderer)")
+    ap.add_argument("--jobs", type=int, default=4, help="scale mode: dumps at once")
     a = ap.parse_args()
     global SW_THREADS
     SW_THREADS = a.sw_threads
-    sys.exit(bisect(a) if a.bisect else table(a))
+    sys.exit(scale(a) if a.scale else bisect(a) if a.bisect else table(a))
 
 
 if __name__ == "__main__":

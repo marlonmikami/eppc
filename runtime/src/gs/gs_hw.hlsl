@@ -7,7 +7,8 @@
 // memory and its texture (load, resolve). gs_hw.c is the CPU side.
 
 #define REC_WORDS 16
-// record words (gs_hw.c, rec_of): 0 tbp, 1 tbw, 2 tpsm, 3 tw, 4 th, 5 texmode,
+// record words (gs_hw.c, rec_of): 0 tbp, 1 tbw, 2 tpsm, 3 tw, 4 th, 5 texmode (bits 18-19:
+// the direct read mode, gs_mem.hlsl Tex.direct),
 // 6-9 minu maxu minv maxv, 10 texa, 11 clut slot, 12 flags, 13 fog colour,
 // 14 alpha test (ate | atst << 1 | aref << 4), 15 blend: FIX | C << 8 | A << 10 | B << 12 |
 // D << 14 | COLCLAMP << 16 | PABE << 17
@@ -65,7 +66,7 @@ struct HwVert {
 };
 StructuredBuffer<uint> recs : register(t2);
 StructuredBuffer<uint> tris : register(t4);
-Texture2D<unorm float4> dst_snap : register(t3);   // the target as it was (gs_hw.c snap_take): alpha
+// dst_snap (t3, the target as it was) and tex_surf (t1, a drawn surface as the texture): gs_mem.hlsl
 
 struct VOut {
     float4 pos : SV_Position;
@@ -203,12 +204,16 @@ POut ps_draw(VOut i) {
         T.texmode = rw(r, 5);
         T.minu = asint(rw(r, 6)); T.maxu = asint(rw(r, 7)); T.minv = asint(rw(r, 8)); T.maxv = asint(rw(r, 9));
         T.texa = rw(r, 10); T.clut = rw(r, 11); T.shadow = false;
+        // a drawn surface read directly (gs_hw.c, direct reads; sprites only): the texel from the
+        // GS pixel's own position (sample 0, 0), as at native, then that texel's sample (si, sj)
+        T.direct = (T.texmode >> 18) & 3; T.si = si; T.sj = sj; T.ss = S;
+        int ti = T.direct ? 0 : si, tj = T.direct ? 0 : sj;
         float tu = stq.x, tv = stq.y;
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
             // below a texel edge and take the neighbour
-            precise float fx = ((float)(gx * 16 - asint(i.sx.x)) + 16.0f * (float)si / (float)S) * asfloat(i.sx.z);
-            precise float fy = ((float)(gy * 16 - asint(i.sx.y)) + 16.0f * (float)sj / (float)S) * asfloat(i.sx.w);
+            precise float fx = ((float)(gx * 16 - asint(i.sx.x)) + 16.0f * (float)ti / (float)S) * asfloat(i.sx.z);
+            precise float fy = ((float)(gy * 16 - asint(i.sx.y)) + 16.0f * (float)tj / (float)S) * asfloat(i.sx.w);
             precise float su = i.su.x + (i.su.y - i.su.x) * fx;
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;

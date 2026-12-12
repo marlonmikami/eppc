@@ -193,6 +193,28 @@ frame check (it reads the written-back native frame when it is needed).
   unchanged), well inside a 16.7 ms frame: 6x fits. Not measured yet: the 3D attack at 6x
   (route2 / prologue dumps) and GPU memory with the square surfaces (up to 24 surfaces of
   6144 x 6144; step 4 sizes them to use).
+- **Step 3 done (2026-12-11).** Direct reads (4.3), gs_hw.c `direct_surf`, gs_mem.hlsl
+  `direct_raw` (only in the hardware renderer's shaders, `GS_HW_DIRECT`). A sprite whose
+  texture is a drawn colour surface (same base and width; CT32 read as CT32 / CT24, CT24,
+  CT16 / CT16S) and whose texels lie inside it reads the surface: the texel from the GS
+  pixel's own position, then that texel's sample (i, j). Three modes: another 8-bit surface
+  (transitions), a 16-bit float surface (the shadow mask, converted as the write-back does),
+  the target itself through the target copy (the soften pass). One surface per batch is bound
+  (t1). On at S > 1; `GS_DIRECT=0/1` forces it. Sprites also count only the memory of the
+  texels they read, not the whole declared texture (the soften pass's 1024 x 512 texture at
+  0x1400 reached over the depth buffer and wrote it back each time). Triangles reading a drawn
+  surface, other layouts and palettes keep the write-back and log `hwgs] native-resolution
+  read of a drawn surface` (none in the regression sets).
+  - **What it fixed:** before, the soften pass read the native frame from GS memory and drew it
+    over the whole screen, so with the flicker filter on (the default) every 6x frame went
+    back to native blocks. Now edges stay sharp; the filter's one-line vertical softening
+    remains, as decided (section 8).
+  - **Checks:** `tools/gs_compare.py --scale S` (new: checks 1 and 2 of section 5 in one
+    run): all 97 dumps of the regression sets give byte-identical GS memory and an identical
+    picture at sample (0, 0), at 2x and at 6x, with no native-resolution read; so do the 23
+    long dumps at 6x (2232 frames compared). Native, exact against hardware: unchanged (187
+    pixels > 2, 0 > 16). Write-backs on
+    the long battle dump (223 frames): 524 -> 462 (the rest is mostly the display: step 4).
 
 ## 8. Owner's decisions (2026-12-11)
 

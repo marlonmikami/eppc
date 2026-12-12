@@ -111,6 +111,7 @@ static struct {
     uint32_t nverts, nrecs, nruns, ntris;
     struct { uint32_t lo, hi; } treads[MAX_TREADS];   /* texture blocks the queued draws read */
     int ntreads;
+    struct Surf *tsurf;                      /* the surface the queued draws read directly (t1) */
 } H;
 
 static int g_ok;
@@ -122,6 +123,11 @@ static int g_no_floor;                       /* GS_HW_NO_FLOOR: the blender's ow
  * GS_SCALE (tools, tests) or EP_RESOLUTION_SCALE; 1 to 8 */
 static int g_scale = 1;
 #define SC(v) ((v) * g_scale)
+/* direct reads (docs/HIGH_RESOLUTION.md 4.3): a sprite whose texture is a drawn colour surface in
+ * the same layout reads the surface (each texel's own sample) instead of GS memory after a
+ * write-back, which at S > 1 would give the native picture. On at S > 1; GS_DIRECT=0/1 forces
+ * it (1 at native: a check that it gives exactly the write-back's values) */
+static int g_direct;
 static ID3D11VertexShader *vs_draw, *vs_full;
 static ID3D11PixelShader *ps_draw, *ps_load_depth;
 static ID3D11ComputeShader *cs_load_color, *cs_resolve_color, *cs_resolve_depth, *cs_load_c16, *cs_resolve_c16;
@@ -144,17 +150,20 @@ static ID3D11ShaderResourceView *g_snap_srv;
 static const Surf *g_snap_of;
 static Rect g_snap_rgb, g_snap_a;
 
-static struct { uint64_t hw, fb[R_COUNT], loads, skipped, resolves, flushes, draws, snaps; } st;
+static struct { uint64_t hw, fb[R_COUNT], loads, skipped, resolves, flushes, draws, snaps, direct; } st;
 
 static void hw_flush(void);
 static void alpha_from_vram(void);
 static void alpha_merge(uint32_t lo, uint32_t hi, int a);
 
 /* ---- set-up ------------------------------------------------------------------------ */
+/* the vertex and pixel shaders: GS memory read-only, drawn surfaces as textures (gs_mem.hlsl) */
+#define PS_DEFINES "#define GS_PS 1\n#define GS_HW_DIRECT 1"
+
 static void *shader(const char *entry, const char *profile, size_t *n) {
     const char *src[1] = {g_gs_hw_hlsl};
     unsigned size[1] = {g_gs_hw_hlsl_size};
-    return gsm_shader_code(profile[0] == 'c' ? NULL : "#define GS_PS 1", src, size, 1, entry, profile, n);
+    return gsm_shader_code(profile[0] == 'c' ? NULL : PS_DEFINES, src, size, 1, entry, profile, n);
 }
 
 /* the shaders gs_hw_init uses (keep the two lists together) */
@@ -166,7 +175,7 @@ int gs_hw_compile_shaders(void) {
     const char *src[1] = {g_gs_hw_hlsl};
     unsigned size[1] = {g_gs_hw_hlsl_size};
     int bad = 0;
-    for (int k = 0; k < 4; k++) bad += !gsm_precompile("#define GS_PS 1", src, size, 1, gfx[k][0], gfx[k][1]);
+    for (int k = 0; k < 4; k++) bad += !gsm_precompile(PS_DEFINES, src, size, 1, gfx[k][0], gfx[k][1]);
     for (int k = 0; k < 5; k++) bad += !gsm_precompile(NULL, src, size, 1, cs[k], "cs_5_0");
     return bad;
 }
@@ -181,6 +190,8 @@ int gs_hw_init(void) {
     g_scale = sc ? atoi(sc) : 1;
     if (g_scale < 1) g_scale = 1;
     if (g_scale > 8) g_scale = 8;
+    const char *dr = getenv("GS_DIRECT");
+    g_direct = dr ? atoi(dr) != 0 : g_scale > 1;
     double t0 = (double)GetTickCount64();
     size_t n;
     void *c;
@@ -244,7 +255,8 @@ int gs_hw_init(void) {
     }
     g_ok = 1;
     alpha_from_vram();                       /* at start: GS memory as the CPU has it */
-    gs_logf("hardware renderer: shaders ready in %.0f ms, scale %d", (double)GetTickCount64() - t0, g_scale);
+    gs_logf("hardware renderer: shaders ready in %.0f ms, scale %d%s", (double)GetTickCount64() - t0, g_scale,
+            g_direct ? ", direct reads of drawn surfaces" : "");
     return 1;
 }
 
@@ -694,7 +706,7 @@ void gs_hw_reset(void) {
 /* ---- drawing --------------------------------------------------------------------------- */
 static void hw_flush(void) {
     gs_gpu_execute();                        /* what the exact renderer queued comes first */
-    if (!H.nverts) { H.ntreads = 0; return; }
+    if (!H.nverts) { H.ntreads = 0; H.tsurf = NULL; return; }
     uint64_t c0 = __builtin_ia32_rdtsc();
     g_tq_kind = GSM_TQ_HW_DRAW;
     gsm_tq_begin_batch();
@@ -709,6 +721,7 @@ static void hw_flush(void) {
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 2, 1, &r_recs.srv);
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 4, 1, &r_tris.srv);
     if (g_snap_srv) ID3D11DeviceContext_PSSetShaderResources(g_ctx, 3, 1, &g_snap_srv);
+    if (H.tsurf) ID3D11DeviceContext_PSSetShaderResources(g_ctx, 1, 1, &H.tsurf->srv);
     ID3D11DeviceContext_VSSetShader(g_ctx, vs_draw, NULL, 0);
     ID3D11DeviceContext_PSSetShader(g_ctx, ps_draw, NULL, 0);
     gsm_tq_mark(1);
@@ -744,6 +757,7 @@ static void hw_flush(void) {
     st.draws += H.nruns;
     H.nverts = H.nrecs = H.nruns = H.ntris = 0;
     H.ntreads = 0;
+    H.tsurf = NULL;
     g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
 }
 
@@ -1014,6 +1028,70 @@ static int unsupported(const Setup *S, int type, int need_z, int *bmode, int *pr
     return -1;
 }
 
+/* direct reads: the texel range a sprite reads on one axis (a, b: its ends in 12.4, ta, tb: their
+ * texture coordinates, p0..p1: the pixels it covers), with the wrap mode; 0 when it can leave the
+ * texture or the surface (lo..hi < size and < lim) */
+static int axis_texels(int32_t a, int32_t b, float ta, float tb, int p0, int p1, int bil, int wm, int size, int mn,
+                       int mx, int lim, int *lo, int *hi) {
+    if (wm > 2) return 0;                    /* region repeat: not seen on drawn surfaces */
+    float f0 = b > a ? (float)(p0 * 16 - a) / (float)(b - a) : 0, f1 = b > a ? (float)(p1 * 16 - a) / (float)(b - a) : 0;
+    /* the shader's own float maths can differ in the last bits: a little margin, except where
+     * the coordinate is exact (f = 0: the sprite's own end) */
+    float e0 = f0 == 0 ? 0 : 1.0f / 64, e1 = f1 == 0 ? 0 : 1.0f / 64;
+    float t0 = ta + (tb - ta) * f0, t1 = ta + (tb - ta) * f1;
+    if (t0 > t1) { float t = t0; t0 = t1; t1 = t; t = e0; e0 = e1; e1 = t; }
+    if (bil) { t0 -= 0.5f; t1 += 0.5f; }
+    int l = (int)floorf(t0 - e0), h = (int)floorf(t1 + e1) + (bil ? 1 : 0);
+    if (wm == 1) { if (l < 0) l = 0; if (h > size - 1) h = size - 1; }
+    if (wm == 2) { if (l < mn) l = mn; if (h > mx) h = mx; if (l > h) l = h; }
+    if (l < 0 || (wm < 2 && h >= size) || h >= lim) return 0;
+    *lo = l; *hi = h;
+    return 1;
+}
+
+/* the texels a sprite reads (r: u0 v0 u1 v1, inclusive), inside w x h; 0 when not known or outside */
+static int sprite_texels(const Setup *S, const Vtx *v, int bx0, int by0, int bx1, int by1, int w, int h, int *r) {
+    float u0 = 0, u1 = 0, t0 = 0, t1 = 0;
+    tex_coords(S, v[0].s, v[0].t, v[1].q, v[0].u, v[0].v, &u0, &t0);
+    tex_coords(S, v[1].s, v[1].t, v[1].q, v[1].u, v[1].v, &u1, &t1);
+    if (axis_texels(v[0].x, v[1].x, u0, u1, bx0, bx1, S->bilinear, S->wms, (int)S->tw, S->minu, S->maxu, w, &r[0], &r[2]) &&
+        axis_texels(v[0].y, v[1].y, t0, t1, by0, by1, S->bilinear, S->wmt, (int)S->th, S->minv, S->maxv, h, &r[1], &r[3]))
+        return 1;
+    if (g_dbg)
+        fprintf(stderr, "hw texels: unknown (u %g..%g v %g..%g, xy %d,%d-%d,%d (12.4), box %d,%d-%d,%d, wrap %d %d, "
+                "tex %ux%u, inside %dx%d)\n", u0, u1, t0, t1, v[0].x, v[0].y, v[1].x, v[1].y, bx0, by0, bx1, by1, S->wms,
+                S->wmt, S->tw, S->th, w, h);
+    return 0;
+}
+
+/* the colour surface a sprite can read directly as its texture, with the shader's mode
+ * (gs_mem.hlsl Tex.direct: 1 8-bit, 2 16-bit float, 3 the target itself through the snapshot) */
+static Surf *direct_surf(const Setup *S, const Vtx *v, int bx0, int by0, int bx1, int by1, int *mode) {
+    uint32_t tp = S->tpsm;
+    if (tp != PSMCT32 && tp != PSMCT24 && tp != PSMCT16 && tp != PSMCT16S) return NULL;
+    Surf *o = NULL;
+    for (int i = 0; i < NSURF && !o; i++) {
+        Surf *c = &g_col[i];
+        if (!c->used || !c->hw_valid || c->bp != S->tbp || c->bw != S->tbw) continue;
+        if (c->psm == tp || (c->psm == PSMCT32 && tp == PSMCT24)) o = c;
+    }
+    if (!o) {
+        if (g_dbg)
+            for (int i = 0; i < NSURF; i++)
+                if (g_col[i].used && g_col[i].bp == S->tbp)
+                    fprintf(stderr, "hw direct: no (surface %05x/%u psm %02x hw_valid %d, tex /%u psm %02x)\n", g_col[i].bp,
+                            g_col[i].bw, g_col[i].psm, g_col[i].hw_valid, S->tbw, tp);
+        return NULL;
+    }
+    int r[4];
+    if (!sprite_texels(S, v, bx0, by0, bx1, by1, (int)(o->bw * 64), (int)o->h, r)) return NULL;
+    if (o->bp == S->fbp && o->bw == S->fbw && o->psm == S->fpsm) {
+        if (o->f32) return NULL;             /* feedback on a 16-bit frame: the snapshot is 8-bit */
+        *mode = 3;
+    } else *mode = o->f32 ? 2 : 1;
+    return o;
+}
+
 int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     if (!g_ok) return 0;
     if (S->zte && S->ztst == 0) { st.hw++; return 1; }      /* the depth test never passes */
@@ -1099,6 +1177,13 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     int zwrite = need_z && !S->zmsk;
     if (!wmask && !zwrite) return 1;                         /* writes nothing */
 
+    if (S->tme && type == 6) {
+        /* a sprite: the memory of the texels it reads, not of the whole texture (which can reach
+         * over other surfaces: the frame read at 0x1400 as 1024 x 512 covers the depth buffer) */
+        int tr[4];
+        if (sprite_texels(S, v, bx0, by0, bx1, by1, (int)S->tw, (int)S->th, tr))
+            gs_buf_range(S->tbp, S->tbw, S->tpsm, (uint32_t)tr[2] + 1, (uint32_t)tr[3] + 1, &tlo, &thi);
+    }
     Surf *rt = get_surf(0, S->fbp, S->fbw, S->fpsm, h);
     Surf *ds = need_z ? get_surf(1, S->zbp, S->fbw, S->zpsm, h) : NULL;
     if (!rt || (need_z && !ds)) { st.hw--; fallback(S, R_SIZE); return 0; }
@@ -1108,10 +1193,25 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
                   !(S->ate && S->atst != 1) && !(S->zte && S->ztst >= 2);
     claim(rt, is_fill ? fill : NULL);
     if (ds) claim(ds, NULL);
-    if (S->tme) {
+    Surf *tsurf = NULL;
+    int dmode = 0;
+    if (S->tme && g_direct && type == 6) {
+        tsurf = direct_surf(S, v, bx0, by0, bx1, by1, &dmode);
+        if (tsurf) finish_load(tsurf);
+    }
+    if (S->tme && !tsurf) {
         for (int k = 0; k < 2 * NSURF; k++) {                /* textures drawn here: written back */
             Surf *o = k < NSURF ? &g_col[k] : &g_dep[k - NSURF];
-            if (o->used && !o->vram_valid && o->lo < thi && tlo < o->hi) resolve(o);
+            if (o->used && !o->vram_valid && o->lo < thi && tlo < o->hi) {
+                if (g_scale > 1) {                           /* the texture is the native picture */
+                    static int said;
+                    if (said++ < 8)
+                        gs_logf("hwgs] native-resolution read of a drawn surface: type %d tex %05x/%u psm %02x %ux%u "
+                                "bilinear %d wrap %d %d, surface %05x/%u psm %02x", type, S->tbp, S->tbw, S->tpsm, S->tw,
+                                S->th, S->bilinear, S->wms, S->wmt, o->bp, o->bw, o->psm);
+                }
+                resolve(o);
+            }
         }
     }
     /* destination reads: DATE, C = Ad (a 24-bit frame has no alpha: C = 128 then, DATE passes),
@@ -1122,7 +1222,17 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         fprintf(stderr, "hw snap use: fb %05x psm %02x date %d c_ad %d shb %d pre %d bmode %d blend %d%d%d%d fix %d tme %d box %d,%d-%d,%d\n",
                 S->fbp, S->fpsm, date, c_ad, shb, pre, bmode, S->ba, S->bb, S->bc, S->bd, S->fix, S->tme, bx0, by0, bx1, by1);
     if ((date || c_ad || shb) && !snap_need(rt, &box, !shb)) { st.hw--; fallback(S, R_BLEND); return 0; }
+    if (dmode == 3) {                        /* the target read as the texture: the snapshot, all of it */
+        Rect all = {0, 0, (int)(rt->bw * 64) - 1, (int)rt->h - 1};
+        if (!snap_need(rt, &all, 0)) { st.hw--; fallback(S, R_BLEND); return 0; }
+    }
+    /* the batch binds one surface as a texture for all its draws (hw_flush): a new one starts a
+     * batch (queued draws may render to it), and so does a draw into the bound one */
+    if (H.tsurf && rt == H.tsurf) hw_flush();
+    else if ((dmode == 1 || dmode == 2) && tsurf != H.tsurf && H.nverts) hw_flush();
     if (H.nverts + 6 > MAX_VERTS || H.nrecs >= MAX_RECS || H.nruns >= MAX_RUNS || H.ntris >= MAX_TRIS) hw_flush();
+    if (dmode == 1 || dmode == 2) H.tsurf = tsurf;
+    if (dmode) st.direct++;
     if (S->tme) add_tread(tlo, thi);
     if (wmask & 8) {                         /* the alpha written: As (| 0x80 with FBA) */
         int wa = rt->psm == PSMCT24 ? 0 : c16 ? 255 : alpha_bound(S, type, gouraud, v);
@@ -1161,7 +1271,8 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         flags |= H_TME | (type == 6 ? H_SPRITE : S->fst ? 0 : H_STQ);
         rec[0] = S->tbp; rec[1] = S->tbw; rec[2] = S->tpsm; rec[3] = S->tw; rec[4] = S->th;
         rec[5] = (uint32_t)S->tfx | ((uint32_t)S->tcc << 2) | (S->cpsm << 4) | (S->csa << 8) |
-                 ((uint32_t)S->bilinear << 13) | ((uint32_t)S->wms << 14) | ((uint32_t)S->wmt << 16);
+                 ((uint32_t)S->bilinear << 13) | ((uint32_t)S->wms << 14) | ((uint32_t)S->wmt << 16) |
+                 ((uint32_t)dmode << 18);
         rec[6] = (uint32_t)S->minu; rec[7] = (uint32_t)S->maxu; rec[8] = (uint32_t)S->minv; rec[9] = (uint32_t)S->maxv;
         rec[10] = BITS(S->texa, 0, 8) | (BITS(S->texa, 15, 1) << 8) | (BITS(S->texa, 32, 8) << 16);
         rec[11] = gsm_clut_slot();
@@ -1328,9 +1439,10 @@ void gs_hw_log_stats(void) {
                            (unsigned long long)st.fb[k]);
     }
     gs_logf("hardware renderer: %llu primitives drawn, %llu by the exact renderer (%s); %llu loads (%llu not needed), "
-            "%llu write-backs, %llu target copies, %llu batches, %llu draw calls",
+            "%llu write-backs, %llu target copies, %llu direct surface reads, %llu batches, %llu draw calls",
             (unsigned long long)st.hw, (unsigned long long)fb, at ? why : "-", (unsigned long long)st.loads,
-            (unsigned long long)st.skipped, (unsigned long long)st.resolves, (unsigned long long)st.snaps, (unsigned long long)st.flushes,
+            (unsigned long long)st.skipped, (unsigned long long)st.resolves, (unsigned long long)st.snaps, (unsigned long long)st.direct,
+            (unsigned long long)st.flushes,
             (unsigned long long)st.draws);
 }
 

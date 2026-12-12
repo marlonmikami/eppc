@@ -117,6 +117,13 @@ struct Tex {
     uint texa;             // ta0 | aem << 8 | ta1 << 16
     uint clut;             // CLUT slot
     bool shadow;           // read from the snapshot (feedback)
+#ifdef GS_HW_DIRECT
+    // the hardware renderer at scale S (docs/HIGH_RESOLUTION.md 4.3): the texture is a drawn
+    // surface, read directly at the texel's own sample (si, sj). 0: GS memory; 1: tex_surf,
+    // 8-bit; 2: tex_surf, a 16-bit frame (float, c << 3); 3: dst_snap (the target itself)
+    uint direct;
+    int si, sj, ss;
+#endif
 };
 
 int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
@@ -148,8 +155,29 @@ int wrap_c(int u, uint size, uint mode, int mn, int mx) {
     }
 }
 
+#ifdef GS_HW_DIRECT
+Texture2D<float4> tex_surf : register(t1);          // a drawn surface used as the texture
+Texture2D<unorm float4> dst_snap : register(t3);    // the target as it was (gs_hw.c snap_need)
+
+// the stored value of texel (u, v) as GS memory would hold it after a write-back, from the
+// texel's sample (si, sj): sample (0, 0) is exactly what the write-back writes
+uint direct_raw(Tex T, int u, int v) {
+    uint2 p = uint2((uint)u * (uint)T.ss + (uint)T.si, (uint)v * (uint)T.ss + (uint)T.sj);
+    if (T.direct == 2) {
+        int4 w = (int4)round(tex_surf[p]) & 255;                 // gs_hw.hlsl cs_resolve_c16
+        return (uint)(w.r >> 3) | ((uint)(w.g >> 3) << 5) | ((uint)(w.b >> 3) << 10) | ((uint)(w.a >> 7) << 15);
+    }
+    uint4 c = (uint4)round((T.direct == 3 ? dst_snap[p] : tex_surf[p]) * 255.0f);
+    return c.r | (c.g << 8) | (c.b << 16) | (c.a << 24);
+}
+#endif
+
 uint tex_texel(Tex T, int u, int v) {
+#ifdef GS_HW_DIRECT
+    uint c = T.direct ? direct_raw(T, u, v) : read_raw(T.tpsm, T.tbp, T.tbw, (uint)u, (uint)v, T.shadow);
+#else
     uint c = read_raw(T.tpsm, T.tbp, T.tbw, (uint)u, (uint)v, T.shadow);
+#endif
     uint cpsm = (T.texmode >> 4) & 15, csa = (T.texmode >> 8) & 31;
     switch (T.tpsm) {
     case PSMCT32: return c;
