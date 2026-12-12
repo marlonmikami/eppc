@@ -1376,3 +1376,144 @@ targeted position in the battle HUD's cursor object. Combo targeting also has a 
 line, a tree node of its own (type 0x004f59e8, drawn by its callback), hidden like the banner.
 The owner then made one recording of all three (tests/scripts/rec14_target_all.txt), which
 replaced the single-action ones.
+
+## The hardware renderer and beta.3 (2026-12-10/11)
+
+Moved from STATUS.md "Resume here" (2026-12-12), as written then.
+
+**Now (2026-12-11 evening): textures for "GPU (fast)"** (owner: "We can start on 3"); the
+owner's three items are done, and "GPU (fast)" is the default renderer.
+- Done today: "GPU (fast)" passed the final check on the owner's recordings 0-8 (largest
+  difference 4 levels); the lockstep "real-time leak" was the owner's controller (scripted
+  runs now ignore it); the threaded software renderer's speckles fixed; reverb needs nothing
+  (the game only turns it off); the game's reset combo switched off (the menu has "Restart
+  game"). Before player-facing work, read docs/PORT_FEATURES.md.
+- Owner, 2026-12-11: "GPU (fast)" (`hardware`) is the default renderer (config.c; existing
+  game.ini files keep their setting). dist updated (17:26 build; the 16:12 one is
+  eternal-poison.previous.exe). The next release is the owner's call.
+- **Renderer performance: good enough, parked (owner, 2026-12-11).** For a later visit
+  (HARDWARE_RENDERER.md 13.8): the GS memory work is about half the GPU GS time (the game
+  re-uploads textures and CLUTs every frame): first check how much is real GPU work and how
+  much the GPU waiting between timestamps, then skip re-uploads of unchanged textures.
+  Textures straight from drawn surfaces and fewer target copies would save only 5-10 %.
+- **Next:** release 1.0.0-beta.3 (owner, 2026-12-11).
+
+**Now (2026-12-10): the hardware GS renderer** (docs/HARDWARE_RENDERER.md; owner approved the
+direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Software (CPU)").
+- Owner, 2026-12-10: work on the desktop first; the laptop checkpoint comes later (the laptop
+  plays today with the 3D attack animations off).
+- Steps 1 (renderer split) and 1b (tools: tools/gs_corpus.py, tools/gs_compare.py with
+  `--bisect`, gsreplay GS_PRIM_LIMIT / GS_VRAM_OUT / GS_NO_PNG) **done and committed**
+  (2026-12-10); details in docs/HISTORY.md and HARDWARE_RENDERER.md section 7.
+- Step 2 **working, not committed yet** (2026-12-10): `[Video] renderer = hardware` (F1 menu
+  "GPU (fast)"; gsreplay `GS_GPU=3`): runtime/src/gs/gs_hw.c / gs_hw.h / gs_hw.hlsl on top of
+  the exact renderer, which keeps everything the new one does not draw (as built: HARDWARE_RENDERER.md
+  section 11). Results: the regression set (93 dumps, 196 frames) against the exact renderer
+  has **no differing areas**, 10,759 pixels > 2 levels, 135 > 16, all scattered; 98 % of
+  primitives drawn by the new path (the rest: 16-bit targets, blends that do not fit, feedback,
+  DATE); ws_battle route ok. Desktop GPU time per vblank about the same as the exact renderer
+  (0.54 vs 0.56 ms: both tiny on the RTX); the heavy battle frames are lighter.
+- Committed (45ee2a9). **Laptop test build** (2026-12-10): build/release/1.0.0-beta.3-test.1/
+  Eternal-Poison-Recomp-1.0.0-beta.3-test.1.zip (version not committed; packaged with
+  `make_release.py --allow-dirty`, package test passed). make_release's route test now allows
+  the first start's ~8 s shader compile (it tripped the watchdog: HOST_HUNG); players never
+  run the watchdog, but the 8 s cold start itself is a candidate fix (ship a compiled shader
+  cache with the package).
+- Laptop checkpoint done (2026-12-10): battle GS busy 4.4-5.5 ms (fast) vs 9.4-10.7 (exact),
+  both 60 fps there; the remaining cost was mostly syncing around the primitives that still
+  fell back.
+- Step 3 **working, not committed yet** (2026-12-10; HARDWARE_RENDERER.md section 12): DATE,
+  every blend form (exact "pre" blends, shader blending from a target snapshot), the soften
+  pass, 16-bit frames (the shadow mask as a float sum that wraps), lazy loads. **No primitive
+  of the scripted routes falls back**; loads per 10 s 1,000-1,950 -> 0. Regression set: no
+  areas, 11,353 > 2, 151 > 16. Desktop GPU time 0.43 ms vs 0.59 exact.
+- Laptop run of the step-3 build done (2026-12-10): 3D attack GS busy 4.2-5.7 ms (fast) vs
+  10-15 ms, max 40 (exact); **fast holds 60 fps in the 3D attack**, exact does not. Whole run
+  4.3 vs 8.8 ms. First start compiled shaders for 11.4 s (cached afterwards).
+- Step 3 committed (3ae922b). Cold-start shader compile removed (2026-12-11): the package ships
+  game/shader_cache, compiled by the build's program (`--compile-shaders <folder>`,
+  tools/make_package.py). The names hash only the sources (in libep_gs.a), so they match on
+  every PC; tools/make_release.py fails if the first start compiles anything.
+- Owner, 2026-12-11: prove "GPU (fast)" correct before more; the owner records playthroughs
+  (`--record`). `tools/gs_corpus.py --recording <file>` turns one into regression dumps (every
+  20 s and at each F12; game: EP_GS_DUMP_EVERY). recording_16: 4 dumps (rec_recording_16_*),
+  no areas; the battle-intro "Victory / Vanquish All Enemies" screen had 6,201 pixels 3-6 levels
+  brighter on fast: blend rounding (fixed, below).
+- **Matching the exact renderer, 4 steps, working, committed 2026-12-11**
+  (HARDWARE_RENDERER.md section 13): (1) triangles take every value from the exact renderer's
+  integer set-up (`gs_gpu_tri_setup`, shared) in the pixel shader; (2) edges checked with
+  `GS_HW_BBOX`: the rasterizer already covers every GS pixel; (3) long dumps (build/gs_long,
+  `gs_corpus.py --frames 240`) with a drift column in gs_compare; (4) truncating blends (a bias
+  in the shader, `BM_FLOOR`) and a CPU-side record of texture alpha, since alpha above 128
+  occurs (the 3D attack's damage splash was drawn too faint since step 3). Regression set
+  (97 dumps): 187 pixels > 2, **0 > 16** (was ~18,300 and 188); long dumps (23, 5,496 frames):
+  0 > 16, largest 5 levels.
+- Laptop, test build 1.0.0-beta.3-test.3 (2026-12-11): fast 60 fps throughout, 3D attack
+  6.6-8.5 ms average, worst 13 ms; exact 12-14 ms, worst 44 ms, about 40 stutters.
+- **Known:** ws_town_05 drifts (7 -> 407 pixels > 2 per frame over 240 frames, all within
+  5 levels): the truncation bias cannot go below 0 for a dark colour at low alpha (13.4). One
+  231 ms pause on the first frame with fast (laptop); not looked into yet.
+- Test scripts on lockstep (2026-12-11): all 19 pass 3 of 3 and repeat exactly under
+  `EP_LOCKSTEP=1`; each now starts with `# lockstep=1` (ws_town used to stall 3 of 4 on the
+  real-time clock). Owner recordings 12, 14 and 15 cannot replay on either clock (12 not from the
+  start; 14 and 15 wait for a randomly chosen battle voice line); docs/DETERMINISTIC_RUNS.md.
+- Sound fix (2026-12-11, owner's new recording_0, prologue battle): the 3D attacks' own SE banks
+  (e.g. mg08to10) were filed under the request number instead of the bank number (+292 >> 16), so
+  their sounds (the spell's hit) were silent; and EZMIDI 0x600 (battle voice lines played from EE
+  memory) was not modelled. Both fixed, the owner confirmed by ear against PCSX2.
+- Sound health check and driver study (2026-12-11, owner asked for sound bugs to be found
+  without them): tools/irx_study.py read the game's sound driver (EZMIDI.IRX): every command
+  and the per-frame SE list, in docs/EZMIDI.md. Every run now logs `sound] PROBLEM:` for any
+  sound the port cannot play, and parallel_runs marks such runs SOUND (proven with the old
+  bank bug put back). 0 problems on the routes. Found, not fixed yet: the mixer command (0x001:
+  music at about half volume in the game's own mix) and SE volume changes (half the effects
+  turned down) are ignored, so effects and music may be too loud against PCSX2; SE stops
+  ignored. Next for sound: map the mixer's slot kinds and apply it, SE volume; then the
+  spectrogram comparison (owner: later).
+- Sound mix (2026-12-11, same day): the mixer (0x001) now scales SEs, music and voices by the
+  game's own values (music at 0x88 of 0x100, 0x48 in battle), with the slot kinds from 0x203;
+  SE list types 2-4 stop (with each sample's release from the bank) and set volume / pan by
+  the game's handle; looping SE samples loop until stopped. 5 routes ok, 0 problems.
+  Owner compared with PCSX2 by ear (2026-12-12): sounds fine; the spectrogram comparison is
+  not needed.
+- C++ exceptions (2026-12-11, owner's recording_7: crash at the end of the pub's game of
+  skill): the game throws and catches a C++ exception there (its script code), the first one
+  the port met. The recompiled unwinder could find the handler but not jump to it, so the
+  game aborted. Now the recompiler makes every landing pad an entry point and the runtime
+  resumes the owning function (docs/CPP_EXCEPTIONS.md); `.eh_frame` also seeds function
+  starts (+180 functions). recording_7 replays back to the pub dialogue. The owner's
+  2026-12-11 recordings 0-8 carry their content as line 2 (`# content ...`).
+- dist (2026-12-11 16:12): the exe with the sound mix and the C++ exception fix; the one before
+  (sound mix only) is eternal-poison.previous.exe.
+- The owner's new recordings (2026-12-11, dist/recordings 0-8, all from the start with
+  lockstep; contents on line 2 of each file): prologue battle, new game paths and the opening
+  movie, Twilight's Rest, Uzaporium, Traviata house, the pub's game of skill, town walking
+  with the stick. Run as the "GPU (fast)" renderer's final check the same day: 40 GS dumps
+  (every 20 s; recordings 1 and 2 every 3 s), exact vs fast: 177 pixels > 2 levels, 0 > 16,
+  largest 4, no areas (docs/HARDWARE_RENDERER.md 13.6). Item 1 below is done.
+- The "real-time leak" (item 2, found 2026-12-11): it was the owner's controller. Scripted
+  runs ignored the keyboard but still read controller 0 (XInput reads it whatever window has
+  the focus), so playing beside the tests steered them. Scripted runs now ignore it
+  (iop_pad.c). Checked: ws_rest 4 runs under full CPU load and ws_rest / ws_town 3 runs each
+  with the GPU busy: identical to the baseline. Tests may run while the owner plays.
+- The smaller gaps (item 3, 2026-12-11):
+  - **Threaded software renderer speckles: fixed.** A 4-bit texture upload was split
+    between the workers row by row, but a byte holds two texels that can come from different
+    rows of a column; two workers rewrote the same byte and lost a texel. Rows now go out
+    in 16-row groups (gs.c `upload_do`). All 132 dumps (build/ref/gscorpus and
+    gscorpus_rec1211) give the same GS memory on the workers as on one thread.
+  - **Reverb: nothing to model.** Every script and recording sends 0x003 only with mode 0
+    (off). The sound check now reports any other mode with its values.
+  - **SoftReset: the combo is switched off.** L1 + R1 + Select + Start (game mask 0x90c)
+    made the game restart itself (LoadExecPS2 of its own program, arguments "40" and "R"),
+    which stopped the port with a FATAL message. Owner (2026-12-11): no reset combo, it can
+    be hit by accident, and the settings menu has "Restart game". A code patch
+    (`no_reset_combo`, always on) skips the game's check. A restart through a new process
+    was built first and removed again: it duplicated the menu's restart, which I had not
+    checked. The port's player features are now listed in docs/PORT_FEATURES.md.
+- **Owner's order (2026-12-11), all three done the same day:** 1. the new recordings through `gs_corpus.py --recording`,
+  exact vs "GPU (fast)" (the last step before it ships); 2. the real-time leak in lockstep runs
+  (Open items); 3. the smaller gaps: reverb (EZMIDI 0x003), the threaded software renderer's
+  speckles, SoftReset (LoadExecPS2 of the game itself).
+- **After that:** textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
+  target copies: measured 2026-12-11, small gain, parked (above).

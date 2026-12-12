@@ -2,27 +2,35 @@
 
 A native Windows port of **Eternal Poison** (PlayStation 2, Flight-Plan / Atlus USA, 2008), made by **static recompilation**: the game's own MIPS code is translated into C and compiled for x86-64, and a runtime stands in for the PS2's kernel and hardware. Over time, recompiled functions can be replaced with hand-written (decompiled) code.
 
-> This project contains no game code or data. You need your own disc image of the North American release (**SLUS-21779**); the fan-made undub of it (Japanese voices, "Undub v1.1a") works too. Everything derived from it is produced on your machine.
+This port is being developed with great care for accuracy, while also adding quality of life changes, fixing bugs from the original game, providing modern graphical features and making sure that it runs well even on modest hardware configurations.
+
+> This project contains no game code or data. You need your own disc image of the North American release (**SLUS-21779**); the fan-made undub of it (Japanese voices, "Undub v1.1a") works too. The Japanese release (Poison Pink) is not supported. Everything derived from it is produced on your machine.
 
 ## Features
 
 What the port does beyond running the game:
 
+### Graphical
+
 - **Runs natively at 60 fps**: game logic and rendering, with no emulator in between.
 - **Two GPU renderers**: "GPU (fast)", the default, draws with the graphics card's own hardware and runs well on laptops and integrated graphics; "GPU (exact)" reproduces the PS2's drawing exactly and needs a stronger graphics card. The picture is the same to the eye. Choose in the settings menu (Video).
-- **Higher internal resolution**: with "GPU (fast)", the game can be drawn at 2x to 6x the PS2's resolution (up to about 4K), for sharper 3D, edges and effects (Video, "Internal resolution"; Native by default).
+- **Higher internal resolution (WIP)**: with "GPU (fast)", the game can be drawn at 2x to 6x the PS2's resolution (up to about 4K), for sharper 3D, edges and effects (Video, "Internal resolution"; Native by default).
 - **16:9 widescreen**: based on the PCSX2 widescreen patch by Arapapa.
-- **Fast forward**: press a key (Tab, or click the left stick on a controller; both can be changed) to switch it on and off; it speeds up the game while music and voices keep their normal speed.
 - **Performance overlay**: press F3 (can be changed, also to a controller button) to cycle between off, the frames per second in the corner, and a detailed view with frame times and a graph, for when something feels off; also in fullscreen.
-- **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by (can be turned off).
-- **Faster conversations**: a conversation line takes X sooner (5 frames instead of 20), so mashing X moves through lines faster; the scene's own pauses stay (can be turned off).
-- **Quick start**: skips the company logos at startup (optional).
 - **Xbox button prompts**: replaces the game's PlayStation button prompts with Xbox ones (optional).
 - **CRT and other shaders**: five RetroArch shader presets come with the game, tuned for it: CRT Consumer (best at 1080p), CRT Lottes, two Mega Bezel presets (best at 4K) and FSR sharp upscaling. F8 turns the shader off and on.
 - **Background picture**: instead of black bars, a picture made from the game's own art can surround the game's image.
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set brightness, highlights up to the TV's peak), adjustable live in the settings menu.
-- **Sharper picture option**: turns off the game's anti-flicker filter, which blends each line with the next to suit interlaced TVs and softens the picture on modern screens.
-- **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read, and stray marks under some letters (z, ~) that come from the game's font.
+- **Sharper picture**: the game's anti-flicker filter, which blends each line with the next to suit interlaced TVs and softens the picture on modern screens, is off by default (can be turned back on).
+
+### Quality of life: 
+
+- **Quick start**: skips the company logos at startup (optional).
+- **Fast forward**: speed up the game while music and voices keep their normal speed, at the press a key (hotkey and speed are configurable).
+- **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.
+- **Faster conversations**: You can mash though dialogue lines faster than before.
+- **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available on the free cursor).
+- **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by.
 
 ## Status
 
