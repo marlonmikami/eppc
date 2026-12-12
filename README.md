@@ -1,5 +1,7 @@
 # eppc - Eternal Poison PC
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native Windows port of **Eternal Poison** (PlayStation 2, Flight-Plan / Atlus USA, 2008), made by **static recompilation**: the game's own MIPS code is translated into C and compiled for x86-64, and a runtime stands in for the PS2's kernel and hardware. Over time, recompiled functions can be replaced with hand-written (decompiled) code.
 
 This port is being developed with great care for accuracy, while also adding quality-of-life changes, fixing bugs in the original game, providing modern graphical features and making sure that it runs well even on modest hardware configurations.
