@@ -513,27 +513,31 @@ static void disp_size(int w, int h) {
     g_front = 0;
 }
 
-static int read_tex(int k, uint32_t **px) {
+static int g_disp_scale = 1;                 /* the front picture's scale */
+
+static int read_from(ID3D11Texture2D *t, ID3D11Texture2D *stage, int w, int h, uint32_t **px) {
     static uint32_t *buf;
     static int cap;
-    if (!t_dsp[k]) return 0;
-    ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)t_dsp_stage, (ID3D11Resource *)t_dsp[k]);
+    if (!t || !stage) return 0;
+    ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)stage, (ID3D11Resource *)t);
     D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(GSM_TIMED_MAP(2, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)t_dsp_stage, 0, D3D11_MAP_READ, 0, &m))))
+    if (FAILED(GSM_TIMED_MAP(2, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)stage, 0, D3D11_MAP_READ, 0, &m))))
         return 0;
-    if (g_disp_w * g_disp_h > cap) { cap = g_disp_w * g_disp_h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
-    for (int y = 0; y < g_disp_h; y++)
-        memcpy(buf + (size_t)y * g_disp_w, (uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)g_disp_w * 4);
-    ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)t_dsp_stage, 0);
+    if (w * h > cap) { cap = w * h; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
+    for (int y = 0; y < h; y++)
+        memcpy(buf + (size_t)y * w, (uint8_t *)m.pData + (size_t)y * m.RowPitch, (size_t)w * 4);
+    ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)stage, 0);
     *px = buf;
     return 1;
 }
 
-int gsm_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
-    disp_size(w, h);
-    int back = g_front ^ 1;
+static int read_tex(int k, uint32_t **px) { return read_from(t_dsp[k], t_dsp_stage, g_disp_w, g_disp_h, px); }
+
+/* the displayed rectangle decoded from GS memory into uav (w x h) */
+static void decode(ID3D11UnorderedAccessView *uav, uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y,
+                   int w, int h) {
     gsm_bind();
-    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 2, 1, &u_dsp[back], NULL);
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 2, 1, &uav, NULL);
     uint32_t a[4] = {fbp, fbw, psm, x}, b[4] = {y, (uint32_t)w, (uint32_t)h, 0};
     gsm_params(0, 0, 0, 0, a, b);
     ID3D11DeviceContext_CSSetShader(g_ctx, cs_display, NULL, 0);
@@ -541,15 +545,68 @@ int gsm_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y
     /* the texture is read by the presenter next: unbind it */
     ID3D11UnorderedAccessView *none[3] = {NULL, NULL, NULL};
     ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 0, 3, none, NULL);
+}
+
+static int lit_of(const uint32_t *px, int n) {
+    uint32_t lit = 0;
+    for (int k = 0; k < n; k += 31) lit |= px[k] & 0xF0F0F0u;
+    return lit != 0;
+}
+
+int gsm_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
+    disp_size(w, h);
+    int back = g_front ^ 1;
+    decode(u_dsp[back], fbp, fbw, psm, x, y, w, h);
     if (keep_if_black) {
-        uint32_t *px, lit = 0;
-        if (read_tex(back, &px))
-            for (int k = 0; k < w * h; k += 31) lit |= px[k] & 0xF0F0F0u;
-        if (!lit) return 0;            /* the previous picture stays */
+        uint32_t *px;
+        if (!read_tex(back, &px) || !lit_of(px, w * h)) return 0;   /* the previous picture stays */
     }
     g_front = back;
+    g_disp_scale = 1;
     return 1;
 }
+
+/* a native texture of its own for the check, so a picture at scale is not read back */
+int gsm_display_lit(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h) {
+    static ID3D11Texture2D *t, *st;
+    static ID3D11UnorderedAccessView *u;
+    static int cw, ch;
+    if (!t || w != cw || h != ch) {
+        if (u) ID3D11UnorderedAccessView_Release(u);
+        if (t) ID3D11Texture2D_Release(t);
+        if (st) ID3D11Texture2D_Release(st);
+        t = st = NULL; u = NULL;
+        D3D11_TEXTURE2D_DESC d = {0};
+        d.Width = (UINT)w; d.Height = (UINT)h; d.MipLevels = 1; d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+        ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &t);
+        if (t) ID3D11Device_CreateUnorderedAccessView(g_dev, (ID3D11Resource *)t, NULL, &u);
+        d.Usage = D3D11_USAGE_STAGING;
+        d.BindFlags = 0;
+        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &st);
+        cw = w; ch = h;
+        if (!t || !u || !st) return 1;
+    }
+    decode(u, fbp, fbw, psm, x, y, w, h);
+    uint32_t *px;
+    return !read_from(t, st, w, h, &px) || lit_of(px, w * h);
+}
+
+void *gsm_display_target(int w, int h) {
+    disp_size(w, h);
+    return u_dsp[g_front ^ 1];
+}
+
+void gsm_display_show(int scale) {
+    g_front ^= 1;
+    g_disp_scale = scale;
+}
+
+int gsm_display_scale(void) { return g_disp_scale; }
 
 void *gsm_display_srv(int *w, int *h) {
     if (!s_dsp[g_front]) return NULL;

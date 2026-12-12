@@ -215,6 +215,34 @@ frame check (it reads the written-back native frame when it is needed).
     long dumps at 6x (2232 frames compared). Native, exact against hardware: unchanged (187
     pixels > 2, 0 > 16). Write-backs on
     the long battle dump (223 frames): 524 -> 462 (the rest is mostly the display: step 4).
+- **Step 4 done (2026-12-11).** Display from the surface (4.5):
+  - gs_gpu.c `gs_gpu_display`: at S > 1 the displayed rectangle is copied from the frame's
+    colour surface into the display texture at S times the size (gs_hw.c
+    `gs_hw_display_surface`, gs_hw.hlsl `cs_display_surf`), with no write-back. No surface
+    over it (start-up): the native picture as before. The late black frame check stays native
+    (gs_gpu_mem.c `gsm_display_lit`: its own native texture, so the big picture is not read
+    back).
+  - A shader preset on: the presenter asks for the native picture (`gs_gpu_display_native`,
+    section 8; one frame at 6x can still arrive when a preset is switched on). The on-screen
+    note comes with the setting (step 5).
+  - d3d.c: the picture's scale (`gs_gpu_display_scale`) gives the native size for the
+    integer and aspect modes; a picture larger than its place in the window is drawn with
+    an area filter (`ps_down`: n x n bilinear taps over each output pixel), so 6x in a 1080p
+    window is supersampled, not point-sampled.
+  - Screenshots: `shot_N.png` (scripts, Shift+F12) are the display texture, so 3840 x 2688 at
+    6x; F12 (the player's) is the window's picture as before.
+  - Surface size: all surface textures and the target copy are one size, the largest frame in
+    use (640 x 448 here, times S), grown when needed (`size_for`; Direct3D wants colour and
+    depth targets of a draw equally large); was (1024 S)^2. At 6x: 39 MB per surface, 158 MB
+    the float shadow mask (was 151 / 604 MB).
+  - gsreplay at scale: `out_NN.png` native (`gs_gpu_display_native(1)`), `out_NN_xS.png`
+    through the game's own display path.
+  - **Checks:** gs_compare `--scale` 0 differences (97 dumps at 2x and 6x, long dumps at 3x);
+    native exact against hardware unchanged (187 > 2, 0 > 16). ws_battle route at 6x in the
+    game: same primitive and VIF1 counts as at 1x (lockstep), write-backs about 3 -> 1 per
+    frame, the window shows the 6x picture filtered down (smooth edges), screenshots
+    identical before and after the surface resize. With CRT Lottes: 640 x 448 to the preset.
+    The Direct3D debug layer is not installed here (Windows "Graphics Tools").
 
 ## 8. Owner's decisions (2026-12-11)
 

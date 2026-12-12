@@ -21,10 +21,14 @@ int gs_gpu_compile_shaders(const char *dir);
  * renderer. After gs_gpu_init; 0 when it cannot start. */
 int gs_gpu_set_hw(int on);
 /* the hardware renderer's internal resolution (GS_SCALE / EP_RESOLUTION_SCALE), and the
- * displayed rectangle at it (gs_hw.c; 0 when no surface holds it) */
+ * displayed rectangle at it into the display texture (gs_hw.c; 0 when no surface holds it) */
 int gs_hw_scale(void);
-int gs_hw_display_scaled(uint32_t fbp, uint32_t fbw, uint32_t x, uint32_t y, int w, int h, uint32_t **px, int *pw,
-                         int *ph);
+int gs_hw_display_surface(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h);
+/* 1: show the native picture even at a higher internal resolution (a shader preset is on,
+ * docs/HIGH_RESOLUTION.md section 8; gsreplay's native PNG) */
+void gs_gpu_display_native(int on);
+/* the display texture's scale: 1 native, else the internal resolution */
+int gs_gpu_display_scale(void);
 
 void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v);
 void gs_gpu_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, uint32_t w, uint32_t n,
@@ -34,8 +38,9 @@ void gs_gpu_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32_
 /* a CLUT load (the parameters of gs.c's ClutLoad) */
 void gs_gpu_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_t csa, uint32_t n, uint32_t cbw,
                  uint32_t cou, uint32_t cov);
-/* draws the displayed rectangle into the display texture. keep_if_black: if
- * the new picture is black, keep showing the previous one (returns 0) */
+/* draws the displayed rectangle into the display texture (at the internal resolution when
+ * the hardware renderer has the frame as a surface). keep_if_black: if the new picture is
+ * black, keep showing the previous one (returns 0) */
 int gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black);
 /* the display texture (ID3D11ShaderResourceView *) and its size, or NULL */
 void *gs_gpu_display_srv(int *w, int *h);

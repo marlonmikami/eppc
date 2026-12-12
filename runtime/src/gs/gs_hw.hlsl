@@ -380,6 +380,14 @@ void cs_resolve_c16(uint3 id : SV_DispatchThreadID) {
     write_px(p_a.x, p_a.y, p_a.z, x, y, (u.r >> 3) | ((u.g >> 3) << 5) | ((u.b >> 3) << 10) | ((u.a >> 7) << 15));
 }
 
+// the displayed rectangle at the internal resolution (gs_hw.c gs_hw_display_surface):
+// p_b = x0, y0 (scaled), width, height (scaled); opaque, as cs_display
+[numthreads(16, 16, 1)]
+void cs_display_surf(uint3 id : SV_DispatchThreadID) {
+    if (id.x >= p_b.z || id.y >= p_b.w) return;
+    display[id.xy] = float4(rt_in[uint2(p_b.x + id.x, p_b.y + id.y)].rgb, 1);
+}
+
 [numthreads(16, 16, 1)]
 void cs_resolve_depth(uint3 id : SV_DispatchThreadID) {
     if (id.x >= p_b.z || id.y >= p_b.w) return;

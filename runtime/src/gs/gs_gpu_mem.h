@@ -82,6 +82,13 @@ void gsm_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32_t s
 
 /* ---- display and CPU access (transfers and drawing already run) ---- */
 int gsm_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black);
+/* the late black frame check alone (gsm_display's keep_if_black), at native: 1 when lit */
+int gsm_display_lit(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h);
+/* a picture drawn by someone else (the hardware renderer at its scale): the back display
+ * texture at w x h (an ID3D11UnorderedAccessView *), then shown with its scale */
+void *gsm_display_target(int w, int h);
+void gsm_display_show(int scale);
+int gsm_display_scale(void);                 /* the shown picture's scale (1: native) */
 void *gsm_display_srv(int *w, int *h);
 int gsm_display_read(uint32_t **px, int *w, int *h);
 void gsm_to_cpu(void);

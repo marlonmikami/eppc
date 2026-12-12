@@ -471,13 +471,28 @@ void gs_gpu_submit(void) {
 }
 
 /* ---- display and CPU access ---------------------------------------------------------- */
+static volatile int g_disp_native;
+
+void gs_gpu_display_native(int on) { g_disp_native = on; }
+
+int gs_gpu_display_scale(void) { return gsm_display_scale(); }
+
 int gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
     if (!g_ok || w <= 0 || h <= 0) return 0;
-    if (g_hw) {
-        uint32_t lo, hi;
-        gs_buf_range(fbp, fbw, psm, x + (uint32_t)w, y + (uint32_t)h, &lo, &hi);
-        gs_hw_sync(lo, hi, 0);
+    uint32_t lo = 0, hi = 0;
+    if (g_hw) gs_buf_range(fbp, fbw, psm, x + (uint32_t)w, y + (uint32_t)h, &lo, &hi);
+    if (g_hw && gs_hw_scale() > 1 && !g_disp_native) {
+        /* the picture at scale from the frame's surface (docs/HIGH_RESOLUTION.md 4.5); the
+         * late black frame check stays native (it reads the written-back frame) */
+        if (keep_if_black) {
+            gs_hw_sync(lo, hi, 0);
+            execute();
+            if (!gsm_display_lit(fbp, fbw, psm, x, y, w, h)) return 0;
+        }
+        execute();
+        if (gs_hw_display_surface(fbp, fbw, psm, x, y, w, h)) return 1;
     }
+    if (g_hw) gs_hw_sync(lo, hi, 0);
     execute();
     return gsm_display(fbp, fbw, psm, x, y, w, h, keep_if_black);
 }

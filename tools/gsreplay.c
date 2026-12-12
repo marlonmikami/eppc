@@ -151,17 +151,18 @@ int main(int argc, char **argv) {
             else gs_flush();
             if (timing) gsm_tq_vblank();
             g_render_time += now_s() - td;
+            int scaled = hw && gs_hw_scale() > 1;
+            if (scaled) gs_gpu_display_native(1);           /* out_NN.png: native, as at 1x */
             if (!no_png && gs_display(&px, &w, &h)) {
                 char name[512];
                 snprintf(name, sizeof name, "%s_%02d.png", argv[2], frame);
                 write_png(name, px, w, h);
-                if (hw && gs_hw_scale() > 1) {
-                    uint64_t fb = g_gs_priv_regs.dispfb1;
-                    if (!(g_gs_priv_regs.pmode & 1)) fb = g_gs_priv_regs.dispfb2;
+                if (scaled) {
+                    /* the game's own display path at scale (gs_gpu_display): out_NN_xS.png, when
+                     * a surface holds the displayed frame */
+                    gs_gpu_display_native(0);
                     uint32_t *sp; int sw2, sh2;
-                    if (gs_hw_display_scaled((uint32_t)(fb & 511) * 32, (uint32_t)(fb >> 9) & 63,
-                                             (uint32_t)(fb >> 32) & 2047, (uint32_t)(fb >> 43) & 2047, w, h, &sp, &sw2,
-                                             &sh2)) {
+                    if (gs_display(&sp, &sw2, &sh2) && sw2 > w) {
                         snprintf(name, sizeof name, "%s_%02d_x%d.png", argv[2], frame, gs_hw_scale());
                         write_png(name, sp, sw2, sh2);
                     }

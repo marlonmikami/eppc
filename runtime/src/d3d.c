@@ -23,6 +23,7 @@
 #include "shaders.h"
 #include "overlay.h"
 #include "png.h"
+#include "gs/gs_gpu.h"
 
 ID3D11Device *g_dev;
 ID3D11DeviceContext *g_ctx;
@@ -31,7 +32,10 @@ static ID3D11RenderTargetView *g_rtv;
 static ID3D11Texture2D *g_frame;            /* the picture to show */
 static ID3D11ShaderResourceView *g_frame_srv;
 static int g_frame_w, g_frame_h;
+static int g_frame_scale = 1;               /* the picture's scale (internal resolution; 1 native) */
 static ID3D11VertexShader *g_vs;
+static ID3D11PixelShader *g_ps_down;        /* a picture larger than where it goes: an area filter */
+static ID3D11Buffer *g_down_cb;
 static ID3D11PixelShader *g_ps;
 static ID3D11PixelShader *g_ps_alpha;       /* a shader's picture with its alpha (blended over the background) */
 static ID3D11BlendState *g_blend_pm;        /* premultiplied alpha: src + dst * (1 - src alpha) */
@@ -49,7 +53,17 @@ static const char k_present_hlsl[] =
     "    o.uv = t; o.pos = float4(t * float2(2, -2) + float2(-1, 1), 0, 1); return o;\n"
     "}\n"
     "float4 ps_main(V i) : SV_Target { return float4(pic.Sample(smp, i.uv).rgb, 1); }\n"
-    "float4 ps_alpha(V i) : SV_Target { return pic.Sample(smp, i.uv); }\n";
+    "float4 ps_alpha(V i) : SV_Target { return pic.Sample(smp, i.uv); }\n"
+    /* the internal resolution above the window's (6x in a 1080p window): each output pixel the
+     * mean of n x n bilinear taps spread over its footprint (foot: one output pixel in uv), so
+     * fine detail averages instead of shimmering as point sampling would */
+    "cbuffer D : register(b0) { float2 foot; float taps; float pad; };\n"
+    "float4 ps_down(V i) : SV_Target {\n"
+    "    int n = (int)taps; float3 c = 0;\n"
+    "    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)\n"
+    "        c += pic.SampleLevel(smp, i.uv + foot * ((float2(x, y) + 0.5) / n - 0.5), 0).rgb;\n"
+    "    return float4(c / (n * n), 1);\n"
+    "}\n";
 
 /* ---- HDR output -------------------------------------------------------------
  * [Video] hdr = auto: when the window's display is in HDR mode (Windows HDR on)
@@ -197,6 +211,18 @@ int d3d_init(HWND hwnd) {
         pb.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
         pb.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
         ID3D11Device_CreateBlendState(g_dev, &pb, &g_blend_pm);
+        ID3DBlob *pd = d3d_compile(k_present_hlsl, sizeof k_present_hlsl - 1, "ps_down", "ps_5_0");
+        if (pd) {
+            ID3D11Device_CreatePixelShader(g_dev, ID3D10Blob_GetBufferPointer(pd), ID3D10Blob_GetBufferSize(pd), NULL,
+                                           &g_ps_down);
+            ID3D10Blob_Release(pd);
+        }
+        D3D11_BUFFER_DESC cd = {0};
+        cd.ByteWidth = 16;
+        cd.Usage = D3D11_USAGE_DYNAMIC;
+        cd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        cd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        ID3D11Device_CreateBuffer(g_dev, &cd, NULL, &g_down_cb);
     }
     D3D11_SAMPLER_DESC smp = {0};
     smp.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
@@ -407,6 +433,7 @@ void d3d_upload_frame(const uint32_t *px, int w, int h) {
         g_frame_w = w; g_frame_h = h;
     }
     ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)g_frame, 0, NULL, px, (UINT)w * 4, 0);
+    g_frame_scale = 1;
 }
 
 void d3d_device(void **dev, void **ctx) { *dev = g_dev; *ctx = g_ctx; }
@@ -414,12 +441,14 @@ void d3d_device(void **dev, void **ctx) { *dev = g_dev; *ctx = g_ctx; }
 /* show a picture that is already on the GPU (the GPU GS's display texture) */
 void d3d_present_srv(void *srv, int w, int h) {
     ID3D11ShaderResourceView *keep = g_frame_srv;
-    int kw = g_frame_w, kh = g_frame_h;
+    int kw = g_frame_w, kh = g_frame_h, ks = g_frame_scale;
     g_frame_srv = (ID3D11ShaderResourceView *)srv;
     g_frame_w = w; g_frame_h = h;
+    g_frame_scale = gs_gpu_display_scale();
+    if (g_frame_scale < 1 || w % g_frame_scale || h % g_frame_scale) g_frame_scale = 1;
     d3d_present();
     g_frame_srv = keep;
-    g_frame_w = kw; g_frame_h = kh;
+    g_frame_w = kw; g_frame_h = kh; g_frame_scale = ks;
     ID3D11ShaderResourceView *none = NULL;
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);   /* the GS writes it next */
 }
@@ -979,6 +1008,9 @@ void d3d_present(void) {
         if (want != g_hdr) hdr_switch(want);
     }
     if (!g_rtv) return;
+    /* a shader preset gets the native picture (docs/HIGH_RESOLUTION.md section 8): the GS is
+     * asked for it from the next frame on */
+    gs_gpu_display_native(shaders_enabled() || shaders_pending());
     if (g_hdr && !hdr_targets()) {
         ep_log("d3d", "no HDR intermediate textures: SDR output");
         g_hdr_failed = 1;
@@ -1031,7 +1063,9 @@ void d3d_present(void) {
         int ax = picture_wide() ? 16 : 4, ay = picture_wide() ? 9 : 3;
         /* square game pixels: the frame's size (widescreen: the same height, the width
          * x 4/3, as 16:9 is 4:3 widened by 4/3) */
-        int fw = g_frame_w > 0 ? (ax == 16 ? (g_frame_w * 4 + 1) / 3 : g_frame_w) : 0, fh = g_frame_h;
+        /* (at the internal resolution: the native frame's size, the picture's shape) */
+        int nw = g_frame_w / g_frame_scale, nh = g_frame_h / g_frame_scale;
+        int fw = nw > 0 ? (ax == 16 ? (nw * 4 + 1) / 3 : nw) : 0, fh = nh;
         if (mode == 2 && fw > 0 && fh > 0) {
             int m = 64;
             while (m > 1 && (fw * m > bw || fh * m > bh)) m--;
@@ -1093,10 +1127,26 @@ void d3d_present(void) {
         ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
         ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
-        ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
+        /* the picture larger than where it goes (internal resolution above the window's): the
+         * area filter; else as before (point, or [Video] smooth) */
+        float rx = vw > 0 ? (float)g_frame_w / (float)vw : 1, ry = vh > 0 ? (float)g_frame_h / (float)vh : 1;
+        int down = g_ps_down && g_down_cb && g_samp_smooth && (rx > 1.01f || ry > 1.01f);
+        if (down) {
+            D3D11_MAPPED_SUBRESOURCE m;
+            if (SUCCEEDED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)g_down_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+                float *f = (float *)m.pData;
+                int n = (int)ceilf(rx > ry ? rx : ry);
+                f[0] = 1.0f / (float)vw; f[1] = 1.0f / (float)vh;
+                f[2] = (float)(n < 1 ? 1 : n > 8 ? 8 : n); f[3] = 0;
+                ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)g_down_cb, 0);
+            }
+            ID3D11DeviceContext_PSSetConstantBuffers(g_ctx, 0, 1, &g_down_cb);
+        }
+        ID3D11DeviceContext_PSSetShader(g_ctx, down ? g_ps_down : g_ps, NULL, 0);
         ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_frame_srv);
         ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1,
-                                          config_bool("Video", "smooth") && g_samp_smooth ? &g_samp_smooth : &g_samp);
+                                          (down || config_bool("Video", "smooth")) && g_samp_smooth ? &g_samp_smooth
+                                                                                                    : &g_samp);
         ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     }
     finish(0);

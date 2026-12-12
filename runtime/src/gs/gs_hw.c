@@ -130,7 +130,8 @@ static int g_scale = 1;
 static int g_direct;
 static ID3D11VertexShader *vs_draw, *vs_full;
 static ID3D11PixelShader *ps_draw, *ps_load_depth;
-static ID3D11ComputeShader *cs_load_color, *cs_resolve_color, *cs_resolve_depth, *cs_load_c16, *cs_resolve_c16;
+static ID3D11ComputeShader *cs_load_color, *cs_resolve_color, *cs_resolve_depth, *cs_load_c16, *cs_resolve_c16,
+    *cs_display_surf;
 static ID3D11RasterizerState *g_rs;
 static ID3D11BlendState *g_blend[BM_COUNT * 16];  /* [mode (0 off, 1 + a*9 + b*3 + d, BM_PRE_*)][write mask] */
 static ID3D11DepthStencilState *g_dss[8];   /* [write * 4 + func (0 off, 1 always, 2 gequal, 3 greater)] */
@@ -171,12 +172,12 @@ int gs_hw_compile_shaders(void) {
     static const char *const gfx[][2] = {{"vs_draw", "vs_5_0"}, {"vs_full", "vs_5_0"}, {"ps_draw", "ps_5_0"},
                                          {"ps_load_depth", "ps_5_0"}};
     static const char *const cs[] = {"cs_load_color", "cs_resolve_color", "cs_resolve_depth", "cs_load_c16",
-                                     "cs_resolve_c16"};
+                                     "cs_resolve_c16", "cs_display_surf"};
     const char *src[1] = {g_gs_hw_hlsl};
     unsigned size[1] = {g_gs_hw_hlsl_size};
     int bad = 0;
     for (int k = 0; k < 4; k++) bad += !gsm_precompile(PS_DEFINES, src, size, 1, gfx[k][0], gfx[k][1]);
-    for (int k = 0; k < 5; k++) bad += !gsm_precompile(NULL, src, size, 1, cs[k], "cs_5_0");
+    for (int k = 0; k < 6; k++) bad += !gsm_precompile(NULL, src, size, 1, cs[k], "cs_5_0");
     return bad;
 }
 
@@ -222,8 +223,9 @@ int gs_hw_init(void) {
     cs_resolve_depth = gsm_compute_shader(src, size, 1, "cs_resolve_depth");
     cs_load_c16 = gsm_compute_shader(src, size, 1, "cs_load_c16");
     cs_resolve_c16 = gsm_compute_shader(src, size, 1, "cs_resolve_c16");
+    cs_display_surf = gsm_compute_shader(src, size, 1, "cs_display_surf");
     if (!vs_draw || !g_layout || !vs_full || !ps_draw || !ps_load_depth || !cs_load_color || !cs_resolve_color ||
-        !cs_resolve_depth || !cs_load_c16 || !cs_resolve_c16)
+        !cs_resolve_depth || !cs_load_c16 || !cs_resolve_c16 || !cs_display_surf)
         return 0;
     if (!gsm_ring_init(&r_recs, 4, RING_RECS) || !gsm_ring_init(&r_tris, 4, RING_TRIS)) return 0;
     D3D11_BUFFER_DESC d = {0};
@@ -419,9 +421,15 @@ static void surf_release(Surf *s) {
     s->rtv = NULL; s->uav = NULL; s->srv = NULL; s->dsv = NULL; s->tex = NULL;
 }
 
+/* every surface texture (and the target copy) is g_rt_w x g_rt_h GS pixels times S: the
+ * largest frame in use, not RT_SIZE squares (at 6x a 1024 square float surface is 604 MB).
+ * One size for all: Direct3D wants the colour and depth targets of a draw equally large. The
+ * viewport stays RT_SIZE * S (pixels past the texture are clipped). size_for grows it. */
+static int g_rt_w, g_rt_h;
+
 static int surf_tex(Surf *s, int depth, int f32) {
     D3D11_TEXTURE2D_DESC d = {0};
-    d.Width = SC(RT_SIZE); d.Height = SC(RT_SIZE); d.MipLevels = 1; d.ArraySize = 1;
+    d.Width = SC(g_rt_w); d.Height = SC(g_rt_h); d.MipLevels = 1; d.ArraySize = 1;
     d.SampleDesc.Count = 1;
     d.Usage = D3D11_USAGE_DEFAULT;
     s->f32 = f32;
@@ -526,6 +534,30 @@ static void load(Surf *s) {
 }
 
 static void surf_range(Surf *s) { gs_buf_range(s->bp, s->bw, s->psm, s->bw * 64, s->h, &s->lo, &s->hi); }
+
+/* surfaces of w x h fit: else every surface is written back and dropped (they come back,
+ * loaded from GS memory, at the new size when next drawn to), and the size grows */
+static void size_for(uint32_t w, uint32_t h) {
+    if ((int)w <= g_rt_w && (int)h <= g_rt_h) return;
+    int nw = g_rt_w > (int)w ? g_rt_w : (int)((w + 63) & ~63u), nh = g_rt_h > (int)h ? g_rt_h : (int)((h + 63) & ~63u);
+    hw_flush();
+    for (int k = 0; k < 2 * NSURF; k++) {
+        Surf *o = k < NSURF ? &g_col[k] : &g_dep[k - NSURF];
+        if (o->used) {
+            finish_load(o);
+            resolve(o);
+            alpha_merge(o->lo, o->hi, o->amax);
+            o->used = 0;
+        }
+        surf_release(o);
+    }
+    if (g_snap_srv) ID3D11ShaderResourceView_Release(g_snap_srv);
+    if (g_snap) ID3D11Texture2D_Release(g_snap);
+    g_snap = NULL; g_snap_srv = NULL; g_snap_of = NULL;
+    g_rt_w = nw; g_rt_h = nh;
+    gs_logf("hardware renderer: surfaces %dx%d (%dx%d at scale %d, %.0f MB each, %.0f MB a 16-bit one)", nw, nh, SC(nw),
+            SC(nh), g_scale, SC(nw) * (double)SC(nh) * 4 / 1048576.0, SC(nw) * (double)SC(nh) * 16 / 1048576.0);
+}
 
 static Surf *get_surf(int depth, uint32_t bp, uint32_t bw, uint32_t psm, uint32_t h) {
     Surf *set = depth ? g_dep : g_col, *s = NULL, *lru = NULL;
@@ -642,7 +674,7 @@ static void snap_copy(Surf *s, int x0, int y0, int x1, int y1) {
 static int snap_need(Surf *s, const Rect *at, int alpha_only) {
     if (!g_snap) {
         D3D11_TEXTURE2D_DESC d = {0};
-        d.Width = SC(RT_SIZE); d.Height = SC(RT_SIZE); d.MipLevels = 1; d.ArraySize = 1;
+        d.Width = SC(g_rt_w); d.Height = SC(g_rt_h); d.MipLevels = 1; d.ArraySize = 1;
         d.SampleDesc.Count = 1;
         d.Usage = D3D11_USAGE_DEFAULT;
         d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -1184,6 +1216,7 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         if (sprite_texels(S, v, bx0, by0, bx1, by1, (int)S->tw, (int)S->th, tr))
             gs_buf_range(S->tbp, S->tbw, S->tpsm, (uint32_t)tr[2] + 1, (uint32_t)tr[3] + 1, &tlo, &thi);
     }
+    size_for(S->fbw * 64, h);                /* before either surface: growing drops them all */
     Surf *rt = get_surf(0, S->fbp, S->fbw, S->fpsm, h);
     Surf *ds = need_z ? get_surf(1, S->zbp, S->fbw, S->zpsm, h) : NULL;
     if (!rt || (need_z && !ds)) { st.hw--; fallback(S, R_SIZE); return 0; }
@@ -1380,47 +1413,40 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
 }
 
 /* ---- the picture at scale ------------------------------------------------------------- */
-/* the displayed rectangle at the internal resolution, from the colour surface over it
- * (gsreplay GS_SCALE; the game's display comes later, docs/HIGH_RESOLUTION.md): 0 when no
- * surface holds it. A surface the exact renderer changed is loaded (its pixels replicated). */
-int gs_hw_display_scaled(uint32_t fbp, uint32_t fbw, uint32_t x, uint32_t y, int w, int h, uint32_t **px, int *pw,
-                         int *ph) {
-    static ID3D11Texture2D *stage;
-    static uint32_t *buf;
-    static int sw, sh, cap;
-    if (!g_ok) return 0;
+/* the displayed rectangle at the internal resolution into the display texture
+ * (docs/HIGH_RESOLUTION.md 4.5), from the colour surface over it, with no write-back: 0 when
+ * no surface holds it (then the native picture from GS memory). A surface the exact
+ * renderer or an upload changed is loaded first (its pixels replicated). */
+int gs_hw_display_surface(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h) {
+    if (!g_ok || g_scale < 2) return 0;
     Surf *s = NULL;
     for (int i = 0; i < NSURF && !s; i++)
-        if (g_col[i].used && !g_col[i].f32 && g_col[i].bp == fbp && g_col[i].bw == fbw) s = &g_col[i];
+        if (g_col[i].used && !g_col[i].f32 && g_col[i].bp == fbp && g_col[i].bw == fbw && g_col[i].psm == psm)
+            s = &g_col[i];
     if (!s || x + (uint32_t)w > s->bw * 64 || y + (uint32_t)h > s->h) return 0;
     if (!s->hw_valid) load(s);
     else finish_load(s);
     hw_flush();
-    int W = SC(w), Hh = SC(h);
-    if (!stage || W > sw || Hh > sh) {
-        if (stage) ID3D11Texture2D_Release(stage);
-        stage = NULL;
-        D3D11_TEXTURE2D_DESC d = {0};
-        d.Width = (UINT)W; d.Height = (UINT)Hh; d.MipLevels = 1; d.ArraySize = 1;
-        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        d.SampleDesc.Count = 1;
-        d.Usage = D3D11_USAGE_STAGING;
-        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &stage))) return 0;
-        sw = W; sh = Hh;
-    }
-    D3D11_BOX box = {(UINT)SC(x), (UINT)SC(y), 0, (UINT)SC(x) + (UINT)W, (UINT)SC(y) + (UINT)Hh, 1};
-    ID3D11DeviceContext_CopySubresourceRegion(g_ctx, (ID3D11Resource *)stage, 0, 0, 0, 0, (ID3D11Resource *)s->tex, 0,
-                                              &box);
-    D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)stage, 0, D3D11_MAP_READ, 0, &m))) return 0;
-    if (W * Hh > cap) { cap = W * Hh; buf = (uint32_t *)realloc(buf, (size_t)cap * 4); }
-    for (int r = 0; r < Hh; r++) {
-        const uint32_t *src = (const uint32_t *)((const uint8_t *)m.pData + (size_t)r * m.RowPitch);
-        for (int c = 0; c < W; c++) buf[r * W + c] = src[c] | 0xFF000000u;
-    }
-    ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)stage, 0);
-    *px = buf; *pw = W; *ph = Hh;
+    ID3D11UnorderedAccessView *uav = (ID3D11UnorderedAccessView *)gsm_display_target(SC(w), SC(h));
+    if (!uav) return 0;
+    uint64_t c0 = __builtin_ia32_rdtsc();
+    g_tq_kind = GSM_TQ_HW_COPY;
+    gsm_tq_begin_batch();
+    gsm_tq_mark(1);
+    gsm_bind();
+    uint32_t a[4] = {0, 0, 0, 0}, b[4] = {(uint32_t)SC(x), (uint32_t)SC(y), (uint32_t)SC(w), (uint32_t)SC(h)};
+    gsm_params(0, 0, 0, 0, a, b);
+    ID3D11DeviceContext_CSSetShaderResources(g_ctx, 1, 1, &s->srv);
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 2, 1, &uav, NULL);
+    ID3D11DeviceContext_CSSetShader(g_ctx, cs_display_surf, NULL, 0);
+    ID3D11DeviceContext_Dispatch(g_ctx, (b[2] + 15) / 16, (b[3] + 15) / 16, 1);
+    ID3D11ShaderResourceView *nos = NULL;
+    ID3D11DeviceContext_CSSetShaderResources(g_ctx, 1, 1, &nos);
+    ID3D11UnorderedAccessView *none[3] = {NULL, NULL, NULL};
+    ID3D11DeviceContext_CSSetUnorderedAccessViews(g_ctx, 0, 3, none, NULL);
+    gsm_tq_mark(2);
+    g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
+    gsm_display_show(g_scale);
     return 1;
 }
 

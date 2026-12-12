@@ -146,6 +146,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_WINDOW_SIZE=WxH` | test window client size (default 1280x896), e.g. 3840x2160 to check shaders at 4K | runtime/src/gfx.c window_open |
 | `EP_TITLE_STATS=1` | the same numbers in the window title (as before 1.0; the title is now the name and version) | runtime/src/gfx.c |
 | `EP_IN_BACKGROUND=pause\|mute\|run`, `EP_SAVE_BACKUPS=N` | override [General] in_background / save_backups | runtime/src/config.c |
+| `EP_RESOLUTION_SCALE=1..8` (with `EP_RENDERER=hardware`) | the internal resolution for one run (the setting comes with plan step 5): the window shows the scaled picture, `shot_N.png` is at scale, a shader preset gets the native picture; `surfaces WxH` and `picture:` lines in game.log | docs/HIGH_RESOLUTION.md 7.1 |
 | `EP_FLICKER_FILTER=true\|false` | overrides [Video] flicker_filter (the game's anti-flicker pass) | runtime/src/gs/gs.c |
 | `EP_TEST_BACKUPS=1` | save backups also in scripted runs (normally skipped there) | runtime/src/iop_mc.c |
 | perf and hitch lines in game.log | per 5 s: VU1 cycles per pair, GS, feed, GPU waits; stalls over 25 ms | PS2_PORT_PLAYBOOK.md section 11 |
