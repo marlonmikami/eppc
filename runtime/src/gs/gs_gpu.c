@@ -473,6 +473,8 @@ void gs_gpu_submit(void) {
 /* ---- display and CPU access ---------------------------------------------------------- */
 static volatile int g_disp_native;
 
+int gs_gpu_hw_on(void) { return g_ok && g_hw; }
+
 void gs_gpu_display_native(int on) { g_disp_native = on; }
 
 int gs_gpu_display_scale(void) { return gsm_display_scale(); }

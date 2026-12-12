@@ -20,6 +20,7 @@ int gs_gpu_compile_shaders(const char *dir);
  * sprites it supports drawn with the graphics card's rasterizer, the rest by the exact
  * renderer. After gs_gpu_init; 0 when it cannot start. */
 int gs_gpu_set_hw(int on);
+int gs_gpu_hw_on(void);                     /* the hardware renderer is drawing */
 /* the hardware renderer's internal resolution (GS_SCALE / EP_RESOLUTION_SCALE), and the
  * displayed rectangle at it into the display texture (gs_hw.c; 0 when no surface holds it) */
 int gs_hw_scale(void);

@@ -34,6 +34,7 @@ extern "C" {
 #include "overlay.h"
 #include "shaders.h"
 #include "game_info.h"
+int gs_gpu_hw_on(void);                     /* gs/gs_gpu.h */
 void audio_set_volume(int level);
 }
 
@@ -72,6 +73,9 @@ static const Hint k_hints[] = {
     {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
     {"Video", "button_prompts", K_BOOL, NULL, 0, 0, false, "Xbox button prompts"},
+    {"Video", "resolution_scale", K_LIST,
+     "1=Native (640x448)\0" "2=2x (1280x896, ~720p)\0" "3=3x (1920x1344, ~1080p)\0" "4=4x (2560x1792, ~1440p)\0"
+     "5=5x (3200x2240)\0" "6=6x (3840x2688, ~4K)\0", 0, 0, true, "Internal resolution"},
     {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker filter (softer)"},
     {"Video", "show_fps", K_BOOL, NULL, 0, 0, true, "Show FPS"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
@@ -418,8 +422,11 @@ static void option_row(int k) {
     ImGui::TextUnformatted(label);
     if (h && h->tag) { ImGui::SameLine(); ImGui::TextDisabled("%s", h->tag); }
     if (h && !h->live) { ImGui::SameLine(); ImGui::TextDisabled("(after restart)"); }
+    /* the internal resolution needs the hardware renderer running (GPU (fast)) */
+    bool off = !_stricmp(key, "resolution_scale") && !gs_gpu_hw_on();
     ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.0f + ImGui::GetFontSize() * 14);
     ImGui::SetNextItemWidth(-1);
+    if (off) ImGui::BeginDisabled();
     bool changed = false;
     std::string val = cur;
     int kind = h ? h->kind : K_TEXT;
@@ -483,7 +490,13 @@ static void option_row(int k) {
         snprintf(buf, sizeof buf, "%s", cur.c_str());
         if (ImGui::InputText("##v", buf, sizeof buf, ImGuiInputTextFlags_EnterReturnsTrue)) { val = buf; changed = true; }
     }
+    if (off) {
+        ImGui::EndDisabled();
+        ImGui::TextDisabled("Needs the GPU (fast) renderer (Performance, below; after restart).");
+    }
     note_help(help);
+    if (!_stricmp(key, "resolution_scale") && !off && atoi(cur.c_str()) > 1 && shaders_enabled())
+        ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "A shader preset is on: it gets the native picture (Shader page).");
     if (kind == K_SHADER) {     /* a switch compiles in the background; the old shader draws meanwhile */
         if (shaders_compiling()) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Compiling shader...");
         else if (shaders_failed() && !cur.empty())
@@ -551,7 +564,7 @@ static void page_groups(const char *section, const Group *groups, int ngroups, b
 }
 static const Group k_video_groups[] = {
     {"Display", {"fullscreen", "scale", "widescreen", "smooth", "vsync", "show_fps"}, NULL},
-    {"Game picture", {"flicker_filter", "button_prompts"}, NULL},
+    {"Game picture", {"resolution_scale", "flicker_filter", "button_prompts"}, NULL},
     {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}, NULL},
     {"Performance", {"renderer", "graphics_thread", "frame_skip"}, NULL},
 };

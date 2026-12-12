@@ -243,6 +243,21 @@ frame check (it reads the written-back native frame when it is needed).
     frame, the window shows the 6x picture filtered down (smooth edges), screenshots
     identical before and after the surface resize. With CRT Lottes: 640 x 448 to the preset.
     The Direct3D debug layer is not installed here (Windows "Graphics Tools").
+- **Step 5 done (2026-12-11).** The setting (4.6):
+  - `[Video] resolution_scale` 1-6 (config.c, default 1; EP_RESOLUTION_SCALE), menu Video,
+    "Game picture": "Internal resolution", Native (640x448) to 6x (3840x2688, ~4K). Greyed
+    out with "Needs the GPU (fast) renderer" when another renderer runs.
+  - Applies at once: widescreen.c reads it each frame into `g_gs_scale_request`; gs_hw.c
+    `gs_hw_vblank` (GS thread, between frames) writes every surface back, drops them (they
+    come back at the new scale, loaded from GS memory) and changes the scale. A game.ini value
+    takes effect before the first picture (the renderer starts at 1x). EP_RESOLUTION_SCALE /
+    GS_SCALE set at the start fix the scale (tests).
+  - Shader preset on with a scale above 1: a note on screen for 6 s (d3d.c), and one under
+    the setting in the menu.
+  - **Checks:** gsreplay `GS_SCALE_SWITCH="30:4,90:2,150:6,200:1"` on the long battle dump:
+    GS memory byte-identical to native, each stretch's pictures at its scale. In the game
+    (ws_battle route, game.ini resolution_scale = 3): 3x from the first picture, screenshots
+    1920x1344; the menu shows the row (and greyed out with renderer = gpu).
 
 ## 8. Owner's decisions (2026-12-11)
 

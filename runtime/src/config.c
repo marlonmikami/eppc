@@ -58,6 +58,11 @@ static const Option k_options[] = {
      "stretch_aspect = as large as fits with square game pixels (640:448, a little wider than 4:3); integer = "
      "the largest whole multiple of the game's picture that fits, in width and height (CRT shaders: even "
      "scanlines and mask, no bands). Older values (1x-8x, integer_height) count as integer."},
+    {"Video", "resolution_scale", "1", "EP_RESOLUTION_SCALE",
+     "Internal resolution, 1-6: the game drawn at this many times the PS2's 640x448 (2: 1280x896, "
+     "3: 1920x1344, 4: 2560x1792, 5: 3200x2240, 6: 3840x2688), then fitted to the window. Sharper 3D, "
+     "edges and effects; 2D art and text keep their own resolution. Only with renderer = hardware (GPU "
+     "(fast)). Shader presets get the native picture (they are made for it). Changes apply at once."},
     {"Video", "flicker_filter", "true", "EP_FLICKER_FILTER",
      "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
      "with the one below, made for interlaced TVs. Off: a sharper picture."},

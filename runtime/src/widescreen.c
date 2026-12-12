@@ -45,6 +45,13 @@ void widescreen_vblank(void) {
                 ep_log("gfx", "anti-flicker filter %s", off ? "off" : "on");
             }
         }
+        /* [Video] resolution_scale: the hardware renderer takes it between frames (gs_hw.c) */
+        {
+            extern volatile int g_gs_scale_request;
+            int sc = atoi(config_str("Video", "resolution_scale"));   /* read each frame: no log */
+            sc = sc < 1 ? 1 : sc > 6 ? 6 : sc;
+            if (sc != g_gs_scale_request) g_gs_scale_request = sc;
+        }
         static int fmc = -1; int m = config_bool("General", "fast_memory_card");
         if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }
         static int at_start = -1;

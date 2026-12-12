@@ -535,11 +535,9 @@ static void load(Surf *s) {
 
 static void surf_range(Surf *s) { gs_buf_range(s->bp, s->bw, s->psm, s->bw * 64, s->h, &s->lo, &s->hi); }
 
-/* surfaces of w x h fit: else every surface is written back and dropped (they come back,
- * loaded from GS memory, at the new size when next drawn to), and the size grows */
-static void size_for(uint32_t w, uint32_t h) {
-    if ((int)w <= g_rt_w && (int)h <= g_rt_h) return;
-    int nw = g_rt_w > (int)w ? g_rt_w : (int)((w + 63) & ~63u), nh = g_rt_h > (int)h ? g_rt_h : (int)((h + 63) & ~63u);
+/* every surface written back and dropped: they come back, loaded from GS memory, at the new
+ * size or scale when next drawn to */
+static void drop_all(void) {
     hw_flush();
     for (int k = 0; k < 2 * NSURF; k++) {
         Surf *o = k < NSURF ? &g_col[k] : &g_dep[k - NSURF];
@@ -554,6 +552,12 @@ static void size_for(uint32_t w, uint32_t h) {
     if (g_snap_srv) ID3D11ShaderResourceView_Release(g_snap_srv);
     if (g_snap) ID3D11Texture2D_Release(g_snap);
     g_snap = NULL; g_snap_srv = NULL; g_snap_of = NULL;
+}
+
+static void size_for(uint32_t w, uint32_t h) {
+    if ((int)w <= g_rt_w && (int)h <= g_rt_h) return;
+    int nw = g_rt_w > (int)w ? g_rt_w : (int)((w + 63) & ~63u), nh = g_rt_h > (int)h ? g_rt_h : (int)((h + 63) & ~63u);
+    drop_all();
     g_rt_w = nw; g_rt_h = nh;
     gs_logf("hardware renderer: surfaces %dx%d (%dx%d at scale %d, %.0f MB each, %.0f MB a 16-bit one)", nw, nh, SC(nw),
             SC(nh), g_scale, SC(nw) * (double)SC(nh) * 4 / 1048576.0, SC(nw) * (double)SC(nh) * 16 / 1048576.0);
@@ -1472,8 +1476,23 @@ void gs_hw_log_stats(void) {
             (unsigned long long)st.draws);
 }
 
+/* [Video] resolution_scale (widescreen.c reads it each frame; 0: none asked): applied here,
+ * between frames on the GS thread. EP_RESOLUTION_SCALE / GS_SCALE at the start win */
+volatile int g_gs_scale_request;
+
 void gs_hw_vblank(void) {
-    static int n;
+    static int n, env = -1;
+    if (env < 0) env = getenv("GS_SCALE") || getenv("EP_RESOLUTION_SCALE");
+    int want = g_gs_scale_request;
+    if (g_ok && !env && want >= 1 && want <= 8 && want != g_scale) {
+        drop_all();
+        gs_logf("hardware renderer: scale %d -> %d", g_scale, want);
+        g_scale = want;
+        const char *dr = getenv("GS_DIRECT");
+        g_direct = dr ? atoi(dr) != 0 : g_scale > 1;
+        gs_logf("hardware renderer: surfaces %dx%d at scale %d (%.0f MB each, %.0f MB a 16-bit one)", g_rt_w, g_rt_h,
+                g_scale, SC(g_rt_w) * (double)SC(g_rt_h) * 4 / 1048576.0, SC(g_rt_w) * (double)SC(g_rt_h) * 16 / 1048576.0);
+    }
     if (++n % 600 == 0) {                    /* every ten seconds or so */
         gs_hw_log_stats();
         memset(&st, 0, sizeof st);

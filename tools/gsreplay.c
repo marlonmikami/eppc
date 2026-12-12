@@ -11,6 +11,9 @@
  * GS_SCALE=S (with GS_GPU=3): the hardware renderer at S times the resolution
  * (docs/HIGH_RESOLUTION.md); each frame also as out_prefix_NN_xS.png, the displayed
  * rectangle at that resolution (none when no surface of the renderer holds it).
+ * GS_SCALE_SWITCH="frame:S,frame:S" (GS_GPU=3, without GS_SCALE): change the scale at those
+ * frames as the game's [Video] resolution_scale does (gs_hw.c gs_hw_vblank; a check that
+ * switching mid-scene leaves GS memory as at native).
  * EP_D3D_DEBUG=1: the Direct3D debug layer, messages printed (needs the Windows
  * optional feature "Graphics Tools").
  *
@@ -144,6 +147,19 @@ int main(int argc, char **argv) {
             if (g_gs_prim_limit && g_gs_prims_total >= g_gs_prim_limit) break;
         } else if (type == 1) {
             p++;
+            if (getenv("GS_SCALE_SWITCH")) {
+                extern volatile int g_gs_scale_request;
+                void gs_hw_vblank(void);
+                for (const char *q = getenv("GS_SCALE_SWITCH"); q && *q;) {
+                    int f = atoi(q), sc = 0;
+                    const char *c = strchr(q, ':');
+                    if (c) sc = atoi(c + 1);
+                    if (f == frame && sc > 0) g_gs_scale_request = sc;
+                    q = strchr(q, ',');
+                    if (q) q++;
+                }
+                gs_hw_vblank();
+            }
             uint32_t *px; int w, h;
             double td = now_s();
             if (g_gs_backend == 2) gs_display_request();

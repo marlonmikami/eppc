@@ -1010,7 +1010,16 @@ void d3d_present(void) {
     if (!g_rtv) return;
     /* a shader preset gets the native picture (docs/HIGH_RESOLUTION.md section 8): the GS is
      * asked for it from the next frame on */
-    gs_gpu_display_native(shaders_enabled() || shaders_pending());
+    {
+        int native = shaders_enabled() || shaders_pending();
+        gs_gpu_display_native(native);
+        /* both on: a note, once each time they meet (owner, 2026-12-11) */
+        static int clash;
+        int now = native && gs_gpu_hw_on() && gs_hw_scale() > 1;
+        if (now && !clash)
+            overlay_toast("Shader preset on: native resolution", 6.0);
+        clash = now;
+    }
     if (g_hdr && !hdr_targets()) {
         ep_log("d3d", "no HDR intermediate textures: SDR output");
         g_hdr_failed = 1;
