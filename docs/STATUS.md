@@ -26,6 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-12): RecompLauncher support** (docs/RECOMPLAUNCHER.md): recomplauncher.json in
+every package, the launcher's windowless `--prepare` step, the zip named ...-Windows-x64.zip.
+Not tried in RecompLauncher itself; the README badge waits for the owner.
+
 **Parked (2026-12-12, owner: no priority): the Japanese disc (Poison Pink, SLPS_258.54,
 VER 1.03; the USA disc is VER 1.00).** Tested: its executable recompiles (14,747 functions
 against 14,756) and runs on our runtime: title, menu (circle confirms), the prologue movie,
