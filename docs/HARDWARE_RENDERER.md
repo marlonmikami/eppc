@@ -639,6 +639,34 @@ textures straight from drawn surfaces would save little; the uploads are the lar
 Not yet checked: how much of the memory figure is GPU work and how much is the GPU waiting
 for the CPU between the batch's timestamps.
 
+**Skipping repeated uploads: tried, not worth it (2026-12-12).** The idea: skip an upload
+when GS memory already holds exactly those pixels. Measured on four recordings (battle, town
+tour, rest, dialogue; "GPU (fast)", desktop):
+
+| | town tour | battle | rest | dialogue |
+| --- | --- | --- | --- | --- |
+| uploaded per vblank | 3.3 MB | 2.3 MB | 3.4 MB | 2.2 MB |
+| same place and pixels as an earlier upload | 75 % | 69 % | 72 % | 57 % |
+| memory still holding them (skippable) | 1 % | 0 % | 0 % | 0 % |
+| GS memory work, GPU ms per vblank (share of GS time) | 0.57 (43 %) | 0.66 (54 %) | 0.70 (46 %) | 0.55 (51 %) |
+
+The repeats are not idle rewrites. The game streams textures through the same small areas of
+GS memory: texture A, the draws that use it, then texture B into the same place, and next frame A
+again. Each upload equals one from the frame before, but something else has been written there
+in between. The 8-bit texture area at block 0x3200 is also uploaded in different shapes each
+frame (512x512, 512x256, 256x256) and has a mask drawn over it every frame (UPSCALING_STUDY.md).
+
+The test build kept, for each 256-byte block, a hash of the upload that last wrote it.
+Every other write to GPU memory cleared the record: exact-renderer drawing, copies, write-backs,
+a reload from the CPU. An upload was skipped when all its blocks (computed exactly, not page-wide)
+still held its own hash. The pictures were identical with skipping on and off (240 screenshots).
+The gain was about 1 % of the bytes, against hashing ~3 MB per vblank on the graphics thread, so
+the code was removed.
+
+Cutting this cost would need a texture cache: A and B kept as separate GPU textures and draws
+pointed at them, as PCSX2 does. That is the design this renderer avoided on purpose (section 3:
+textures read straight from GS memory). It is worth it only if integrated GPUs need the time.
+
 ### 13.7 Lessons
 
 - **To match a reference renderer, run its arithmetic, not an equivalent.** Hardware

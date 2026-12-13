@@ -46,9 +46,10 @@ leaves stretched, depth effects on the 3D maps. HD texture packs are dropped.
 ## C. CPU-side performance (weak CPUs)
 
 The CPU side is fast enough on desktop PCs (60 fps on one core). For weaker CPUs, in order:
-skip re-uploads of unchanged textures, split the graphics thread (VIF1+VU1 / GS submission),
-reuse VU1 results when program and inputs repeat, VU1 runs in parallel when independent, and
-later VU1 on the GPU (research). Details: docs/STATUS.md "Open items", docs/HISTORY.md
+split the graphics thread (VIF1+VU1 / GS submission), reuse VU1 results when program and
+inputs repeat, VU1 runs in parallel when independent, and later VU1 on the GPU (research).
+Skipping re-uploads of unchanged textures was tried on 2026-12-12 and only 1 % of the bytes
+could be skipped (docs/HARDWARE_RENDERER.md 13.8). Details: docs/STATUS.md "Open items", docs/HISTORY.md
 "Performance plan".
 
 ## D. Testing tools
