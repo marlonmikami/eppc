@@ -28,6 +28,7 @@
 #include "gs_study.h"
 #include "texmap.h"
 #include "../watchdog.h"
+#include "thread_check.h"
 
 static int g_on;
 /* cost, host cycles: uploads (hash, match, owner marks), draws; counts */
@@ -655,6 +656,7 @@ static void on_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t sx, uint3
 }
 
 static DWORD WINAPI worker(LPVOID arg) {
+    tc_thread(TC_TEXMAP, "texture map");
     (void)arg;
     wd_register_thread("texture map");
     Ev *mine = NULL;

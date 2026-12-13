@@ -22,6 +22,7 @@
 #include "perf_hud.h"
 #include "hw.h"
 #include "sif.h"
+#include "thread_check.h"
 
 #define MAX_THREADS 256
 #define MAX_SEMAS 512
@@ -208,11 +209,12 @@ static void run_handler(const Handler *h, uint32_t a0) {
 }
 
 void kernel_raise_intc(int cause) {
+    TC_ON(TC_EE);
     hw_set_intc(cause);
     if (g_intc_mask & (1u << cause)) g_pending_intc |= 1u << cause;
 }
 
-void kernel_raise_dmac(int ch) { g_pending_dmac |= 1u << ch; }
+void kernel_raise_dmac(int ch) { TC_ON(TC_EE); g_pending_dmac |= 1u << ch; }
 
 static void deliver_interrupts(void) {
     if (g_in_interrupt || !g_int_enabled) return;
@@ -515,6 +517,7 @@ static void sema_signal(Cpu *c, int id) {
 static uint32_t g_osd_config = 1u << 16;
 
 void ee_syscall(Cpu *c, uint32_t pc) {
+    TC_ON(TC_EE);
     int n = (int)c->r[3].sw[0];
     WD_EVENT(WD_SYSCALL, (uint32_t)n & 0xFF, c->r[4].uw[0], (uint32_t)g_current);
     if (n < 0) n = -n;
@@ -800,6 +803,7 @@ done:
 /* wake a guest thread from host code (what an IOP-side completion would do
  * through the game's own RPC server); an early wakeup is counted */
 void kernel_wakeup_thread(int id) {
+    TC_ON(TC_EE);
     Thread *t = thread(id);
     if (!t) { ep_log("kernel", "wakeup of unknown thread %d", id); return; }
     if (t->status == THS_WAIT && t->wait_type == WAIT_SLEEP) make_ready(t);

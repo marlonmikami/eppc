@@ -16,6 +16,7 @@
 #include "hw.h"
 #include "pad_script.h"
 #include "iso.h"
+#include "thread_check.h"
 void gfx_init(void);
 
 static void load_elf(const char *path) {
@@ -180,6 +181,16 @@ static void output_dir_init(void) {
 
 int g_restarted;                /* started by the settings menu's Restart (gfx.c window_show) */
 
+#ifdef EP_THREAD_CHECK
+/* the thread checker's reports go to the log; the EE thread's add the guest stack */
+static void tc_log_line(const char *line) { ep_log("thread", "%s", line); }
+static void tc_guest_stack(void) {
+    Cpu *c = kernel_current_cpu();
+    if (c) ep_log_stack(c);
+}
+static void tc_at_exit(void) { tc_summary(); }
+#endif
+
 int main(int argc, char **argv) {
     /* --compile-shaders <folder>: the GPU renderers' shaders compiled into the folder, then
      * exit (tools/make_package.py: the package ships them, so a first start does not wait
@@ -209,6 +220,14 @@ int main(int argc, char **argv) {
         }
     }
     output_dir_init();          /* before anything is written (game.log) */
+    /* this thread runs the game; it also does the graphics work until a feed
+     * thread takes it over (gfx_init) */
+    tc_thread(TC_EE | TC_GFX, "EE");
+#ifdef EP_THREAD_CHECK
+    tc_log_hook = tc_log_line;
+    tc_guest_stack_hook = tc_guest_stack;
+    atexit(tc_at_exit);
+#endif
     SetUnhandledExceptionFilter(crash_filter);
     /* switches: --record (record the player's input from the start: EP_RECORD,
      * pad_script.c), --iso PATH (the disc image: EP_ISO, as the tools pass it); the first

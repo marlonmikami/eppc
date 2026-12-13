@@ -5,6 +5,7 @@
 #include "gs.h"
 #include "gif.h"
 #include "gs_internal.h"
+#include "thread_check.h"
 
 typedef struct GifPath {
     uint32_t nloop;     /* loops left in the current tag (0: expecting a tag) */
@@ -55,6 +56,7 @@ void (*gif_record_hook)(int path, const void *data, uint32_t qwc);
 
 static uint32_t gif_transfer_run(int path, const void *data, uint32_t qwc);
 uint32_t gif_transfer(int path, const void *data, uint32_t qwc) {
+    TC_ON(TC_GFX);
     uint32_t used = gif_transfer_run(path, data, qwc);
     if (gif_record_hook && used) gif_record_hook(path, data, used);
     return used;

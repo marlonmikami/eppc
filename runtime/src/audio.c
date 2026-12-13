@@ -19,6 +19,7 @@
 #include "runtime.h"
 #include "sound_check.h"
 #include "iso.h"
+#include "thread_check.h"
 
 #define RATE 44100
 #define BUF_FRAMES 1024         /* ~23 ms per buffer */
@@ -330,6 +331,7 @@ static void mix(int16_t *out, int frames) {
 }
 
 static DWORD WINAPI audio_thread(LPVOID arg) {
+    tc_thread(TC_AUDIO, "audio");
     (void)arg;
     HANDLE ev = CreateEventA(NULL, FALSE, FALSE, NULL);
     WAVEFORMATEX wf = {0};

@@ -13,6 +13,7 @@
 #include "gs_gpu_mem.h"
 #include <d3dcompiler.h>
 #include "gs_study.h"
+#include "thread_check.h"
 
 extern const char g_gs_mem_hlsl[];          /* gs_mem.hlsl, embedded at build time */
 extern const unsigned g_gs_mem_hlsl_size;
@@ -446,6 +447,7 @@ void gsm_queue_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint
 }
 
 void gsm_run_transfers(void) {
+    TC_GPU();
     if (!T.nup && !T.nclut) return;
     gsm_bind();
     /* the data (pixels and CLUT descriptors) in one go */
@@ -467,6 +469,7 @@ void gsm_run_transfers(void) {
 }
 
 void gsm_snapshot(uint32_t lo, uint32_t hi) {
+    TC_GPU();
     D3D11_BOX box = {lo * 256, 0, 0, hi * 256, 1, 1};
     if (box.right > GS_VRAM_WORDS * 4) box.right = GS_VRAM_WORDS * 4;
     if (box.left < box.right)
@@ -562,6 +565,7 @@ static int lit_of(const uint32_t *px, int n) {
 }
 
 int gsm_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
+    TC_GPU();
     disp_size(w, h);
     int back = g_front ^ 1;
     decode(u_dsp[back], fbp, fbw, psm, x, y, w, h);
@@ -610,6 +614,7 @@ void *gsm_display_target(int w, int h) {
 }
 
 void gsm_display_show(int scale) {
+    TC_GPU();
     g_front ^= 1;
     g_disp_scale = scale;
 }
@@ -623,12 +628,14 @@ void *gsm_display_srv(int *w, int *h) {
 }
 
 int gsm_display_read(uint32_t **px, int *w, int *h) {
+    TC_GPU();
     if (!read_tex(g_front, px)) return 0;
     *w = g_disp_w; *h = g_disp_h;
     return 1;
 }
 
 void gsm_to_cpu(void) {
+    TC_GPU();
     ID3D11DeviceContext_CopyResource(g_ctx, (ID3D11Resource *)b_vram_stage, (ID3D11Resource *)b_vram);
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(GSM_TIMED_MAP(3, ID3D11DeviceContext_Map(g_ctx, (ID3D11Resource *)b_vram_stage, 0, D3D11_MAP_READ, 0, &m))))
@@ -638,5 +645,6 @@ void gsm_to_cpu(void) {
 }
 
 void gsm_from_cpu(void) {
+    TC_GPU();
     ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)b_vram, 0, NULL, g_gs_vram, 0, 0);
 }

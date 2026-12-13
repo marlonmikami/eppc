@@ -21,6 +21,7 @@
 #include "vu1_core.h"
 #include "../frame_prof.h"
 #include "vu1_compiled.h"
+#include "thread_check.h"
 
 Vu1State g_v1;
 uint64_t g_vu1_cycles;      /* host cycles spent in VU1 (statistics) */
@@ -149,6 +150,7 @@ static int g_nkicks;
 
 static void vu1_xgkick_body(uint32_t addr);
 void vu1_xgkick(uint32_t addr) {
+    TC_ON(TC_GFX);
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
     if (fp_cat < 0) fp_cat = frame_prof_category("gs_kick");
     FP_PUSH(fp_cat);
@@ -355,6 +357,7 @@ static void vu1_save_run(uint32_t addr) {
 
 static void vu1_run_body(uint32_t addr);
 void vu1_run(uint32_t addr) {
+    TC_ON(TC_GFX);
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
     if (fp_cat < 0) fp_cat = frame_prof_category("vu1");
     FP_PUSH(fp_cat);

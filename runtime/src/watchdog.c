@@ -5,6 +5,7 @@
 #include <string.h>
 #include <windows.h>
 #include "watchdog.h"
+#include "thread_check.h"
 
 double host_seconds(void);
 void ep_log(const char *chan, const char *fmt, ...);
@@ -307,6 +308,7 @@ static void trip(int verdict, const char *fmt, ...) {
 }
 
 static DWORD WINAPI wd_thread(LPVOID arg) {
+    tc_thread(TC_WATCH, "watchdog");
     (void)arg;
     uint64_t hb_seen = g_wd_heartbeat;
     double hb_since = 0, now_real = 0;

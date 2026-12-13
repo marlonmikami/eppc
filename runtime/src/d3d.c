@@ -25,6 +25,7 @@
 #include "png.h"
 #include "gs/gs_gpu.h"
 #include "perf_hud.h"
+#include "thread_check.h"
 
 ID3D11Device *g_dev;
 ID3D11DeviceContext *g_ctx;
@@ -419,6 +420,7 @@ static void hdr_pass(ID3D11ShaderResourceView *srv, int ui) {
 
 /* the picture as RGBA8 rows (the GS's 0xAABBGGRR words are R8G8B8A8 in memory) */
 void d3d_upload_frame(const uint32_t *px, int w, int h) {
+    TC_GPU();
     if (w != g_frame_w || h != g_frame_h) {
         if (g_frame_srv) ID3D11ShaderResourceView_Release(g_frame_srv);
         if (g_frame) ID3D11Texture2D_Release(g_frame);
@@ -441,6 +443,7 @@ void d3d_device(void **dev, void **ctx) { *dev = g_dev; *ctx = g_ctx; }
 
 /* show a picture that is already on the GPU (the GPU GS's display texture) */
 void d3d_present_srv(void *srv, int w, int h) {
+    TC_GPU();
     ID3D11ShaderResourceView *keep = g_frame_srv;
     int kw = g_frame_w, kh = g_frame_h, ks = g_frame_scale;
     g_frame_srv = (ID3D11ShaderResourceView *)srv;
@@ -613,6 +616,7 @@ static int write_png_wic(const char *path, const uint32_t *rgba, int w, int h) {
     return ok;
 }
 static DWORD WINAPI shot_thread(LPVOID arg) {
+    tc_thread(TC_JOB, "screenshot");
     ShotJob *j = (ShotJob *)arg;
     int ok = write_png_wic(j->name, j->px, j->w, j->h) || write_png(j->name, j->px, j->w, j->h);
     ep_log("d3d", "screenshot %s (%dx%d)%s", j->name, j->w, j->h, ok ? "" : ": not written");
@@ -896,6 +900,7 @@ static int g_feed_seq;
 static char g_feed_old[2][MAX_PATH * 2];    /* the last two written (deleted in turn, at exit) */
 
 static DWORD WINAPI feed_thread(LPVOID arg) {
+    tc_thread(TC_JOB, "picture feed");
     BgJob *j = (BgJob *)arg;
     HRESULT co = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     int ok = write_png_wic(j->path, j->px, j->w, j->h);
@@ -1019,6 +1024,7 @@ static void finish(int scene_in_bb) {
 }
 
 void d3d_present(void) {
+    TC_GPU();
     resize_if_needed();
     if (!g_hdr_failed) {
         int want = hdr_wanted();

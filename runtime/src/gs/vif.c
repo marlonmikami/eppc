@@ -12,6 +12,7 @@
 #include "vif.h"
 #include "vu1.h"
 #include "runtime.h"
+#include "thread_check.h"
 
 static struct {
     uint32_t cl, wl, mode, mask;
@@ -214,6 +215,7 @@ void vif1_log_state(void) {
 }
 
 void vif1_write(const uint32_t *q, uint32_t qwc) {
+    TC_ON(TC_GFX);
     uint32_t total = g_vif_ncarry + qwc * 4;
     const uint32_t *buf;
     if (!g_vif_ncarry) {

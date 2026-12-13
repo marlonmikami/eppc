@@ -27,6 +27,7 @@
 
 #define LIBRA_RUNTIME_D3D11
 #include "../third_party/librashader/librashader_ld.h"
+#include "thread_check.h"
 
 static libra_instance_t g_lib;
 static libra_d3d11_filter_chain_t g_chain;
@@ -461,6 +462,7 @@ static int write_bg_wrapper(const char *path, const char *bg, LONG gen, char *ou
 }
 
 static DWORD WINAPI compile_thread(LPVOID arg) {
+    tc_thread(TC_SHADER, "shader compile");
     Request *rq = (Request *)arg;
     Built b = {0};
     b.gen = rq->gen;

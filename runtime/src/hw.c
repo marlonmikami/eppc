@@ -12,6 +12,7 @@
 #include "watchdog.h"
 #include "frame_prof.h"
 #include "sif.h"
+#include "thread_check.h"
 void pad_vsync(void);
 
 static uint32_t g_ee_regs[0x10000 / 4];    /* 0x10000000 .. 0x1000FFFF */
@@ -107,6 +108,7 @@ static double timers_next(double now) {
 uint32_t g_intc_stat, g_intc_mask;
 
 void hw_set_intc(int cause) {
+    TC_ON(TC_EE);
     g_intc_stat |= 1u << cause;
 }
 
@@ -133,6 +135,7 @@ static uint8_t *dma_mem(uint32_t addr) {
 }
 
 void dma_complete(int ch) {
+    TC_ON(TC_EE);
     *dma_reg(ch, D_CHCR) &= ~0x100u;
     EE(D_STAT) |= 1u << ch;
     if ((EE(D_STAT) >> 16) & (1u << ch)) kernel_raise_dmac(ch);
@@ -191,6 +194,7 @@ static void log_once(const char *what, uint32_t a, uint32_t v) {
 
 static uint32_t hw_read32_body(uint32_t a);
 uint32_t hw_read32(uint32_t a) {
+    TC_ON(TC_EE);
     uint32_t v = hw_read32_body(a);
     if (g_wd_on) wd_hw_read(a & 0x1FFFFFFFu, v);
     return v;
@@ -233,6 +237,7 @@ static void trace_io(uint32_t p, uint32_t v) {
 }
 
 void hw_write32(uint32_t a, uint32_t v) {
+    TC_ON(TC_EE);
     uint32_t p = a & 0x1FFFFFFFu;
     trace_io(p, v);
     if (p >= 0x10002000 && p < 0x10002040) {       /* IPU: the low word is the register */
@@ -303,6 +308,7 @@ void hw_write32(uint32_t a, uint32_t v) {
 }
 
 uint64_t hw_read64(uint32_t a) {
+    TC_ON(TC_EE);
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x10002000 && p < 0x10002040) return ipu_read64(p & 0x38);
     if (p >= 0x12000000) {
@@ -314,6 +320,7 @@ uint64_t hw_read64(uint32_t a) {
 }
 
 void hw_write64(uint32_t a, uint64_t v) {
+    TC_ON(TC_EE);
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x10002000 && p < 0x10002040) { ipu_write64(p & 0x38, v); return; }
     if (p >= 0x12000000) {
@@ -329,6 +336,7 @@ void hw_write64(uint32_t a, uint64_t v) {
 }
 
 void hw_write128(uint32_t a, U128 v) {
+    TC_ON(TC_EE);
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x10004000 && p < 0x10008000) {     /* VIF0/VIF1/GIF/IPU FIFOs */
         if (p >= 0x10007010 && p < 0x10007020) { ipu_fifo_write(v.uw); return; }
@@ -341,6 +349,7 @@ void hw_write128(uint32_t a, U128 v) {
 }
 
 U128 hw_read128(uint32_t a) {
+    TC_ON(TC_EE);
     U128 r;
     uint32_t p = a & 0x1FFFFFFFu;
     if (p >= 0x10007000 && p < 0x10007010) { ipu_fifo_read(r.uw); return r; }
@@ -406,6 +415,7 @@ double (*hw_next_hook)(void);
 
 static void hw_update_body(void);
 void hw_update(void) {
+    TC_ON(TC_EE);
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
     if (fp_cat < 0) fp_cat = frame_prof_category("hw");
     FP_PUSH(fp_cat);

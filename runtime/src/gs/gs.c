@@ -15,6 +15,7 @@
 #include "font_hi.h"
 #include "gs_study.h"
 #include "png.h"
+#include "thread_check.h"
 
 /* 0: software rasterizer, 1: GPU (gs_gpu.c), 2: both, comparing every displayed frame */
 int g_gs_backend;
@@ -267,6 +268,7 @@ static void trx_put(uint32_t v) {
 
 /* IMAGE data in bulk: whole quadwords; returns how many were taken */
 uint32_t gs_image(const uint32_t *q, uint32_t qwc) {
+    TC_ON(TC_GFX);
     if (!T.active) return qwc;
     int bits = gs_psm_bits(T.psm);
     if (bits != 8 && bits != 32 && bits != 16) {
@@ -291,6 +293,7 @@ uint32_t gs_image(const uint32_t *q, uint32_t qwc) {
 }
 
 void gs_hwreg(uint64_t data) {
+    TC_ON(TC_GFX);
     if (!T.active) return;
     uint64_t c0 = __builtin_ia32_rdtsc();
     switch (gs_psm_bits(T.psm)) {
@@ -413,6 +416,7 @@ void gs_write_packed_rgbaq(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
 }
 
 void gs_write(int reg, uint64_t v) {
+    TC_ON(TC_GFX);
     switch (reg) {
     case GS_PRIM: R.prim = v; g_nvq = 0; g_strip_n = 0; break;
     case GS_RGBAQ: {
@@ -1144,6 +1148,7 @@ static int64_t min_done(void) {
 
 uint64_t g_gs_flush_cycles, g_gs_flushes;
 void gs_flush(void) {
+    TC_ON(TC_GFX);
     if (g_gs_backend == 1) { gs_gpu_to_cpu(); return; }     /* g_gs_vram up to date */
     if (g_nworkers > 0) {
         int64_t head = g_head;
@@ -1215,6 +1220,7 @@ void gs_worker_stats(char *out, size_t n) {
 }
 
 static DWORD WINAPI worker_main(LPVOID arg) {
+    tc_thread(TC_GSW, "GS worker");
     int id = (int)(intptr_t)arg;
     _mm_setcsr(_mm_getcsr() | 0x8040);      /* flush-to-zero + denormals-are-zero */
     t_wid = id;
@@ -1434,6 +1440,7 @@ static void disp_read(const DispReq *d, uint32_t *buf) {
 }
 
 int gs_display(uint32_t **pixels, int *width, int *height) {
+    TC_ON(TC_GFX);
     static uint32_t *buf;
     static int cap;
     DispReq d;
@@ -1485,6 +1492,7 @@ static void disp_capture(void *arg) {
 void gs_set_frame_skip(int on) { g_noskip = !on || getenv("EP_NO_FRAMESKIP") != NULL; }
 
 void gs_frame_flip(void) {
+    TC_ON(TC_GFX);
     if (g_noskip < 0) g_noskip = getenv("EP_NO_FRAMESKIP") != NULL;
     g_flip_ok = !g_frame_skipped;
     g_frame_skipped = 0;
@@ -1574,6 +1582,7 @@ static void gpu_display_request(void) {
 }
 
 void gs_display_request(void) {
+    TC_ON(TC_GFX);
     if (g_gs_backend == 1) { gpu_display_request(); return; }
     if (g_gs_backend == 2) {
         DispReq d;
@@ -1624,6 +1633,7 @@ void gs_display_unlock(void) { if (g_gs_backend != 1) LeaveCriticalSection(&g_di
  * gs_load_pcsx2_state reads; VRAM at byte 425); returns its size. Call
  * gs_flush first (the GPU GS keeps VRAM on the GPU). */
 uint32_t gs_save_pcsx2_state(FILE *f) {
+    TC_ON(TC_GFX);
     uint8_t *d = (uint8_t *)calloc(1, 441 + GS_VRAM_WORDS * 4);
     uint32_t ver = 9;
     memcpy(d, &ver, 4);

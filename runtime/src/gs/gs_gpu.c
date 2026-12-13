@@ -21,6 +21,7 @@
 #include "gs_gpu_mem.h"
 #include "gs_hw.h"
 #include "gs_study.h"
+#include "thread_check.h"
 
 extern const char g_gs_gpu_hlsl[];          /* gs_gpu.hlsl, embedded at build time */
 extern const unsigned g_gs_gpu_hlsl_size;
@@ -333,6 +334,7 @@ int gs_gpu_tri_setup(const Setup *S, const Vtx *v, uint32_t *P, int32_t box[4], 
 }
 
 void gs_gpu_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
+    TC_GPU();
     if (!g_ok) return;
     if (g_hw && gs_hw_prim(S, type, gouraud, v)) return;
     uint32_t P[PRIM_WORDS];
@@ -462,6 +464,7 @@ static void execute(void) {
 }
 
 void gs_gpu_submit(void) {
+    TC_GPU();
     if (g_hw) { gs_hw_flush(); gs_hw_vblank(); }
     execute();
     gsm_tq_vblank();
@@ -480,6 +483,7 @@ void gs_gpu_display_native(int on) { g_disp_native = on; }
 int gs_gpu_display_scale(void) { return gsm_display_scale(); }
 
 int gs_gpu_display(uint32_t fbp, uint32_t fbw, uint32_t psm, uint32_t x, uint32_t y, int w, int h, int keep_if_black) {
+    TC_GPU();
     if (!g_ok || w <= 0 || h <= 0) return 0;
     uint32_t lo = 0, hi = 0;
     if (g_hw) gs_buf_range(fbp, fbw, psm, x + (uint32_t)w, y + (uint32_t)h, &lo, &hi);
@@ -504,6 +508,7 @@ void *gs_gpu_display_srv(int *w, int *h) { return gsm_display_srv(w, h); }
 int gs_gpu_display_read(uint32_t **px, int *w, int *h) { return gsm_display_read(px, w, h); }
 
 void gs_gpu_to_cpu(void) {
+    TC_GPU();
     if (!g_ok) return;
     if (g_hw) gs_hw_sync_all();
     execute();
@@ -511,6 +516,7 @@ void gs_gpu_to_cpu(void) {
 }
 
 void gs_gpu_from_cpu(void) {
+    TC_GPU();
     if (!g_ok) return;
     if (g_hw) gs_hw_reset();
     execute();

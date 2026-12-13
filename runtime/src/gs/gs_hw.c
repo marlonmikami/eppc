@@ -34,6 +34,7 @@
 #include "gs_gpu_mem.h"
 #include "gs_hw.h"
 #include "font_hi.h"
+#include "thread_check.h"
 
 extern const char g_gs_hw_hlsl[];           /* gs_hw.hlsl, embedded at build time */
 extern const unsigned g_gs_hw_hlsl_size;
@@ -726,6 +727,7 @@ void gs_hw_sync(uint32_t lo, uint32_t hi, int write) {
 }
 
 void gs_hw_sync_all(void) {
+    TC_GPU();
     if (!g_ok) return;
     for (int k = 0; k < NSURF; k++) { resolve(&g_col[k]); resolve(&g_dep[k]); }
     hw_flush();
@@ -807,6 +809,7 @@ static void hw_flush(void) {
 }
 
 void gs_hw_flush(void) {
+    TC_GPU();
     if (g_ok) hw_flush();
 }
 
@@ -1167,6 +1170,7 @@ static int font_ready(void) {
 }
 
 int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
+    TC_GPU();
     if (!g_ok) return 0;
     if (S->zte && S->ztst == 0) { st.hw++; return 1; }      /* the depth test never passes */
     int need_z = S->zte && (S->ztst >= 2 || !S->zmsk);
@@ -1528,6 +1532,7 @@ void gs_hw_log_stats(void) {
 volatile int g_gs_scale_request;
 
 void gs_hw_vblank(void) {
+    TC_GPU();
     static int n, env = -1;
     if (env < 0) env = getenv("GS_SCALE") || getenv("EP_RESOLUTION_SCALE");
     int want = g_gs_scale_request;

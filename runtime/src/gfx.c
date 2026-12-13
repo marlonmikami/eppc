@@ -29,6 +29,7 @@
 #include "gs_gpu.h"
 #include "gs_internal.h"
 #include "perf_hud.h"
+#include "thread_check.h"
 
 const uint8_t *dma_ram_base(void) { return g_ram; }
 const uint8_t *dma_spr_base(void) { return g_spr; }
@@ -50,16 +51,19 @@ static double g_gs_time;     /* host seconds spent in GIF/VIF/VU1/GS work */
 static void flip_cb(void *arg);
 static void display_cb(void *arg);
 static void proc_vif1(const uint32_t *q, uint32_t qwc) {
+    TC_ON(TC_GFX);
     if (g_gfxrec_on) gfxrec_item(GFXREC_VIF1, q, qwc * 16, 0);
     vif1_write(q, qwc);
     if (g_gfxrec_on) gfxrec_digest();
 }
 static void proc_path3(const uint32_t *q, uint32_t qwc) {
+    TC_ON(TC_GFX);
     if (g_gfxrec_on) gfxrec_item(GFXREC_PATH3, q, qwc * 16, 0);
     path3_sink(q, qwc);
     if (g_gfxrec_on) gfxrec_digest();
 }
 static void proc_call(void (*fn)(void *), void *arg) {
+    TC_ON(TC_GFX);
     if (g_gfxrec_on)
         gfxrec_item(GFXREC_CALL, NULL, 0, fn == flip_cb ? GFXREC_CALL_FLIP : fn == display_cb ? GFXREC_CALL_DISPLAY : GFXREC_CALL_OTHER);
     fn(arg);
@@ -85,6 +89,9 @@ static int g_async = 0;
  * holds this while it works on an item, the EE thread while it presents. Never
  * hold it while waiting for the feed thread (feed_put, feed_drain). */
 static SRWLOCK g_gpu_lock = SRWLOCK_INIT;
+/* its holder is tracked for the thread checker (thread_check.h, TC_GPU) */
+static void gpu_lock(void) { AcquireSRWLockExclusive(&g_gpu_lock); TC_LOCK(&g_tc_gpu); }
+static void gpu_unlock(void) { TC_UNLOCK(&g_tc_gpu); ReleaseSRWLockExclusive(&g_gpu_lock); }
 
 static void path3_sink(const uint32_t *q, uint32_t qwc);
 
@@ -204,7 +211,7 @@ static int feed_process_one(void) {
     uint64_t c0 = __builtin_ia32_rdtsc();
     if (g_fp_work < 0) g_fp_work = frame_prof_category("vif1_dma");   /* exclusive of the VU1 runs and kicks inside */
     FP_PUSH(g_fp_work);
-    AcquireSRWLockExclusive(&g_gpu_lock);
+    gpu_lock();
     switch (kind) {
     case FEED_VIF1: proc_vif1((const uint32_t *)data, hdr[2] / 16); break;
     case FEED_PATH3: proc_path3((const uint32_t *)data, hdr[2] / 16); break;
@@ -216,7 +223,7 @@ static int feed_process_one(void) {
     }
     default: break;
     }
-    ReleaseSRWLockExclusive(&g_gpu_lock);
+    gpu_unlock();
     FP_POP();
     uint64_t busy = __builtin_ia32_rdtsc() - c0;
     g_feed_busy_cyc += busy;
@@ -227,6 +234,7 @@ static int feed_process_one(void) {
 }
 
 static DWORD WINAPI feed_thread(LPVOID arg) {
+    tc_thread(TC_GFX, "graphics feed");
     (void)arg;
     _mm_setcsr(_mm_getcsr() | 0x8040);      /* flush-to-zero + denormals-are-zero, as the EE */
     { void prof_target_this_thread(void); prof_target_this_thread(); }
@@ -275,6 +283,14 @@ static void feed_drain(void) {
     g_perf_ee_wait_cyc += __builtin_ia32_rdtsc() - t0;
     FP_POP();
 }
+
+/* The EE thread does graphics work itself (screenshots, GS dumps): once the
+ * feed thread has done everything queued, it is idle until the EE queues more,
+ * so the work and the graphics API context are the EE thread's meanwhile. For
+ * the thread checker (thread_check.h) the EE thread then has the graphics role;
+ * gfx_return gives it back. */
+static unsigned gfx_borrow(void) { feed_drain(); return tc_borrow(TC_GFX); }
+static void gfx_return(unsigned saved) { tc_return(saved); }
 
 /* the EE reads or writes VU1 memory directly: finish the queued VU1 work first */
 static void vu1_access_sync(void) {
@@ -346,6 +362,7 @@ static void dma_vif1_run(int ch) {
 }
 
 static void dma_vif1_run_body(int ch) {
+    TC_ON(TC_EE);
     double t0 = host_seconds();
     uint64_t c0 = __builtin_ia32_rdtsc();
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
@@ -377,6 +394,7 @@ static void dma_gif(int ch) {
 }
 
 static void dma_gif_body(int ch) {
+    TC_ON(TC_EE);
     uint32_t chcr = *dma_reg(ch, 0x00), madr = *dma_reg(ch, 0x10), qwc = *dma_reg(ch, 0x20) & 0xFFFF;
     uint32_t tadr = *dma_reg(ch, 0x30);
     g_gif_dmas++;
@@ -407,10 +425,34 @@ static void flip_cb(void *arg) { (void)arg; gs_frame_flip(); }
  * shows: 2 if enabled, else 1). Counted at the register write, so two frames
  * finished within one vblank count twice. The pad-script clock (iop_pad.c). */
 volatile long g_game_flips;
-static void display_cb(void *arg) { (void)arg; gs_display_request(); }
+/* The privileged registers as the EE wrote them (priv_write). The display
+ * registers reach the GS side (g_gs_priv_regs, read by gs.c disp_params) with
+ * the display call, in queue order: the GS shows what the registers said at
+ * that vblank, as the PS2's display does. Read directly, a flip the game made
+ * after the vblank but before the graphics thread ran the call was shown a
+ * vblank early (found by the thread checker in fast forward, 2026-12-12;
+ * docs/THREADS.md). */
+static GsPriv g_ee_priv;
+typedef struct { uint64_t pmode, dispfb1, display1, dispfb2, display2; } DispRegs;
+static void display_cb(void *arg) {
+    const DispRegs *d = (const DispRegs *)arg;
+    GsPriv *p = &g_gs_priv_regs;
+    p->pmode = d->pmode; p->dispfb1 = d->dispfb1; p->display1 = d->display1;
+    p->dispfb2 = d->dispfb2; p->display2 = d->display2;
+    free(arg);
+    gs_display_request();
+}
+static void *display_arg(void) {
+    DispRegs *d = (DispRegs *)malloc(sizeof *d);
+    const GsPriv *p = &g_ee_priv;
+    d->pmode = p->pmode; d->dispfb1 = p->dispfb1; d->display1 = p->display1;
+    d->dispfb2 = p->dispfb2; d->display2 = p->display2;
+    return d;
+}
 
 static void priv_write(uint32_t off, uint64_t v) {
-    GsPriv *p = &g_gs_priv_regs;
+    TC_ON(TC_EE);
+    GsPriv *p = &g_ee_priv;
     switch (off) {
     case 0x00: p->pmode = v; break;
     case 0x10: p->smode1 = v; break;
@@ -624,9 +666,9 @@ void gfx_wait_shader(void) {
         MSG msg;
         while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
         if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
-        AcquireSRWLockExclusive(&g_gpu_lock);
+        gpu_lock();
         d3d_present_srv(NULL, 0, 0);
-        ReleaseSRWLockExclusive(&g_gpu_lock);
+        gpu_unlock();
         Sleep(16);
     }
     ep_log("gfx", "waited %.1f s for the shader before starting the game", (GetTickCount64() - t0) / 1000.0);
@@ -648,7 +690,7 @@ static void gfx_overlay_loop(void) {
         int tour = overlay_tour_frame();
         if (tour >= 0) { extern volatile int g_present_shot; g_present_shot = 100 + tour + 1; }
         if (!overlay_active()) break;
-        AcquireSRWLockExclusive(&g_gpu_lock);
+        gpu_lock();
         if (g_gs_backend == 1) {
             int w, h;
             void *srv = gs_gpu_display_srv(&w, &h);
@@ -656,7 +698,7 @@ static void gfx_overlay_loop(void) {
         } else {
             d3d_present();
         }
-        ReleaseSRWLockExclusive(&g_gpu_lock);
+        gpu_unlock();
         Sleep(15);
     }
     audio_pause(0);
@@ -712,7 +754,7 @@ static void background_check(void) {
         if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
         overlay_toast("Paused", 0.5);
         if (!IsIconic(g_wnd)) {
-            AcquireSRWLockExclusive(&g_gpu_lock);
+            gpu_lock();
             if (g_gs_backend == 1) {
                 int w, h;
                 void *srv = gs_gpu_display_srv(&w, &h);
@@ -720,7 +762,7 @@ static void background_check(void) {
             } else {
                 d3d_present();
             }
-            ReleaseSRWLockExclusive(&g_gpu_lock);
+            gpu_unlock();
         }
         Sleep(30);
     }
@@ -781,7 +823,7 @@ static void present_body(void) {
     if (g_quit) { ep_log("gfx", "window closed"); exit(0); }
     /* the picture as of this vblank is captured in GS queue order; show the
      * newest capture (the EE does not wait for the GS) */
-    gfx_ordered(display_cb, NULL);
+    gfx_ordered(display_cb, display_arg());
     uint32_t *px; int w, h;
     /* fast forward: the game runs N vblanks per 1/60 s; show about 60 of them */
     static double ff_acc;
@@ -803,7 +845,7 @@ static void present_body(void) {
         if (no_wait < 0) no_wait = getenv("EP_PRESENT_NO_WAIT") != NULL;
         if (!no_wait) feed_drain();
         uint64_t c0 = __builtin_ia32_rdtsc();
-        AcquireSRWLockExclusive(&g_gpu_lock);
+        gpu_lock();
         void *srv = gs_gpu_display_srv(&w, &h);
         if (srv) { d3d_present_srv(srv, w, h); g_presents++; g_present_pic = gs_picture_id(); }
         if (getenv("EP_PRESENT_LOG")) {
@@ -811,7 +853,7 @@ static void present_body(void) {
             if (!srv || !gs_gpu_display_read(&lp, &lw, &lh)) lp = NULL;
             present_log(lp, lw, lh);
         }
-        ReleaseSRWLockExclusive(&g_gpu_lock);
+        gpu_unlock();
         g_present_cyc += __builtin_ia32_rdtsc() - c0;
         return;
     }
@@ -819,10 +861,10 @@ static void present_body(void) {
      * display capture takes the display lock while it holds g_gpu_lock): the other
      * order deadlocked with EP_GS_GPU_CHECK (2026-12-10) */
     int d3d = g_d3d && g_wnd;
-    if (d3d) AcquireSRWLockExclusive(&g_gpu_lock);
+    if (d3d) gpu_lock();
     if (!gs_display_lock(&px, &w, &h)) {
         present_log(NULL, 0, 0);
-        if (d3d) ReleaseSRWLockExclusive(&g_gpu_lock);
+        if (d3d) gpu_unlock();
         return;
     }
     present_log(px, w, h);
@@ -839,7 +881,7 @@ static void present_body(void) {
         d3d_upload_frame(px, w, h);
         gs_display_unlock();
         d3d_present();
-        ReleaseSRWLockExclusive(&g_gpu_lock);
+        gpu_unlock();
         return;
     }
     /* the GS writes RGBA (0xAABBGGRR); GDI wants BGRA */
@@ -883,7 +925,7 @@ static void screenshots(void) {
     if (g_shot_request) { g_shot_request = 0; }
     else if (next >= n || host_seconds() < times[next]) return;
     uint32_t *px; int w, h;
-    feed_drain();
+    unsigned tc = gfx_borrow();
     {   /* also the two frame buffers as stored, for diagnosis */
         static uint32_t img[640 * 448];
         gs_flush();                     /* once: with the GPU GS this copies its memory back */
@@ -896,10 +938,11 @@ static void screenshots(void) {
             write_png(fn, img, 640, 448);
         }
         ep_log("gfx", "display: PMODE %llx DISPFB2 %llx DISPLAY2 %llx DISPFB1 %llx DISPLAY1 %llx",
-               (unsigned long long)g_gs_priv_regs.pmode, (unsigned long long)g_gs_priv_regs.dispfb2,
-               (unsigned long long)g_gs_priv_regs.display2, (unsigned long long)g_gs_priv_regs.dispfb1,
-               (unsigned long long)g_gs_priv_regs.display1);
+               (unsigned long long)g_ee_priv.pmode, (unsigned long long)g_ee_priv.dispfb2,
+               (unsigned long long)g_ee_priv.display2, (unsigned long long)g_ee_priv.dispfb1,
+               (unsigned long long)g_ee_priv.display1);
     }
+    gfx_return(tc);
     /* the newest captured picture: what the window shows */
     if (gs_display_lock(&px, &w, &h)) {
         char name[64];
@@ -975,7 +1018,7 @@ static void fps_counter(void) {
     static LONG shown0;
     static int log_fps = -1;
     if (log_fps < 0) log_fps = getenv("EP_FPS") != NULL;
-    uint64_t fb = g_gs_priv_regs.dispfb2 ^ (g_gs_priv_regs.dispfb1 << 1);
+    uint64_t fb = g_ee_priv.dispfb2 ^ (g_ee_priv.dispfb1 << 1);
     if (fb != last_fb) { flips++; last_fb = fb; }
     vblanks++;
     double now = host_seconds();
@@ -1037,6 +1080,7 @@ static void player_screenshot(void) {
  * place, one F12 on a loading screen held the game 6.6 s (owner, 2026-12-07; the
  * other 17 took 0.06 s: the disk or a virus scan of the new 32 MB file) */
 static DWORD WINAPI ram_save_thread(LPVOID arg) {
+    tc_thread(TC_JOB, "RAM save");
     char *name = (char *)arg;
     FILE *f = fopen(name, "wb");
     if (f) { fwrite(name + 64, 1, 0x02000000, f); fclose(f); }
@@ -1152,12 +1196,12 @@ static void gsdump_vsync(void) {
     if (!g_gsdump && (g_gsdump_request || (start_at >= 0 && g_vblank_count >= start_at))) {
         g_gsdump_request = 0;
         start_at = every > 0 ? g_vblank_count + every : -1;
-        feed_drain();
+        unsigned tc = gfx_borrow();
         gs_flush();                     /* VRAM back from the GPU */
         char name[64];
         snprintf(name, sizeof name, "gsdump_%d.gs", g_gsdump_n++);
         FILE *f = fopen(name, "wb");
-        if (!f) return;
+        if (!f) { gfx_return(tc); return; }
         static const char serial[] = GAME_SERIAL;
         uint32_t slen = (uint32_t)sizeof serial - 1;
         uint32_t hdr[9] = {9, 441 + GS_VRAM_WORDS * 4, 36, slen, GAME_CRC, 0, 0, 0, 0};
@@ -1167,6 +1211,7 @@ static void gsdump_vsync(void) {
         fwrite(hdr, sizeof hdr, 1, f);
         fwrite(serial, 1, slen, f);
         gs_save_pcsx2_state(f);
+        gfx_return(tc);
         fwrite(hw_gs_priv_block(), 1, 8192, f);
         const char *e = getenv("EP_GS_DUMP_FRAMES");
         g_gsdump_left = e ? atoi(e) : 4;
@@ -1196,6 +1241,7 @@ static void gsdump_vsync(void) {
 int g_force_gs_debug;               /* frames to trace (set by EP_TRACE_TAG_NEXT in vif.c) */
 
 static void vsync(void) {
+    TC_ON(TC_EE);
     frame_prof_frame();        /* the frame profiler: one line per frame */
     feed_frame_bound();
     g_vblank_count++;
@@ -1232,7 +1278,7 @@ static void vsync(void) {
     double now_dl = host_seconds();
     if (dl_from >= 0 && now_dl >= dl_from && now_dl <= dl_to) {
         uint32_t *px; int w, h;
-        feed_drain();
+        unsigned tc = gfx_borrow();
         if (gs_display(&px, &w, &h)) {
             uint64_t sum = 0;
             for (int k = 0; k < w * h; k++) sum += (px[k] & 0xFF) + ((px[k] >> 8) & 0xFF) + ((px[k] >> 16) & 0xFF);
@@ -1244,12 +1290,13 @@ static void vsync(void) {
             last_vif = g_vif_dmas; last_gif = g_gif_dmas;
             last_prims = g_gs_prims;
         }
+        gfx_return(tc);
     }
     {
         unsigned presents0 = g_presents;
         double tp = perf_now();
         present();
-        perf_vblank(g_gs_priv_regs.dispfb2 ^ (g_gs_priv_regs.dispfb1 << 1), perf_now() - tp, g_presents != presents0,
+        perf_vblank(g_ee_priv.dispfb2 ^ (g_ee_priv.dispfb1 << 1), perf_now() - tp, g_presents != presents0,
                     g_present_pic);
     }
     overlay_poll_pad();
@@ -1314,7 +1361,7 @@ static void vsync(void) {
                "%u VIF1 / %u GIF DMAs so far, GS events S/F/L %u/%u/%u IMR %llx, PMODE %llx DISPFB1 %llx",
                (unsigned long long)frames, g_gs_prims, g_gs_pixels, (unsigned long long)vu1_steps(), g_vif_dmas,
                g_gif_dmas, g_gs_events[0], g_gs_events[1], g_gs_events[2], (unsigned long long)hw_gs_priv64(0x1010),
-               (unsigned long long)g_gs_priv_regs.pmode, (unsigned long long)g_gs_priv_regs.dispfb1);
+               (unsigned long long)g_ee_priv.pmode, (unsigned long long)g_ee_priv.dispfb1);
     g_gs_prims = g_gs_pixels = 0;
     /* EP_WATCH="487d48,4f1000": print those guest words every 300 vsyncs */
     static const char *watch = (const char *)1;
@@ -1400,7 +1447,10 @@ void gfx_init(void) {
         g_async = 1;
         extern void (*mem_vu1_access_hook)(void);
         mem_vu1_access_hook = vu1_access_sync;
-        if (!g_feed_inline) CreateThread(NULL, 0, feed_thread, NULL, 0, NULL);
+        if (!g_feed_inline) {
+            CreateThread(NULL, 0, feed_thread, NULL, 0, NULL);
+            tc_return(tc_borrow(0) & ~TC_GFX);      /* the feed thread does the graphics work now */
+        }
         ep_log("gfx", "graphics feed thread started");
     }
 }
