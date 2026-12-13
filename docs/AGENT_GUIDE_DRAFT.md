@@ -28,8 +28,8 @@ it, here or in the playbook.
 2. `PS2_PORT_PLAYBOOK.md`: method, solved pitfalls, the VU quirks checklist,
    lessons log. Read before any PS2 port work.
 3. `goals.md`: the owner's wishes, by category, plus a "look into" list.
-4. The port's own player features (Eternal Poison: `docs/PORT_FEATURES.md`): menu,
-   settings, hotkeys. Read before building anything the player would use.
+4. The port's own player features (`docs/PORT_FEATURES.md`): menu, settings,
+   hotkeys. Read before building anything the player would use.
 5. Topic documents in `docs/` (GPU renderer, VU1 recompiler, IPU, input
    recording, test scripts, tools).
 
@@ -286,6 +286,21 @@ it, here or in the playbook.
 - When the owner is away, pick work that needs no listening or playing, and
   report measured results.
 - The owner can interrupt any run; check for leftover processes before the next.
+- When the owner has to run something (a push, a release, copying files), end with a
+  **Commands to run** block they can paste as is: `cd` to the repository first, full
+  quoted paths.
+- An approval question goes in its own last paragraph and names each action and its
+  target.
+- Faults of the original game (seen on the console or the emulator too) get fixed
+  when found, narrowly, and are listed as deviations in the port's features doc; the
+  owner wants the best picture, not the console's faults kept.
+- `goals.md` stays one short line per goal; dates, progress and method go to
+  HISTORY. Tick a goal only when it is done (ask first for things the owner judges by
+  eye). The owner edits it too: never stage their uncommitted changes.
+- Releases: the agent drafts the release notes (`docs/releases/<version>.md`) for the
+  owner to confirm, bumps the version and commits; the owner runs the one release
+  script that builds, tests and publishes.
+- Starting a new port from an existing one: see `docs/NEW_PORT.md`.
 
 ## Definition of done (a change)
 

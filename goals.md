@@ -29,14 +29,14 @@ partial progress is noted on the item.
 - [ ] Look into running on Mac
 - [ ] Testing tools: savestate-like snapshots
 - [ ] Testing tools: a bug-report mode for players
-- [ ] Testing tools: a thread checker.
+- [x] Testing tools: a thread checker.
 - [ ] Testing tools: sound-to-image tool
 - [ ] Can we use select as a hotkey button? Game doesn't use it
 - [ ] Supports the japanese version
 
 ### Performance
 
-- [ ] Performance: Skipping re-uploads of textures that haven't changed
+~~- [ ] Performance: Skipping re-uploads of textures that haven't changed~~ (tried, not worth it)
 - [ ] Splitting that graphics thread in two;
 - [ ] Running VU1 programs in parallel;
 - [ ] Reusing VU1 results when the inputs repeat;
@@ -50,7 +50,6 @@ partial progress is noted on the item.
 - [x] Speed up dialog (being able to press X to skip sooner)
 - [x] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
-- [ ] More than 60 fps (maybe? Game does not benefit much from that)
 - [ ] More save slots?
 
 ### Graphics
@@ -61,6 +60,7 @@ partial progress is noted on the item.
 - [x] Xbox button prompts: swap the original ps2 prompts with xbox
 - [-] Higher rendering resolution and PCSX2-like graphics options (The game doesn't benefit much from it)
 - [-] Sharper text: work on having smoother text (turn off anti-flicker, lot's of baked in fonts)
+- [ ] More than 60 fps (maybe? Game does not benefit much from that)
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
 - [ ] Depth effects on the 3D maps? (very small gain)
 
@@ -78,3 +78,5 @@ partial progress is noted on the item.
 - [x] Slight choppiness when walking up and down the stairs
 - [x] Lottes shader black border
 - [x] Mega bezel loads twice?
+- [ ] Some stuff need to be made more project independant
+- [ ] More than 60 fps: keep the game logic at a fixed 60 per second and draw extra frames that blend positions and the camera between the last two logic frames
