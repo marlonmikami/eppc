@@ -39,6 +39,7 @@ extern "C" {
 #include "perf_hud.h"
 int gs_gpu_hw_on(void);                     /* gs/gs_gpu.h */
 void audio_set_volume(int level);
+void audio_menu_sound(int prog);            /* audio.c: the game's own menu sounds */
 }
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -46,6 +47,15 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 static int g_ready;
 static volatile int g_open;
 static int g_tab, g_tab_request = -1;
+/* the game's menu sounds (audio_menu_sound): 2 cursor, 1 confirm, 3 cancel; the one to
+ * play this frame (the strongest wins: cancel, confirm, cursor), see menu_sounds */
+enum { SND_NONE, SND_CONFIRM, SND_CURSOR, SND_CANCEL };
+static int g_sound;
+static double g_sound_quiet;           /* no cursor sound before this time (ImGui::GetTime) */
+static void sound_request(int s) {
+    static const int rank[4] = {0, 2, 1, 3};
+    if (rank[s] > rank[g_sound]) g_sound = s;
+}
 static bool g_restart_note;
 static bool g_focus_once;           /* focus the menu on its first frame only: focusing it every frame closes popups (dropdowns, the quit question) */
 static std::string g_help;          /* help text of the focused setting */
@@ -360,6 +370,9 @@ extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
     if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
     g_open = on;
+    audio_menu_sound(on ? SND_CONFIRM : SND_CANCEL);
+    g_sound = SND_NONE;
+    g_sound_quiet = ImGui::GetTime() + 0.15;
     ep_log("overlay", "settings menu %s", on ? "opened" : "closed");
 }
 
@@ -506,6 +519,7 @@ static bool nav_nudge(float *v, float step, float lo, float hi) {
     n = n < lo ? lo : n > hi ? hi : n;
     if (n == *v) return false;
     *v = n;
+    sound_request(SND_CURSOR);
     return true;
 }
 
@@ -918,6 +932,44 @@ static void capture_update(void) {
 /* draws the menu over the current render target (the presenter calls it
  * before presenting) */
 static void render_to(void *rtv, int width, int height);
+/* The game's menu sounds (owner, 2026-12-15), once per frame after the menu is built:
+ * - cursor: the highlight moved (keyboard or controller; a mouse click is a confirm),
+ *   a page turned (LB / RB), a value stepped with Left / Right (nav_nudge);
+ * - confirm: ImGui's activate (A, Enter, Space) on a highlighted item, or a click on one;
+ * - cancel: B with something to back out of (a popup, a dropdown, an edit). Opening
+ *   and closing the menu: confirm / cancel (overlay_set_open).
+ * The highlight also moves by itself just after a confirm or cancel (into a popup that
+ * opened, back when it closed): no cursor sound for a moment then. */
+static void menu_sounds(bool capturing) {
+    ImGuiContext &g = *GImGui;
+    static ImGuiID last_nav;
+    static bool had_open;              /* last frame: a popup open or an item in use */
+    double now = ImGui::GetTime();
+    if (!g_open) {                     /* closed during this frame (Resume): its sound played */
+        g_sound = SND_NONE;
+        last_nav = 0;
+        return;
+    }
+    if (!capturing && g_cap_row < 0) {
+        bool keys = false;
+        for (ImGuiKey k : {ImGuiKey_GamepadFaceDown, ImGuiKey_Enter, ImGuiKey_KeypadEnter, ImGuiKey_Space})
+            keys |= ImGui::IsKeyPressed(k, false);
+        if ((keys && g.NavId && g.NavCursorVisible) || (ImGui::IsMouseClicked(0) && ImGui::IsAnyItemHovered()))
+            sound_request(SND_CONFIRM);
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) && had_open) sound_request(SND_CANCEL);
+        if (g.NavId != last_nav && last_nav && g.NavId && g.NavCursorVisible && now >= g_sound_quiet)
+            sound_request(SND_CURSOR);
+    } else if (!capturing) {
+        sound_request(SND_CONFIRM);    /* the remap row just started waiting */
+    }
+    if (capturing) g_sound = SND_NONE;
+    if (g_sound == SND_CONFIRM || g_sound == SND_CANCEL) g_sound_quiet = now + 0.15;
+    if (g_sound) audio_menu_sound(g_sound);
+    g_sound = SND_NONE;
+    last_nav = g.NavId;
+    had_open = g.OpenPopupStack.Size > 0 || g.ActiveId != 0;
+}
+
 extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
     if (!g_open) {                    /* only the FPS counter and a note */
@@ -936,6 +988,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         render_to(rtv, width, height);
         return;
     }
+    bool capturing = g_cap_row >= 0;      /* a remap waiting for its key: that press makes no menu sound */
     capture_update();
     ImGuiIO &io = ImGui::GetIO();
     /* while waiting for a controller button the pad must not move the menu */
@@ -969,8 +1022,8 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     static const char *const tabs[] = {"Controls", "Video", "Shader", "Audio", "General", "About"};
     const int ntabs = 6;
     if (g_cap_row < 0) {
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) g_tab_request = (g_tab + ntabs - 1) % ntabs;
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) g_tab_request = (g_tab + 1) % ntabs;
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) { g_tab_request = (g_tab + ntabs - 1) % ntabs; sound_request(SND_CURSOR); }
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) { g_tab_request = (g_tab + 1) % ntabs; sound_request(SND_CURSOR); }
     }
     g_help.clear();
     if (ImGui::Button("Resume")) overlay_set_open(0);
@@ -1026,6 +1079,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui::PopTextWrapPos();
     ImGui::End();
     ImGui::PopFont();
+    menu_sounds(capturing);
     ImGui::Render();
     render_to(rtv, width, height);
 }

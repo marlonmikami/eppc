@@ -1636,3 +1636,23 @@ dumps found the real one. From that: the read watch now logs the host address of
 and tools/host_pc.py names the guest instruction (Diag: line tables, loads and stores
 inlined); the pad notes are in docs/GAME_NAMES.md "Input". Checks: rec1 with Cross at the title
 to its end; rec1, rec4, rec9 ok at 8x.
+
+## A game-style settings menu, step 1: the game's menu sounds (2026-12-15)
+
+Owner: make the F1 menu feel part of the game: its menu sounds, drawn inside the CRT shader
+picture, ideally built from the game's own art and text. Done in steps on the branch
+game-style-menu; step 1, the sounds.
+
+- The game's menus play bank 0 (the system bank, loaded at boot) through f_00196438(n) =
+  program n. EP_TRACE_SE with EP_BREAK on it over rec1 (main menu, character choice):
+  program 2 cursor (velocity 127), 1 confirm (69), 3 cancel (89); program 0 is the title's
+  start jingle.
+- audio.c `audio_menu_sound`: plays one on a free voice marked as the menu's. While the menu is
+  open the mixer plays only those voices (it used to output silence); the game's stops never
+  touch them. The game's SE level and the volume setting apply.
+- overlay.cpp `menu_sounds`, once per frame: the highlight moved by keyboard or controller,
+  LB / RB, Left / Right steps (cursor); ImGui's activate keys on a highlighted item or a
+  click on one (confirm); B with a popup open or an item in use (cancel); open and close
+  (confirm, cancel). No cursor sound for 0.15 s after a confirm or cancel (the highlight
+  moves into a popup by itself). A remap's key press makes no sound.
+- Checked: the menu tour (script step `menu`) logs open, cursor, confirm and close in order.

@@ -95,6 +95,7 @@ static int g_slot_kind[SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1};             /*
 typedef struct Voice {
     const int16_t *pcm; uint32_t len, loop; double pos, step; float vl, vr, gain, env, rel, fall;
     int active, slot, kind, handle;         /* slot: -1 for SEs and clips from memory; handle: the game's, SEs */
+    int menu;                               /* the settings menu's own sound: plays while the game is paused */
 } Voice;
 static Voice g_voice[SE_VOICES];
 
@@ -335,7 +336,7 @@ static float audio_level_gain(int level) {
 void audio_set_volume(int level) { g_master = audio_level_gain(level); }
 
 static void mix(int16_t *out, int frames) {
-    if (g_audio_paused) { memset(out, 0, (size_t)frames * 4); return; }
+    int paused = g_audio_paused;     /* the menu open: only its own sounds (audio_menu_sound) */
     float acc[BUF_FRAMES * 2];
     memset(acc, 0, sizeof acc);
     EnterCriticalSection(&g_lock);
@@ -347,7 +348,7 @@ static void mix(int16_t *out, int frames) {
         md[k] = (g_mix[k] - m0[k]) / (float)frames;
         g_mix_now[k] = g_mix[k];
     }
-    for (int k = 0; k < SLOTS; k++) {
+    for (int k = 0; k < SLOTS && !paused; k++) {
         Stream *s = &g_slot[k];
         if (!s->active || s->paused || s->held) continue;
         int mk = g_slot_kind[k] >= 0 ? g_slot_kind[k] : MIX_MUSIC;
@@ -368,7 +369,7 @@ static void mix(int16_t *out, int frames) {
     }
     for (int v = 0; v < SE_VOICES; v++) {
         Voice *vo = &g_voice[v];
-        if (!vo->active) continue;
+        if (!vo->active || (paused && !vo->menu)) continue;
         if (vo->slot >= 0 && (g_slot[vo->slot].paused || g_slot[vo->slot].held)) continue;   /* a clip waits with its slot */
         int mk = vo->kind;
         for (int i = 0; i < frames; i++) {
@@ -501,7 +502,7 @@ void audio_se_bank_data(int index, int is_header, uint8_t *buf, uint32_t got) {
 static void voice_init(Voice *vo, const int16_t *pcm, uint32_t len, uint32_t rate, int kind) {
     vo->pcm = pcm; vo->len = len; vo->loop = NO_LOOP; vo->pos = 0; vo->step = (double)rate / RATE;
     vo->vl = vo->vr = vo->gain = vo->env = 1.0f; vo->rel = 0; vo->fall = 1.0f / (0.003f * RATE);
-    vo->active = 1; vo->slot = -1; vo->kind = kind; vo->handle = -1;
+    vo->active = 1; vo->slot = -1; vo->kind = kind; vo->handle = -1; vo->menu = 0;
 }
 
 /* left / right gains of a pan 0..127 (64 centre) */
@@ -536,6 +537,35 @@ void audio_se_play(int handle, int bank, int prog, int vel) {
         if (getenv("EP_TRACE_SE")) ep_log("audio", "SE bank %d program %d: not found", bank, prog);
         snd_problem("SE bank %d program %d: %s", bank, prog, g_bank[bank].th && g_bank[bank].bd ? "not in the bank" : "bank not loaded");
     }
+    LeaveCriticalSection(&g_lock);
+}
+
+/* The settings menu's sounds, the game's own (owner, 2026-12-15): its menus play bank 0
+ * (the system bank, loaded at boot) through f_00196438(n) = program n, at these
+ * velocities (EP_TRACE_SE on the main and character menus): 1 confirm (69), 2 cursor
+ * (127), 3 cancel (89). Played while the game is paused (mix: menu voices only), on a
+ * free voice (never one of the game's), at the game's current SE level. Quietly
+ * nothing when the bank is not there (no sound problem: the game asked for nothing). */
+void audio_menu_sound(int prog) {
+    static const int vel[4] = {0, 69, 127, 89};
+    if (!g_ready || prog < 1 || prog > 3) return;
+    EnterCriticalSection(&g_lock);
+    uint32_t vag, len, rate, loop;
+    float svol, rel;
+    const int16_t *pcm;
+    SeBank *b = &g_bank[0];
+    if (b->th && b->bd && se_resolve(b, prog, &vag, &svol, &rel) && (pcm = se_sample(b, vag, &len, &rate, &loop))) {
+        int v;
+        for (v = 0; v < SE_VOICES && g_voice[v].active && !g_voice[v].menu; v++) {}
+        if (v < SE_VOICES) {
+            Voice *vo = &g_voice[v];
+            voice_init(vo, pcm, len, rate, MIX_SE);
+            vo->menu = 1;
+            vo->vl = vo->vr = (float)vel[prog] / 127.0f * svol;
+            vo->fall = 1.0f / (rel * RATE);
+            if (getenv("EP_TRACE_SE")) ep_log("audio", "menu sound %d (bank 0 program %d, voice %d)", prog, prog, v);
+        }
+    } else if (getenv("EP_TRACE_SE")) ep_log("audio", "menu sound %d: bank 0 not loaded", prog);
     LeaveCriticalSection(&g_lock);
 }
 
@@ -665,7 +695,7 @@ void audio_se_stop(int handle) {
     EnterCriticalSection(&g_lock);
     for (int v = 0; v < SE_VOICES; v++) {
         Voice *vo = &g_voice[v];
-        if (vo->active && vo->kind == MIX_SE && (handle < 0 || vo->handle == handle) && vo->rel == 0) vo->rel = vo->fall;
+        if (vo->active && vo->kind == MIX_SE && !vo->menu && (handle < 0 || vo->handle == handle) && vo->rel == 0) vo->rel = vo->fall;
     }
     LeaveCriticalSection(&g_lock);
 }

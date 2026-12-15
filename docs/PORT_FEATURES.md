@@ -8,7 +8,9 @@ controls.c (buttons), gfx.c (window keys), main.c (switches). Last checked 2026-
 
 ## Settings menu (F1, Esc, or Back + Start on a controller)
 
-The game pauses while the menu is open (clock stopped, sound silent). Changes are written to
+The game pauses while the menu is open (clock stopped, sound silent). The menu plays the game's
+own menu sounds (owner, 2026-12-15): cursor when the highlight moves, a page turns or a value
+steps; confirm on choosing and on opening; cancel on backing out and on closing. Changes are written to
 game.ini at once. Settings marked "after restart" apply at the next start; the rest apply
 at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB to change tabs.
 
