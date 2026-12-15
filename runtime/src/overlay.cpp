@@ -76,8 +76,9 @@ static const Hint k_hints[] = {
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
-    {"Video", "button_prompts", K_LIST, "auto=Auto (from the controller)\0playstation=PlayStation\0xbox=Xbox\0", 0, 0, false,
-     "Button prompts"},
+    {"Video", "button_prompts", K_LIST,
+     "auto=Auto (from the controller)\0original=Original (PS2)\0nintendo=Nintendo\0playstation=PlayStation\0xbox=Xbox\0",
+     0, 0, true, "Button prompts"},
     {"Video", "resolution_scale", K_LIST,
      "1=Native (640x448)\0" "2=2x (1280x896, ~720p)\0" "3=3x (1920x1344, ~1080p)\0" "4=4x (2560x1792, ~1440p)\0"
      "5=5x (3200x2240)\0" "6=6x (3840x2688, ~4K)\0", 0, 0, true, "Internal resolution"},
@@ -713,7 +714,8 @@ static void page_about(void) {
         ("Shaders: librashader (MPL 2.0) running RetroArch slang shaders by their authors: Mega Bezel by "
          "HyperspaceMadness, CRT Lottes by Timothy Lottes, FSR by AMD, CRT Consumer and the shaders they build on "
          "(licences in the shaders folder)."),
-        ("Xbox button prompts: \"UI Elements\" by Mikkel 'Arks' Petersen (CC BY 4.0)."),
+        ("Xbox and PlayStation button prompts: \"UI Elements\" (Xbox Buttons, PS4 Buttons) by Mikkel 'Arks' "
+         "Petersen (CC BY 4.0)."),
         "Movies: MPEG tables partly from pl_mpeg by Dominic Szablewski (MIT licence).",
         "Icon lettering: Pirata One by Rodrigo Fuenzalida and Nicole Fally (SIL Open Font Licence).",
         "Built with LLVM / llvm-mingw (Apache 2.0 with LLVM exception) and the mingw-w64 runtime.",

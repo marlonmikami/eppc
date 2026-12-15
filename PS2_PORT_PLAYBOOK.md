@@ -235,7 +235,11 @@ busy-waits let interrupts in.
   in-scene calls). Functions never entered are the interesting ones.
   `EP_WATCH_WRITES=addr,len` logs every guest write into a RAM range with the
   value and the writer (host address: `llvm-addr2line -f -e "Eternal Poison Recomp.exe"`
-  gives the `f_<guest address>` function). Find callers of a function, including
+  gives the `f_<guest address>` function). `EP_WATCH_READS` does the same for reads. To get
+  the exact guest instruction, not just the function, build Diag with line tables
+  (`-gline-tables-only`) and the load/store helpers forced inline; then
+  `tools/host_pc.py <game.log>` maps each "by host" address to its line of generated C and
+  the `/* pc instr */` comment above it. Find callers of a function, including
   `j` tail calls, with the recompiler's decoder (`recomp/program.py`); function
   pointers are in C++ method tables, whose RTTI names the class (`25tracking_arrow_straight_t`).
 - **Record the owner's route once, replay it forever** (docs/INPUT_RECORDING.md,

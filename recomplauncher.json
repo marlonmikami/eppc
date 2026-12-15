@@ -97,9 +97,11 @@
     },
     {
       "id": "prompts", "label": "Button Prompts", "group": "Video",
-      "help": "Which buttons the game shows. Auto: Xbox buttons with an Xbox controller, else the game's PlayStation ones.",
+      "help": "Which buttons the game shows. Auto: the buttons of the controller in use; the original PS2 ones with no controller.",
       "choices": [
         { "label": "Auto", "set": { "Video/button_prompts": "auto" } },
+        { "label": "Original (PS2)", "set": { "Video/button_prompts": "original" } },
+        { "label": "Nintendo", "set": { "Video/button_prompts": "nintendo" } },
         { "label": "PlayStation", "set": { "Video/button_prompts": "playstation" } },
         { "label": "Xbox", "set": { "Video/button_prompts": "xbox" } }
       ],

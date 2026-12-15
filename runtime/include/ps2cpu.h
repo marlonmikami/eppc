@@ -129,6 +129,13 @@ void mem_write128_slow(uint32_t a, U128 v);
 /* EP_WATCH_READS="addr,len" (diagnostic builds): log every guest read of that
  * RAM range with the guest call stack (dispatch_rt.c ep_rwatch_hit): who uses a
  * table entry, e.g. which code asks for a sprite (docs/TEXTURE_MAP.md) */
+/* diagnostic builds: the loads and stores always inlined, so a watch hit's return address
+ * is inside the recompiled function (tools/host_pc.py maps it to the guest instruction) */
+#ifdef EP_DEBUG_STACK
+#define LDST_INLINE static inline __attribute__((always_inline))
+#else
+#define LDST_INLINE static inline
+#endif
 #ifdef EP_DEBUG_STACK
 extern uint32_t g_rwatch_lo, g_rwatch_len;
 void ep_rwatch_hit(uint32_t a, int bytes);
@@ -137,7 +144,7 @@ void ep_rwatch_hit(uint32_t a, int bytes);
 #define WATCH_LD(p, a, bytes) do { } while (0)
 #endif
 #define DEF_LD(bits, T, slow)                                         \
-    static inline T ld##bits(uint32_t a) {                            \
+    LDST_INLINE T ld##bits(uint32_t a) {                              \
         uint32_t p = RAMOFF(a);                                       \
         WATCH_LD(p, a, (bits) / 8);                                   \
         if (LIKELY(IS_RAM(p))) { T v; memcpy(&v, g_ram + p, sizeof v); return v; } \
@@ -158,7 +165,7 @@ void ep_watch_hit(uint32_t a, int bytes, uint64_t v);
 #define WATCH_ST(p, a, bytes, v) do { } while (0)
 #endif
 #define DEF_ST(bits, T, slow)                                         \
-    static inline void st##bits(uint32_t a, T v) {                    \
+    LDST_INLINE void st##bits(uint32_t a, T v) {                      \
         uint32_t p = RAMOFF(a);                                       \
         WATCH_ST(p, a, (bits) / 8, (uint64_t)v);                      \
         if (LIKELY(IS_RAM(p))) { memcpy(g_ram + p, &v, sizeof v); return; } \
@@ -169,14 +176,14 @@ DEF_ST(16, uint16_t, mem_write16_slow)
 DEF_ST(32, uint32_t, mem_write32_slow)
 DEF_ST(64, uint64_t, mem_write64_slow)
 
-static inline U128 ld128(uint32_t a) {
+LDST_INLINE U128 ld128(uint32_t a) {
     a &= ~15u;
     uint32_t p = RAMOFF(a);
     WATCH_LD(p, a, 16);
     if (LIKELY(IS_RAM(p))) { U128 v; memcpy(&v, g_ram + p, 16); return v; }
     return mem_read128_slow(a);
 }
-static inline void st128(uint32_t a, U128 v) {
+LDST_INLINE void st128(uint32_t a, U128 v) {
     a &= ~15u;
     uint32_t p = RAMOFF(a);
     WATCH_ST(p, a, 16, v.ud[0]);

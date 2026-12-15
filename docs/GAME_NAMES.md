@@ -74,8 +74,19 @@ ORDER! marker, 0x004fb120 a unit's card, 0x004fc040 a sprite.
 
 Pad block at 0x004cabe0 (30 bytes; pressed this frame at +2, held at +0xe). Buttons:
 L2 0x1, R2 0x2, L1 0x4, R1 0x8, triangle 0x10, circle 0x20, cross 0x40, square 0x80,
-Select 0x100, Start 0x800. Input objects copy it each frame (f_0037ea28, to object +12).
-Targeting input: f_0011bd30 (attack, skill), f_0011fac8 (combo).
+Select 0x100, Start 0x800, up 0x1000, right 0x2000, down 0x4000, left 0x8000 (low byte =
+the PS2 pad's second button byte, high byte = its first). Input objects copy it each frame
+(f_0037ea28, to object +12). Targeting input: f_0011bd30 (attack, skill), f_0011fac8 (combo).
+
+- Filled by f_0020b850 (called from f_0020b818 after scePadRead f_00334f08); libpad's own
+  area is 0x00621b80. Confirm / cancel buttons: the table at 0x004df5a0, +40 confirm (0x40),
+  +42 cancel (0x20).
+- Code that reads pressed (0x004cabe2) directly (EP_WATCH_READS=4cabe2,2 with
+  EP_WATCH_READS_SKIP=f_0037ea28 and tools/host_pc.py, title to first menu, 2026-12-15):
+  f_00264b38 the title screen (0x00264dac `lhu t7,2(t4)`: Press Start, 0x800, now Start or
+  Cross via the title_cross patch; 0x00264e7c and 0x0026505c test the confirm entry of the
+  table), f_00265208 at 0x00265350 and 0x00264a1c (other Start tests, not the title's),
+  f_002d5330.
 
 ## Other
 

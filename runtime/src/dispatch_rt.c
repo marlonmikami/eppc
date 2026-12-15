@@ -95,7 +95,10 @@ __attribute__((noinline)) void ep_rwatch_hit(uint32_t a, int bytes) {
 #endif
     if (max < 0) max = getenv("EP_WATCH_READS_MAX") ? atoi(getenv("EP_WATCH_READS_MAX")) : 200;
     if (n++ >= max) return;
-    ep_log("watch", "read%d %08x at vblank %ld", bytes * 8, a, g_vblank_count);
+    /* the reading instruction: a host address in the recompiled code (tools/host_pc.py
+     * turns it into the guest instruction, from the Diag build's line tables) */
+    uint64_t ret = (uint64_t)__builtin_return_address(0) - (uint64_t)GetModuleHandle(NULL) + 0x140000000ull;
+    ep_log("watch", "read%d %08x at vblank %ld by host %llx", bytes * 8, a, g_vblank_count, (unsigned long long)ret);
     if (c) ep_log_stack(c);
     /* EP_WATCH_READS_DUMP=reg,bytes: the registers, and memory at that register
      * (e.g. 18,128: the object the reading function works on, in s2) */

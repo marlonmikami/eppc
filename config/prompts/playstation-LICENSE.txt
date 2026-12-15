@@ -1,0 +1,18 @@
+PlayStation button pictures (playstation.bin)
+
+"PS4 Buttons" (c) 2020 by ArksDigital - Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks)
+https://arks.itch.io/ps4-buttons
+UI Elements: Mikkel Julian 'Arks' Petersen (https://arks.itch.io, @ScissorMarks on Twitter)
+
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: playstation.bin is a packed sheet (tools/prompt_sheet.py: a compressed,
+scrambled PNG) of 8 of the pack's pictures (playstation.json, "source", lists which),
+made by tools/prompt_sheet.py: the light outer ring removed, cropped (the Options button
+without its word), scaled to fit 240 x 240. When the game is set up, they are adapted to
+the game's prompt textures (tools/prompt_paste.py): scaled down, the L1 / R1 lettering
+redrawn.
+
+PlayStation and the PlayStation logo are registered trademarks of Sony Interactive
+Entertainment. This project is not affiliated with or endorsed by Sony.

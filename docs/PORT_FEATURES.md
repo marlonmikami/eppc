@@ -25,7 +25,7 @@ at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB t
 | Tab | Contents (game.ini key; L = applies at once, R = after restart) |
 | --- | --- |
 | Controls | remap every PS2 button to a controller button and a key; also Fast forward and FPS counter. Esc cancels a capture (or 5 s). "Reset to defaults" |
-| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; in the group "Upscaling (Work in progress)"; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; at 2x and up the dialog letters are drawn from BIZ UDPGothic Bold (game\fonts\, OFL), no setting; docs/HIGH_RESOLUTION.md 4.8); Button prompts (`button_prompts`: Auto, the default / PlayStation / Xbox; Auto = Xbox pictures with an Xbox controller, else the game's own; pictures already loaded keep theirs, R); Original anti-flicker filter (off by default since 2026-12-12: it barely shows, shaders want the sharp picture, Smooth scaling is the softer look; L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log; the last-4-s line counts sound gaps too, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
+| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; in the group "Upscaling (Work in progress)"; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; at 2x and up the dialog letters are drawn from BIZ UDPGothic Bold (game\fonts\, OFL), no setting; docs/HIGH_RESOLUTION.md 4.8); Button prompts (`button_prompts`: Auto, the default / Original (PS2) / Nintendo / PlayStation / Xbox; Auto follows the controller (below); live: screens loaded after the change show the new style, the main icon sheet loaded at boot keeps its style until a restart, L); Original anti-flicker filter (off by default since 2026-12-12: it barely shows, shaders want the sharp picture, Smooth scaling is the softer look; L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log; the last-4-s line counts sound gaps too, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
 | Shader | shader preset (`shader`, L), Shader cache (L), the preset's parameters with a Reset each and "Reset all to the preset"; background picture, brightness and blur (L) |
 | Audio | Volume 0-10 (L) |
 | General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Faster conversations (`fast_dialog`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
@@ -55,12 +55,17 @@ the program): Xbox controllers (XInput, as before), DualShock 4 and DualSense, S
 and DirectInput pads that SDL knows. Buttons go by position: the bottom face button is A /
 Cross, and so on. On a DualShock the touchpad click is Back (Select) too, beside Share. The
 first connected controller is used; when it is unplugged, the next one. Without SDL3.dll:
-XInput controller 0 only. Button prompts on Auto follow the controller in use (host_pad_kind):
-Xbox pictures for an Xbox controller (or any XInput one without SDL3.dll), the game's own
-PlayStation ones for everything else and with no controller. Decided per picture the game
-loads, so a controller change shows from the next screen; pictures loaded at boot keep theirs
-until a restart. A future style (Nintendo, modern PlayStation) gets its own folder,
-mods/prompts_<style>, and a value of the setting.
+XInput controller 0 only. Button prompt styles: Original (PS2) (the game's own pictures),
+Nintendo, PlayStation (modern: Options is a plain pill; Select keeps the game's picture, the
+game never shows it), Xbox. Their pictures are pasted into the game's prompt textures by the
+setup (tools/prompt_paste.py), into mods/prompts (Xbox), mods/prompts_playstation and
+mods/prompts_nintendo. Auto follows the controller in use (host_pad_kind): Xbox for an Xbox
+controller (or any XInput one without SDL3.dll), Nintendo for a Switch controller,
+PlayStation for a PlayStation one; the game's own for other controllers and with none. Original is used only
+when chosen. Decided per picture the game loads, so a change shows from the next screen; the
+main icon sheet (loaded at boot) keeps its style until a restart. Nintendo ships only once the
+pack's author agrees (asked 2026-12-15): without config/prompts/nintendo-LICENSE.txt the
+package leaves it out.
 
 **Combinations the game itself would react to:** its SoftReset (L1 + R1 + Select + Start) is
 switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no reset combo,
@@ -71,6 +76,7 @@ someone could hit it by accident; the menu has Restart game). With a controller,
 
 | Change | What | Where |
 | --- | --- | --- |
+| Press Start with Cross (owner, 2026-12-15) | the title screen's "Press Start button" also takes Cross (the game's confirm), not only Start. Always on | config/code_patches.txt `title_cross`, runtime/src/widescreen.c |
 | Monster info while targeting (owner, 2026-12-12) | in battle, triangle while choosing the target of an attack, a skill or a combo opens STATUS for the unit under the cursor, as from the free cursor; circle goes back to the same targeting. Always on | runtime/src/target_info.c, config/code_patches.txt `target_info`, docs/TARGET_INFO.md |
 
 ## Fixes to the original game

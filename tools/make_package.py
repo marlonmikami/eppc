@@ -23,10 +23,11 @@ our own code and third-party tools, never anything from the game:
     <out>/setup/                 what the setup needs (tools/setup.py):
         recomp/                  the recompiler (Python)
         tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py;
-                                 prompt_paste.py, bezel_bg.py, png2tim2.py, tim2png.py,
+                                 prompt_paste.py, prompt_sheet.py, bezel_bg.py, png2tim2.py, tim2png.py,
                                  dat_extract.py (the pictures made from the player's disc)
-        config/                  code_patches.txt; prompt_layout.json and prompts/ (the Xbox
-                                 icon set: Arks' pictures, CC BY 4.0, prompts/xbox/LICENSE.txt)
+        config/                  code_patches.txt; prompt_layout.json and prompts/ (each prompt
+                                 style with a <style>-LICENSE.txt: its icon set and sheet;
+                                 Arks' Xbox and PS4 pictures, CC BY 4.0)
         runtime/include, runtime/src/game_info.h, runtime/src/gs/*.h
                                  headers the generated code includes
         lib/                     libep_runtime.a, libep_gs.a, libep_imgui.a (prebuilt runtime),
@@ -42,6 +43,7 @@ Setup from the package (the launcher does this, then deletes setup/):
 
 """
 import glob
+import json
 import os
 import shutil
 import subprocess
@@ -119,11 +121,19 @@ def main(argv):
     for f in glob.glob(os.path.join(REPO, "recomp", "*.py")):
         copy(f, os.path.join(setup, "recomp", os.path.basename(f)))
     for f in ["setup.py", "extract_disc.py", "extract_iso.py", "vu1gen.py", "game_info.py",
-              "prompt_paste.py", "bezel_bg.py", "png2tim2.py", "tim2png.py", "dat_extract.py"]:
+              "prompt_paste.py", "prompt_sheet.py", "bezel_bg.py", "png2tim2.py", "tim2png.py", "dat_extract.py"]:
         copy(os.path.join(TOOLS, f), os.path.join(setup, "tools", f))
     for f in ["code_patches.txt", "prompt_layout.json"]:
         copy(os.path.join(REPO, "config", f), os.path.join(setup, "config", f))
-    copy_tree(os.path.join(REPO, "config", "prompts"), os.path.join(setup, "config", "prompts"))
+    # the prompt styles (config/prompts/<style>.json and its sheet): only those whose
+    # pictures may be shipped, i.e. with a <style>-LICENSE.txt
+    prompts = os.path.join(REPO, "config", "prompts")
+    for f in sorted(os.listdir(prompts)):
+        if f.endswith("-LICENSE.txt"):
+            style = f[:-len("-LICENSE.txt")]
+            iset = json.load(open(os.path.join(prompts, style + ".json"), encoding="utf-8"))
+            for g in (style + ".json", iset["sheet"], f):
+                copy(os.path.join(prompts, g), os.path.join(setup, "config", "prompts", g))
     copy_tree(os.path.join(REPO, "runtime", "include"), os.path.join(setup, "runtime", "include"))
     copy(os.path.join(REPO, "runtime", "src", "game_info.h"), os.path.join(setup, "runtime", "src", "game_info.h"))
     for f in glob.glob(os.path.join(REPO, "runtime", "src", "gs", "*.h")):
@@ -173,7 +183,8 @@ def main(argv):
             (os.path.join(REPO, "licenses", "pl_mpeg-MIT.txt"), "pl_mpeg-MIT.txt"),
             (os.path.join(REPO, "licenses", "SDL3-zlib.txt"), "SDL3-zlib.txt"),
             (os.path.join(REPO, "runtime", "third_party", "imgui", "LICENSE.txt"), "dear-imgui-MIT.txt"),
-            (os.path.join(REPO, "config", "prompts", "xbox", "LICENSE.txt"), "xbox-buttons-CC-BY-4.0.txt"),
+            (os.path.join(REPO, "config", "prompts", "xbox-LICENSE.txt"), "xbox-buttons-CC-BY-4.0.txt"),
+            (os.path.join(REPO, "config", "prompts", "playstation-LICENSE.txt"), "ps4-buttons-CC-BY-4.0.txt"),
             (os.path.join(REPO, "assets", "fonts", "PirataOne-OFL.txt"), "pirata-one-OFL.txt"),
             (os.path.join(tc, "LICENSE.TXT"), "llvm-mingw-LICENSE.txt"),
             (os.path.join(pydir, "LICENSE.txt"), "python-LICENSE.txt"),

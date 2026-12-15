@@ -62,38 +62,61 @@ static int archive_for(const char *path, IsoFile *out) {
  * of the archive's copy. The disc data is never changed; deleting the file
  * brings the original back. Same size as the original (the game reads it into
  * a buffer of that size): a shorter file is refused with a log line.
- * mods/prompts/<path> holds the Xbox button prompt pictures (tools/prompt_paste.py):
- * used while [Video] button_prompts is xbox, or auto with an Xbox controller
- * (prompt_style), after mods/<path> (so a file of the player's own wins).
- * Switching it takes effect when the game next loads a picture (the next screen).
- * Another style later: its own folder, mods/prompts_<style>.
+ * The button prompt pictures (tools/prompt_paste.py, made by the setup), one folder per
+ * style: mods/prompts (Xbox), mods/prompts_playstation, mods/prompts_nintendo; used
+ * for the style [Video] button_prompts names (auto: from the controller in use,
+ * prompt_style), after mods/<path> (so a file of the player's own wins). Original:
+ * none, the game's own PS2 prompts. Switching takes effect when the game next loads
+ * a picture (the next screen).
  * Returns 1 when it filled buf. */
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf);
 
-/* [Video] button_prompts: 1 = the Xbox pictures, 0 = the game's own (PlayStation).
- * auto follows the controller in use (host_pad.c); EP_PROMPTS=1/0 (tests) is xbox /
- * playstation. Said in the log when it changes. */
-static int prompt_style_xbox(void) {
+/* the prompt styles: their folders under mods/ and names for the log */
+enum { PS_ORIGINAL, PS_NINTENDO, PS_PLAYSTATION, PS_XBOX, PS_COUNT };
+static const char *const k_style_dir[PS_COUNT] = {NULL, "prompts_nintendo", "prompts_playstation", "prompts"};
+static const char *const k_style_name[PS_COUNT] = {"Original (PS2)", "Nintendo", "PlayStation", "Xbox"};
+
+/* [Video] button_prompts -> a style. auto follows the controller in use (host_pad.c):
+ * Xbox, PlayStation or Nintendo pictures for those controllers, the game's own with
+ * none or another kind. EP_PROMPTS=1/0 (tests) is xbox / original. Said in the log
+ * when it changes. */
+static int prompt_style(void) {
     const char *v = config_str("Video", "button_prompts");
-    int xbox;
-    if (!_stricmp(v, "auto")) xbox = host_pad_kind() == HOST_PAD_XBOX;
-    else xbox = !_stricmp(v, "xbox") || !_stricmp(v, "true") || !strcmp(v, "1");
-    static int said = -1;
-    if (xbox != said) {
-        ep_log("mods", "button prompts: %s (setting %s)", xbox ? "Xbox" : "PlayStation (the game's own)", v);
-        said = xbox;
+    /* EP_PROMPTS_LATER=<s>:<value> (tests): from game second s on, as if the player had
+     * chosen <value> in the menu then */
+    static double later_t = -1;
+    static char later_v[32];
+    if (later_t < 0) {
+        const char *e = getenv("EP_PROMPTS_LATER");
+        later_t = 1e300;
+        if (e && strchr(e, ':')) { later_t = atof(e); snprintf(later_v, sizeof later_v, "%s", strchr(e, ':') + 1); }
     }
-    return xbox;
+    if (host_seconds() >= later_t) v = later_v;
+    int st;
+    if (!_stricmp(v, "auto")) {
+        int k = host_pad_kind();
+        st = k == HOST_PAD_XBOX ? PS_XBOX : k == HOST_PAD_PLAYSTATION ? PS_PLAYSTATION
+           : k == HOST_PAD_NINTENDO ? PS_NINTENDO : PS_ORIGINAL;
+    } else if (!_stricmp(v, "xbox") || !_stricmp(v, "true") || !strcmp(v, "1")) st = PS_XBOX;
+    else if (!_stricmp(v, "playstation")) st = PS_PLAYSTATION;
+    else if (!_stricmp(v, "nintendo")) st = PS_NINTENDO;
+    else st = PS_ORIGINAL;
+    static int said = -1;
+    if (st != said) {
+        ep_log("mods", "button prompts: %s (setting %s)", k_style_name[st], v);
+        said = st;
+    }
+    return st;
 }
 
 static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int prompts);
 static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
-    return mod_read_ex(path, pos, n, buf, prompt_style_xbox());
+    return mod_read_ex(path, pos, n, buf, prompt_style());
 }
 
-/* prompts: whether the Xbox prompt pictures apply (prompt_style_xbox, asked on the EE
- * thread: the background loader calls this too) */
-static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int xbox) {
+/* style: the prompt pictures that apply (prompt_style, asked on the EE thread: the
+ * background loader calls this too) */
+static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int style) {
     static char dir[MAX_PATH] = "";
     static int have = -1;
     if (have < 0) {
@@ -105,19 +128,20 @@ static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf,
         if (have) ep_log("mods", "replacement files from %s", dir);
     }
     if (have > 0 && mod_read_from(dir, path, pos, n, buf)) return 1;
-    if (!xbox) return 0;
-    /* on without the prompts made (they are not shipped: README, Button prompts):
-     * the game's own prompts, said once in the log */
-    static int prompts_have = -1;
-    char prompts[MAX_PATH + 16];
-    snprintf(prompts, sizeof prompts, "%s\\prompts", dir);
-    if (prompts_have < 0) {
+    if (style <= PS_ORIGINAL || style >= PS_COUNT) return 0;
+    /* a style without its pictures made (the setup failed, or a style added since):
+     * the game's own prompts, said once per style in the log */
+    static int prompts_have[PS_COUNT] = {-1, -1, -1, -1};
+    char prompts[MAX_PATH + 32];
+    snprintf(prompts, sizeof prompts, "%s\\%s", dir, k_style_dir[style]);
+    if (prompts_have[style] < 0) {
         DWORD attr = GetFileAttributesA(prompts);
-        prompts_have = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
-        if (!prompts_have)
-            ep_log("mods", "Xbox button prompts chosen but %s is missing: the game's own prompts (see the README)", prompts);
+        prompts_have[style] = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+        if (!prompts_have[style])
+            ep_log("mods", "%s button prompts chosen but %s is missing: the game's own prompts (see the README)",
+                   k_style_name[style], prompts);
     }
-    return prompts_have && mod_read_from(prompts, path, pos, n, buf);
+    return prompts_have[style] && mod_read_from(prompts, path, pos, n, buf);
 }
 
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
@@ -143,7 +167,7 @@ typedef struct Job {
     volatile LONG done;
     char path[257];
     uint32_t lsn, pos, size, dest, thread;      /* lsn: the file's first sector */
-    int prompts;                                /* the Xbox prompt pictures (prompt_style_xbox) */
+    int prompts;                                /* the prompt style (prompt_style) */
     uint8_t *buf;
     uint32_t got;                               /* bytes read (0: the read failed) */
     int slot, autoplay;                         /* J_VOICE, J_BGM */
@@ -326,7 +350,7 @@ static void file_request(SifRpcCall *c) {
         if (dest && waits) {
             j = job_new(J_EE, path);
             j->lsn = dat.lsn + offset; j->pos = rd32(r, 0x0c); j->size = size; j->dest = dest; j->thread = thread;
-            j->prompts = prompt_style_xbox();
+            j->prompts = prompt_style();
         } else if (!dest && voice && size >= 16 && size <= (8u << 20)) {
             static int rate = -1;
             if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 44100;

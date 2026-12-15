@@ -1,0 +1,98 @@
+{
+ "name": "PlayStation",
+ "sheet": "playstation.bin",
+ "icons": {
+  "L1": {
+   "stretch": true,
+   "label": "L1",
+   "cell": [
+    244,
+    244,
+    240,
+    153
+   ]
+  },
+  "R1": {
+   "stretch": true,
+   "label": "R1",
+   "cell": [
+    488,
+    244,
+    240,
+    153
+   ]
+  },
+  "cross": {
+   "cell": [
+    0,
+    0,
+    240,
+    240
+   ]
+  },
+  "circle": {
+   "cell": [
+    244,
+    0,
+    240,
+    240
+   ]
+  },
+  "square": {
+   "cell": [
+    488,
+    0,
+    240,
+    240
+   ]
+  },
+  "triangle": {
+   "cell": [
+    732,
+    0,
+    240,
+    240
+   ]
+  },
+  "dpad": {
+   "cell": [
+    0,
+    244,
+    240,
+    239
+   ]
+  },
+  "start": {
+   "cell": [
+    732,
+    244,
+    106,
+    240
+   ]
+  }
+ },
+ "source": {
+  "pack": "Arks' \"PS4 Buttons\" (https://arks.itch.io/ps4-buttons), paths inside the unzipped pack's \"PS4 BUTTONS - Premium Assets\" folder",
+  "remove_outline": true,
+  "icons": {
+   "cross": "Main Buttons/Button - PS Cross 1.png",
+   "circle": "Main Buttons/Button - PS Circle 1.png",
+   "square": "Main Buttons/Button - PS Square 1.png",
+   "triangle": "Main Buttons/Button - PS Triangle 1.png",
+   "dpad": "Directional Arrows/Button - PS Directional Arrows.png",
+   "L1": "R and L Inputs/Button - PS L1.png",
+   "R1": "R and L Inputs/Button - PS R1.png",
+   "start": {
+    "path": "Other Inputs/Button - PS Options.png",
+    "crop": [
+     0,
+     120,
+     480,
+     480
+    ]
+   }
+  }
+ },
+ "credit": "UI Elements: Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks), https://arks.itch.io/ps4-buttons",
+ "_comment": "playstation.bin: 8 pictures of Arks' \"PS4 Buttons\" pack (CC BY 4.0, playstation-LICENSE.txt), packed in a sheet by tools/prompt_sheet.py (not a PNG) from \"source\" (start: the Options button without its word); select stays the game's own"
+}

@@ -79,10 +79,11 @@ static const Option k_options[] = {
      "time goes, skipped and dropped frames, disc reads; uneven and skipped frames are also written to game.log). The hotkey "
      "cycles through the three."},
     {"Video", "button_prompts", "auto", "EP_PROMPTS",
-     "Which buttons the game's prompts show: auto (from the controller: Xbox buttons for an Xbox "
-     "controller, else the game's own PlayStation ones), playstation, or xbox (the pictures in mods' "
-     "prompts folder, made by the setup with tools/prompt_paste.py). Pictures already loaded keep "
-     "their buttons until the game loads them again (a restart changes them all)."},
+     "Which buttons the game's prompts show: auto (from the controller: Nintendo, PlayStation or Xbox "
+     "buttons for those controllers, the game's own with none or another kind), original (the game's "
+     "own PS2 prompts), nintendo, playstation or xbox (pictures in mods' prompts_nintendo, "
+     "prompts_playstation and prompts folders, made by the setup with tools/prompt_paste.py). Pictures "
+     "already loaded keep their buttons until the game loads them again (a restart changes them all)."},
     {"Video", "widescreen", "false", "EP_WIDESCREEN",
      "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
      "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched. "
@@ -377,8 +378,9 @@ void config_init(void) {
             config_set("Audio", "volume", v);
         }
     }
-    /* [Video] button_prompts was true / false until 2026-12-15, now auto / playstation /
-     * xbox: true (the Xbox pictures) -> xbox; false was the default -> auto (the new one) */
+    /* [Video] button_prompts was true / false until 2026-12-15, now auto / original /
+     * nintendo / playstation / xbox: true (the Xbox pictures) -> xbox; false was the
+     * default -> auto (the new one) */
     int kp = find("Video", "button_prompts");
     if (kp >= 0 && g_value[kp] && (!_stricmp(g_value[kp], "true") || !_stricmp(g_value[kp], "false"))) {
         const char *v = !_stricmp(g_value[kp], "true") ? "xbox" : "auto";

@@ -18,13 +18,19 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.3 (EP icon, no console, DPI-aware), game.ini, settings menu (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
-| Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, Xbox button prompts, the title's copyright lines drawn smooth, the font's stray marks under z and ~ (data fixes as the disc is read, iso.c), the message box lace seam; list: docs/PORT_FEATURES.md "Fixes to the original game" |
+| Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, button prompt styles (Original, Nintendo, PlayStation, Xbox), Press Start with Cross, the title's copyright lines drawn smooth, the font's stray marks under z and ~ (data fixes as the disc is read, iso.c), the message box lace seam; list: docs/PORT_FEATURES.md "Fixes to the original game" |
 | Gameplay | first battle to the end, the next scenes, the town (Twilight's Rest, Uzaporium, Traviata house, the pub's Stones of Fate), saving, battle animations ON (3D attack view); the owner's recordings rec0-14 (docs/TEST_SCRIPTS.md). Port addition: monster info while targeting (docs/TARGET_INFO.md) |
 | Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); released by hand on GitHub Releases |
 | Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", the default since beta.3) holds 60 fps there, the 3D attack included (test.3, 2026-12-11: 6.6-8.5 ms GS busy, no frame over 24 ms) |
 | Tools | input recording/replay, parallel test runs and the watchdog, VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, the performance overlay's hitch log, gs_compare `--scale`, Diag tracing (EP_BREAK, EP_WATCH_READS, EP_TEXMAP_WATCH), sprite tools (prims_at, tile_seam, find_placer) (docs/TOOLS.md) |
 
 ## Resume here
+
+**Done (2026-12-15): button prompt styles and Press Start with Cross.** Button prompts: Auto /
+Original (PS2) / Nintendo / PlayStation / Xbox, switched live; each style a packed sheet in
+config/prompts/. Nintendo waits for the pack author's permission (asked; nintendo.json and
+nintendo.bin stay out of git until then). Not started: sharper prompts at 2x and up (the
+sheets' 240 px cells are meant for it). HISTORY.md, 2026-12-15 entries.
 
 **Done (2026-12-15): controllers through SDL 3, the Button prompts setting, and no more snags
 from slow disc reads** (music read ahead on its own thread, the sound driver's loads in the

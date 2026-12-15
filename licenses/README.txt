@@ -24,8 +24,9 @@ Shaders (game\librashader.dll, game\shaders\):
                               CRT Consumer, and the shaders they build on); each carries its own
                               licence in its files and folders
 
-Button prompts (setup\config\prompts\xbox\, pasted into the game's textures at setup):
+Button prompts (setup\config\prompts\, pasted into the game's textures at setup):
   xbox-buttons-CC-BY-4.0.txt  "Xbox Buttons" / UI Elements by Mikkel 'Arks' Petersen, CC BY 4.0
+  ps4-buttons-CC-BY-4.0.txt   "PS4 Buttons" / UI Elements by Mikkel 'Arks' Petersen, CC BY 4.0
 
 The setup's tools (setup\, deleted after a successful setup):
   llvm-mingw-LICENSE.txt      llvm-mingw: LLVM / Clang / LLD (Apache 2.0 with LLVM exceptions)

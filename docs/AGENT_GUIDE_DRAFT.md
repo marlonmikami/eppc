@@ -178,6 +178,15 @@ it, here or in the playbook.
   clean result proves little. Compare against a single-threaded reference and count a
   point as clean only after several clean repeats; then look at *where* the bytes differ,
   not just at the primitive the bisection names.
+- **Before patching a check in the game's code, confirm the exact instruction.** Find it by
+  what runs when the input or value actually changes (a read watch, with the registers),
+  not by searching the code for one addressing form: the same field is loaded as a fixed
+  address in one place and as base register + offset in another. Two guessed patches (both
+  Start tests, in other functions) each cost a regenerate, rebuild and replay; one watch run
+  first would have named the right one. Before any of that, search the docs for the
+  address: the pad block and its bit order were already written down (the names file), and
+  were found again by hand. Write down a layout once found, in the names file, so the next
+  change starts from it.
 - **A slowdown that comes and goes: make it happen on demand before fixing it.** A drive
   that was slow during the owner's session tested fast afterwards, and 4 of 5 control runs
   showed nothing. A test switch that injects the delay (only where the real one acted: big

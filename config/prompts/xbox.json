@@ -1,32 +1,104 @@
 {
  "name": "Xbox",
+ "sheet": "xbox.bin",
  "icons": {
-  "cross": "xbox/button_xbox_digital_a_1.png",
-  "circle": "xbox/button_xbox_digital_b_1.png",
-  "square": "xbox/button_xbox_digital_x_1.png",
-  "triangle": "xbox/button_xbox_digital_y_1.png",
-  "dpad": {
-   "lighter": [
-    "xbox/button_xboxone_dpad_light_1.png",
-    "xbox/button_xboxone_dpad_light_3.png"
+  "L1": {
+   "stretch": true,
+   "label": "LB",
+   "cell": [
+    244,
+    244,
+    240,
+    153
    ]
   },
-  "dpad_ud": "xbox/button_xboxone_dpad_light_6.png",
-  "dpad_lr": "xbox/button_xboxone_dpad_light_5.png",
-  "L1": {
-   "path": "xbox/button_xbox_digital_bumper_light_1.png",
-   "stretch": true,
-   "label": "LB"
-  },
   "R1": {
-   "path": "xbox/button_xbox_digital_bumper_light_2.png",
    "stretch": true,
-   "label": "RB"
+   "label": "RB",
+   "cell": [
+    488,
+    244,
+    240,
+    153
+   ]
   },
-  "start": "xbox/button_xbox_digital_menu_1.png",
-  "select": "xbox/button_xbox_digital_view_1.png"
+  "cross": {
+   "cell": [
+    0,
+    0,
+    240,
+    240
+   ]
+  },
+  "circle": {
+   "cell": [
+    244,
+    0,
+    240,
+    240
+   ]
+  },
+  "square": {
+   "cell": [
+    488,
+    0,
+    240,
+    240
+   ]
+  },
+  "triangle": {
+   "cell": [
+    732,
+    0,
+    240,
+    240
+   ]
+  },
+  "dpad": {
+   "cell": [
+    0,
+    244,
+    240,
+    240
+   ]
+  },
+  "start": {
+   "cell": [
+    732,
+    244,
+    240,
+    240
+   ]
+  },
+  "select": {
+   "cell": [
+    0,
+    488,
+    240,
+    240
+   ]
+  }
+ },
+ "source": {
+  "pack": "Arks' \"Xbox Buttons\" (https://arks.itch.io/xbox-buttons), paths inside the unzipped pack's \"XBOX BUTTONS - Premium Assets\" folder",
+  "remove_outline": true,
+  "icons": {
+   "cross": "Digital Buttons/ABXY/button_xbox_digital_a_1.png",
+   "circle": "Digital Buttons/ABXY/button_xbox_digital_b_1.png",
+   "square": "Digital Buttons/ABXY/button_xbox_digital_x_1.png",
+   "triangle": "Digital Buttons/ABXY/button_xbox_digital_y_1.png",
+   "dpad": {
+    "lighter": [
+     "D-Pad/button_xboxone_dpad_light_1.png",
+     "D-Pad/button_xboxone_dpad_light_3.png"
+    ]
+   },
+   "L1": "Digital Buttons/Shoulder/button_xbox_digital_bumper_light_1.png",
+   "R1": "Digital Buttons/Shoulder/button_xbox_digital_bumper_light_2.png",
+   "start": "Digital Buttons/System/button_xbox_digital_menu_1.png",
+   "select": "Digital Buttons/System/button_xbox_digital_view_1.png"
+  }
  },
  "credit": "UI Elements: Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks), https://arks.itch.io/xbox-buttons",
- "remove_outline": true,
- "_comment": "Pictures from Arks' \"Xbox Buttons\" pack (https://arks.itch.io/xbox-buttons, CC BY 4.0), shipped unchanged in xbox/ (xbox/LICENSE.txt); tools/prompt_paste.py adapts them at setup"
+ "_comment": "xbox.bin: 9 pictures of Arks' \"Xbox Buttons\" pack (CC BY 4.0, xbox-LICENSE.txt), packed in a sheet by tools/prompt_sheet.py (not a PNG) from \"source\"; tools/prompt_paste.py pastes them at setup"
 }

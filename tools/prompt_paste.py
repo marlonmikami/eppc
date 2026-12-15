@@ -7,8 +7,10 @@ For each texture in the layout: take the player's copy from the disc archives,
 paste the icons at the listed rectangles, convert back to TIM2 (png2tim2.py)
 and write it as <mods dir>/<game path>. Give dist/mods/prompts as the mods dir:
 the runtime loads mods/prompts/<game path> instead of the archive copy while
-[Video] button_prompts is xbox, or auto with an Xbox controller (else the game's own prompts). No game pixels are shipped: the layout holds coordinates only,
-the icon set holds our own (or free-to-use) pictures.
+[Video] button_prompts is xbox, or auto with an Xbox controller (mods/prompts_playstation
+and mods/prompts_nintendo the same for those styles; else the game's own prompts). No
+game pixels are shipped: the layout holds coordinates only, the icon set's sheet our own
+(or free-to-use) pictures.
 
 layout.json (per game, committed):
     {"textures": {
@@ -37,30 +39,36 @@ layout.json (per game, committed):
          instead of centred (a narrow icon in a wide block the game places a word
          after, e.g. START: the icon next to the word as the other prompts are)
 
-icon set.json (per prompt style; paths relative to the file):
-    {"name": "Xbox", "icons": {"cross": "a.png", "circle": "b.png",
-                               "dpad": {"lighter": ["up.png", "down.png"]}, ...},
-     "credit": "...", "remove_outline": false}
-  An entry may also be {"path": "lb.png", "stretch": true, "label": "LB"}:
+icon set.json (per prompt style, config/prompts/<style>.json):
+    {"name": "Xbox", "sheet": "xbox.png",
+     "icons": {"cross": {"cell": [x, y, w, h]}, "L1": {"cell": [...], "stretch": true,
+               "label": "LB"}, ...},
+     "source": {...}, "credit": "..."}
+  sheet: the style's sprite sheet next to the set (a PNG, or a packed .bin), made by
+         tools/prompt_sheet.py from the pack's pictures as "source" says (outer ring
+         removed, cropped, the Xbox neutral d-pad built); cell: each icon's rectangle in it.
+  An entry's options, applied at the size the place needs:
     stretch: fill the place's rectangle exactly instead of keeping the proportions
              (a wide button taking the size of the game's own)
+    menu_lines: [width, thickness, space, gap] in game pixels: three white lines drawn to
+             the left of the icon after scaling, on transparency (a Menu symbol)
     label:   erase the picture's own lettering (pixels lighter than its face colour,
              inside the face) and draw this text after scaling, as large as the face
              allows (pack letters shrink to a few unreadable pixels at 20 px);
              "font" (default verdanab.ttf, a face made for small sizes) and
-             "label_colour" (default white) optional
+             "label_colour" (default white) optional; labels share one size within
+             their "label_group" (default: one group), so L1 and R1 match;
+             "label_fit": the text sized for instead (a one-letter label as large as
+             another set's two-letter ones: "L" sized as "R1")
     caption: a word drawn under the icon, as the game's START / SELECT pictures
              have (symbol above, word below): the place's rectangle is split, the
              icon fitted in the top part, the word in the bottom "caption_h" pixels
              (layout field, default 10), white with a dark 1 px outline, unsmoothed
              like the game's lettering; "font" as for label. One size for every
              caption of the set (the largest all fit), so MENU and VIEW match
-  remove_outline: make each icon's light outer ring transparent (remove_outline())
-  Icons are cropped to their visible part (alpha) before fitting.
 
---icons DIR: the folder the icon set's paths are relative to instead of the set's own
-(config/prompts/xbox.json uses the pictures in config/prompts/xbox/: Arks' pack, CC BY 4.0,
-shipped; the setup runs this). The conversions run in parallel, one process per core.
+The setup runs this for each style (tools/setup.py PROMPT_STYLES). The conversions run
+in parallel, one process per core.
 --work DIR keeps the edited PNGs there for checking (default: a temp folder, deleted at the end).
 Game-neutral: archive reading comes from dat_extract.py (replace for another
 game's archive format). Needs Pillow.
@@ -236,6 +244,19 @@ def unlabel(im):
     return (x0 / W, y0 / H, x1 / W, y1 / H)
 
 
+def menu_lines(ic, spec):
+    """three white lines (a Menu symbol) drawn to the left of the scaled icon in whole
+    pixels, on transparency: spec = [width, thickness, space between, gap to the icon]"""
+    w, t, s, g = spec
+    h = 3 * t + 2 * s
+    out = Image.new("RGBA", (w + g + ic.width, max(h, ic.height)), (0, 0, 0, 0))
+    y0 = (out.height - h) // 2
+    for k in range(3):
+        out.paste((255, 255, 255, 255), (0, y0 + k * (t + s), w, y0 + k * (t + s) + t))
+    out.alpha_composite(ic, (w + g, (out.height - ic.height) // 2))
+    return out
+
+
 def draw_label(ic, box, text, font="verdanab.ttf", colour=(255, 255, 255, 255), fit_texts=()):
     """text as large as fits the face (box in fractions) with a margin, centred on
     it; fit_texts: all labels of the set, so each gets the size the widest fits
@@ -286,24 +307,19 @@ def draw_caption(pic, x, y, w, h, text, f, colour=(255, 255, 255, 255), edge=(40
     pic.alpha_composite(layer, (x, y))
 
 
-def load_icon(base, spec, strip=False):
-    """an icon set entry: a picture's path, or {"lighter": [path, path, ...]}: per
-    pixel the lightest of the pictures, each first cleaned (remove_outline) and
-    cropped to what is left, so they line up (e.g. two d-pads, each with one arm
-    pressed and its arrow beside it, give one with every arm in its light state)"""
-    if isinstance(spec, dict) and "path" in spec:
-        im = load_icon(base, spec["path"], strip)
-        if spec.get("label"):
+def load_icons(iset, base):
+    """the set's icons, cut from its sheet (prompt_sheet.py); a labelled one also gets
+    its face's box (its own lettering erased)"""
+    from prompt_sheet import load_sheet
+    sheet = load_sheet(os.path.join(base, iset["sheet"]))
+    icons = {}
+    for k, v in iset["icons"].items():
+        x, y, w, h = v["cell"]
+        im = sheet.crop((x, y, x + w, y + h))
+        if v.get("label"):
             im.info["face"] = unlabel(im)
-        return im
-    paths = [spec] if isinstance(spec, str) else spec["lighter"]
-    pics = []
-    for q in paths:
-        im = Image.open(os.path.join(base, q)).convert("RGBA")
-        if strip:
-            im = remove_outline(im)
-        pics.append(crop_alpha(im))
-    return lighter(pics) if len(pics) > 1 else pics[0]
+        icons[k] = im
+    return icons
 
 
 def fit(icon, w, h, aspect=1.0):
@@ -325,15 +341,11 @@ def main():
     ap.add_argument("data")
     ap.add_argument("mods")
     ap.add_argument("--work", default="")
-    ap.add_argument("--icons", default="", help="folder the icon set's picture paths are relative to "
-                    "(the unzipped prompt pack); default: the icon set's own folder")
     a = ap.parse_args()
-    layout = json.load(open(a.layout))
-    iset = json.load(open(a.iconset))
-    base = os.path.abspath(a.icons) if a.icons else os.path.dirname(os.path.abspath(a.iconset))
-    strip = bool(iset.get("remove_outline"))
-    icons = {k: load_icon(base, v, strip) for k, v in iset["icons"].items()}
-    opts = {k: v for k, v in iset["icons"].items() if isinstance(v, dict) and "path" in v}
+    layout = json.load(open(a.layout, encoding="utf-8"))
+    iset = json.load(open(a.iconset, encoding="utf-8"))
+    icons = load_icons(iset, os.path.dirname(os.path.abspath(a.iconset)))
+    opts = iset["icons"]
     files = find_files(a.data)
     work = a.work or tempfile.mkdtemp(prefix="prompts_")
     os.makedirs(work, exist_ok=True)
@@ -387,7 +399,10 @@ def main():
             if o.get("label"):
                 draw_label(ic, icon.info["face"], o["label"], o.get("font", "verdanab.ttf"),
                            tuple(o.get("label_colour", (255, 255, 255, 255))),
-                           [v["label"] for v in opts.values() if v.get("label")])
+                           [v.get("label_fit", v["label"]) for v in opts.values()
+                            if v.get("label") and v.get("label_group") == o.get("label_group")])
+            if o.get("menu_lines"):
+                ic = menu_lines(ic, o["menu_lines"])
             ax = {"left": 0, "right": w - ic.width}.get(p.get("align"), (w - ic.width) // 2)
             pic.alpha_composite(ic, (x + ax, y + (h - ic.height) // 2))
             used += 1

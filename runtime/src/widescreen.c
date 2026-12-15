@@ -42,6 +42,8 @@ void widescreen_vblank(void) {
             code_patch_set("uzaporium_rope", 1);
             /* triangle while targeting opens STATUS (runtime/src/target_info.c) */
             code_patch_set("target_info", 1);
+            /* Cross starts the game at the title, as Start does (config/code_patches.txt) */
+            code_patch_set("title_cross", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {

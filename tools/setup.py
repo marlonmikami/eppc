@@ -22,9 +22,10 @@ runs this). Nothing from the game is in it. The steps:
   4. extract the disc's files into <game folder>/data (resumable), so the
      image is not needed afterwards;
   5. make the pictures that come from the player's own disc files (Pillow,
-     in the package's Python): the Xbox button prompts (tools/prompt_paste.py:
-     config/prompts/xbox/, CC BY 4.0, pasted into the game's prompt textures ->
-     <game folder>/mods/prompts) and the background pictures (tools/bezel_bg.py
+     in the package's Python): the button prompts (tools/prompt_paste.py: the icon
+     sets in config/prompts/, pasted into the game's prompt textures -> <game
+     folder>/mods/prompts (Xbox), prompts_playstation, prompts_nintendo; PROMPT_STYLES)
+     and the background pictures (tools/bezel_bg.py
      -> <game folder>/shaders/eternal-poison/backgrounds). Not fatal: the game
      runs without them;
   6. write <game folder>/port_version.txt (GAME_PORT_VERSION).
@@ -170,9 +171,15 @@ def data_complete(game):
             and os.path.exists(os.path.join(d, GAME["GAME_ELF"])))
 
 
+# the prompt styles: icon set (config/prompts/<name>.json) -> folder under mods/ (the
+# runtime's k_style_dir, iop_ezmidi.c); a set that is not there is skipped
+PROMPT_STYLES = [("xbox", "prompts"), ("playstation", "prompts_playstation"), ("nintendo", "prompts_nintendo")]
+
+
 def make_pictures(game):
-    """the Xbox prompts and the backgrounds, from the game's own textures; returns
-    warnings (a missing Pillow or a failed step leaves the game without them)"""
+    """the button prompts (one folder per style) and the backgrounds, from the game's own
+    textures, all steps at once; returns warnings (a missing Pillow or a failed step
+    leaves the game without them)"""
     try:
         import PIL  # noqa: F401
     except ImportError:
@@ -180,14 +187,21 @@ def make_pictures(game):
     data = os.path.join(game, "data", "DATA")
     cfg = os.path.join(ROOT, "config")
     warn = []
-    for what, cmd in [
-        ("the button prompts", [os.path.join(TOOLS, "prompt_paste.py"), os.path.join(cfg, "prompt_layout.json"),
-                                os.path.join(cfg, "prompts", "xbox.json"), data,
-                                os.path.join(game, "mods", "prompts")]),
-        ("the backgrounds", [os.path.join(TOOLS, "bezel_bg.py"), data, os.path.join(game, "shaders"), "--all"])]:
-        r = subprocess.run([PY, "-I"] + cmd, capture_output=True, text=True)
-        if r.returncode:
-            tail = (r.stdout + r.stderr).strip().splitlines()[-3:]
+    steps = []
+    for name, folder in PROMPT_STYLES:
+        iset = os.path.join(cfg, "prompts", name + ".json")
+        if os.path.exists(iset):
+            steps.append((f"the {name} button prompts",
+                          [os.path.join(TOOLS, "prompt_paste.py"), os.path.join(cfg, "prompt_layout.json"),
+                           iset, data, os.path.join(game, "mods", folder)]))
+    steps.append(("the backgrounds", [os.path.join(TOOLS, "bezel_bg.py"), data, os.path.join(game, "shaders"), "--all"]))
+    # independent: run together (each spreads its own conversions over the cores)
+    procs = [(what, subprocess.Popen([PY, "-I"] + cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+             for what, cmd in steps]
+    for what, p in procs:
+        out = p.communicate()[0]
+        if p.returncode:
+            tail = out.strip().splitlines()[-3:]
             warn.append(f"making {what} failed: " + " | ".join(tail))
     return warn
 

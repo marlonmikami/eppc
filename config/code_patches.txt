@@ -123,3 +123,9 @@ uzaporium_seam | data | 00535738 441fc000 | 441e0000 | border tile 9: x 639 -> 6
 uzaporium_rope | data | 0053589c c2860000 | c2840000 | top rope piece: bottom y -67 -> -66
 uzaporium_rope | data | 005358bc 42740000 | 42780000 | rope piece: bottom y 61 -> 62
 uzaporium_rope | data | 005358dc 42da0000 | 42dc0000 | end piece above the gem: bottom y 109 -> 110
+
+# title_cross: on the title screen ("Press Start button") Cross starts the game too, not only
+# Start (owner, 2026-12-15). The title (f_00264b38) tests the new presses (0x4cabe0 + 2,
+# the game's pad state) for Start (0x0800); here Start or Cross (0x0040). Always on
+# (widescreen.c). Found with EP_WATCH_READS on the pad state (Diag).
+title_cross | code | 00264db0 31ef0800 | c->r[15].ud[0] = c->r[15].ud[0] & 0x840ull; | Press Start: Start or Cross

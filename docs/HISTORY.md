@@ -1600,3 +1600,39 @@ The fix:
 Checks: all 15 recordings in lockstep at 8x ok; rec0, rec12, rec9 on the live clock at
 normal speed ok (0 sound problems, 0 gaps; voices 39, songs 18, banks 18 through the loader);
 Diag rec9 with EP_DISC_DELAY=100: thread checker 0 failures.
+
+## Button prompt styles, Press Start with Cross (2026-12-15)
+
+Owner: modern PlayStation and Nintendo prompts the way Xbox was done, an Original (PS2) choice,
+the menu order Auto / Original (PS2) / Nintendo / PlayStation / Xbox.
+
+- Styles: iop_ezmidi.c `prompt_style()` (PS_ORIGINAL, PS_NINTENDO, PS_PLAYSTATION, PS_XBOX), one
+  mods/ folder each. Auto: Xbox, PlayStation or Nintendo by the controller (host_pad_kind),
+  else the game's own. The setting was already live (pictures are chosen as the game loads
+  them); the menu wrongly said "after restart". The main icon sheet keeps its style until a
+  restart.
+- Nintendo buttons go by position as before. A label mapping (A = Cross by name) was tried and
+  undone: on the owner's Switch Pro controller it made B confirm. Owner: A confirms, B goes
+  back, as it is.
+- PlayStation Start: the Options button as a plain pill (OPT / SHA letters, a sideways pill and
+  menu lines beside it were tried; owner chose the plain pill). Select keeps the game's
+  picture: the game never shows it.
+- Sheets (owner: only the buttons used, not loose PNGs in the repository): tools/prompt_sheet.py
+  builds <style>.bin from the artist's pack, 240 px cells, outer ring removed, the Xbox
+  neutral d-pad built once (it was patched from four pictures at paste time). Packed as zlib
+  plus a scrambled byte stream. prompt_paste.py cuts cells from it; size-dependent steps
+  (stretch, labels) stay at paste time. Checked against the old per-file pictures: Nintendo
+  identical, Xbox within 42 levels, PlayStation edge pixels only. The pictures never exist on
+  the player's PC as image files: only the final .tm2 textures.
+- A style ships only with config/prompts/<style>-LICENSE.txt. Xbox and PlayStation (Arks,
+  CC BY 4.0) ship; Nintendo (Arks' Switch pack, bought, no free licence) waits for the
+  author's answer.
+- setup.py runs every style's paste and the bezel step at once (~46 s).
+
+Press Start with Cross (owner): the title (f_00264b38) tested the new presses for Start at
+0x00264db0; code patch `title_cross` makes it Start or Cross. Two guessed sites (0x00265354,
+0x00264a20) were Start tests in other functions. A read watch on the pad state with register
+dumps found the real one. From that: the read watch now logs the host address of each read
+and tools/host_pc.py names the guest instruction (Diag: line tables, loads and stores
+inlined); the pad notes are in docs/GAME_NAMES.md "Input". Checks: rec1 with Cross at the title
+to its end; rec1, rec4, rec9 ok at 8x.

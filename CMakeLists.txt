@@ -26,6 +26,10 @@ include(${EP_GENERATED_DIR}/sources.cmake)
 option(EP_DEBUG_STACK "record a guest call stack for diagnostics (slower)" OFF)
 if(EP_DEBUG_STACK)
     add_compile_definitions(EP_DEBUG_STACK)
+    # line tables (no full debug info): a host address in the recompiled code maps back to
+    # its generated C line, and the comment above it to the guest instruction
+    # (tools/host_pc.py; the read and write watches log host addresses)
+    add_compile_options(-gline-tables-only)
 endif()
 
 add_library(ep_game OBJECT ${EP_GENERATED_SOURCES})
