@@ -8,6 +8,14 @@
  * the requesting thread; here the data goes straight into EE memory and the
  * thread is woken directly.
  *
+ * Loads run in the background (since 2026-12-15, owner: slow disc reads on the game
+ * thread made the picture snag): a loader thread reads, and the EE thread applies the
+ * result (copies it, wakes the thread) at its next kernel poll (ezmidi_poll, through
+ * kernel_host_event), in request order. Only requests the game waits for: loads naming a
+ * thread to wake, and songs / voice clips, whose slot answers "not ready, still
+ * playing" (0x209, 0x205) until they start; a stop meanwhile cancels the start. In
+ * lockstep (recorded tests) and with EP_SYNC_LOADS=1, everything at once as before.
+ *
  * File request layout (as the EE fills it, see EE 0x0018be60):
  *   +0x04 u16 kind (< 0x100: into EE memory; 0x2xx: sound data for the IOP)
  *   +0x08 EE destination  +0x0c byte position in the file (big files come in chunks)
@@ -23,6 +31,7 @@
 #include "texmap.h"
 #include "sif.h"
 #include "iso.h"
+#include "thread_check.h"
 
 static uint32_t rd32(const uint8_t *p, uint32_t off) { uint32_t v; memcpy(&v, p + off, 4); return v; }
 
@@ -58,7 +67,18 @@ static int archive_for(const char *path, IsoFile *out) {
  * a picture (the next screen).
  * Returns 1 when it filled buf. */
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf);
+
+/* [Video] button_prompts: 1 = the Xbox pictures, 0 = the game's own (PlayStation) */
+static int prompt_style_xbox(void) { return config_bool("Video", "button_prompts"); }
+
+static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int prompts);
 static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
+    return mod_read_ex(path, pos, n, buf, prompt_style_xbox());
+}
+
+/* prompts: whether the Xbox prompt pictures apply (prompt_style_xbox, asked on the EE
+ * thread: the background loader calls this too) */
+static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int xbox) {
     static char dir[MAX_PATH] = "";
     static int have = -1;
     if (have < 0) {
@@ -70,7 +90,7 @@ static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
         if (have) ep_log("mods", "replacement files from %s", dir);
     }
     if (have > 0 && mod_read_from(dir, path, pos, n, buf)) return 1;
-    if (!config_bool("Video", "button_prompts")) return 0;
+    if (!xbox) return 0;
     /* on without the prompts made (they are not shipped: README, Button prompts):
      * the game's own prompts, said once in the log */
     static int prompts_have = -1;
@@ -100,6 +120,180 @@ static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32
     return ok;
 }
 
+/* ---- loads in the background ------------------------------------------------------ */
+enum { J_EE, J_BANK, J_VOICE, J_BGM };
+typedef struct Job {
+    struct Job *next;
+    int type, started;
+    volatile LONG done;
+    char path[257];
+    uint32_t lsn, pos, size, dest, thread;      /* lsn: the file's first sector */
+    int prompts;                                /* the Xbox prompt pictures (prompt_style_xbox) */
+    uint8_t *buf;
+    uint32_t got;                               /* bytes read (0: the read failed) */
+    int slot, autoplay;                         /* J_VOICE, J_BGM */
+    unsigned cancel;                            /* g_slot_cancel[slot] when asked */
+    uint32_t rate;
+    int bank, is_header;                        /* J_BANK */
+    uint32_t ee, ee_size;
+    uint8_t *ee_buf;
+    void *prep;                                 /* J_BGM: audio_stream_prepare */
+    double t0, ms;
+} Job;
+#define PEND_SLOTS 16
+static CRITICAL_SECTION g_jlock;
+static Job *g_jhead, *g_jtail;
+static HANDLE g_jev;
+static int g_slot_pending[PEND_SLOTS];          /* songs / clips not started yet, per slot */
+static unsigned g_slot_cancel[PEND_SLOTS];      /* a stop since: drop the start */
+
+static double now_ms(void) {
+    static LARGE_INTEGER f;
+    LARGE_INTEGER c;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
+}
+
+static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int prompts);
+
+static DWORD WINAPI loader_thread(LPVOID arg) {
+    (void)arg;
+    tc_thread(TC_JOB, "disc loader");
+    for (;;) {
+        WaitForSingleObject(g_jev, INFINITE);
+        for (;;) {
+            EnterCriticalSection(&g_jlock);
+            Job *j = g_jhead;
+            while (j && j->started) j = j->next;
+            if (j) j->started = 1;
+            LeaveCriticalSection(&g_jlock);
+            if (!j) break;
+            void *audio_stream_prepare(uint32_t lsn, uint32_t size);
+            switch (j->type) {
+            case J_EE:
+                j->buf = (uint8_t *)malloc(j->size ? j->size : 1);
+                if (j->size && (mod_read_ex(j->path, j->pos, j->size, j->buf, j->prompts) ||
+                                iso_read(j->lsn, j->pos, j->size, j->buf))) j->got = j->size;
+                break;
+            case J_BANK:
+                j->buf = (uint8_t *)malloc(j->size ? j->size : 1);
+                if (iso_read(j->lsn, 0, j->size, j->buf)) j->got = j->size;
+                if (j->ee_size) {
+                    j->ee_buf = (uint8_t *)malloc(j->ee_size + 0x30);
+                    if (!iso_read(j->lsn, 0, j->ee_size + 0x30, j->ee_buf)) { free(j->ee_buf); j->ee_buf = NULL; }
+                }
+                break;
+            case J_VOICE:
+                j->buf = (uint8_t *)malloc(j->size);
+                if (iso_read(j->lsn, j->pos, j->size, j->buf)) j->got = j->size;
+                break;
+            case J_BGM:
+                j->prep = audio_stream_prepare(j->lsn, j->size);
+                break;
+            }
+            j->ms = now_ms() - j->t0;
+            InterlockedExchange(&j->done, 1);
+            void kernel_host_event(void);
+            kernel_host_event();
+        }
+    }
+    return 0;
+}
+
+static int loads_async(void) {
+    static int sync = -1;
+    if (sync < 0) {
+        sync = getenv("EP_SYNC_LOADS") && atoi(getenv("EP_SYNC_LOADS"));
+        InitializeCriticalSection(&g_jlock);
+        g_jev = CreateEventA(NULL, FALSE, FALSE, NULL);
+        if (!sync) CreateThread(NULL, 0, loader_thread, NULL, 0, NULL);
+    }
+    return !sync && !clock_lockstep();
+}
+
+static void job_add(Job *j) {
+    j->t0 = now_ms();
+    if ((j->type == J_VOICE || j->type == J_BGM) && j->slot >= 0 && j->slot < PEND_SLOTS) {
+        g_slot_pending[j->slot]++;
+        j->cancel = g_slot_cancel[j->slot];
+    }
+    EnterCriticalSection(&g_jlock);
+    if (g_jtail) g_jtail->next = j; else g_jhead = j;
+    g_jtail = j;
+    LeaveCriticalSection(&g_jlock);
+    SetEvent(g_jev);
+}
+
+/* a song or clip still loading in a slot (0x205, 0x209) */
+static int slot_pending(int slot) { return slot >= 0 && slot < PEND_SLOTS && g_slot_pending[slot] > 0; }
+/* a stop for a slot: a song or clip still loading for it does not start */
+static void slot_cancel(int slot) { if (slot >= 0 && slot < PEND_SLOTS && g_slot_pending[slot]) g_slot_cancel[slot]++; }
+
+/* the EE thread (kernel.c host_events): finished loads, in request order */
+void ezmidi_poll(void) {
+    TC_ON(TC_EE);
+    for (;;) {
+        EnterCriticalSection(&g_jlock);
+        Job *j = g_jhead;
+        if (!j || !j->done) { LeaveCriticalSection(&g_jlock); return; }
+        g_jhead = j->next;
+        if (!g_jhead) g_jtail = NULL;
+        LeaveCriticalSection(&g_jlock);
+        int live = 1;
+        if ((j->type == J_VOICE || j->type == J_BGM) && j->slot >= 0 && j->slot < PEND_SLOTS) {
+            g_slot_pending[j->slot]--;
+            live = j->cancel == g_slot_cancel[j->slot];
+        }
+        switch (j->type) {
+        case J_EE:
+            if (j->got) {
+                for (uint32_t k = 0; k < j->got; k++) st8(j->dest + k, j->buf[k]);
+                if (texmap_on()) texmap_file(j->path, j->pos, j->buf, j->got);
+            } else if (j->size)
+                ep_log("ezmidi", "load \"%s\": read failed", j->path);
+            ep_log("ezmidi", "load \"%s\" (%u bytes) -> EE %08x (background, %.1f ms)", j->path, j->size, j->dest, j->ms);
+            free(j->buf);
+            break;
+        case J_BANK: {
+            void audio_se_bank_data(int index, int is_header, uint8_t *buf, uint32_t got);
+            audio_se_bank_data(j->bank, j->is_header, j->buf, j->got);
+            if (j->ee_buf) for (uint32_t k = 0; k < j->ee_size; k++) st8(j->ee + k, j->ee_buf[0x30 + k]);
+            free(j->ee_buf);
+            ep_log("ezmidi", "SE bank %d %s \"%s\" (background, %.1f ms)", j->bank, j->is_header ? "header" : "samples",
+                   j->path, j->ms);
+            break;
+        }
+        case J_VOICE: {
+            void audio_voice_play_data(int slot, uint8_t *raw, uint32_t got, uint32_t rate, int vol, int autoplay);
+            if (!j->got) snd_problem("voice clip: disc read failed (\"%s\")", j->path);
+            if (live) audio_voice_play_data(j->slot, j->buf, j->got, j->rate, 127, j->autoplay);
+            else free(j->buf);
+            ep_log("ezmidi", "voice \"%s\" on slot %d %s (background, %.1f ms)", j->path, j->slot,
+                   live ? "starts" : "was stopped while loading", j->ms);
+            break;
+        }
+        case J_BGM: {
+            void audio_stream_begin(int slot, uint32_t lsn, uint32_t size, void *prep, int autoplay);
+            if (live) audio_stream_begin(j->slot, j->lsn, j->size, j->prep, j->autoplay);
+            else free(j->prep);
+            ep_log("ezmidi", "BGM \"%s\" on slot %d %s (background, %.1f ms)", j->path, j->slot,
+                   live ? "starts" : "was stopped while loading", j->ms);
+            break;
+        }
+        }
+        if (j->thread && j->thread != 0xFFFFFFFFu) kernel_wakeup_thread((int)j->thread);
+        free(j);
+    }
+}
+
+static Job *job_new(int type, const char *path) {
+    Job *j = (Job *)calloc(1, sizeof *j);
+    j->type = type;
+    snprintf(j->path, sizeof j->path, "%s", path);
+    return j;
+}
+
 static void file_request(SifRpcCall *c) {
     const uint8_t *r = c->in;
     uint16_t kind; memcpy(&kind, r + 4, 2);
@@ -109,7 +303,42 @@ static void file_request(SifRpcCall *c) {
     memcpy(path, r + 0x1c, 256);
     path[256] = 0;
     IsoFile dat;
-    if (!archive_for(path, &dat)) {
+    int waits = thread && thread != 0xFFFFFFFFu;      /* the game sleeps until woken */
+    int found = archive_for(path, &dat);
+    int voice = c->fno == 0x201 && strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".ags");
+    if (found && loads_async()) {
+        Job *j = NULL;
+        if (dest && waits) {
+            j = job_new(J_EE, path);
+            j->lsn = dat.lsn + offset; j->pos = rd32(r, 0x0c); j->size = size; j->dest = dest; j->thread = thread;
+            j->prompts = prompt_style_xbox();
+        } else if (!dest && voice && size >= 16 && size <= (8u << 20)) {
+            static int rate = -1;
+            if (rate < 0) rate = getenv("EP_VOICE_RATE") ? atoi(getenv("EP_VOICE_RATE")) : 44100;
+            j = job_new(J_VOICE, path);
+            j->lsn = dat.lsn + offset; j->pos = rd32(r, 0x0c); j->size = size; j->rate = (uint32_t)rate;
+            j->slot = (int)rd32(r, 284); j->autoplay = (rd32(r, 288) & 2) != 0; j->thread = thread;
+        } else if (!dest && c->fno == 0x201 && !voice) {
+            j = job_new(J_BGM, path);
+            j->lsn = dat.lsn + offset; j->size = size;
+            j->slot = (int)rd32(r, 284); j->autoplay = (rd32(r, 288) & 2) != 0; j->thread = thread;
+            title_reached();               /* the first music is the title */
+        } else if (!dest && waits && (kind == 0x205 || kind == 0x208) && rd32(r, 0) >= 1 && (rd32(r, 292) >> 16) < 16) {
+            j = job_new(J_BANK, path);
+            j->lsn = dat.lsn + offset; j->size = size; j->thread = thread;
+            j->bank = (int)(rd32(r, 292) >> 16); j->is_header = kind == 0x208;
+            uint32_t ee = rd32(r, 296), ee_size = rd32(r, 300);
+            if (kind == 0x208 && ee && ee_size && ee_size <= size) { j->ee = ee; j->ee_size = ee_size; }
+        }
+        if (j) {
+            if (getenv("EP_DUMP_EZMIDI"))
+                ep_log("ezmidi", "   fno %x request %08x %08x %08x %08x %08x %08x %08x (background)", c->fno, rd32(r, 0),
+                       rd32(r, 4), rd32(r, 8), rd32(r, 12), rd32(r, 16), rd32(r, 20), rd32(r, 24));
+            job_add(j);
+            return;
+        }
+    }
+    if (!found) {
         ep_log("ezmidi", "load \"%s\": no archive for it", path);
         snd_problem("load \"%s\": no archive for it", path);
     } else if (dest) {
@@ -237,7 +466,7 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
          * bit 0x01000000 << slot, which its stream thread sets when a stream
          * starts and clears when it ends: 1 while playing, 0 when done */
         int audio_stream_done(int slot);
-        int32_t done = !audio_stream_done((int)rd32(c->in, 284));
+        int32_t done = slot_pending((int)rd32(c->in, 284)) || !audio_stream_done((int)rd32(c->in, 284));
         if (getenv("EP_DUMP_205")) {
             static uint8_t last[308];
             if (memcmp(last, c->in, 308)) {
@@ -258,6 +487,7 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
          * previous request's: not a file load) */
         void audio_stream_stop(int slot);
         int slot = (int)rd32(c->in, 284);
+        slot_cancel(slot);
         audio_stream_stop(slot);
         if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "stop slot %d", slot);
         return;
@@ -284,7 +514,7 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
          * streams read the disc on demand: ready as soon as one is there; a
          * stream loaded without autoplay is held paused until 0x208 */
         int audio_stream_done(int slot);
-        int ready = !audio_stream_done((int)rd32(c->in, 0));
+        int ready = !slot_pending((int)rd32(c->in, 0)) && !audio_stream_done((int)rd32(c->in, 0));
         if (getenv("EP_DUMP_EZMIDI")) {
             static int last = -1;
             int key = (int)rd32(c->in, 0) * 2 + ready;
@@ -304,6 +534,7 @@ static void srv_ezmidi_cmd(SifRpcCall *c) {
         void audio_stream_volume(int slot, int volume, int frames);
         int slot = (int)rd32(c->in, 4), vol = (int)rd32(c->in, 8), frames = (int)rd32(c->in, 12);
         if (getenv("EP_DUMP_EZMIDI")) ep_log("ezmidi", "volume: slot %d -> %d over %d frames", slot, vol, frames);
+        if (vol <= 1 && frames == 0) slot_cancel(slot);        /* a stop */
         audio_stream_volume(slot, vol, frames);
         return;
     }

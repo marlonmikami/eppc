@@ -16,6 +16,7 @@
 #include "perf_hud.h"
 
 volatile int64_t g_perf_disc_reads, g_perf_disc_bytes, g_perf_disc_slow;
+volatile int64_t g_perf_sound_gaps;
 volatile int64_t g_perf_present_drops;
 volatile uint64_t g_perf_feed_cyc, g_perf_ee_wait_cyc;
 uint64_t g_perf_gfx_cyc;
@@ -102,7 +103,7 @@ void perf_vblank(uint64_t dispfb, double present_s, int shown, uint32_t pic) {
     static uint32_t last_pic;
     static double last_t, last_shown_t, last_flip_t, last_idle;
     static uint64_t last_tsc, last_feed, last_wait, last_gfx, last_fb = ~0ull;
-    static int64_t last_drops, last_reads, last_bytes, last_slow, last_shaders;
+    static int64_t last_drops, last_reads, last_bytes, last_slow, last_shaders, last_gaps;
     static float frame_ms, game_ms;
     static int since_flip;
     int level = perf_level();
@@ -163,10 +164,11 @@ void perf_vblank(uint64_t dispfb, double present_s, int shown, uint32_t pic) {
         last_pic = pic;
     }
     int64_t drops = g_perf_present_drops, reads = g_perf_disc_reads, bytes = g_perf_disc_bytes, slow = g_perf_disc_slow,
-            shaders = g_perf_shader_compiles;
+            shaders = g_perf_shader_compiles, gaps = g_perf_sound_gaps;
     if (drops != last_drops) r.mark |= 1;
     if (reads != last_reads) r.mark |= 2;
     if (shaders != last_shaders) r.mark |= 4;
+    if (gaps != last_gaps) r.mark |= 32;
     if (level == 2 && !ff) {
         char b[384];
         if (drops != last_drops || dt > 25.0) {
@@ -187,6 +189,7 @@ void perf_vblank(uint64_t dispfb, double present_s, int shown, uint32_t pic) {
     last_t = now; last_tsc = tsc; last_gfx = g_perf_gfx_cyc; last_idle = g_perf_idle_s;
     last_feed = g_perf_feed_cyc; last_wait = g_perf_ee_wait_cyc;
     last_drops = drops; last_reads = reads; last_bytes = bytes; last_slow = slow; last_shaders = shaders;
+    last_gaps = gaps;
 }
 
 /* ---- for drawing ------------------------------------------------------------------- */
@@ -204,6 +207,7 @@ void perf_view(PerfView *v) {
         if (r->mark & 4) v->shaders++;
         if (r->mark & 8) v->uneven++;
         if (r->mark & 16) v->skipped++;
+        if (r->mark & 32) v->sound_gaps++;
     }
     /* the last second (real time) */
     double span = 0;

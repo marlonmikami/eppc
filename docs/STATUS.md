@@ -26,6 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-15): no more snags from slow disc reads** (music read ahead on its own thread,
+the sound driver's loads in the background; EP_DISC_DELAY reproduces a busy drive). HISTORY.md,
+2026-12-15 entry. Waiting on the owner: playing with the new build.
+
 **Done (2026-12-12): RecompLauncher support** (docs/RECOMPLAUNCHER.md): recomplauncher.json in
 every package, the launcher's windowless `--prepare` step, the zip named ...-Windows-x64.zip.
 Not tried in RecompLauncher itself; the README badge waits for the owner.

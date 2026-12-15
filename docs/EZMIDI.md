@@ -108,6 +108,16 @@ the old bank-number bug put back, the owner's recording_0 replay came out SOUND 
 the bug exactly. With the fix: 0 problems on ws_battle, ws_town, prologue_combo and
 recording_0.
 
+## Loads in the background (2026-12-15)
+
+File loads (group 1 and 2 requests) run on a loader thread unless the run is lockstep or
+EP_SYNC_LOADS=1: the EE applies each finished load in request order (copy into EE memory,
+SE bank data, a song or voice clip on its slot) and then wakes the thread named at +0x18.
+Songs and voice clips name no thread (0xffffffff): while one is loading, 0x209 answers not
+ready and 0x205 still playing for its slot, and a stop (0x202, or a volume stop through
+command 2) cancels it. Music chunks are read ahead by audio.c's stream reader. Why and the
+measurements: HISTORY.md, "Sound and picture snags from slow disc reads".
+
 ## Open
 
 - Mixer, SE controls and stops were modelled on 2026-12-11 and wait for the owner's

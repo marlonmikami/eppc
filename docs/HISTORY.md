@@ -1517,3 +1517,51 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
   speckles, SoftReset (LoadExecPS2 of the game itself).
 - **After that:** textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
   target copies: measured 2026-12-11, small gain, parked (above).
+
+## Sound and picture snags from slow disc reads (2026-12-15)
+
+The owner heard the sound catch now and then, with a picture hitch (overlay: one long frame).
+game.log: every snag was an `iso] slow disc read` of DATA/SOUND.DAT, 20-234 ms, 22 of them
+between 108 and 160 s. The drive itself (a SATA SSD) measured fine afterwards (uncached 32 KB
+reads 0.1-0.3 ms, also exactly on the music's sectors, also with the game's own pattern of
+one read every 0.65 s); a control replay of rec8 at 13:27 had 16 such reads by itself and
+four later ones none. So something on the PC made the drive slow for a while (not known);
+the port has to ride it out.
+
+Why it hurt: the music was read by the mixer, inside mix(), holding the audio lock, with
+~93 ms of sound queued. A 200 ms read ran the output dry (the audible gap) and made the game
+thread wait for the lock at its next sound effect (the hitch). Voice clips, sound banks,
+song starts (stream_sections) and all 265-ish file loads of a battle were read on the game
+thread.
+
+Tools first (owner: "a way to make it happen on demand"):
+- `EP_DISC_DELAY=<ms>`: sound archive reads of 4 KB or more wait that long, only the first
+  read of each 32 KB (later ones would be in Windows' file cache). Slowing every read hung the
+  game at each song start (a 16-byte read per 32 KB of the song), unlike the owner's log.
+- Sound gaps: counted in audio.c (a buffer queued while no other was: the device had run out;
+  and a started stream whose read-ahead ran empty), in game.log and the overlay's last-4-s
+  line. The first version checked only at the top of the loop and missed every gap: the loop
+  refills all finished buffers in one pass.
+
+rec8 (town walk, 40 s, live clock, normal speed, 2 runs each), EP_DISC_DELAY=200:
+
+| | sound gaps | hitches after start-up |
+| --- | --- | --- |
+| before | 72 (one per music chunk, every 0.81 s) | 6 (200-620 ms: banks, song starts) |
+| music read ahead | 0 | 6 |
+| + background loads | 0 | 0 |
+
+The fix:
+- audio.c: a stream reader thread keeps 3 chunk pairs (~2 s) of each playing stream read; the
+  mixer only decodes from that ring. A stream restarted meanwhile drops the old reads (g_gen).
+- iop_ezmidi.c: the driver's loads run on a loader thread (as on the PS2, where the driver
+  answers later and wakes the thread named in the request): loads into EE memory and SE banks
+  (both name a thread to wake: 265 and 6 in rec0), songs and voice clips (no thread: their
+  slot answers "not ready, still playing" to 0x209 / 0x205 until they start; a stop, 0x202 or
+  a volume stop, cancels the start). The EE applies finished loads in request order at its
+  next kernel poll; kernel_host_event wakes its idle wait at once.
+- Lockstep (recorded tests) and EP_SYNC_LOADS=1 load at once as before.
+
+Checks: all 15 recordings in lockstep at 8x ok; rec0, rec12, rec9 on the live clock at
+normal speed ok (0 sound problems, 0 gaps; voices 39, songs 18, banks 18 through the loader);
+Diag rec9 with EP_DISC_DELAY=100: thread checker 0 failures.

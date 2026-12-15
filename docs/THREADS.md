@@ -12,7 +12,9 @@ code running on the wrong thread (Diag builds).
 | EE (the main thread) | `TC_EE` (also `TC_GFX`, see below) | main.c | the recompiled game; the guest threads are fibers on it (kernel.c), so is the IPU decoder (ipu.c); IOP services, memory cards, pad; the window's messages; presenting | everything below |
 | graphics feed | `TC_GFX` | gfx.c `feed_thread` (`[Video] graphics_thread`, on by default since 2026-12-07; off in lockstep) | VIF1, VU1, GIF, the GS front end, the GPU renderers' drawing | EE: the feed ring (one writer, one reader, no lock); `g_gpu_lock` (the Direct3D immediate context: the EE presents under it); GS privileged registers (EE writes, feed reads); GS CSR (atomic); delayed interrupts (`hw.c g_delayed_lock`) |
 | GS workers | `TC_GSW` | gs.c `workers_start` (software renderer only; cores - 2, at most 8) | rasterizing jobs | the graphics thread: the job ring, display capture (`g_disp_lock`) |
-| audio | `TC_AUDIO` | audio.c | the mixer | EE: everything under `g_lock` (audio.c) |
+| audio | `TC_AUDIO` | audio.c | the mixer: decodes and mixes, never reads the disc | EE: everything under `g_lock` (audio.c) |
+| stream reader | `TC_AUDIO` | audio.c `stream_reader` | reads the next 3 chunk pairs (~2 s) of every playing stream, outside the lock | the mixer: the read-ahead ring (`g_ring`, head/tail under `g_lock`) |
+| disc loader | `TC_JOB` | iop_ezmidi.c `loader_thread` (not in lockstep) | the sound driver's loads: reads into its own buffers | EE: the job list (`g_jlock`); the EE applies finished jobs (`ezmidi_poll`) after `kernel_host_event` |
 | texture map | `TC_TEXMAP` | gs/texmap.c (`EP_TEXMAP` only) | matching uploads to files | the graphics thread and the file loader: its own locks |
 | shader compile | `TC_SHADER` | shaders.c | building a shader preset on a deferred context | the presenting thread: `g_next_lock`, `g_lib_lock`, `g_feed_lock` |
 | screenshot, picture feed, RAM save | `TC_JOB` | d3d.c, gfx.c | writing a PNG or a file from a copy | nothing (they get their own copy) |

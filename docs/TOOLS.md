@@ -59,6 +59,10 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_DUMP_SEBLK=1` | each entry of the per-frame SE list (types 1-4) | runtime/src/iop_ezmidi.c |
 | `EP_DUMP_EZMIDI=1` | every driver request not otherwise logged (words), SE bank requests, voice and stream requests, 0x600 clips, mixer settings, stream slot kinds | runtime/src/iop_ezmidi.c |
 | `EP_DUMP_BANKS=1` | writes each SE bank file as loaded (bankN.th / .bd, game data) | runtime/src/audio.c |
+| sound gaps (always on) | the sound output ran dry, or a music stream waited for the disc: `audio] sound gap: ...` in game.log, "sound gaps" in the performance overlay's last-4-s line (white marks under the graph) | runtime/src/audio.c |
+| `EP_DISC_DELAY=<ms>` (`<ms>,all`) | makes reads of the sound archive (or of the whole disc) that long, to reproduce a briefly busy drive: only reads of 4 KB or more, and only the first read of each 32 KB (later ones would come from Windows' file cache). With `--ff 0 -e EP_LOCKSTEP=0`; compare sound gaps and hitch lines with a run without it | runtime/src/iso.c |
+| `EP_SYNC_LOADS=1` | the sound driver's loads at once on the game thread, as before 2026-12-15 (lockstep runs always do) | runtime/src/iop_ezmidi.c |
+| slow disc reads (always on) | `iso] slow disc read: ... took N ms (thread T, M Mcycles on the CPU)` for reads over 4 ms; the mixer's thread id is in `audio] mixer on thread` | runtime/src/iso.c |
 
 ## VU1
 

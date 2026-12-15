@@ -156,6 +156,7 @@ static void switch_to(int id) {
 
 /* run another thread if one should run instead of the current one; returns
  * when the current thread is the one to run again */
+static void host_events(void);
 static void schedule(void) {
     if (g_in_interrupt) return;
     for (;;) {
@@ -167,9 +168,11 @@ static void schedule(void) {
             if (g_threads[g_current].status == THS_RUN) return;
             continue;
         }
-        /* every thread waits: idle until the next interrupt */
+        /* every thread waits: idle until the next interrupt, or until a host job
+         * finishes (kernel_host_event: a background disc load) */
         wait_for_event();
         deliver_interrupts();
+        host_events();
     }
 }
 
@@ -270,6 +273,22 @@ static void deliver_interrupts(void) {
     }
 }
 
+/* Host jobs that finish on other threads (iop_ezmidi.c's background loads) call
+ * kernel_host_event(); the EE thread then applies them (ezmidi_poll: copies into EE
+ * memory, wakes the waiting thread) at its next kernel poll, or at once when idle. */
+static HANDLE g_host_ev;
+static volatile LONG g_host_flag;
+void kernel_host_event(void) {
+    InterlockedExchange(&g_host_flag, 1);
+    if (g_host_ev) SetEvent(g_host_ev);
+}
+static void host_events(void) {
+    if (!g_host_flag) return;
+    InterlockedExchange(&g_host_flag, 0);
+    void ezmidi_poll(void);
+    ezmidi_poll();
+}
+
 static void wait_for_event_body(void);
 static void wait_for_event(void) {
     static int fp_cat = -1;   /* frame profiler zone (frame_prof.h) */
@@ -294,8 +313,9 @@ static void wait_for_event_body(void) {
     /* sleep to about 1 ms before the event (1 ms timer resolution, set in
      * kernel_init), then spin: vblanks must land on time */
     wait /= clock_speed();                     /* in host time */
-    if (wait > 0.002) Sleep((DWORD)((wait - 0.001) * 1000.0));
-    while (host_seconds() < next) YieldProcessor();
+    if (g_host_flag) { hw_update(); return; }
+    if (wait > 0.002) WaitForSingleObject(g_host_ev, (DWORD)((wait - 0.001) * 1000.0));
+    while (host_seconds() < next && !g_host_flag) YieldProcessor();
     hw_update();
 }
 
@@ -304,6 +324,7 @@ void kernel_poll(Cpu *c) {
     hw_update();
     if (g_in_interrupt) return;
     deliver_interrupts();
+    host_events();
     if (g_resched) schedule();
 }
 
@@ -816,6 +837,7 @@ void (*gs_crt_hook)(uint32_t interlace, uint32_t mode, uint32_t ffmd);
 
 void kernel_init(void) {
     timeBeginPeriod(1);
+    g_host_ev = CreateEventA(NULL, FALSE, FALSE, NULL);
     g_trace_syscalls = getenv("EP_TRACE") != NULL;
     g_main_fiber = ConvertThreadToFiber(NULL);
     if (!g_main_fiber) ep_fatal("ConvertThreadToFiber failed");

@@ -178,6 +178,13 @@ it, here or in the playbook.
   clean result proves little. Compare against a single-threaded reference and count a
   point as clean only after several clean repeats; then look at *where* the bytes differ,
   not just at the primitive the bisection names.
+- **A slowdown that comes and goes: make it happen on demand before fixing it.** A drive
+  that was slow during the owner's session tested fast afterwards, and 4 of 5 control runs
+  showed nothing. A test switch that injects the delay (only where the real one acted: big
+  reads, not ones the file cache would answer) plus a counter of what the player notices
+  (sound gaps, hitches) gave the same numbers every run, before and after each part of the
+  fix. Also find which thread does the slow work before designing the fix: the music turned
+  out to be read by the mixer, holding the audio lock, not by the game thread as first said.
 - **A crash message names the last step, not the cause.** Before implementing what
   a fatal message says is missing, find who called it and why: walk the guest call
   chain (a debug build's call stack, or return addresses on the guest stack) back to

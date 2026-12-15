@@ -20,6 +20,7 @@ const char *perf_level_next(void);          /* the value F3 sets: off -> FPS -> 
 /* counters fed from elsewhere (any thread unless noted) */
 extern volatile int64_t g_perf_disc_reads, g_perf_disc_bytes, g_perf_disc_slow;   /* iso.c */
 extern volatile int64_t g_perf_present_drops;                                     /* d3d.c */
+extern volatile int64_t g_perf_sound_gaps;     /* the sound output ran dry (audio.c) */
 extern volatile uint64_t g_perf_feed_cyc;       /* graphics feed thread busy (gfx.c) */
 extern volatile uint64_t g_perf_ee_wait_cyc;    /* game thread waiting for the feed thread (gfx.c) */
 extern uint64_t g_perf_gfx_cyc;                 /* game thread doing graphics DMA work (gfx.c; that thread) */
@@ -44,13 +45,13 @@ typedef struct PerfView {
     float frame_ms[PERF_HIST];                  /* real time between shown frames (held between) */
     float game_ms[PERF_HIST];                   /* time the current game frame stayed (held) */
     uint8_t mark[PERF_HIST];                    /* 1 dropped present, 2 disc read, 4 shader compile, 8 uneven,
-                                                   16 skipped picture */
+                                                   16 skipped picture, 32 sound gap */
     /* the last second */
     float fps_shown, fps_game, vps, speed;
     float frame_avg, frame_min, frame_max;      /* ms between shown frames */
     float game_ms_avg, gfx_ms, wait_ms, present_ms, idle_ms, feed_ms, gpu_ms;   /* per vblank */
     int gaps[6];                                /* game frames lasting 1..5 vblanks, 6: more */
-    int uneven, drops, disc_reads, disc_slow, shaders, skipped;   /* over the graph's span */
+    int uneven, drops, disc_reads, disc_slow, shaders, skipped, sound_gaps;   /* over the graph's span */
     int async, gpu;                             /* feed thread on; GPU time known */
     char renderer[64];
 } PerfView;

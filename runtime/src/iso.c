@@ -10,6 +10,14 @@
  * Reads are positional (ReadFile with an offset), so any thread may read at
  * any time without a shared file position. A read slower than 4 ms is
  * logged (they can make the game late for a frame).
+ *
+ * EP_DISC_DELAY=<ms> (tests): a read of the sound archive (/DATA/SOUND.DAT: music,
+ * voices) waits that long first, as on a drive that is briefly busy (owner, 2026-12-15:
+ * 20-230 ms reads made the sound and the picture snag); EP_DISC_DELAY=<ms>,all: any read.
+ * Only reads of 4 KB or more wait (the music, voice clips, sound banks: as in the owner's
+ * log; a song's start also checks each 32 KB piece with a 16-byte read, and those stayed
+ * fast), and only the first read of each 32 KB piece: later ones would come from Windows'
+ * file cache, which a busy drive does not slow down.
  */
 #include <ctype.h>
 #include <stdlib.h>
@@ -113,10 +121,49 @@ static void fixes_apply(uint64_t off, uint32_t size, uint8_t *dst) {
     }
 }
 
+/* EP_DISC_DELAY: the test delay for a read of [off, off + size), in ms (0: none) */
+static int test_delay(uint64_t off, uint32_t size) {
+    static int ms = -1, all, finding;
+    static uint64_t lo, hi;
+    if (ms < 0) {
+        /* set up once the disc can be searched (the first reads are its own set-up);
+         * iso_find reads the disc too: no delay while it does */
+        if (finding) return 0;
+        const char *e = getenv("EP_DISC_DELAY");
+        int v = e ? atoi(e) : 0;
+        all = e && strstr(e, ",all") != NULL;
+        if (v > 0 && !all) {
+            IsoFile f;
+            finding = 1;
+            int found = iso_ready() && iso_find("/DATA/SOUND.DAT", &f);
+            finding = 0;
+            if (!found) return 0;
+            lo = (uint64_t)f.lsn * ISO_SECTOR;
+            hi = lo + f.size;
+        }
+        if (v > 0) ep_log("iso", "EP_DISC_DELAY: %d ms before every read of %s", v, all ? "the disc" : "the sound archive");
+        ms = v;
+    }
+    if (!ms) return 0;
+    if (size < 4096 || (!all && !(off < hi && off + size > lo))) return 0;
+    /* pieces read before: the file cache (one bit per 32 KB of the disc) */
+    static volatile LONG seen[(8ull << 30) / 32768 / 32];      /* 8 GB of disc */
+    int fresh = 0;
+    for (uint64_t b = off / 32768; b <= (off + size - 1) / 32768 && b < sizeof seen * 8; b++) {
+        LONG bit = (LONG)(1u << (b & 31));
+        if (!(InterlockedOr(&seen[b >> 5], bit) & bit)) fresh = 1;
+    }
+    return fresh ? ms : 0;
+}
+
 /* bytes [off, off + size) of the disc */
 static int disc_read_raw(uint64_t off, uint32_t size, void *dst) {
     double t0 = real_ms();
+    ULONG64 c0 = 0, c1 = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &c0);
     int ok = 0;
+    int delay = test_delay(off, size);
+    if (delay) Sleep((DWORD)delay);
     if (!g_data) {
         ok = g_img != INVALID_HANDLE_VALUE && read_at(g_img, off, size, dst);
     } else {
@@ -143,9 +190,11 @@ static int disc_read_raw(uint64_t off, uint32_t size, void *dst) {
     InterlockedIncrement64((volatile LONG64 *)&g_perf_disc_reads);       /* the performance overlay */
     InterlockedAdd64((volatile LONG64 *)&g_perf_disc_bytes, size);
     if (dt > 4.0) InterlockedIncrement64((volatile LONG64 *)&g_perf_disc_slow);
-    if (dt > 4.0)
-        ep_log("iso", "slow disc read: %u bytes at sector %llu took %.1f ms", size,
-               (unsigned long long)(off / ISO_SECTOR), dt);
+    if (dt > 4.0) {
+        QueryThreadCycleTime(GetCurrentThread(), &c1);
+        ep_log("iso", "slow disc read: %u bytes at sector %llu took %.1f ms (thread %lu, %.2f Mcycles on the CPU)", size,
+               (unsigned long long)(off / ISO_SECTOR), dt, GetCurrentThreadId(), (double)(c1 - c0) / 1e6);
+    }
     return ok;
 }
 

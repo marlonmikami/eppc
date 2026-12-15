@@ -3,8 +3,12 @@
  * A waveOut device at 44.1 kHz stereo is fed by a mixer thread. BGM files
  * (.ag in DATA\SOUND.DAT) are PS2 ADPCM, stereo, interleaved in 0x4000-byte
  * blocks per channel (found by measuring which block distance repeats the
- * other channel), 44100 Hz (EZMIDI command 0x203). They are decoded straight
- * from the disc image on the mixer thread's own file handle and loop.
+ * other channel), 44100 Hz (EZMIDI command 0x203). They loop. A reader thread
+ * keeps the next AHEAD chunk pairs of every playing stream read (stream_reader); the
+ * mixer only decodes what is there, so a slow disc read never stops the sound or
+ * holds the lock the game thread needs (owner, 2026-12-15: 20-230 ms reads made both
+ * snag). A stream whose read-ahead runs out plays nothing until it is back, counted
+ * as a sound gap.
  *
  * EZMIDI side: command 0x201 (kind = slot) loads a file into a stream slot,
  * command 2 {0, slot, volume, frames} fades a slot to a volume (0..255) over
@@ -20,6 +24,7 @@
 #include "sound_check.h"
 #include "iso.h"
 #include "thread_check.h"
+#include "perf_hud.h"
 
 #define RATE 44100
 #define BUF_FRAMES 1024         /* ~23 ms per buffer */
@@ -28,10 +33,15 @@
 #define INTERLEAVE 0x4000
 #define SAMPLES_PER_CHUNK (INTERLEAVE / 16 * 28)
 
+#define AHEAD 3                 /* chunk pairs read ahead per stream (0.65 s each) */
+
 typedef struct Stream {
     int active;
     uint32_t lsn, size;         /* file: first sector in the image, bytes */
-    uint32_t pos;               /* next chunk pair to read (bytes into the file) */
+    uint32_t pos;               /* next chunk pair the reader reads (bytes into the file) */
+    unsigned head, tail;        /* read-ahead ring (g_ring): chunks tail - head are ready */
+    int eof;                    /* the reader reached the end (a jingle) or a read failed */
+    int started, starving;      /* first chunk played; the ring ran empty (one gap counted) */
     int16_t pcm[2][SAMPLES_PER_CHUNK];
     int avail, cursor;          /* decoded samples in pcm, next one to play */
     int32_t hist[2][2];         /* ADPCM predictor history per channel */
@@ -44,6 +54,17 @@ typedef struct Stream {
 } Stream;
 
 static Stream g_slot[SLOTS];
+
+/* the read-ahead: raw chunk pairs per slot, filled by the reader thread; the slot at
+ * tail % AHEAD belongs to the reader until tail moves past it (under g_lock) */
+typedef struct Chunk {
+    uint32_t chunk;             /* chunk pair index in the file (for len[]) */
+    int reset;                  /* the stream looped here: clear the ADPCM history */
+    uint8_t raw[2 * INTERLEAVE];
+} Chunk;
+static Chunk g_ring[SLOTS][AHEAD];
+static unsigned g_gen[SLOTS];   /* changes when a slot starts another stream */
+static HANDLE g_reader_ev;      /* wakes the reader: a stream started, or a chunk was used */
 
 /* ---- sound effects: Sony HD/BD banks ------------------------------------------
  * A bank is a .th file (the game's SE table, then a standard Sony HD header:
@@ -177,25 +198,74 @@ static void adpcm_block(const uint8_t *b, int16_t *out, int32_t *hist) {
     }
 }
 
-/* decodes the next 0x4000 + 0x4000 bytes (left, right); loops at the end */
-static void stream_refill(Stream *s) {
-    static uint8_t raw[2 * INTERLEAVE];
-    if (s->end && s->pos >= s->end) { s->active = 0; return; }   /* a jingle has ended */
-    if (s->pos + 2 * INTERLEAVE > s->size) {
-        /* loop to the last section (the whole file when it has one) */
-        s->pos = s->loop;
-        memset(s->hist, 0, sizeof s->hist);
+/* the mixer (under g_lock): decodes the next chunk pair (0x4000 + 0x4000 bytes, left,
+ * right) from the read-ahead. 0: none ready (the stream ended, or is waiting for the
+ * disc: then it plays nothing for now) */
+static int stream_refill(Stream *s, int slot) {
+    if (s->head == s->tail) {
+        if (s->eof) { s->active = 0; return 0; }               /* a jingle has ended */
+        if (s->started && !s->starving) {
+            s->starving = 1;
+            InterlockedIncrement64((volatile LONG64 *)&g_perf_sound_gaps);
+            ep_log("audio", "sound gap: stream slot %d is waiting for the disc (%lld gaps so far)", slot,
+                   (long long)g_perf_sound_gaps);
+        }
+        return 0;
     }
-    uint32_t chunk = s->pos / (2 * INTERLEAVE);
-    if (!iso_read(s->lsn, s->pos, sizeof raw, raw)) { s->active = 0; return; }
-    s->pos += 2 * INTERLEAVE;
+    Chunk *c = &g_ring[slot][s->head % AHEAD];
+    if (c->reset) memset(s->hist, 0, sizeof s->hist);
     for (int ch = 0; ch < 2; ch++)
         for (int k = 0; k < INTERLEAVE / 16; k++)
-            adpcm_block(raw + ch * INTERLEAVE + k * 16, &s->pcm[ch][k * 28], s->hist[ch]);
+            adpcm_block(c->raw + ch * INTERLEAVE + k * 16, &s->pcm[ch][k * 28], s->hist[ch]);
     s->avail = SAMPLES_PER_CHUNK;
     /* a section ends where the padding begins: no gap to the next one or the loop */
-    if (chunk < 1024 && s->len[chunk]) s->avail = s->len[chunk];
+    if (c->chunk < 1024 && s->len[c->chunk]) s->avail = s->len[c->chunk];
     s->cursor = 0;
+    s->head++;
+    s->started = 1;
+    s->starving = 0;
+    SetEvent(g_reader_ev);
+    return 1;
+}
+
+/* The reader thread: keeps AHEAD chunk pairs of every active stream read, in file
+ * order, looping to the last section as playback does. The disc read is outside the
+ * lock; a stream restarted meanwhile (g_gen) drops what was read for the old one. */
+static DWORD WINAPI stream_reader(LPVOID arg) {
+    (void)arg;
+    tc_thread(TC_AUDIO, "stream reader");
+    for (;;) {
+        WaitForSingleObject(g_reader_ev, 50);
+        for (int more = 1; more;) {
+            more = 0;
+            for (int k = 0; k < SLOTS; k++) {
+                EnterCriticalSection(&g_lock);
+                Stream *s = &g_slot[k];
+                if (!s->active || s->eof || s->tail - s->head >= AHEAD) { LeaveCriticalSection(&g_lock); continue; }
+                unsigned gen = g_gen[k];
+                uint32_t lsn = s->lsn, pos = s->pos;
+                int reset = 0;
+                if (s->end && pos >= s->end) { s->eof = 1; LeaveCriticalSection(&g_lock); continue; }
+                if (pos + 2 * INTERLEAVE > s->size) { pos = s->loop; reset = 1; }   /* loop to the last section */
+                Chunk *c = &g_ring[k][s->tail % AHEAD];
+                LeaveCriticalSection(&g_lock);
+                int ok = iso_read(lsn, pos, sizeof c->raw, c->raw);
+                EnterCriticalSection(&g_lock);
+                if (g_gen[k] == gen && s->active) {
+                    if (!ok) s->eof = 1;
+                    else {
+                        c->chunk = pos / (2 * INTERLEAVE);
+                        c->reset = reset;
+                        s->tail++;
+                        s->pos = pos + 2 * INTERLEAVE;
+                        more = 1;
+                    }
+                }
+                LeaveCriticalSection(&g_lock);
+            }
+        }
+    }
+    return 0;
 }
 
 /* Stream files are sections (e.g. an intro and a loop body), each padded to
@@ -208,9 +278,8 @@ static int is_empty_block(const uint8_t *b) {
     return 1;
 }
 
-static int chunk_len(uint32_t lsn, uint32_t chunk) {
-    static uint8_t raw[2 * INTERLEAVE];
-    if (!iso_read(lsn, chunk * 2 * INTERLEAVE, sizeof raw, raw)) return SAMPLES_PER_CHUNK;
+static int chunk_len(uint32_t lsn, uint32_t chunk, uint8_t *raw) {    /* raw: 2 * INTERLEAVE bytes */
+    if (!iso_read(lsn, chunk * 2 * INTERLEAVE, 2 * INTERLEAVE, raw)) return SAMPLES_PER_CHUNK;
     int last = -1;
     for (int ch = 0; ch < 2; ch++)
         for (int k = INTERLEAVE / 16 - 1; k > last; k--) {
@@ -224,28 +293,31 @@ static void stream_sections(uint32_t lsn, uint32_t size, uint16_t *len, uint32_t
     uint32_t pairs = size / (2 * INTERLEAVE);
     *loop = 0;
     *end = 0;
+    uint8_t *raw = (uint8_t *)malloc(2 * INTERLEAVE);     /* any thread may call this */
+    if (!raw) return;
     for (uint32_t c = 0; c < pairs && c < 1024; c++) {
         uint8_t b[16];
         len[c] = 0;
         /* padding always reaches the end of the chunk: check its last block */
         if (!iso_read(lsn, c * 2 * INTERLEAVE + INTERLEAVE - 16, 16, b) || !is_empty_block(b)) continue;
-        int n = chunk_len(lsn, c);
+        int n = chunk_len(lsn, c, raw);
         if (n < SAMPLES_PER_CHUNK) len[c] = (uint16_t)(n ? n : 28);
         if (c + 1 < pairs) *loop = (c + 1) * 2 * INTERLEAVE;
     }
     /* Music marks every block "repeat" (flag 2). A one-shot stream (the
      * level-up / victory jingles) ends its data with flag 1, "end" without
      * repeat (then a flag-7 stop block): it plays once. Look in the last chunks. */
-    static uint8_t raw[INTERLEAVE];
     for (uint32_t c = pairs; c-- > 0 && c + 2 >= pairs && c < 1024;) {
         if (!iso_read(lsn, c * 2 * INTERLEAVE, INTERLEAVE, raw)) break;
         for (int k = 0; k < INTERLEAVE / 16; k++)
             if ((raw[k * 16 + 1] & 3) == 1) {
                 len[c] = (uint16_t)((k + 1) * 28);
                 *end = (c + 1) * 2 * INTERLEAVE;
+                free(raw);
                 return;
             }
     }
+    free(raw);
 }
 
 static volatile int g_audio_paused;  /* the settings menu is open */
@@ -280,7 +352,7 @@ static void mix(int16_t *out, int frames) {
         if (!s->active || s->paused || s->held) continue;
         int mk = g_slot_kind[k] >= 0 ? g_slot_kind[k] : MIX_MUSIC;
         for (int i = 0; i < frames; i++) {
-            if (s->cursor >= s->avail) { stream_refill(s); if (!s->active) break; }
+            if (s->cursor >= s->avail && !stream_refill(s, k)) break;
             if (s->step != 0) {
                 s->vol += s->step;
                 if ((s->step > 0 && s->vol >= s->target) || (s->step < 0 && s->vol <= s->target)) {
@@ -356,22 +428,50 @@ static DWORD WINAPI audio_thread(LPVOID arg) {
         waveOutPrepareHeader(wo, &hdr[k], sizeof hdr[k]);
         waveOutWrite(wo, &hdr[k], sizeof hdr[k]);
     }
+    /* A sound gap: a buffer is about to be queued while no other one is still queued,
+     * so the device had run out of sound (NBUF buffers, ~93 ms). Counted for the
+     * performance overlay (g_perf_sound_gaps) and logged with the longest mixing of the
+     * pass before it. */
+    double t_mix = 0;
+    LARGE_INTEGER qf;
+    QueryPerformanceFrequency(&qf);
+    ep_log("audio", "mixer on thread %lu", GetCurrentThreadId());
     for (;;) {
         WaitForSingleObject(ev, 100);
         for (int k = 0; k < NBUF; k++)
             if (hdr[k].dwFlags & WHDR_DONE) {
+                LARGE_INTEGER a, b;
+                QueryPerformanceCounter(&a);
                 mix(buf[k], BUF_FRAMES);
+                QueryPerformanceCounter(&b);
+                double t = (double)(b.QuadPart - a.QuadPart) * 1000.0 / (double)qf.QuadPart;
+                if (t > t_mix) t_mix = t;
+                int queued = 0;
+                for (int j = 0; j < NBUF; j++) queued += j != k && !(hdr[j].dwFlags & WHDR_DONE);
+                if (!queued && !g_audio_paused) {
+                    InterlockedIncrement64((volatile LONG64 *)&g_perf_sound_gaps);
+                    ep_log("audio", "sound gap: the output ran dry (longest mixing before it %.1f ms; %lld gaps so far)",
+                           t_mix, (long long)g_perf_sound_gaps);
+                }
                 waveOutWrite(wo, &hdr[k], sizeof hdr[k]);
             }
+        t_mix = 0;
     }
     return 0;
 }
 
 /* a bank file kept on the IOP: index = the bank number (iop_ezmidi.c), .bd or .th */
+void audio_se_bank_data(int index, int is_header, uint8_t *buf, uint32_t got);
 void audio_se_bank_file(int index, int is_header, uint32_t lsn, uint32_t size) {
     if (index < 0 || index >= SE_BANKS || !g_ready) return;
     uint8_t *buf = (uint8_t *)malloc(size ? size : 1);
     size_t got = iso_read(lsn, 0, size, buf) ? size : 0;     /* before the lock: the mixer keeps running */
+    audio_se_bank_data(index, is_header, buf, (uint32_t)got);
+}
+
+/* a bank file already read (buf: malloc'd, kept by the bank; got 0: a failed read) */
+void audio_se_bank_data(int index, int is_header, uint8_t *buf, uint32_t got) {
+    if (index < 0 || index >= SE_BANKS || !g_ready) { free(buf); return; }
     if (!got) snd_problem("SE bank %d: disc read failed", index);
     EnterCriticalSection(&g_lock);
     SeBank *b = &g_bank[index];
@@ -467,6 +567,7 @@ static double stream_seconds(const uint16_t *len, uint32_t end) {
 /* a voice clip: mono PS2 ADPCM at a byte position in a .ags archive, played once */
 static int16_t *g_clip_pcm[SE_VOICES];
 static int g_slot_voice[SLOTS];     /* voice index + 1 playing a clip on a stream slot */
+void audio_voice_play_data(int slot, uint8_t *raw, uint32_t got, uint32_t rate, int vol, int autoplay);
 void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint32_t rate, int vol, int autoplay) {
     int ls = clock_lockstep() && slot >= 0 && slot < SLOTS;
     if ((!g_ready && !ls) || size < 16 || size > (8u << 20)) return;
@@ -478,6 +579,11 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
         for (uint32_t k = 0; k < blocks; k++) { nb++; if (k && (raw[k * 16 + 1] & 1)) break; }
         vs_start(slot, 0, rate ? nb * 28.0 / rate : 0, autoplay);
     }
+    audio_voice_play_data(slot, raw, (uint32_t)got, rate, vol, autoplay);
+}
+
+/* a voice clip already read (raw: malloc'd, freed here; got 0: a failed read) */
+void audio_voice_play_data(int slot, uint8_t *raw, uint32_t got, uint32_t rate, int vol, int autoplay) {
     if (!g_ready) { free(raw); return; }
     EnterCriticalSection(&g_lock);
     uint32_t blocks = (uint32_t)got / 16;
@@ -504,7 +610,7 @@ void audio_voice_play(int slot, uint32_t lsn, uint32_t pos, uint32_t size, uint3
         g_slot[slot].held = 0;
         vo->slot = slot;
     }
-    if (getenv("EP_TRACE_SE")) ep_log("audio", "voice clip at +%x, %u bytes -> %u samples at %u Hz", pos, size, n, rate);
+    if (getenv("EP_TRACE_SE")) ep_log("audio", "voice clip of %u bytes -> %u samples at %u Hz", got, n, rate);
     LeaveCriticalSection(&g_lock);
     free(raw);
 }
@@ -612,12 +718,31 @@ void audio_init(void) {
     g_master = audio_level_gain((int)config_num("Audio", "volume", 0, 10));
     if (getenv("EP_VOLUME")) g_master = (float)atof(getenv("EP_VOLUME"));     /* raw gain, for tests */
     g_ready = 1;
+    g_reader_ev = CreateEventA(NULL, FALSE, FALSE, NULL);
+    CreateThread(NULL, 0, stream_reader, NULL, 0, NULL);
     CreateThread(NULL, 0, audio_thread, NULL, 0, NULL);
 }
 
 /* a stream file into a slot, at the slot's current volume: EZMIDI keeps a
  * volume per slot (music sets it low, starts, then fades in; movies set it
  * to full before starting) */
+/* A stream's layout from the disc (audio_stream_prepare: disc reads, any thread; the
+ * EZMIDI loader thread calls it), then the stream on its slot (audio_stream_begin). */
+typedef struct StreamPrep { uint16_t len[1024]; uint32_t loop, end; } StreamPrep;
+void *audio_stream_prepare(uint32_t lsn, uint32_t size) {
+    StreamPrep *p = (StreamPrep *)calloc(1, sizeof *p);
+    if (p) stream_sections(lsn, size, p->len, &p->loop, &p->end);
+    return p;
+}
+
+static void stream_begin(int slot, uint32_t lsn, uint32_t size, const uint16_t *len, uint32_t loop, uint32_t end,
+                         int autoplay);
+void audio_stream_begin(int slot, uint32_t lsn, uint32_t size, void *prep, int autoplay) {
+    StreamPrep *p = (StreamPrep *)prep;
+    if (p && g_ready && slot >= 0 && slot < SLOTS) stream_begin(slot, lsn, size, p->len, p->loop, p->end, autoplay);
+    free(p);
+}
+
 void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay) {
     if (slot < 0 || slot >= SLOTS) return;
     int ls = clock_lockstep();
@@ -627,13 +752,18 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay) {
     stream_sections(lsn, size, len, &loop, &end);   /* disc reads: outside the lock */
     if (ls) vs_start(slot, 1, stream_seconds(len, end), autoplay);
     if (!g_ready) return;
+    stream_begin(slot, lsn, size, len, loop, end, autoplay);
+}
+
+static void stream_begin(int slot, uint32_t lsn, uint32_t size, const uint16_t *len, uint32_t loop, uint32_t end,
+                         int autoplay) {
     EnterCriticalSection(&g_lock);
     Stream *s = &g_slot[slot];
     float vol = s->vol, target = s->target, step = s->step;
     LeaveCriticalSection(&g_lock);
     EnterCriticalSection(&g_lock);
     memset(s, 0, sizeof *s);
-    memcpy(s->len, len, sizeof len);
+    memcpy(s->len, len, sizeof s->len);
     s->loop = loop;
     s->end = end;
     s->lsn = lsn; s->size = size;
@@ -641,7 +771,9 @@ void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay) {
     s->paused = !autoplay;          /* without autoplay it waits for 0x208 */
     g_slot_voice[slot] = 0;
     s->vol = vol; s->target = target; s->step = step;
+    g_gen[slot]++;
     LeaveCriticalSection(&g_lock);
+    SetEvent(g_reader_ev);          /* the reader fetches its first chunks */
 }
 
 /* EZMIDI 0x202: stop the stream or voice clip in a slot */
