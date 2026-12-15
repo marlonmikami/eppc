@@ -11,7 +11,8 @@ our own code and third-party tools, never anything from the game:
     <out>/recomplauncher.json    how RecompLauncher sets the game up and starts it (docs/RECOMPLAUNCHER.md)
     <out>/place_game_iso_here/   README.txt (the player puts the image here)
     <out>/licenses/              the third-party licences (index: licenses/README.txt in the repo)
-    <out>/game/                  librashader.dll + librashader.txt; shaders/ (the presets
+    <out>/game/                  librashader.dll + librashader.txt; SDL3.dll (controllers,
+                                 runtime/src/host_pad.c); shaders/ (the presets
                                  of config/shader_list.txt and what they need, by
                                  tools/shader_pack.py from the collection, default
                                  build/slang-shaders); shader_cache/ (the GPU renderers'
@@ -142,6 +143,8 @@ def main(argv):
     os.makedirs(game)
     copy(os.path.join(build, "librashader.dll"), os.path.join(game, "librashader.dll"))
     copy(os.path.join(REPO, "licenses", "librashader.txt"), os.path.join(game, "librashader.txt"))
+    # SDL3.dll: official release build (github.com/libsdl-org/SDL, SDL3-<v>-win32-x64.zip), zlib
+    copy(os.path.join(build, "SDL3.dll"), os.path.join(game, "SDL3.dll"))
     # the shaders as the player's program will name them (a hash of the sources in libep_gs.a,
     # which the build's program links too)
     exe = os.path.join(build, info()["GAME_EXE"])
@@ -168,6 +171,7 @@ def main(argv):
             (os.path.join(REPO, "licenses", "librashader.txt"), "librashader.txt"),
             (os.path.join(REPO, "licenses", "librashader-MPL-2.0.txt"), "librashader-MPL-2.0.txt"),
             (os.path.join(REPO, "licenses", "pl_mpeg-MIT.txt"), "pl_mpeg-MIT.txt"),
+            (os.path.join(REPO, "licenses", "SDL3-zlib.txt"), "SDL3-zlib.txt"),
             (os.path.join(REPO, "runtime", "third_party", "imgui", "LICENSE.txt"), "dear-imgui-MIT.txt"),
             (os.path.join(REPO, "config", "prompts", "xbox", "LICENSE.txt"), "xbox-buttons-CC-BY-4.0.txt"),
             (os.path.join(REPO, "assets", "fonts", "PirataOne-OFL.txt"), "pirata-one-OFL.txt"),

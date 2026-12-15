@@ -35,7 +35,7 @@ working rules are in `docs/AGENT_GUIDE_DRAFT.md`.
 | IOP side | `iop_cdvd.c`, `iop_mc.c`, `iop_pad.c`, `iop_servers.c` (its server list grows per game), `iso.c` |
 | Graphics | `gfx.c`, `gs/gs.c`, `gs/gs_mem.c`, `gs/gif.c`, `gs/vif.c`, `gs/vu1*.{c,h}`, `gs/gs_gpu*` (exact GPU renderer), `gs/png.c`, `gs/gfxrec.c`, `d3d.c` |
 | Movies | `ipu.c`, `ipu_tables.h` (the player around it is per game, docs/IPU.md) |
-| Port features | `config.c` (the option table is per game), `controls.c`, `overlay.cpp` (its hint table is per game), `shaders.c`, `code_patches.c` (the mechanism; the patch sets are per game), HDR in `d3d.c` |
+| Port features | `config.c` (the option table is per game), `controls.c`, `host_pad.c` (controllers: SDL3.dll, else XInput), `overlay.cpp` (its hint table is per game), `shaders.c`, `code_patches.c` (the mechanism; the patch sets are per game), HDR in `d3d.c` |
 | Testing and diagnostics | `pad_script.c` (its event anchors are per game), `watchdog.c`, `thread_check.c`, `prof.c`, `frame_prof.c`, `perf_hud.c`, `log.c`, `gs/texmap.c`, `gs/gs_study.c` |
 | Tools | `parallel_runs.py`, `gs_compare.py`, `gs_corpus.py`, `gsdump.py`, `gsreplay.c`, `gfxreplay.c`, `vu1replay.c`, `vu1gen.py`, `vudis.py`, `irx_study.py`, `mcd.py`, `prims_at.py`, `tile_seam.py`, `find_placer.py`, `sprite_tex.py`, `pngtool.py`, `profres.py`, `thread_report.py`, `tim2png.py`/`png2tim2.py` (TIM2 is Sony's common format), `extract_iso.py`, `extract_disc.py`, `dialog_probe.ps1` |
 | Build and release | `CMakeLists.txt`, `tools/build.sh`, `build_from_iso.sh`, `setup.py`, `make_package.py`, `make_release.py`, `release.py`, `vu1_update.sh`, the launcher. Names come from `game_info.h`; check each for leftovers |

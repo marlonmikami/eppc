@@ -25,7 +25,7 @@ at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB t
 | Tab | Contents (game.ini key; L = applies at once, R = after restart) |
 | --- | --- |
 | Controls | remap every PS2 button to a controller button and a key; also Fast forward and FPS counter. Esc cancels a capture (or 5 s). "Reset to defaults" |
-| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; in the group "Upscaling (Work in progress)"; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; at 2x and up the dialog letters are drawn from BIZ UDPGothic Bold (game\fonts\, OFL), no setting; docs/HIGH_RESOLUTION.md 4.8); Xbox button prompts (R); Original anti-flicker filter (off by default since 2026-12-12: it barely shows, shaders want the sharp picture, Smooth scaling is the softer look; L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log; the last-4-s line counts sound gaps too, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
+| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; in the group "Upscaling (Work in progress)"; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; at 2x and up the dialog letters are drawn from BIZ UDPGothic Bold (game\fonts\, OFL), no setting; docs/HIGH_RESOLUTION.md 4.8); Button prompts (`button_prompts`: Auto, the default / PlayStation / Xbox; Auto = Xbox pictures with an Xbox controller, else the game's own; pictures already loaded keep theirs, R); Original anti-flicker filter (off by default since 2026-12-12: it barely shows, shaders want the sharp picture, Smooth scaling is the softer look; L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log; the last-4-s line counts sound gaps too, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
 | Shader | shader preset (`shader`, L), Shader cache (L), the preset's parameters with a Reset each and "Reset all to the preset"; background picture, brightness and blur (L) |
 | Audio | Volume 0-10 (L) |
 | General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Faster conversations (`fast_dialog`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
@@ -49,6 +49,18 @@ Triangle Y / S, L1 LB / Q, R1 RB / W, L2 LT / 1, R2 RT / 2, Start Start / Enter,
 Backspace, d-pad / arrow keys; left stick = the PS2 left stick. Keyboard input only counts while
 the game window (or its console) has the focus. The controller is read whatever window has
 the focus, except in scripted runs.
+
+**Controllers** (runtime/src/host_pad.c, since 2026-12-15): through SDL 3 (`SDL3.dll` next to
+the program): Xbox controllers (XInput, as before), DualShock 4 and DualSense, Switch Pro,
+and DirectInput pads that SDL knows. Buttons go by position: the bottom face button is A /
+Cross, and so on. On a DualShock the touchpad click is Back (Select) too, beside Share. The
+first connected controller is used; when it is unplugged, the next one. Without SDL3.dll:
+XInput controller 0 only. Button prompts on Auto follow the controller in use (host_pad_kind):
+Xbox pictures for an Xbox controller (or any XInput one without SDL3.dll), the game's own
+PlayStation ones for everything else and with no controller. Decided per picture the game
+loads, so a controller change shows from the next screen; pictures loaded at boot keep theirs
+until a restart. A future style (Nintendo, modern PlayStation) gets its own folder,
+mods/prompts_<style>, and a value of the setting.
 
 **Combinations the game itself would react to:** its SoftReset (L1 + R1 + Select + Start) is
 switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no reset combo,

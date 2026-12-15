@@ -108,7 +108,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_RECORD=1` (or `--record`) | record the player's input from the start into recording_N.txt (docs/INPUT_RECORDING.md); `2` also in scripted runs (recorder tests) | runtime/src/pad_script.c |
 | `--compile-shaders <folder>` | compile every GPU-renderer shader into the folder and exit (no window, no device; exit code = number that failed). tools/make_package.py uses it to ship game/shader_cache | runtime/src/main.c |
 | `EP_LOCKSTEP=1/0` | the virtual game clock: runs repeat exactly (on by itself for `--record` and for scripts whose header says `lockstep=1`; 0 forces it off) | docs/DETERMINISTIC_RUNS.md |
-| `EP_PROMPTS=0/1` | [Video] button_prompts for one run (mods/prompts) | runtime/src/iop_ezmidi.c |
+| `EP_PROMPTS=auto/playstation/xbox` (also 0/1) | [Video] button_prompts for one run (xbox: mods/prompts) | runtime/src/iop_ezmidi.c |
 | `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |

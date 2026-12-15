@@ -96,13 +96,14 @@
       "defaults": { "Video/scale": "stretch" }
     },
     {
-      "id": "prompts", "label": "Xbox Button Prompts", "group": "Video",
-      "help": "Xbox buttons in place of the game's PlayStation ones.",
+      "id": "prompts", "label": "Button Prompts", "group": "Video",
+      "help": "Which buttons the game shows. Auto: Xbox buttons with an Xbox controller, else the game's PlayStation ones.",
       "choices": [
-        { "label": "Off", "set": { "Video/button_prompts": "false" } },
-        { "label": "On", "set": { "Video/button_prompts": "true" } }
+        { "label": "Auto", "set": { "Video/button_prompts": "auto" } },
+        { "label": "PlayStation", "set": { "Video/button_prompts": "playstation" } },
+        { "label": "Xbox", "set": { "Video/button_prompts": "xbox" } }
       ],
-      "defaults": { "Video/button_prompts": "false" }
+      "defaults": { "Video/button_prompts": "auto" }
     },
     {
       "id": "flicker", "label": "Original Anti-Flicker Filter", "group": "Video",

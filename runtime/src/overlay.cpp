@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <xinput.h>
+#include "host_pad.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -75,7 +76,8 @@ static const Hint k_hints[] = {
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
     {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
-    {"Video", "button_prompts", K_BOOL, NULL, 0, 0, false, "Xbox button prompts"},
+    {"Video", "button_prompts", K_LIST, "auto=Auto (from the controller)\0playstation=PlayStation\0xbox=Xbox\0", 0, 0, false,
+     "Button prompts"},
     {"Video", "resolution_scale", K_LIST,
      "1=Native (640x448)\0" "2=2x (1280x896, ~720p)\0" "3=3x (1920x1344, ~1080p)\0" "4=4x (2560x1792, ~1440p)\0"
      "5=5x (3200x2240)\0" "6=6x (3840x2688, ~4K)\0", 0, 0, true, "Internal resolution"},
@@ -466,14 +468,14 @@ extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
     return 0;
 }
 
-/* Back + Start on controller 0 (pressed together): open / close */
+/* Back + Start on the controller (pressed together): open / close */
 extern "C" void overlay_poll_pad(void) {
     if (!g_ready || getenv("EP_PAD_SCRIPT")) return;
     static int was;
-    XINPUT_STATE x;
+    XINPUT_GAMEPAD x;
     int now = 0;
-    if (XInputGetState(0, &x) == ERROR_SUCCESS)
-        now = (x.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
+    if (host_pad_read(&x))
+        now = (x.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
     if (now && !was && !(g_open && g_cap_row >= 0)) overlay_set_open(!g_open);
     was = now;
 }
@@ -848,14 +850,54 @@ static void page_controls(void) {
               "arrows, Enter, Backspace, Q W 1 2; fast forward: left stick click, Tab; FPS counter: F3).");
 }
 
+/* The controller for the menu's navigation (host_pad.c; ImGui's own XInput reading is
+ * off: IMGUI_IMPL_WIN32_DISABLE_GAMEPAD in CMakeLists.txt). The mapping of
+ * imgui_impl_win32.cpp's ImGui_ImplWin32_UpdateGamepads. */
+static void pad_to_imgui(ImGuiIO &io) {
+    XINPUT_GAMEPAD g;
+    io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
+    if (!host_pad_read(&g)) return;
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    auto button = [&](ImGuiKey k, WORD b) { io.AddKeyEvent(k, (g.wButtons & b) != 0); };
+    auto analog = [&](ImGuiKey k, int v, int v0, int v1) {
+        float vn = (float)(v - v0) / (float)(v1 - v0);
+        io.AddKeyAnalogEvent(k, vn > 0.10f, vn < 0.0f ? 0.0f : vn > 1.0f ? 1.0f : vn);
+    };
+    button(ImGuiKey_GamepadStart, XINPUT_GAMEPAD_START);
+    button(ImGuiKey_GamepadBack, XINPUT_GAMEPAD_BACK);
+    button(ImGuiKey_GamepadFaceLeft, XINPUT_GAMEPAD_X);
+    button(ImGuiKey_GamepadFaceRight, XINPUT_GAMEPAD_B);
+    button(ImGuiKey_GamepadFaceUp, XINPUT_GAMEPAD_Y);
+    button(ImGuiKey_GamepadFaceDown, XINPUT_GAMEPAD_A);
+    button(ImGuiKey_GamepadDpadLeft, XINPUT_GAMEPAD_DPAD_LEFT);
+    button(ImGuiKey_GamepadDpadRight, XINPUT_GAMEPAD_DPAD_RIGHT);
+    button(ImGuiKey_GamepadDpadUp, XINPUT_GAMEPAD_DPAD_UP);
+    button(ImGuiKey_GamepadDpadDown, XINPUT_GAMEPAD_DPAD_DOWN);
+    button(ImGuiKey_GamepadL1, XINPUT_GAMEPAD_LEFT_SHOULDER);
+    button(ImGuiKey_GamepadR1, XINPUT_GAMEPAD_RIGHT_SHOULDER);
+    analog(ImGuiKey_GamepadL2, g.bLeftTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD, 255);
+    analog(ImGuiKey_GamepadR2, g.bRightTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD, 255);
+    button(ImGuiKey_GamepadL3, XINPUT_GAMEPAD_LEFT_THUMB);
+    button(ImGuiKey_GamepadR3, XINPUT_GAMEPAD_RIGHT_THUMB);
+    const int dz = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+    analog(ImGuiKey_GamepadLStickLeft, g.sThumbLX, -dz, -32768);
+    analog(ImGuiKey_GamepadLStickRight, g.sThumbLX, +dz, +32767);
+    analog(ImGuiKey_GamepadLStickUp, g.sThumbLY, +dz, +32767);
+    analog(ImGuiKey_GamepadLStickDown, g.sThumbLY, -dz, -32768);
+    analog(ImGuiKey_GamepadRStickLeft, g.sThumbRX, -dz, -32768);
+    analog(ImGuiKey_GamepadRStickRight, g.sThumbRX, +dz, +32767);
+    analog(ImGuiKey_GamepadRStickUp, g.sThumbRY, +dz, +32767);
+    analog(ImGuiKey_GamepadRStickDown, g.sThumbRY, -dz, -32768);
+}
+
 /* the remap capture: a new controller button or key */
 static void capture_update(void) {
     if (g_cap_row < 0) return;
     if (GetTickCount64() - g_cap_t0 > 5000) { g_cap_row = -1; return; }
     if (g_cap_pad) {
-        XINPUT_STATE x;
-        if (XInputGetState(0, &x) != ERROR_SUCCESS) return;
-        const char *p = controls_pad_pressed(x.Gamepad.wButtons, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
+        XINPUT_GAMEPAD x;
+        if (!host_pad_read(&x)) return;
+        const char *p = controls_pad_pressed(x.wButtons, x.bLeftTrigger, x.bRightTrigger);
         if (!p) { g_cap_armed = 1; return; }    /* first all buttons up (the A that chose the row) */
         if (!g_cap_armed) return;
         controls_set_pad(g_cap_row, p);
@@ -882,6 +924,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         if (!fps && !toast) return;
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
+        pad_to_imgui(ImGui::GetIO());
         ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);
         ImGui::NewFrame();
         if (fps == 2) draw_perf(width, height);
@@ -898,6 +941,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
+    pad_to_imgui(io);
     ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);   /* the back buffer (a minimized window reports 0) */
     ImGui::NewFrame();
     /* the Shader page: a side panel, smaller text, no dark backdrop (the picture is what is being tuned) */

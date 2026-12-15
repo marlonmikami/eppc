@@ -11,8 +11,8 @@
  *  +112 state (6 = stable)   +113 reqState (0 = complete, 2 = busy)
  *
  * The controller is reported as a DualShock 2 in analog mode (0x79) with
- * pressure-sensitive buttons. Input comes from XInput controller 0 and the
- * keyboard (see pad_read_host).
+ * pressure-sensitive buttons. Input comes from the player's controller (host_pad.c:
+ * SDL3 or XInput) and the keyboard (see pad_read_host).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +23,7 @@
 #include "sif.h"
 #include "pad_script.h"
 #include "controls.h"
+#include "host_pad.h"
 
 enum { CMD_OPEN = 1, CMD_INFO_ACT = 2, CMD_INFO_COMB = 3, CMD_INFO_MODE = 4, CMD_SET_MMODE = 5,
        CMD_SET_ACTDIR = 6, CMD_SET_ACTALIGN = 7, CMD_GET_BTNMASK = 8, CMD_SET_BTNINFO = 9,
@@ -70,20 +71,21 @@ static void pad_read_host(PadState *s) {
     int fps = 0;          /* the FPS counter button or key ([Controls] fps_counter: none / F3) */
     memset(s, 0, sizeof *s);
     s->lx = s->ly = s->rx = s->ry = 0x80;
-    XINPUT_STATE x;
-    /* a scripted run ignores the controller too: XInput reads it whatever window has
-     * the focus, so a player's game beside the tests steered every test run
-     * (found 2026-12-11: lockstep runs "not repeatable while the PC is busy") */
-    if (!getenv("EP_PAD_SCRIPT") && XInputGetState(0, &x) == ERROR_SUCCESS) {
-        WORD b = x.Gamepad.wButtons;
-        ff = controls_pad_down(CTL_FF, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
-        fps = controls_pad_down(CTL_FPS, b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
+    XINPUT_GAMEPAD x;
+    /* a scripted run ignores the controller too (host_pad_read returns nothing): the
+     * controller is read whatever window has the focus, so a player's game beside the
+     * tests steered every test run (found 2026-12-11: lockstep runs "not repeatable
+     * while the PC is busy") */
+    if (host_pad_read(&x)) {
+        WORD b = x.wButtons;
+        ff = controls_pad_down(CTL_FF, b, x.bLeftTrigger, x.bRightTrigger);
+        fps = controls_pad_down(CTL_FPS, b, x.bLeftTrigger, x.bRightTrigger);
         /* [Controls] in game.ini (controls.c; the settings menu changes it) */
-        s->buttons |= controls_from_pad(b, x.Gamepad.bLeftTrigger, x.Gamepad.bRightTrigger);
-        s->lx = axis(x.Gamepad.sThumbLX);
-        s->ly = axis_inv(x.Gamepad.sThumbLY);
-        s->rx = axis(x.Gamepad.sThumbRX);
-        s->ry = axis_inv(x.Gamepad.sThumbRY);
+        s->buttons |= controls_from_pad(b, x.bLeftTrigger, x.bRightTrigger);
+        s->lx = axis(x.sThumbLX);
+        s->ly = axis_inv(x.sThumbLY);
+        s->rx = axis(x.sThumbRX);
+        s->ry = axis_inv(x.sThumbRY);
     }
     /* keyboard: [Controls] key_* (defaults: arrows, Z cross, X circle, A square,
      * S triangle, Enter start, Backspace select, Q/W L1/R1, 1/2 L2/R2), read only

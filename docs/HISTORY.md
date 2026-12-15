@@ -1518,6 +1518,41 @@ direction, the toggle and the menu names "GPU (exact)" / "GPU (fast)" / "Softwar
 - **After that:** textures read straight from drawn surfaces (about 3 write-backs per frame left), fewer
   target copies: measured 2026-12-11, small gain, parked (above).
 
+## Controllers through SDL 3 (2026-12-15)
+
+The owner's GameSir Tegenaria in DS4 (DirectInput) mode did nothing in the game: the port read
+only XInput controller 0 (iop_pad.c, the menu's Back + Start and remap capture, and ImGui's own
+navigation). Now runtime/src/host_pad.c gives all of them one XInput-shaped state:
+
+- SDL3.dll (official 3.4.22 x64 release, SHA-256 checked against the release) is loaded at run
+  time from the program's folder, like librashader; the few functions are declared in the
+  file, no SDL headers or import library. Without the DLL, or with a DLL that is not SDL 3,
+  XInput controller 0 as before.
+- SDL runs on its own thread ("controller"): SDL_Init there, then every 2 ms SDL_PollEvent
+  (which updates the controllers) and a copy of the state under a lock. SDL's Windows joystick
+  code handles device notifications on the thread that set it up, and no other thread here
+  pumps SDL's events.
+- Hints: background events on (the controller counts whatever window has the focus, as
+  XInput did); RawInput and Windows.Gaming.Input off, so Xbox controllers stay on XInput.
+- Mapping by position (south / east / west / north = A / B / X / Y); triggers 0..32767 to
+  0..255; stick Y flipped (SDL: down is positive). DualShock touchpad click = Back too.
+- ImGui's XInput reading is compiled out (IMGUI_IMPL_WIN32_DISABLE_GAMEPAD); overlay.cpp
+  feeds it the same state (pad_to_imgui, ImGui's own mapping).
+- Scripted runs: host_pad_read returns nothing and SDL is never loaded.
+
+Checked with a small test program reading host_pad_read (build/pad_test, deleted): SDL named
+the controller "PS4 Controller"; the owner pressed everything for 60 s: all 14 buttons, both
+triggers 0..255, both sticks over the full range.
+
+Button prompts setting, same day (owner's design): `[Video] button_prompts` is now auto /
+playstation / xbox (menu: a dropdown "Button prompts"; RecompLauncher: three choices),
+default auto. Auto asks host_pad_kind (SDL_GetGamepadType: Xbox 360 / One = Xbox, PS3-5 =
+PlayStation, Switch = Nintendo, else other) each time the game loads a picture; only Xbox
+gets the Xbox pictures for now. host_pad's first look for a controller now finishes before
+the first read returns, so a controller plugged in at start counts from the first picture.
+Old game.ini values: true -> xbox, false (the old default) -> auto. The first-start rule for
+RECOMPLAUNCHER_PAD went: Auto covers it.
+
 ## Sound and picture snags from slow disc reads (2026-12-15)
 
 The owner heard the sound catch now and then, with a picture hitch (overlay: one long frame).

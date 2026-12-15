@@ -11,7 +11,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | --- | --- |
 | Recompiler | complete for this game, 14,756 functions (C++ exception landing pads included, 2026-12-11) (thunk tail calls fixed 2026-12-01, playbook section 5) |
 | EE kernel HLE | threads, semaphores, INTC/DMAC handlers, alarms (timer 2), SDK patches skipped; Shift+F12 / EP_EXIT_AFTER dump every thread's state |
-| SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
+| SIF / IOP HLE | loadfile, fileio, cdvdfsv, padman (keyboard + controllers through SDL 3, else XInput), mcserv (host folders, load and save; saves/mc0 is also a PCSX2 folder card), EZMIDI (files, streams, voices, SE banks) |
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. A third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md), the default since 1.0.0-beta.3: real GPU draws, within a few levels of the exact one. Internal resolution 2x-6x for "GPU (fast)" (`resolution_scale`, docs/HIGH_RESOLUTION.md; done 2026-12-11, not released yet) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. The game's mixer, SE volume / pan and stops, looping SEs (2026-12-11; the owner compared with PCSX2 by ear: fine). Reverb: the game only ever turns it off |
@@ -26,9 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Done (2026-12-15): no more snags from slow disc reads** (music read ahead on its own thread,
-the sound driver's loads in the background; EP_DISC_DELAY reproduces a busy drive). HISTORY.md,
-2026-12-15 entry. Waiting on the owner: playing with the new build.
+**Done (2026-12-15): controllers through SDL 3, the Button prompts setting, and no more snags
+from slow disc reads** (music read ahead on its own thread, the sound driver's loads in the
+background; EP_DISC_DELAY reproduces a busy drive). HISTORY.md, 2026-12-15 entries. Waiting on
+the owner: playing with the GameSir and the new build.
 
 **Done (2026-12-12): RecompLauncher support** (docs/RECOMPLAUNCHER.md): recomplauncher.json in
 every package, the launcher's windowless `--prepare` step, the zip named ...-Windows-x64.zip.
@@ -129,8 +130,7 @@ docs/CPP_EXCEPTIONS.md, "The second trap").
 trying saves/mc0 as a folder card in PCSX2.
 
 **After the beta:** PCSX2 save import and export (goals.md: copy / paste; tools/mcd.py reads
-.ps2 card images, or a folder card into saves/mc0); PlayStation controllers (no test
-controller yet).
+.ps2 card images, or a folder card into saves/mc0).
 
 ## Open items
 

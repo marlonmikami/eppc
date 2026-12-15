@@ -18,6 +18,7 @@ code running on the wrong thread (Diag builds).
 | texture map | `TC_TEXMAP` | gs/texmap.c (`EP_TEXMAP` only) | matching uploads to files | the graphics thread and the file loader: its own locks |
 | shader compile | `TC_SHADER` | shaders.c | building a shader preset on a deferred context | the presenting thread: `g_next_lock`, `g_lib_lock`, `g_feed_lock` |
 | screenshot, picture feed, RAM save | `TC_JOB` | d3d.c, gfx.c | writing a PNG or a file from a copy | nothing (they get their own copy) |
+| controller | `TC_JOB` | host_pad.c (first controller read, when SDL3.dll loads) | SDL 3: polls the controllers every 2 ms | the game thread and the menu: the controller state under `g_lock` (host_pad.c) |
 | watchdog, profiler | `TC_WATCH` | watchdog.c, prof.c | reading counters; suspending threads for their stacks | reads only |
 
 The graphics role moves:

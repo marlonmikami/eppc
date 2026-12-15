@@ -33,9 +33,9 @@ backs up their saves. Its rules: https://github.com/elripalda/RecompLauncher/tre
   %LOCALAPPDATA%, outside the game's folder).
 - Big Picture mode (`RECOMPLAUNCHER_MODE=bigpicture`) always starts fullscreen (gfx.c); the
   desktop mode follows `[Video] fullscreen` (on by default).
-- First start (no game.ini yet) with `RECOMPLAUNCHER_PAD=xbox`: Xbox button prompts on
-  (config.c); later starts keep whatever game.ini says (checked 2026-12-12: a second start with
-  `playstation` kept it).
+- `RECOMPLAUNCHER_PAD` is no longer used (2026-12-15): the button prompts' default, Auto,
+  follows the controller the game itself sees (host_pad.c). Until then, a first start with
+  `RECOMPLAUNCHER_PAD=xbox` turned the Xbox prompts on.
 - Without these, nothing changed for players who start the exe themselves.
 
 Checked 2026-12-12 on a package (build/rl_test, deleted): the Japanese disc refused with

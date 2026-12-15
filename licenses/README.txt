@@ -13,6 +13,10 @@ In the program (game\Eternal Poison Recomp.exe, built from setup\):
                               resolution), The BIZ UDGothic Project Authors, SIL Open Font
                               License 1.1 (game\fonts\OFL-BIZUDPGothic.txt); a subset
 
+Controllers (game\SDL3.dll):
+  SDL3-zlib.txt               SDL 3 (controller support), by Sam Lantinga and contributors,
+                              zlib licence; unmodified official build (github.com/libsdl-org/SDL)
+
 Shaders (game\librashader.dll, game\shaders\):
   librashader.txt             librashader, Mozilla Public License 2.0 (librashader-MPL-2.0.txt)
   game\shaders\               RetroArch slang shaders by their authors (Mega Bezel by

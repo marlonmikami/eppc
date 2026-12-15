@@ -78,10 +78,11 @@ static const Option k_options[] = {
      "(top right: frame rates, the renderer, frame times and a graph of the last 4 seconds, where the "
      "time goes, skipped and dropped frames, disc reads; uneven and skipped frames are also written to game.log). The hotkey "
      "cycles through the three."},
-    {"Video", "button_prompts", "false", "EP_PROMPTS",
-     "Show the replacement button prompts in mods' prompts folder (e.g. Xbox buttons, made with "
-     "tools/prompt_paste.py) instead of the game's PlayStation ones (true/false). Takes effect after a "
-     "restart (the game keeps the prompts it has loaded)."},
+    {"Video", "button_prompts", "auto", "EP_PROMPTS",
+     "Which buttons the game's prompts show: auto (from the controller: Xbox buttons for an Xbox "
+     "controller, else the game's own PlayStation ones), playstation, or xbox (the pictures in mods' "
+     "prompts folder, made by the setup with tools/prompt_paste.py). Pictures already loaded keep "
+     "their buttons until the game loads them again (a restart changes them all)."},
     {"Video", "widescreen", "false", "EP_WIDESCREEN",
      "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
      "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched. "
@@ -319,16 +320,6 @@ static void append_missing(void) {
     }
 }
 
-/* RecompLauncher (docs/RECOMPLAUNCHER.md): on the first start (no game.ini yet) the
- * button prompts follow the controller it saw, RECOMPLAUNCHER_PAD xbox / playstation;
- * later the player's own choice stays */
-static void launcher_first_start(void) {
-    const char *rl = getenv("RECOMPLAUNCHER"), *pad = getenv("RECOMPLAUNCHER_PAD");
-    if (!rl || strcmp(rl, "1") || !pad || strcmp(pad, "xbox")) return;
-    config_set("Video", "button_prompts", "true");
-    ep_log("config", "RecompLauncher: an Xbox controller, so Xbox button prompts");
-}
-
 void config_init(void) {
     DWORD n = GetModuleFileNameA(NULL, g_path, sizeof g_path);
     char *slash = n ? strrchr(g_path, '\\') : NULL;
@@ -342,7 +333,7 @@ void config_init(void) {
         if (MoveFileA(old, g_path)) ep_log("config", "renamed eternal-poison.ini to game.ini");
     }
     FILE *f = fopen(g_path, "r");
-    if (!f) { write_defaults(); launcher_first_start(); return; }
+    if (!f) { write_defaults(); return; }
     char line[1200], section[64] = "";
     int lineno = 0;
     while (fgets(line, sizeof line, f)) {
@@ -385,6 +376,14 @@ void config_init(void) {
             ep_log("config", "[Audio] volume %s (percent) -> %s (0-10 scale)", g_value[kv], v);
             config_set("Audio", "volume", v);
         }
+    }
+    /* [Video] button_prompts was true / false until 2026-12-15, now auto / playstation /
+     * xbox: true (the Xbox pictures) -> xbox; false was the default -> auto (the new one) */
+    int kp = find("Video", "button_prompts");
+    if (kp >= 0 && g_value[kp] && (!_stricmp(g_value[kp], "true") || !_stricmp(g_value[kp], "false"))) {
+        const char *v = !_stricmp(g_value[kp], "true") ? "xbox" : "auto";
+        ep_log("config", "[Video] button_prompts %s -> %s", g_value[kp], v);
+        config_set("Video", "button_prompts", v);
     }
     append_missing();
 }

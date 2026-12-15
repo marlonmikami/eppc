@@ -7,7 +7,7 @@ For each texture in the layout: take the player's copy from the disc archives,
 paste the icons at the listed rectangles, convert back to TIM2 (png2tim2.py)
 and write it as <mods dir>/<game path>. Give dist/mods/prompts as the mods dir:
 the runtime loads mods/prompts/<game path> instead of the archive copy while
-[Video] button_prompts is on (off: the game's own prompts). No game pixels are shipped: the layout holds coordinates only,
+[Video] button_prompts is xbox, or auto with an Xbox controller (else the game's own prompts). No game pixels are shipped: the layout holds coordinates only,
 the icon set holds our own (or free-to-use) pictures.
 
 layout.json (per game, committed):

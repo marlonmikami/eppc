@@ -93,7 +93,7 @@ target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 # libep_gs.a and libep_imgui.a) and the setup only compiles the code made from
 # the player's disc and links (tools/setup.py does what this file does).
 add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
-    runtime/src/main.c
+    runtime/src/main.c runtime/src/host_pad.c
     runtime/src/logo_skip.c
     runtime/src/code_patches.c
     runtime/src/widescreen.c
@@ -137,6 +137,8 @@ add_library(ep_imgui STATIC
     runtime/third_party/imgui/imgui_impl_dx11.cpp runtime/third_party/imgui/imgui_impl_win32.cpp)
 target_include_directories(ep_imgui PUBLIC runtime/third_party/imgui)
 target_compile_options(ep_imgui PRIVATE -O2 -w -fno-exceptions -fno-rtti)
+# the menu gets the controller from host_pad.c (SDL3 or XInput), not ImGui's own XInput
+target_compile_definitions(ep_imgui PRIVATE IMGUI_IMPL_WIN32_DISABLE_GAMEPAD)
 target_include_directories(ep_runtime PRIVATE runtime/include runtime/src/gs)
 target_link_libraries(ep_runtime PUBLIC ep_imgui ep_gs)
 target_compile_options(ep_runtime PRIVATE -Wall -Wextra -Wno-unused-parameter

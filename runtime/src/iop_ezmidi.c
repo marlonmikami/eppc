@@ -31,6 +31,7 @@
 #include "texmap.h"
 #include "sif.h"
 #include "iso.h"
+#include "host_pad.h"
 #include "thread_check.h"
 
 static uint32_t rd32(const uint8_t *p, uint32_t off) { uint32_t v; memcpy(&v, p + off, 4); return v; }
@@ -61,15 +62,29 @@ static int archive_for(const char *path, IsoFile *out) {
  * of the archive's copy. The disc data is never changed; deleting the file
  * brings the original back. Same size as the original (the game reads it into
  * a buffer of that size): a shorter file is refused with a log line.
- * mods/prompts/<path> holds the button prompt pictures (tools/prompt_paste.py):
- * used while [Video] button_prompts is on, after mods/<path> (so a file of
- * the player's own wins). Switching it takes effect when the game next loads
- * a picture (the next screen).
+ * mods/prompts/<path> holds the Xbox button prompt pictures (tools/prompt_paste.py):
+ * used while [Video] button_prompts is xbox, or auto with an Xbox controller
+ * (prompt_style), after mods/<path> (so a file of the player's own wins).
+ * Switching it takes effect when the game next loads a picture (the next screen).
+ * Another style later: its own folder, mods/prompts_<style>.
  * Returns 1 when it filled buf. */
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf);
 
-/* [Video] button_prompts: 1 = the Xbox pictures, 0 = the game's own (PlayStation) */
-static int prompt_style_xbox(void) { return config_bool("Video", "button_prompts"); }
+/* [Video] button_prompts: 1 = the Xbox pictures, 0 = the game's own (PlayStation).
+ * auto follows the controller in use (host_pad.c); EP_PROMPTS=1/0 (tests) is xbox /
+ * playstation. Said in the log when it changes. */
+static int prompt_style_xbox(void) {
+    const char *v = config_str("Video", "button_prompts");
+    int xbox;
+    if (!_stricmp(v, "auto")) xbox = host_pad_kind() == HOST_PAD_XBOX;
+    else xbox = !_stricmp(v, "xbox") || !_stricmp(v, "true") || !strcmp(v, "1");
+    static int said = -1;
+    if (xbox != said) {
+        ep_log("mods", "button prompts: %s (setting %s)", xbox ? "Xbox" : "PlayStation (the game's own)", v);
+        said = xbox;
+    }
+    return xbox;
+}
 
 static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int prompts);
 static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
@@ -100,7 +115,7 @@ static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf,
         DWORD attr = GetFileAttributesA(prompts);
         prompts_have = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
         if (!prompts_have)
-            ep_log("mods", "button_prompts is on but %s is missing: the game's own prompts (see the README)", prompts);
+            ep_log("mods", "Xbox button prompts chosen but %s is missing: the game's own prompts (see the README)", prompts);
     }
     return prompts_have && mod_read_from(prompts, path, pos, n, buf);
 }
