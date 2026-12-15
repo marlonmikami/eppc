@@ -10,7 +10,11 @@ controls.c (buttons), gfx.c (window keys), main.c (switches). Last checked 2026-
 
 The game pauses while the menu is open (clock stopped, sound silent). The menu plays the game's
 own menu sounds (owner, 2026-12-15): cursor when the highlight moves, a page turns or a value
-steps; confirm on choosing and on opening; cancel on backing out and on closing. Changes are written to
+steps; confirm on choosing and on opening; cancel on backing out and on closing. With a shader
+preset on, the menu is drawn inside the game's picture, before the preset, so it gets the same
+curvature and scanlines (owner, 2026-12-15); the Shader page stays a side panel over the
+picture, and the mouse is not corrected for a curved screen (a little off near its edges).
+Changes are written to
 game.ini at once. Settings marked "after restart" apply at the next start; the rest apply
 at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB to change tabs.
 

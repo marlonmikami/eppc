@@ -13,6 +13,13 @@ int overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wparam, intptr_t lparam)
 void overlay_poll_pad(void);                                 /* Back + Start opens / closes */
 void overlay_draw(void *rtv, int width, int height);         /* the menu (or the FPS counter) over the picture */
 int overlay_visible(void);                                   /* overlay_draw has something to draw */
+/* the menu inside the game's picture, before a shader preset (owner, 2026-12-15: the menu
+ * through the CRT shader like the game): overlay_menu_in_picture says whether to this frame;
+ * overlay_draw_in_picture draws it into a picture-sized target (w x h texels) laid out as a
+ * lw x lh screen (the picture's shape), the picture shown at wx, wy, ww x wh in the window
+ * (mouse positions are mapped from there) */
+int overlay_menu_in_picture(void);
+void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int wx, int wy, int ww, int wh);
 void overlay_toast(const char *text, double seconds);        /* a short note in the corner ("Screenshot saved") */
 /* tests (pad script "menu" step): open the menu and show each page in turn */
 void overlay_tour_start(void);

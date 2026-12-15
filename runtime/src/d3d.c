@@ -639,6 +639,54 @@ static void player_shot(void) {
 
 /* "Compiling shader..." as a texture (white text on black, drawn once with GDI) */
 static ID3D11ShaderResourceView *g_msg_srv;
+
+/* The settings menu inside the picture (owner, 2026-12-15: through the CRT shader like the
+ * game): with a shader preset on, the picture is copied into g_mp (its own size), the menu
+ * drawn over it (overlay_draw_in_picture, laid out in the picture's shape lw x lh), and the
+ * preset gets that instead. g_menu_in_pic: done this frame, so finish() does not draw it
+ * again over the shader's output. */
+static ID3D11Texture2D *g_mp_tex;
+static ID3D11RenderTargetView *g_mp_rtv;
+static ID3D11ShaderResourceView *g_mp_srv;
+static int g_mp_w, g_mp_h, g_menu_in_pic;
+
+static ID3D11ShaderResourceView *menu_into_picture(ID3D11ShaderResourceView *src, int w, int h, int lw, int lh,
+                                                   int wx, int wy, int ww, int wh) {
+    if (!src || w <= 0 || h <= 0) return NULL;
+    if (w != g_mp_w || h != g_mp_h) {
+        if (g_mp_srv) ID3D11ShaderResourceView_Release(g_mp_srv);
+        if (g_mp_rtv) ID3D11RenderTargetView_Release(g_mp_rtv);
+        if (g_mp_tex) ID3D11Texture2D_Release(g_mp_tex);
+        g_mp_tex = NULL; g_mp_rtv = NULL; g_mp_srv = NULL; g_mp_w = g_mp_h = 0;
+        D3D11_TEXTURE2D_DESC td = {0};
+        td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        if (FAILED(ID3D11Device_CreateTexture2D(g_dev, &td, NULL, &g_mp_tex)) ||
+            FAILED(ID3D11Device_CreateRenderTargetView(g_dev, (ID3D11Resource *)g_mp_tex, NULL, &g_mp_rtv)) ||
+            FAILED(ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_mp_tex, NULL, &g_mp_srv))) {
+            ep_log("d3d", "no texture for the menu inside the picture: drawn over it");
+            return NULL;
+        }
+        g_mp_w = w; g_mp_h = h;
+    }
+    D3D11_VIEWPORT vp = {0, 0, (float)w, (float)h, 0, 1};
+    ID3D11DeviceContext_OMSetRenderTargets(g_ctx, 1, &g_mp_rtv, NULL);
+    ID3D11DeviceContext_RSSetViewports(g_ctx, 1, &vp);
+    ID3D11DeviceContext_IASetPrimitiveTopology(g_ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11DeviceContext_IASetInputLayout(g_ctx, NULL);
+    ID3D11DeviceContext_VSSetShader(g_ctx, g_vs, NULL, 0);
+    ID3D11DeviceContext_PSSetShader(g_ctx, g_ps, NULL, 0);
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &src);
+    ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_samp);
+    ID3D11DeviceContext_Draw(g_ctx, 3, 0);
+    ID3D11ShaderResourceView *none = NULL;
+    ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
+    overlay_draw_in_picture(g_mp_rtv, w, h, lw, lh, wx, wy, ww, wh);
+    return g_mp_srv;
+}
 static int g_msg_w, g_msg_h;
 static void make_message(const char *text) {
     HDC dc = CreateCompatibleDC(NULL);
@@ -1005,7 +1053,7 @@ static void finish(int scene_in_bb) {
     if (g_hdr) {
         if (!scene_in_bb) hdr_pass(g_sdr_srv, 0);
         player_shot();
-        if (overlay_visible()) {        /* the menu / FPS counter at paper white, over the HDR picture */
+        if (overlay_visible() && !g_menu_in_pic) {   /* the menu / FPS counter at paper white, over the HDR picture */
             static const float clear0[4] = {0, 0, 0, 0};
             ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_ui_rtv, clear0);
             overlay_draw(g_ui_rtv, (int)g_bb_w, (int)g_bb_h);
@@ -1013,7 +1061,7 @@ static void finish(int scene_in_bb) {
         }
     } else {
         player_shot();
-        overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
+        if (!g_menu_in_pic) overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
     }
     present_shot();
     /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and
@@ -1031,6 +1079,7 @@ void d3d_present(void) {
         if (want != g_hdr) hdr_switch(want);
     }
     if (!g_rtv) return;
+    g_menu_in_pic = 0;
     /* a shader preset gets the native picture (docs/HIGH_RESOLUTION.md section 8): the GS is
      * asked for it from the next frame on */
     {
@@ -1127,9 +1176,19 @@ void d3d_present(void) {
          * writes the back buffer directly) */
         if (!hdr_preset && !(whole && shaders_loaded() && shaders_enabled())) background_draw(rt, bw, bh);
         if (shaders_takes_background()) background_feed(bw, bh);    /* Mega Bezel: its own copy */
-        int drawn = shaders_draw(g_dev, g_ctx, g_frame_srv, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
+        /* the settings menu inside the picture, through the preset: laid out in the shape
+         * the picture is shown at (vw x vh), at the picture's height */
+        ID3D11ShaderResourceView *src = g_frame_srv;
+        if (shaders_loaded() && shaders_enabled() && overlay_menu_in_picture() && vh > 0) {
+            int lh = g_frame_h, lw = (int)(((long long)g_frame_h * vw + vh / 2) / vh);
+            ID3D11ShaderResourceView *m = menu_into_picture(g_frame_srv, g_frame_w, g_frame_h, lw, lh,
+                                                            (bw - vw) / 2, (bh - vh) / 2, vw, vh);
+            if (m) { src = m; g_menu_in_pic = 1; }
+        }
+        int drawn = shaders_draw(g_dev, g_ctx, src, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
                                  whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw,
                                  whole ? bh : vh, hdr_preset, g_paper);
+        if (!drawn) g_menu_in_pic = 0;       /* the preset did not draw: the menu over the plain picture */
         if (drawn == 2) {
             /* a preset whose alpha is coverage (shaders.c preset_transparent): its picture
              * blended over the background, which shows outside its curved screen */

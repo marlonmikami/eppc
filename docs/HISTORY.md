@@ -1656,3 +1656,20 @@ game-style-menu; step 1, the sounds.
   (confirm, cancel). No cursor sound for 0.15 s after a confirm or cancel (the highlight
   moves into a popup by itself). A remap's key press makes no sound.
 - Checked: the menu tour (script step `menu`) logs open, cursor, confirm and close in order.
+
+## A game-style settings menu, step 2: inside the shader picture (2026-12-15)
+
+- d3d.c `menu_into_picture`: with a preset on and the menu open (not the Shader page), the
+  picture is copied into a texture of its own size, the menu drawn over it, and the preset
+  gets that texture. finish() then skips the usual menu pass (g_menu_in_pic); if the preset
+  does not draw, the menu goes over the plain picture as before.
+- overlay.cpp `overlay_draw_in_picture`: ImGui laid out in the picture's shown shape (the
+  picture's height, the width from the shown aspect, so 16:9 is not stretched) and drawn into
+  its texels through DisplayFramebufferScale. Letters are rasterised at the vertical density
+  (the main viewport's FramebufferScale). Mouse messages are mapped from the picture's place in
+  the window to that layout; the curvature is not undone.
+- Sliders dragged with the mouse play the cursor sound (at most every 60 ms), the shader
+  parameters too.
+- Checked: the menu tour with CRT Lottes (present shots): the pages inside the curved
+  picture, readable at 448 lines; the Shader page as the side panel. Owner: working.
+- Open: a tab's sound is cut short by the next move (owner: later).

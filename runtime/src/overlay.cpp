@@ -47,6 +47,11 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 static int g_ready;
 static volatile int g_open;
 static int g_tab, g_tab_request = -1;
+/* the menu drawn inside the picture (overlay_draw_in_picture): next frame's request, and
+ * the last frame's mapping for the mouse: the picture's place in the window, its layout size */
+static bool g_pic_next, g_in_pic;
+static int g_pic_lw, g_pic_lh;
+static float g_pic_wx, g_pic_wy, g_pic_ww = 1, g_pic_wh = 1;
 /* the game's menu sounds (audio_menu_sound): 2 cursor, 1 confirm, 3 cancel; the one to
  * play this frame (the strongest wins: cancel, confirm, cursor), see menu_sounds */
 enum { SND_NONE, SND_CONFIRM, SND_CURSOR, SND_CANCEL };
@@ -370,6 +375,7 @@ extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
     if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
     g_open = on;
+    if (!on) g_in_pic = false;
     audio_menu_sound(on ? SND_CONFIRM : SND_CANCEL);
     g_sound = SND_NONE;
     g_sound_quiet = ImGui::GetTime() + 0.15;
@@ -476,6 +482,17 @@ extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
         }
     }
     if (!g_open) return 0;
+    if (g_in_pic && ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST && msg != WM_MOUSEWHEEL && msg != WM_MOUSEHWHEEL) ||
+                     msg == WM_MOUSEHOVER)) {
+        /* the menu is laid out in the picture's own size: window position -> that (the
+         * shader's curvature is not undone: near the edges of a curved screen the mouse
+         * is a little off) */
+        float x = (float)(short)LOWORD(l), y = (float)(short)HIWORD(l);
+        x = (x - g_pic_wx) * (float)g_pic_lw / g_pic_ww;
+        y = (y - g_pic_wy) * (float)g_pic_lh / g_pic_wh;
+        l = (intptr_t)MAKELPARAM((WORD)(short)(x < -30000 ? -30000 : x > 30000 ? 30000 : x),
+                                 (WORD)(short)(y < -30000 ? -30000 : y > 30000 ? 30000 : y));
+    }
     if (ImGui_ImplWin32_WndProcHandler((HWND)h, msg, (WPARAM)w, (LPARAM)l)) return 1;
     /* keys and mouse go to the menu, not the game window's own handling */
     if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_CHAR) return 1;
@@ -497,6 +514,16 @@ extern "C" void overlay_poll_pad(void) {
 /* ---- pages ----------------------------------------------------------------- */
 static void note_help(const char *help) {
     if (ImGui::IsItemFocused() || ImGui::IsItemHovered()) g_help = help ? help : "";
+}
+
+/* a slider dragged with the mouse: the cursor sound on each step, at most every 60 ms (a
+ * fast drag over a wide range would be a buzz) */
+static void drag_sound(void) {
+    static double last;
+    double now = ImGui::GetTime();
+    if (now - last < 0.06) return;
+    last = now;
+    sound_request(SND_CURSOR);
 }
 
 /* Left / Right (keyboard, d-pad, left stick) change the slider just drawn while it is
@@ -580,6 +607,7 @@ static void option_row(int k) {
             if (h->step > 1) v = (int)h->lo + (v - (int)h->lo + h->step / 2) / h->step * h->step;   /* dragging snaps */
             if (v > (int)h->hi) v = (int)h->hi;
             val = std::to_string(v); changed = true;
+            if (val != cur) drag_sound();
         }
         float fv = (float)v, range = (float)(h->hi - h->lo);
         float step = h->step > 0 ? (float)h->step : range > 100 ? (float)(int)(range / 100) : 1.0f;
@@ -596,6 +624,7 @@ static void option_row(int k) {
     } else if (kind == K_FLOAT) {
         float v = (float)atof(cur.c_str());
         bool moved = ImGui::SliderFloat("##v", &v, (float)h->lo, (float)h->hi, "%.1f", ImGuiSliderFlags_NoInput);
+        if (moved) drag_sound();
         moved |= nav_nudge(&v, 0.1f, (float)h->lo, (float)h->hi);
         if (moved) { char b[32]; snprintf(b, sizeof b, "%.1f", v); val = b; changed = true; }
     } else {
@@ -801,6 +830,7 @@ static void page_shader(void) {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::SliderFloat("##v", &nv, lo, hi, fmt)) {
             if (st > 0) nv = lo + (float)(int)((nv - lo) / st + 0.5f) * st;
+            if (nv != v) drag_sound();
             shaders_param_set(i, nv, 0);
         }
         if (nav_nudge(&nv, st > 0 ? st : (hi - lo) / 100, lo, hi))
@@ -980,6 +1010,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         ImGui_ImplWin32_NewFrame();
         pad_to_imgui(ImGui::GetIO());
         ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);
+        ImGui::GetIO().DisplayFramebufferScale = ImVec2(1, 1);
         ImGui::NewFrame();
         if (fps == 2) draw_perf(width, height);
         else if (fps) draw_fps(width, height);
@@ -989,6 +1020,11 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         return;
     }
     bool capturing = g_cap_row >= 0;      /* a remap waiting for its key: that press makes no menu sound */
+    /* inside the picture: laid out in the picture's shape (lw x lh), drawn into its texels */
+    int rw = width, rh = height;
+    g_in_pic = g_pic_next;
+    g_pic_next = false;
+    if (g_in_pic) { width = g_pic_lw; height = g_pic_lh; }
     capture_update();
     ImGuiIO &io = ImGui::GetIO();
     /* while waiting for a controller button the pad must not move the menu */
@@ -998,7 +1034,11 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui_ImplWin32_NewFrame();
     pad_to_imgui(io);
     ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);   /* the back buffer (a minimized window reports 0) */
+    ImGui::GetIO().DisplayFramebufferScale = ImVec2((float)rw / (float)width, (float)rh / (float)height);
     ImGui::NewFrame();
+    /* letters are rasterised at the vertical density (the texel rows per layout unit): the
+     * picture's width may be squeezed, its rows are what the shader shows as lines */
+    if (g_in_pic) ImGui::GetMainViewport()->FramebufferScale = ImVec2((float)rh / (float)height, (float)rh / (float)height);
     /* the Shader page: a side panel, smaller text, no dark backdrop (the picture is what is being tuned) */
     bool side = g_tab == 2 && g_tab_request < 0;
     float fs = height / (side ? 36.0f : 26.0f);
@@ -1081,7 +1121,20 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui::PopFont();
     menu_sounds(capturing);
     ImGui::Render();
-    render_to(rtv, width, height);
+    render_to(rtv, rw, rh);
+}
+
+extern "C" int overlay_menu_in_picture(void) {
+    /* not the Shader page: a side panel over the picture being tuned, as before */
+    return g_ready && g_open && !(g_tab == 2 && g_tab_request < 0);
+}
+
+extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int wx, int wy, int ww, int wh) {
+    if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
+    g_pic_next = true;
+    g_pic_lw = lw; g_pic_lh = lh;
+    g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
+    overlay_draw(rtv, w, h);
 }
 
 static void render_to(void *rtv, int width, int height) {
