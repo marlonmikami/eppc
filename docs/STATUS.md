@@ -27,7 +27,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 ## Resume here
 
 **Done (2026-12-16): the four TV-frame presets trimmed**: 1-2 s to compile instead of 13-28, CRT Consumer's
-mask visible at 4K (SHADERS.md "Trimmed presets"). To do: the owner's laptop, README's "CRT Consumer (best at 1080p)".
+mask visible at 4K (SHADERS.md "Trimmed presets"). Approved at 4K; to do: the owner's laptop.
 
 **Done (2026-12-16): the first start's question** about the
 recommended graphical settings (PORT_FEATURES.md).

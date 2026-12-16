@@ -20,7 +20,7 @@ What the port does beyond running the game:
 - **16:9 widescreen**: based on the PCSX2 widescreen patch by Arapapa.
 - **Performance overlay**: press F3 (can be changed, also to a controller button) to cycle between off, the frames per second in the corner, and a detailed view with frame times and a graph, for when something feels off; also in fullscreen.
 - **Button prompts for your controller**: the game shows Xbox, modern PlayStation or Nintendo buttons, picked automatically from the controller in use, or the original PS2 ones. Can also be set by hand.
-- **CRT and other shaders**: five RetroArch shader presets come with the game, tuned for it: CRT Consumer (best at 1080p), CRT Lottes, two Mega Bezel presets (best at 4K) and FSR sharp upscaling. F8 turns the shader off and on.
+- **CRT and other shaders**: five RetroArch shader presets come with the game, tuned for it: CRT Consumer, CRT Lottes, two Mega Bezel presets (best at 4K) and FSR sharp upscaling. F8 turns the shader off and on.
 - **Background picture**: instead of black bars, a picture made from the game's own art can surround the game's image.
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set brightness, highlights up to the TV's peak), adjustable live in the settings menu.
 - **Sharper picture**: the game's anti-flicker filter, which blends each line with the next to suit interlaced TVs and softens the picture on modern screens, is off by default (can be turned back on).
