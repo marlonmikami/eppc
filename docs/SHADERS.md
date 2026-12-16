@@ -186,6 +186,12 @@ Interlace simulation (showing the odd and even lines on alternate frames, as a
 Mode, crt-royale, this toggle), but on a 60 Hz flat panel it shows as flicker or
 combing; the 224-line halving gives the 240p-like look without it.
 
+### Mega Bezel without its start-up logo (2026-12-15)
+
+Both our presets set `HSM_INTRO_WHEN_TO_SHOW = "0"`, its own "When to Show Intro" = OFF: no logo
+and no TV static at the start (owner: "worked wonders"). Allowed by its licence (GPLv3); its
+copyright notices and licence stay in the package, the credit in the README.
+
 ### Mega Bezel backgrounds from the game's art
 
 Mega Bezel draws a carbon-fibre picture behind its TV (`BackgroundImage` in its

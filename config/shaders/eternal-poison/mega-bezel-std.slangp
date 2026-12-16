@@ -3,3 +3,6 @@
 # bezel); best at 4K. [Video] background goes in as its BackgroundImage.
 #reference "../bezel/Mega_Bezel/Presets/MBZ__4__STD-NO-REFLECT.slangp"
 HSM_VIEWPORT_ZOOM = "102.600000"
+# No start-up sequence (its logo over TV static; owner, 2026-12-15): its own "When to
+# Show Intro" = OFF. The credits stay in the README and the shaders folder.
+HSM_INTRO_WHEN_TO_SHOW = "0"
