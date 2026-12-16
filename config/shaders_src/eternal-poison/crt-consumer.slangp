@@ -1,0 +1,140 @@
+# CRT Consumer inside Mega Bezel's TV frame, without its reflection (owner, 2026-12-15):
+# our CRT shader takes the place of Mega Bezel's own CRT passes; the frame passes are
+# those of its STD-NO-REFLECT preset. Draws the whole window; [Video] background goes in
+# as its BackgroundImage (runtime/src/shaders.c). docs/SHADERS.md, "A TV frame for our CRT
+# shaders".
+shaders = 12
+
+shader0 = ../bezel/Mega_Bezel/shaders/guest/extras/hsm-drez-none.slang
+scale_type0 = source
+filter_linear0 = false
+alias0 = DerezedPass
+
+shader1 = ../bezel/Mega_Bezel/shaders/base/cache-info-no-reflect-params.slang
+scale_type1 = source
+filter_linear1 = false
+alias1 = InfoCachePass
+
+# Passes Mega Bezel only shows for debugging: 1x1, they cost nothing
+shader2 = ../bezel/Mega_Bezel/shaders/base/stock.slang
+scale_type2 = absolute
+scale2 = 1
+alias2 = DeditherPass
+
+shader3 = ../bezel/Mega_Bezel/shaders/base/stock.slang
+scale_type3 = absolute
+scale3 = 1
+alias3 = ColorCorrectPass
+
+shader4 = ../bezel/Mega_Bezel/shaders/base/stock.slang
+scale_type4 = absolute
+scale4 = 1
+alias4 = LinearizePass
+
+# Our CRT shader on the curved screen: the coordinates, the game picture, the shader
+shader5 = shaders/bezel-screen-coord.slang
+scale_type5 = viewport
+filter_linear5 = false
+alias5 = ScreenCoordPass
+
+shader6 = ../bezel/Mega_Bezel/shaders/guest/extras/hsm-fetch-drez-output.slang
+scale_type6 = original
+filter_linear6 = false
+
+shader7 = shaders/crt-consumer-bezel.slang
+scale_type7 = viewport
+filter_linear7 = true
+wrap_mode7 = clamp_to_edge
+float_framebuffer7 = true
+alias7 = CRTPass
+
+# Mega Bezel: the tube, the frame and the background
+shader8 = ../bezel/Mega_Bezel/shaders/base/post-crt-prep-no-reflect.slang
+scale_type8 = viewport
+filter_linear8 = true
+float_framebuffer8 = true
+alias8 = PostCRTPass
+
+shader9 = ../bezel/Mega_Bezel/shaders/base/bezel-images-under-crt.slang
+scale_type9 = viewport
+filter_linear9 = true
+float_framebuffer9 = true
+alias9 = BR_LayersUnderCRTPass
+
+shader10 = ../bezel/Mega_Bezel/shaders/base/bezel-images-over-crt.slang
+scale_type10 = viewport
+filter_linear10 = true
+float_framebuffer10 = true
+alias10 = BR_LayersOverCRTPass
+
+shader11 = ../bezel/Mega_Bezel/shaders/base/combine-passes-no-reflect.slang
+alias11 = CombinePass
+
+textures = "ScreenPlacementImage;TubeDiffuseImage;TubeColoredGelImage;TubeShadowImage;TubeStaticReflectionImage;ReflectionMaskImage;FrameTextureImage;BackgroundImage;BackgroundVertImage;CabinetGlassImage;DeviceImage;DeviceVertImage;DeviceLEDImage;DecalImage;NightLightingImage;NightLighting2Image;LEDImage;TopLayerImage"
+ScreenPlacementImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+ScreenPlacementImage_linear = false
+TubeDiffuseImage = ../bezel/Mega_Bezel/shaders/textures/Tube_Diffuse_2390x1792.png
+TubeDiffuseImage_linear = true
+TubeDiffuseImage_mipmap = true
+TubeColoredGelImage = ../bezel/Mega_Bezel/shaders/textures/Colored_Gel_Rainbow.png
+TubeColoredGelImage_linear = true
+TubeColoredGelImage_mipmap = true
+TubeShadowImage = ../bezel/Mega_Bezel/shaders/textures/Tube_Shadow_1600x1200.png
+TubeShadowImage_linear = true
+TubeShadowImage_mipmap = true
+TubeStaticReflectionImage = ../bezel/Mega_Bezel/shaders/textures/TubeGlassOverlayImageCropped_1440x1080.png
+TubeStaticReflectionImage_linear = true
+TubeStaticReflectionImage_mipmap = true
+ReflectionMaskImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_White_16x16.png
+ReflectionMaskImage_linear = true
+ReflectionMaskImage_mipmap = true
+FrameTextureImage = ../bezel/Mega_Bezel/shaders/textures/FrameTexture_2800x2120.png
+FrameTextureImage_linear = true
+FrameTextureImage_mipmap = true
+BackgroundImage = ../bezel/Mega_Bezel/shaders/textures/BackgroundImage_Carbon_3840x2160.png
+BackgroundImage_linear = true
+BackgroundImage_mipmap = true
+BackgroundVertImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+BackgroundVertImage_linear = true
+BackgroundVertImage_mipmap = true
+CabinetGlassImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+CabinetGlassImage_linear = true
+CabinetGlassImage_mipmap = true
+DeviceImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+DeviceImage_linear = true
+DeviceImage_mipmap = true
+DeviceVertImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+DeviceVertImage_linear = true
+DeviceVertImage_mipmap = true
+DeviceLEDImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+DeviceLEDImage_linear = true
+DeviceLEDImage_mipmap = true
+DecalImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+DecalImage_linear = true
+DecalImage_mipmap = true
+NightLightingImage = ../bezel/Mega_Bezel/shaders/textures/NightLightingClose_1920x1080.png
+NightLightingImage_linear = true
+NightLightingImage_mipmap = true
+NightLighting2Image = ../bezel/Mega_Bezel/shaders/textures/NightLightingFar_1920x1080.png
+NightLighting2Image_linear = true
+NightLighting2Image_mipmap = true
+LEDImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+LEDImage_linear = true
+LEDImage_mipmap = true
+TopLayerImage = ../bezel/Mega_Bezel/shaders/textures/Placeholder_Transparent_16x16.png
+TopLayerImage_linear = true
+TopLayerImage_mipmap = true
+
+# The same size as our Mega Bezel presets.
+HSM_VIEWPORT_ZOOM = "102.600000"
+# The owner's settings (2026-12-09): Glow 0 (it clipped bright areas and warmed skin),
+# Gamma Out 2.7 and Saturation 1.1 (brightness, shadows and colours back to the game's),
+# Mask Type 4, Mask Strength 0.6, Vignette on. The shader's 30 Hz flicker is removed.
+glow_str = "0.000000"
+GAMMA_OUT = "2.700000"
+sat = "1.100000"
+Shadowmask = "4.000000"
+MaskDark = "0.600000"
+vignette = "1.000000"
+# Mega Bezel's own vignette off: CRT Consumer has its own vignette.
+HSM_SCREEN_VIGNETTE_ON = "0"

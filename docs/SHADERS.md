@@ -19,10 +19,10 @@ the presets of `shaders/list.txt` by name and has a "Shader: on/off" button (sho
 when a preset is loaded).
 
 - **The five presets** (owner's choice, 2026-12-09; config/shader_list.txt): CRT
-  Consumer (ours, best at 1080p), CRT Lottes (default settings; replaced CRT Royale 2026-12-09), Mega Bezel SMOOTH-ADV (its 0) and
+  Consumer (ours, for 1080p and 4K), CRT Lottes (default settings; replaced CRT Royale 2026-12-09), Mega Bezel SMOOTH-ADV (its 0) and
   STD-NO-REFLECT (its 4; both best at 4K), FSR without grain. Each is a preset in
-  `config/shaders/eternal-poison/` carrying the owner's settings as its defaults (a
-  `#reference` to the collection's preset plus values; CRT Consumer is a full preset).
+  `config/shaders/eternal-poison/` carrying the owner's settings as its defaults. All but FSR
+  are **made files**: edit config/shaders_src and run tools/make_presets.py ("Trimmed presets" below).
 - **Where a preset draws is chosen by the program** (owner, 2026-12-09, replacing the
   `[Video] shader_area` setting): Mega Bezel presets get the whole window (they draw
   the TV around the picture), the others the game's 4:3 picture (shaders.c
@@ -30,14 +30,14 @@ when a preset is loaded).
 - The parameters are behind "Show advanced" on the Shader page; a line under the
   Shader heading says which resolution suits which preset.
 - `shaders/` next to the program holds only what those presets need, in the layout
-  of the libretro collection (8.9 MB instead of 103 MB): `tools/shader_pack.py
+  of the libretro collection (10.2 MB instead of 103 MB): `tools/shader_pack.py
   build/slang-shaders config/shader_list.txt <out>/shaders --overlay config/shaders`
   (tools/make_package.py runs it for a release). The whole collection is kept in
   `build/slang-shaders` (not in git; from libretro/slang-shaders).
 - `librashader.dll` next to the program runs them.
 - F8 switches the shader off and on while playing.
 - At start the window shows "Compiling shader..." until the preset is ready
-  (0.2 s for light presets, ~1.5 s for Mega Bezel); the game starts after.
+  (0.2 s for light presets, 1-2 s for our TV frames on a fast PC); the game starts after.
 - The shader changes **while playing** (2026-12-08, owner): a new
   preset compiles in the background, the old one keeps drawing until it is
   ready, then they swap (the menu shows "Compiling shader..." under the row).
@@ -191,6 +191,39 @@ combing; the 224-line halving gives the 240p-like look without it.
 Both our presets set `HSM_INTRO_WHEN_TO_SHOW = "0"`, its own "When to Show Intro" = OFF: no logo
 and no TV static at the start (owner: "worked wonders"). Allowed by its licence (GPLv3); its
 copyright notices and licence stay in the package, the credit in the README.
+
+### Trimmed presets (2026-12-16)
+
+Owner: the TV frame's compile (14 s, 28 s with a background) should not cost that much. The time
+went into Mega Bezel features we never show (cabinet, LEDs, decals, night lighting, debug text):
+its passes read hundreds of parameters at run time, so the compiler keeps all their code. With
+the parameters as constants it drops that code by itself. Approved, and the four presets replaced
+under the same names (a saved choice keeps working).
+
+- **Sources**: the full presets and our passes are in `config/shaders_src/eternal-poison`;
+  `python tools/make_presets.py` makes `config/shaders/eternal-poison` from them. The sections
+  below describe the sources.
+- **Notices**: each made file starts with the author and licence comments of every file it came from
+  (some are MIT or NVIDIA, not Mega Bezel's GPL): the cut must never drop them.
+- **CRT Consumer / Lottes**: 5 passes (`shaders/crt-tv`: info cache, screen coordinates, frame,
+  CRT shader, combine) instead of 12. Left in the menu: the CRT shader's own sliders and 14 of the
+  frame's (`KEEP` in the tool).
+- **Mega Bezel** (tools/trim_preset.py `--crt`): the same 14, the reflection amount and the CRT's
+  own. The debug text pass (7 s alone) only fed the start-up logo, which is off: both gone.
+- **Background**: outside the TV the presets are transparent (`eternal-poison: transparent-outside`),
+  so the program draws [Video] background first, as for FSR: its sliders are live and nothing
+  compiles again. The frame's coverage is alpha, as 1 - (1 - a)^(1/2.2), so black shadows blend
+  right on encoded colours. The wall is 2.6 % smaller than Mega Bezel drew it (its zoom); without
+  a background picture: black, not its carbon. Other Mega Bezel presets a player adds still get
+  the picture as their BackgroundImage.
+- **CRT Consumer's mask at 4K**: it was drawn in single window pixels and vanished at 4K (the
+  scanlines are off above 400 lines, so the mask is the whole effect). It now grows in whole steps:
+  1x below 1620 lines, 2x at 4K, 3x from 2700. 1080p and 1440p unchanged to the pixel.
+- **Measured** (RTX 5070 Ti, no cache; compile, then GPU time at 4K): Consumer 14 -> 0.7 s, 1.3 -> ~0.9 ms;
+  Lottes 13 -> 0.8 s, 1.7 -> 1.0 ms; Mega Bezel standard 18-20 -> 1.3 s, 1.7 -> ~1.0 ms; smooth
+  20-22 -> 1.8 s, 3.2 -> ~2.0 ms.
+- **Pictures** (title): the game's picture within 1 level for Consumer and Lottes, up to 6 for Mega
+  Bezel (grain). Not checked: HDR, a weak graphics card.
 
 ### A TV frame for our CRT shaders (2026-12-15)
 

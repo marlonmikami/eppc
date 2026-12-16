@@ -74,6 +74,7 @@ const char *record_header(void) {
 static int g_fast_forward;
 int fast_forward_active(void) { return g_fast_forward; }
 
+double g_title_at = -1;        /* game second of "title reached" (overlay_first_start) */
 /* the first music (the title's) started: the logo skip is off; "title reached" is
  * logged once on every run (test scripts anchor on it) */
 void title_reached(void) {
@@ -82,6 +83,7 @@ void title_reached(void) {
     done = 1;
     void logo_skip_enable(int on);
     logo_skip_enable(0);
+    g_title_at = host_seconds();
     ep_log("boot", "title reached: %s speed (%.1f s)", g_fast_forward ? "fast forward" : "normal", host_seconds());
 }
 

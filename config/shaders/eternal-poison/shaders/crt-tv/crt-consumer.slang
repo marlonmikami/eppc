@@ -1,4 +1,5 @@
 #version 450
+// Made by tools/make_presets.py from config/shaders_src: do not edit, make it again.
 
 // Eternal Poison Recomp (2026-12-15): drawn inside Mega Bezel's TV frame. The curve comes
 // from Mega Bezel's coordinates (ScreenCoordPass, bezel-screen-coord.slang) instead of the
@@ -26,7 +27,7 @@
 
 layout(push_constant) uniform Push
 {
-    vec4 SourceSize;
+    vec4 OriginalSize;
     vec4 OutputSize;
     uint FrameCount;
     float rg;
@@ -139,7 +140,7 @@ void main()
 #pragma stage fragment
 layout(location = 0) in vec2 vTexCoord;
 layout(location = 0) out vec4 FragColor;
-layout(set = 0, binding = 2) uniform sampler2D Source;
+layout(set = 0, binding = 2) uniform sampler2D Original;
 /* bezel-screen-coord.slang: xy the curved screen coordinate, zw the flat one */
 layout(set = 0, binding = 3) uniform sampler2D ScreenCoordPass;
 
@@ -154,9 +155,17 @@ float sw(float y, float l)
     return exp2(-beam * ex * ex);
 }
 
+/* Eternal Poison Recomp (2026-12-16), change 2: the masks are drawn in window pixels, made for
+ * 1080 lines: at 4K they were too fine to see. Whole steps, so they stay even: 1 up to 1619
+ * lines (1080p as before), 2 at 4K, 3 from 2700. Mask Size and Slot Mask Size multiply it. */
+float mask_scale()
+{
+    return max(1.0, floor(params.OutputSize.y / 1080.0 + 0.5));
+}
+
 vec3 mask(vec2 x, vec3 col, float l)
 {
-    x = floor(x / global.masksize);        
+    x = floor(x / (global.masksize * mask_scale()));        
   
     if (global.Shadowmask == 0.0)
     {
@@ -302,7 +311,7 @@ float SlotMask(vec2 pos, vec3 c)
 {
     if (global.slotmask == 0.0) return 1.0;
     
-    pos = floor(pos / global.slotms);
+    pos = floor(pos / (global.slotms * mask_scale()));
     float mx = pow(max(max(c.r, c.g), c.b), 1.33);
     float mlen = global.slotwidth * 2.0;
     float px = fract(pos.x / mlen);
@@ -361,7 +370,7 @@ vec3 glow0 (vec2 texcoord, vec3 col)
 {
 
    // the more params.quality, the smaller the offset and better quality, less visible glow too
-     vec2 size = params.SourceSize.zw/params.quality;
+     vec2 size = params.OriginalSize.zw/params.quality;
      
      vec3 c01;
      vec3 sum = vec3(0.0);
@@ -378,7 +387,7 @@ vec3 glow0 (vec2 texcoord, vec3 col)
 
         vec2 offset = vec2(x, y) * size;
 
-         c01 = texture(Source, texcoord + offset).rgb*factor; c01 = c01*c01;
+         c01 = texture(Original, texcoord + offset).rgb*factor; c01 = c01*c01;
           
                 sum += c01;
         }
@@ -424,7 +433,7 @@ void main()
      * which Direct3D refuses to compile after a per-pixel branch */
     float inside = all(equal(sc.zw, clamp(sc.zw, 0.0, 1.0))) ? 1.0 : 0.0;
     vec2 pos = sc.xy;
-    vec2 tex_size = params.SourceSize.xy;  
+    vec2 tex_size = params.OriginalSize.xy;  
 
     vec2 pC4 = (pos + 0.5/tex_size);
     vec2 fp = fract(pos * tex_size);
@@ -433,7 +442,7 @@ void main()
     vec4 res = vec4(1.0);
 
     if (global.alloff == 1.0)
-        res = vec4(texture(Source, pC4).rgb, 1.0);
+        res = vec4(texture(Original, pC4).rgb, 1.0);
     else
     {
 
@@ -451,11 +460,11 @@ void main()
    vec2 fpp = (center_dist - clamp(center_dist, -region_range, region_range)) * scale + 0.5;
 
    vec2 mod_texel = texel_floored + fpp;
-   vec2 coords = mod_texel / params.SourceSize.xy;
+   vec2 coords = mod_texel / params.OriginalSize.xy;
 
-        vec3 sample1 = texture(Source, vec2(coords.x + global.blurx*params.SourceSize.z, coords.y - global.blury*params.SourceSize.w)).rgb;
-        vec3 sample2 = texture(Source, coords).rgb;
-        vec3 sample3 = texture(Source, vec2(coords.x - global.blurx*params.SourceSize.z, coords.y + global.blury*params.SourceSize.w )).rgb;
+        vec3 sample1 = texture(Original, vec2(coords.x + global.blurx*params.OriginalSize.z, coords.y - global.blury*params.OriginalSize.w)).rgb;
+        vec3 sample2 = texture(Original, coords).rgb;
+        vec3 sample3 = texture(Original, vec2(coords.x - global.blurx*params.OriginalSize.z, coords.y + global.blury*params.OriginalSize.w )).rgb;
         
         vec3 color = vec3(sample1.r * 0.5  + sample2.r * 0.5, 
                           sample1.g * 0.25 + sample2.g * 0.5 + sample3.g * 0.25,
@@ -522,7 +531,7 @@ void main()
         /* Eternal Poison Recomp (2026-12-08), change 1: removed the
          * line below; with interlacing on and more than 400 lines it dimmed every other
          * frame by 5 percent (a 30 Hz flicker on a 480i game such as this one).
-        if (global.inter > 0.5 && params.SourceSize.y > 400.0 && fract(iTime) < 0.5) res = res * 0.95; */
+        if (global.inter > 0.5 && params.OriginalSize.y > 400.0 && fract(iTime) < 0.5) res = res * 0.95; */
         res.rgb *= vign(lum);
 
     }

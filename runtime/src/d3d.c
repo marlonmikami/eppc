@@ -1172,9 +1172,9 @@ void d3d_present(void) {
         if (whole && shaders_loaded() && shaders_enabled()) { g_pic_x = g_pic_y = 0; g_pic_w = bw; g_pic_h = bh; }
         int hdr_preset = g_hdr && shaders_hdr();     /* writes HDR10 into the back buffer itself */
         /* [Video] background around the picture (not with a window-wide shader, which
-         * draws its own: Mega Bezel gets ours as its own; not with an HDR preset, which
-         * writes the back buffer directly) */
-        if (!hdr_preset && !(whole && shaders_loaded() && shaders_enabled())) background_draw(rt, bw, bh);
+         * draws its own: Mega Bezel gets ours as its own; our TV frames leave it out, and are
+         * blended over it; not with an HDR preset, which writes the back buffer directly) */
+        if (!hdr_preset && !(whole && !shaders_transparent() && shaders_loaded() && shaders_enabled())) background_draw(rt, bw, bh);
         if (shaders_takes_background()) background_feed(bw, bh);    /* Mega Bezel: its own copy */
         /* the settings menu inside the picture: through a preset, and always in the game's
          * own look (overlay_menu_styled: shown like the game's own screens). Laid out at the

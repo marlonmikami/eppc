@@ -1300,6 +1300,7 @@ static void vsync(void) {
                     g_present_pic);
     }
     overlay_poll_pad();
+    overlay_first_start();
     { extern volatile int g_menu_request; if (g_menu_request) { g_menu_request = 0; overlay_tour_start(); } }
     if (g_d3d && overlay_active()) gfx_overlay_loop();
     background_check();

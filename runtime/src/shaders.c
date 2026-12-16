@@ -483,7 +483,8 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     ID3D11DeviceContext *dc = NULL;
     libra_error_t err;
     if (!lib_loaded()) goto done;
-    if (rq->bg[0] && preset_is_mega_bezel(path)) {
+    b.alpha = preset_transparent(path);
+    if (rq->bg[0] && !b.alpha && preset_is_mega_bezel(path)) {
         char wrapper[MAX_PATH * 2];
         if (write_bg_wrapper(path, rq->bg, rq->gen, wrapper, sizeof wrapper)) {
             err = g_lib.preset_create(wrapper, &preset);
@@ -502,7 +503,6 @@ static DWORD WINAPI compile_thread(LPVOID arg) {
     }
     snprintf(b.key, sizeof b.key, "%s", name);
     params_collect(&preset, name, path, &b.params, &b.nparams);
-    b.alpha = preset_transparent(path);
     b.window = preset_is_mega_bezel(path);  /* draws the TV around the picture: the whole window */
     for (int i = 0; i < b.nparams; i++)
         if (!strcmp(b.params[i].name, "HSM_BG_BRIGHTNESS")) b.mbz = 1;
@@ -692,6 +692,56 @@ static ID3D11RenderTargetView *picture_target(ID3D11Device *dev, ID3D11Texture2D
     return g_pic_rtv;
 }
 
+/* EP_SHADER_TIME=N: the GPU time of the whole chain, average and highest of every 120 frames
+ * (after the first 60), in game.log. Read three frames later. The chain is drawn N times a
+ * frame and the time divided: an idle card lowers its clock, and one drawing then measured
+ * anything from 0.2 to 2.6 ms (2026-12-16). Enough N for several ms a frame. */
+static struct { ID3D11Query *dis, *t0, *t1; int used; } g_time_q[4];
+static int g_time_on = -1;
+
+static void shader_time(ID3D11Device *dev, ID3D11DeviceContext *ctx, int end) {
+    static int cur, n, skip = 60;
+    static double sum, top;
+    if (g_time_on < 0) {
+        const char *e = getenv("EP_SHADER_TIME");
+        g_time_on = e ? atoi(e) : 0;
+        D3D11_QUERY_DESC d = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0}, t = {D3D11_QUERY_TIMESTAMP, 0};
+        for (int i = 0; g_time_on && i < 4; i++)
+            if (FAILED(ID3D11Device_CreateQuery(dev, &d, &g_time_q[i].dis)) ||
+                FAILED(ID3D11Device_CreateQuery(dev, &t, &g_time_q[i].t0)) ||
+                FAILED(ID3D11Device_CreateQuery(dev, &t, &g_time_q[i].t1)))
+                g_time_on = 0;
+    }
+    if (!g_time_on) return;
+    if (end) {
+        ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)g_time_q[cur].t1);
+        ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)g_time_q[cur].dis);
+        g_time_q[cur].used = 1;
+        cur = (cur + 1) % 4;
+        return;
+    }
+    if (g_time_q[cur].used) {
+        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj = {0};
+        UINT64 a = 0, b = 0;
+        while (ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)g_time_q[cur].dis, &dj, sizeof dj, 0) == S_FALSE) {}
+        while (ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)g_time_q[cur].t0, &a, sizeof a, 0) == S_FALSE) {}
+        while (ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)g_time_q[cur].t1, &b, sizeof b, 0) == S_FALSE) {}
+        g_time_q[cur].used = 0;
+        if (skip > 0) skip--;
+        else if (!dj.Disjoint && dj.Frequency && b > a) {
+            double ms = (double)(b - a) * 1000.0 / (double)dj.Frequency / g_time_on;
+            sum += ms;
+            if (ms > top) top = ms;
+            if (++n == 120) {
+                ep_log("shader", "GPU time %.3f ms a frame, highest %.3f", sum / n, top);
+                n = 0; sum = top = 0;
+            }
+        }
+    }
+    ID3D11DeviceContext_Begin(ctx, (ID3D11Asynchronous *)g_time_q[cur].dis);
+    ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)g_time_q[cur].t0);
+}
+
 int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void *dst_rtv, int x, int y, int w,
                  int h, int hdr10, float paper_white_nits) {
     if (g_next_set) install((ID3D11DeviceContext *)ctx);
@@ -740,9 +790,14 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
         fo.color_space = LIBRA_COLOR_SPACE_HDR10;
         fo.brightness_nits = paper_white_nits;
     }
+    shader_time((ID3D11Device *)dev, (ID3D11DeviceContext *)ctx, 0);
     libra_error_t err = g_lib.d3d11_filter_chain_frame(&g_chain, (ID3D11DeviceContext *)ctx, g_frames++,
                                                        (ID3D11ShaderResourceView *)src_srv,
                                                        target, &vp, NULL, &fo);
+    for (int i = 1; i < g_time_on && !err; i++)
+        err = g_lib.d3d11_filter_chain_frame(&g_chain, (ID3D11DeviceContext *)ctx, g_frames++,
+                                             (ID3D11ShaderResourceView *)src_srv, target, &vp, NULL, &fo);
+    shader_time((ID3D11Device *)dev, (ID3D11DeviceContext *)ctx, 1);
     int blend = 0;                      /* 2: the caller blends shaders_picture_srv() in */
     if (!err && copy && alpha && g_pic_srv) blend = 1;
     else if (!err && copy)
@@ -763,6 +818,7 @@ int shaders_draw(void *dev, void *ctx, void *src_srv, int src_w, int src_h, void
 
 void *shaders_picture_srv(void) { return g_pic_srv; }
 
+int shaders_transparent(void) { return g_state == 1 && g_preset_alpha; }
 int shaders_whole_window(void) { return g_state == 1 && g_window; }
 int shaders_takes_background(void) { return g_state == 1 && g_mbz; }
 

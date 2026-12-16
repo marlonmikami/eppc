@@ -10,6 +10,7 @@ int overlay_init(void *hwnd, void *device, void *context);   /* after the Direct
 int overlay_active(void);                                    /* the menu is open (the game is paused) */
 void overlay_set_open(int on);
 int overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wparam, intptr_t lparam);   /* 1: handled */
+void overlay_first_start(void);            /* the question of a new player's first title screen; once a vblank */
 void overlay_poll_pad(void);                                 /* Back + Start opens / closes */
 void overlay_draw(void *rtv, int width, int height);         /* the menu (or the FPS counter) over the picture */
 int overlay_visible(void);                                   /* overlay_draw has something to draw */

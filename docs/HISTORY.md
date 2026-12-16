@@ -1672,6 +1672,9 @@ game-style-menu; step 1, the sounds.
   parameters too.
 - Checked: the menu tour with CRT Lottes (present shots): the pages inside the curved
   picture, readable at 448 lines; the Shader page as the side panel. Owner: working.
+- The first start's question (2026-12-16) uses the same box (look_question takes several lines). Opened
+  without a key press, ImGui took no Enter / A until the highlight was made visible: found by a test that
+  answers with key presses (EP_FIRST_START), not by setting the result.
 - A tab's sound was cut short by the next move: every new menu sound faded the ones playing. Fixed
   2026-12-16 (audio_menu_sound): they ring out over each other, as in the game's menus; only the same
   sound within 90 ms (a held direction's repeats) fades the one before.
@@ -1705,3 +1708,9 @@ game-style-menu; step 1, the sounds.
 - PCSX2 texture packs (owner: a community HD pack): HIGH_RESOLUTION.md 4.12. The names' hashes were
   checked first with a script on the disc's plain .tm2 files (3,072 of 5,696 matched at once; the rest
   are compressed on the disc), then done in the renderer, where every texture passes.
+
+## Trimmed shader presets (2026-12-16)
+
+- CRT Consumer, CRT Lottes and the two Mega Bezel presets compile in 1-2 s instead of 13-28 s: unused
+  features cut by tools/make_presets.py; the program's background shows behind the TV. CRT Consumer's
+  mask grows with the window, so it shows at 4K. The overlay-picture idea was dropped. SHADERS.md.

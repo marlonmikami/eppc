@@ -48,6 +48,9 @@ static const Option k_options[] = {
     {"General", "save_backups", "10", "EP_SAVE_BACKUPS",
      "At each start the memory cards (saves\\mc0, mc1) are copied to saves\\backups\\<date time> when they changed "
      "since the last copy; this many copies are kept (0: no copies)."},
+    {"General", "first_start_asked", "true", NULL,
+     "The question of the first start (the recommended graphical settings) was answered; false: it is asked at the "
+     "next title screen (true/false)."},
     {"Audio", "volume", "8", "EP_VOLUME",
      "Master volume, 0-10: 0 is silent, each step is the same change in loudness (3 dB). "
      "Older values 11-100 (percent) are converted at the start."},
@@ -113,8 +116,8 @@ static const Option k_options[] = {
      "librashader.dll next to the program. Empty: none. F8 switches it off and on. Mega Bezel presets draw the "
      "whole window (the TV around the picture), the others the game's 4:3 picture."},
     {"Video", "shader_cache", "false", "EP_SHADER_CACHE",
-     "Recommended on. Keep compiled shaders so a preset loads much faster from its second use (Mega Bezel: 11-18 s down to "
-     "about 1 s). Note: this creates a folder outside the game's folder, %LOCALAPPDATA%\\librashader (librashader's "
+     "Keep compiled shaders so a preset loads faster from its second use. The presets that come with the game take "
+     "1-2 s without it on a fast PC; other large ones can take 10-20 s. Note: this creates a folder outside the game's folder, %LOCALAPPDATA%\\librashader (librashader's "
      "own place, shared with other programs that use it; about 15 MB per heavy preset). It stays there if the game "
      "is removed: delete that folder to clear it. Applies from the next shader load (true/false)."},
     {"Video", "hdr", "auto", "EP_HDR",
@@ -222,6 +225,7 @@ static void write_option(FILE *f, const Option *o) {
     fprintf(f, "; %s\n; default: %s\n%s = %s\n\n", o->help, o->def[0] ? o->def : "(empty)", o->key, o->def);
 }
 
+void config_set(const char *section, const char *key, const char *value);
 static void write_defaults(void) {
     FILE *f = fopen(g_path, "w");
     if (!f) { ep_log("config", "cannot write %s", g_path); return; }
@@ -237,6 +241,8 @@ static void write_defaults(void) {
     }
     fclose(f);
     ep_log("config", "wrote %s with the default settings", g_path);
+    /* a new player: ask once (overlay_first_start). Files of older versions get the default, true */
+    config_set("General", "first_start_asked", "false");
 }
 
 /* Write `text` (one or more lines) for [section] key into game.ini: lines setting

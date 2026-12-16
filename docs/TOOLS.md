@@ -108,6 +108,10 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_SHOW_FPS=0/1` | [Video] show_fps for one run: the FPS counter in the corner (in screenshots too) | runtime/src/overlay.cpp |
 | `EP_RECORD=1` (or `--record`) | record the player's input from the start into recording_N.txt (docs/INPUT_RECORDING.md); `2` also in scripted runs (recorder tests) | runtime/src/pad_script.c |
 | `--compile-shaders <folder>` | compile every GPU-renderer shader into the folder and exit (no window, no device; exit code = number that failed). tools/make_package.py uses it to ship game/shader_cache | runtime/src/main.c |
+| `tools/make_presets.py [slang-shaders]` | makes the four shipped presets with a TV frame (config/shaders/eternal-poison) from their full versions in config/shaders_src, with the two tools below; run it after any change there | docs/SHADERS.md "Trimmed presets" |
+| `tools/freeze_shader.py <preset> <pass> <out>` | cuts a slang pass down to what one preset uses: its parameters become constants (`--keep` for sliders), textures of layers that are off dropped (`--texture`); the compiler then removes the unused features. Mega Bezel's TV frame around CRT Consumer: 14 s -> 0.7 s to compile | tools/freeze_shader.py header |
+| `tools/trim_preset.py [--crt/--all] [--keep NAME] <preset> <out>` | trims a whole Mega Bezel preset (picture layers, start-up logo, debug text; the outside transparent, so [Video] background shows behind the TV): STD 18 s -> 1.3 s, SMOOTH-ADV 21 s -> 1.9 s with `--crt` | tools/trim_preset.py header |
+| `EP_SHADER_TIME=N` | the GPU time of the [Video] shader per frame, in game.log (`shader] GPU time`), drawn N times a frame so the card does not lower its clock (15-40 at 1080p, 4-15 at 4K); with N = 1 the figures mean nothing | runtime/src/shaders.c |
 | `EP_LOCKSTEP=1/0` | the virtual game clock: runs repeat exactly (on by itself for `--record` and for scripts whose header says `lockstep=1`; 0 forces it off) | docs/DETERMINISTIC_RUNS.md |
 | `EP_PROMPTS=auto/original/nintendo/playstation/xbox` (also 0/1); `EP_PROMPTS_LATER=<s>:<value>` | [Video] button_prompts for one run; LATER: from game second s on, as if chosen in the menu then (the live switch) | runtime/src/iop_ezmidi.c |
 | `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
@@ -138,6 +142,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |
 | `present_shot_N.png` (with every screenshot) | what the window shows, post-processing shaders included (the swap chain's picture), next to shot_N.png (the GS picture) | runtime/src/d3d.c |
 | pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104, a dropdown opened by keyboard navigation 105, the quit question 106 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
+| `EP_FIRST_START=yes/no` | a scripted run asks the first start's question at the title and answers it with Enter / Backspace (writes that exe's game.ini: use a staged folder); the question as present_shot_108 | runtime/src/overlay.cpp |
 | `EP_MENU_LOOK=0` | the settings menu in its plain look instead of the game's art and font | runtime/src/overlay.cpp |
 | `EP_NO_DIALOGS=1` | no error message boxes (fatal errors, crashes); scripted runs (EP_PAD_SCRIPT) never show them | runtime/src/log.c |
 | `EP_RESTART_WAIT=<pid>` | set by the menu's Restart for the new copy: wait for that process to exit before starting | runtime/src/main.c |

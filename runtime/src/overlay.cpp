@@ -109,6 +109,7 @@ static const Hint k_hints[] = {
     {"General", "iso", K_HIDDEN, NULL, 0, 0, false, NULL},     /* iso, data: game.ini only (owner, 2026-12-15) */
     {"General", "data", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
+    {"General", "first_start_asked", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
     {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
@@ -410,8 +411,23 @@ static void draw_toast(int width, int height) {
 static ImGuiID g_saved_nav;
 static ImGuiWindow *g_saved_nav_win;
 
+/* a new player's first title screen (owner, 2026-12-16): the game's message box asks whether to
+ * apply the recommended graphical settings; the menu is "open" with only that question in it */
+static bool g_first, g_first_yes;
+
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
+    if (!on && g_first) {                /* answered (F1 and Back + Start: the same as No) */
+        g_first = false;
+        if (GImGui->OpenPopupStack.Size) ImGui::ClosePopupToLevel(0, false);
+        config_set("General", "first_start_asked", "true");
+        g_open = 0;
+        g_in_pic = false;
+        audio_menu_sound(g_first_yes ? SND_CONFIRM : SND_CANCEL);
+        g_sound = SND_NONE;
+        ep_log("overlay", "first start: recommended settings %s", g_first_yes ? "applied" : "not wanted");
+        return;
+    }
     if (!on) {
         ImGuiContext &g = *GImGui;
         bool ok = g.NavId && g.NavWindow && !(g.NavWindow->Flags & ImGuiWindowFlags_Popup);
@@ -450,6 +466,10 @@ extern "C" void overlay_tour_start(void) {
     g_tour_fullscreen = config_bool("Video", "fullscreen");
 }
 extern "C" int overlay_tour_frame(void) {
+    if (g_first) {                       /* the first start's question: present_shot_108 */
+        static int n;
+        return getenv("EP_FIRST_START") && ++n == 60 ? 8 : -1;
+    }
     if (g_tour < 0) return -1;
     if (g_tour == 8) {
         g_tour = -1;
@@ -809,7 +829,7 @@ static const Group k_video_groups[] = {
 };
 static const Group k_shader_groups[] = {
     {"Shader", {"shader", "shader_cache"},
-     "Some shaders look best at certain resolutions: CRT Consumer at 1080p, the Mega Bezel presets at 4K."},
+     "Some shaders look best at certain resolutions: the Mega Bezel presets at 4K, CRT Consumer at 1080p or 4K."},
     {"Background", {"background", "background_brightness", "background_blur"}, NULL},
 };
 
@@ -1623,20 +1643,35 @@ static bool question_back(void) {
 }
 /* the question `name` (opened with OpenPopup): 1 = Yes was chosen. No and BACK close it. */
 static bool look_question(const char *name, const char *text, float W, float H) {
-    float x = floorf((W - 640) / 2) + 77, y = floorf((H - 448) / 2) + 168;
+    /* more than one line: the box grows between its corners */
+    int lines = 1;
+    for (const char *p = text; *p; p++) lines += *p == '\n';
+    float more = 24.0f * (float)(lines - 1);
+    float x = floorf((W - 640) / 2) + 77, y = floorf((H - 448) / 2) + 168 - floorf(more / 2);
     ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(496, 112), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(496, 112 + more), ImGuiCond_Always);
     if (!ImGui::BeginPopupModal(name, NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                                 ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
                                                 ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings))
         return false;
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->PushClipRectFullScreen();
-    art_part(dl, MENU_BOX, 0, 0, 496, 112, x, y, x + 496, y + 112);
+    if (lines == 1) art_part(dl, MENU_BOX, 0, 0, 496, 112, x, y, x + 496, y + 112);
+    else {
+        art_part(dl, MENU_BOX, 0, 0, 496, 16, x, y, x + 496, y + 16);
+        art_part(dl, MENU_BOX, 0, 16, 496, 80, x, y + 16, x + 496, y + 96 + more);
+        art_part(dl, MENU_BOX, 0, 96, 496, 16, x, y + 96 + more, x + 496, y + 112 + more);
+    }
     /* the question: 20-pixel letters, a soft shadow below right */
-    float tx = x + 245 - look_letters_width(text, 20) / 2;
-    look_letters(dl, text, tx + 0.8125f, y + 18.8125f, 20, IM_COL32(0, 0, 0, 255));
-    look_letters(dl, text, tx, y + 18, 20, IM_COL32(223, 223, 223, 255));
+    for (const char *p = text; p; y += 24) {
+        const char *e = strchr(p, '\n');
+        std::string t(p, e ? (size_t)(e - p) : strlen(p));
+        float tx = x + 245 - look_letters_width(t.c_str(), 20) / 2;
+        look_letters(dl, t.c_str(), tx + 0.8125f, y + 18.8125f, 20, IM_COL32(0, 0, 0, 255));
+        look_letters(dl, t.c_str(), tx, y + 18, 20, IM_COL32(223, 223, 223, 255));
+        p = e ? e + 1 : NULL;
+    }
+    y -= 24;                                         /* the last line's place: the choices under it */
     static const char *const word[2] = {"Yes", "No"};
     int chosen = -1;
     for (int i = 0; i < 2; i++) {
@@ -1845,7 +1880,86 @@ static void look_style(ImGuiStyle &st) {
 }
 
 extern "C" int overlay_menu_styled(void) {
-    return g_ready && g_open && g_look_ok && !(g_tab == TAB_SHADER && g_tab_request < 0);
+    return g_ready && g_open && g_look_ok && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
+}
+
+/* what the first start's question sets; everything else recommended is the default already. The shader
+ * compiles for about 15 s the first time; with the cache a second or so from then on */
+static const char *const k_recommended[][2] = {
+    {"shader", "eternal-poison/crt-consumer.slangp"},
+    {"shader_cache", "true"},
+    {"background", "shaders/eternal-poison/backgrounds/ornament-wall.png"},
+    {"background_brightness", "80"},
+};
+
+extern "C" void overlay_first_start(void) {
+    extern double g_title_at;
+    static int state;                    /* 0 waiting for the title, 1 done */
+    static bool note;                    /* after Yes: the picture changes only when the shader is compiled */
+    if (g_first_yes && !g_open) {
+        if (shaders_compiling()) { overlay_toast("Preparing the shader...", 1); note = true; }
+        else { if (note) overlay_toast(NULL, 0); note = g_first_yes = false; }
+    }
+    if (state || !g_ready || g_open || g_title_at < 0 || host_seconds() < g_title_at + 2.5) return;
+    state = 1;
+    const char *test = getenv("EP_FIRST_START");      /* tests: ask in a scripted run; yes / no answers */
+    if (!test && (getenv("EP_PAD_SCRIPT") || getenv("EP_RECORD") || config_bool("General", "first_start_asked"))) return;
+    char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH - 80);
+    char *slash = n ? strrchr(path, '\\') : NULL;
+    if (!slash) return;
+    sprintf(slash + 1, "shaders/%s", k_recommended[0][1]);
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
+        ep_log("overlay", "first start: no shaders installed, not asked");
+        return;
+    }
+    look_prepare();
+    g_first = true;
+    g_first_yes = false;
+    g_open = 1;
+    ep_log("overlay", "first start: asking about the recommended settings");
+}
+
+/* the question alone; the answers count after a moment (a button pressed for the title) */
+static void first_question(bool look, float width, float height) {
+    static const char *const text = "This looks like your first time playing the game.\n"
+                                    "Would you like to apply the\nrecommended graphical settings?";
+    static double since;
+    static bool was;
+    double now = ImGui::GetTime();
+    if (!was) { was = true; since = now; ImGui::OpenPopup("first"); }
+    bool yes = false;
+    /* no key has moved a highlight yet: without it ImGui takes no Enter / A */
+    ImGui::SetNavCursorVisible(true);
+    if (look) yes = look_question("first", text, width, height);
+    else {
+        ImGui::SetNextWindowPos(ImVec2(width / 2, height / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        if (ImGui::BeginPopupModal("first", NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
+            ImGui::TextUnformatted(text);
+            yes = ImGui::Button("Yes");
+            ImGui::SameLine();
+            if (ImGui::Button("No") || question_back()) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+    }
+    bool closed = !yes && !ImGui::IsPopupOpen("first");
+    const char *test = getenv("EP_FIRST_START");
+    if (test && now - since > 2) {       /* as a player would: Enter, or Backspace (BACK) */
+        ImGuiKey k = !strcmp(test, "yes") ? ImGuiKey_Enter : ImGuiKey_Backspace;
+        since = now;
+        ImGui::GetIO().AddKeyEvent(k, true);
+        ImGui::GetIO().AddKeyEvent(k, false);
+    }
+    if (now - since < 0.7 && !test) {
+        if (closed) ImGui::OpenPopup("first");
+        return;
+    }
+    if (yes) {
+        for (auto &r : k_recommended) config_set("Video", r[0], r[1]);
+        shaders_reload();
+        g_first_yes = true;
+    }
+    if (yes || closed) overlay_set_open(0);
 }
 
 extern "C" void overlay_draw(void *rtv, int width, int height) {
@@ -1892,7 +2006,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
      * picture's width may be squeezed, its rows are what the shader shows as lines */
     if (g_in_pic) ImGui::GetMainViewport()->FramebufferScale = ImVec2((float)rh / (float)height, (float)rh / (float)height);
     /* the Shader page: a side panel, smaller text, no dark backdrop (the picture is what is being tuned) */
-    bool side = g_tab == TAB_SHADER && g_tab_request < 0;
+    bool side = !g_first && g_tab == TAB_SHADER && g_tab_request < 0;
     float fs = height / (side ? 36.0f : 26.0f);
     if (fs < 16) fs = 16;
     if (fs > 44) fs = 44;
@@ -1902,6 +2016,14 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (look)
         for (ImFont *f : {g_gfont, g_gtitle, g_gyellow, g_gbare}) f->CurrentRasterizerDensity = g_look_density;
     ImGui::PushFont(look ? g_gfont : NULL, fs);
+    if (g_first) {
+        first_question(look, (float)width, (float)height);
+        ImGui::PopFont();
+        menu_sounds(false);
+        ImGui::Render();
+        render_to(rtv, rw, rh);
+        return;
+    }
     if (!side && !look)
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)width, (float)height),
                                                       IM_COL32(0, 0, 0, 120));
@@ -2086,7 +2208,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
 
 extern "C" int overlay_menu_in_picture(void) {
     /* not the Shader page: a side panel over the picture being tuned, as before */
-    return g_ready && g_open && !(g_tab == TAB_SHADER && g_tab_request < 0);
+    return g_ready && g_open && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
 
 extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int nw, int wx, int wy, int ww, int wh) {

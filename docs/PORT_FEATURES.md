@@ -79,6 +79,12 @@ main icon sheet (loaded once, at boot) is exchanged in the game's memory. Ninten
 pack author's permission (2026-12-16, config/prompts/nintendo-LICENSE.txt; after beta.6). The
 package takes only styles with a LICENSE file; the menu offers only those installed.
 
+**The first start's question** (owner, 2026-12-16): with no game.ini yet, the first title screen asks, in the
+game's message box, whether to apply the recommended graphical settings (overlay.cpp `k_recommended`): CRT
+Consumer, the ornament wall background at 80 %, the shader cache on (its first compile takes about 1 s on
+a fast PC, with "Preparing the shader..." on screen). No internal resolution while upscaling is experimental.
+Asked once (`[General] first_start_asked`); never with a game.ini from an older version or without the shaders.
+
 **Combinations the game itself would react to:** its SoftReset (L1 + R1 + Select + Start) is
 switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no reset combo,
 someone could hit it by accident; the menu has Restart game). With a controller, Back + Start
