@@ -5,9 +5,9 @@
 #   name in the menu | preset (path under shaders/)
 #
 # Our presets (config/shaders/eternal-poison) carry the owner's settings as their
-# defaults (2026-12-09). Where each draws is the program's choice: Mega Bezel presets
-# the whole window (they draw the TV around the picture), the others the game's 4:3
-# picture (runtime/src/shaders.c).
+# defaults (2026-12-09). Where each draws is the program's choice: presets with Mega
+# Bezel's TV frame (all but FSR) the whole window, the others the game's 4:3 picture
+# (runtime/src/shaders.c).
 
 CRT Consumer                         | eternal-poison/crt-consumer.slangp
 CRT Lottes                           | eternal-poison/crt-lottes.slangp

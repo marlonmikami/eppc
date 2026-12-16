@@ -192,6 +192,37 @@ Both our presets set `HSM_INTRO_WHEN_TO_SHOW = "0"`, its own "When to Show Intro
 and no TV static at the start (owner: "worked wonders"). Allowed by its licence (GPLv3); its
 copyright notices and licence stay in the package, the credit in the README.
 
+### A TV frame for our CRT shaders (2026-12-15)
+
+Owner: Mega Bezel's frame around CRT Lottes and CRT Consumer, without reflection; then
+("looks awesome") only these: the frameless versions were removed the same day.
+`crt-lottes.slangp` and `crt-consumer.slangp` are now the framed ones, so a player's saved
+choice keeps working. Sections below that describe the frameless presets
+(`crt-consumer-noflicker.slang`, `crt-lottes-transparent.slang`) are history; the program
+still supports `transparent-outside` for any preset that carries the comment.
+
+- **Chain** (12 passes, against 24 in Mega Bezel's STD-NO-REFLECT): its info cache, our CRT shader in
+  place of all its CRT passes (alias `CRTPass`), then its tube, frame and combine passes.
+  Three 1x1 stock passes exist only because its combine pass names them (debug views).
+- **The curve**: `shaders/bezel-screen-coord.slang` writes where each pixel falls on Mega
+  Bezel's screen (`ScreenCoordPass`: xy curved, zw flat; 32-bit floats, as half floats
+  are too coarse near 1). Our shaders read it instead of their own Warp, so the picture always
+  follows the frame and Mega Bezel's size, position and curvature settings work.
+  Their own curvature settings (and Consumer's corner ones) are removed.
+- **Passes**: `shaders/crt-lottes-bezel.slang`, `shaders/crt-consumer-bezel.slang`. Their output
+  is linear (power 2.2): Mega Bezel encodes at the end.
+- **Settings**: Viewport Zoom 102.6 as our Mega Bezel presets; Consumer's values as before
+  (the owner's); Mega Bezel's own vignette off.
+- The program treats them as Mega Bezel (the file names Mega_Bezel): the whole window, and
+  [Video] background as its BackgroundImage.
+- Met: Direct3D refuses Consumer's glow loops (samples with gradients) after an early
+  `return` that depends on the pixel: mask at the end instead. game.log cuts the message
+  before the error itself; only warnings show.
+- Checked (title, present shots) at 1920x1080 and 3840x2130, with the carbon background and the
+  wall: frame and curve as Mega Bezel's, mask even, mean colours within 1.2/255 of
+  the frameless presets. First compile about 35 s with several runs at once (Mega Bezel STD: 38 s in the
+  same batch); cached afterwards. Not measured: frame cost on a weak graphics card.
+
 ### Mega Bezel backgrounds from the game's art
 
 Mega Bezel draws a carbon-fibre picture behind its TV (`BackgroundImage` in its

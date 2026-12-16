@@ -1,5 +1,10 @@
 #version 450
 
+// Eternal Poison Recomp (2026-12-15): drawn inside Mega Bezel's TV frame. The curve comes
+// from Mega Bezel's coordinates (ScreenCoordPass, bezel-screen-coord.slang) instead of the
+// shader's own curvature and corner settings (removed), so picture and frame fit. The
+// output is linear light (power 2.2): Mega Bezel encodes at the end.
+
 /*
 
    This program is free software; you can redistribute it and/or
@@ -39,10 +44,6 @@ layout(push_constant) uniform Push
 #pragma parameter PRE_SCALE "Pre-Scale Sharpening" 1.5 1.0 4.0 0.1
 #pragma parameter blurx "Convergence X" 0.25 -4.0 4.0 0.05
 #pragma parameter blury "Convergence Y" -0.1 -4.0 4.0 0.05
-#pragma parameter warpx "  Curvature X" 0.03 0.0 0.12 0.01
-#pragma parameter warpy "  Curvature Y" 0.04 0.0 0.12 0.01
-#pragma parameter corner "  Corner size" 0.03 0.0 0.10 0.01
-#pragma parameter smoothness "  Border Smoothness" 400.0 100.0 600.0 5.0
 #pragma parameter inter "Interlacing Toggle" 1.0 0.0 1.0 1.0
 #pragma parameter Downscale "Interlacing Downscale Scanlines" 2.0 1.0 8.0 1.0  
 #pragma parameter scanlow "Beam low" 6.0 1.0 15.0 1.0
@@ -93,10 +94,6 @@ layout(std140, set = 0, binding = 0) uniform UBO
     mat4 MVP;
     float blurx;
     float blury;
-    float warpx;
-    float warpy;
-    float corner;
-    float smoothness;
     float scanlow;
     float scanhigh;
     float beamlow;
@@ -143,16 +140,11 @@ void main()
 layout(location = 0) in vec2 vTexCoord;
 layout(location = 0) out vec4 FragColor;
 layout(set = 0, binding = 2) uniform sampler2D Source;
+/* bezel-screen-coord.slang: xy the curved screen coordinate, zw the flat one */
+layout(set = 0, binding = 3) uniform sampler2D ScreenCoordPass;
 
 #define iTime (float(params.FrameCount) / 2.0)
 #define iTimer (float(params.FrameCount) / 60.0)
-
-vec2 Warp(vec2 pos)
-{
-    pos  = pos * 2.0 - 1.0;    
-    pos *= vec2(1.0 + (pos.y * pos.y) * global.warpx, 1.0 + (pos.x * pos.x) * global.warpy);
-    return pos * 0.5 + 0.5;
-} 
 
 float sw(float y, float l)
 {
@@ -336,7 +328,7 @@ mat4 contrastMatrix(float contrast)
 
 mat3 vign(float l)
 {
-    vec2 vpos = vTexCoord;
+    vec2 vpos = texelFetch(ScreenCoordPass, ivec2(gl_FragCoord.xy), 0).zw;
     vpos *= 1.0 - vpos.xy;
     
     float vig = vpos.x * vpos.y * global.vstr;
@@ -402,18 +394,6 @@ float noise(vec2 co)
     return fract(sin(iTimer * dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
 }
 
-float corner0(vec2 coord)
-{
-    coord = (coord - vec2(0.5, 0.5)) * 1.0 + vec2(0.5, 0.5);
-    coord = min(coord, vec2(1.0, 1.0) - coord) * vec2(1.0, params.SourceSize.y / params.SourceSize.x);
-    
-    vec2 cdist = vec2(global.corner, global.corner);
-    coord = (cdist - min(coord, cdist));
-    float dist = sqrt(dot(coord, coord));
-
-    return clamp((cdist.x - dist) * global.smoothness, 0.0, 1.0);
-}  
-
 const mat3 D65_to_XYZ = mat3(
            0.4306190,  0.2220379,  0.0201853,
            0.3415419,  0.7066384,  0.1295504,
@@ -439,7 +419,11 @@ const mat3 XYZ_to_D50 = mat3(
 
 void main()
 {
-    vec2 pos = Warp(vTexCoord.xy);
+    vec4 sc = texelFetch(ScreenCoordPass, ivec2(gl_FragCoord.xy), 0);
+    /* no early return for the pixels outside: the glow's loops sample with gradients,
+     * which Direct3D refuses to compile after a per-pixel branch */
+    float inside = all(equal(sc.zw, clamp(sc.zw, 0.0, 1.0))) ? 1.0 : 0.0;
+    vec2 pos = sc.xy;
     vec2 tex_size = params.SourceSize.xy;  
 
     vec2 pC4 = (pos + 0.5/tex_size);
@@ -447,13 +431,6 @@ void main()
     if (global.inter < 0.5 && tex_size.y > 400.0){ fp.y = fract(pos.y * tex_size.y*1.0/Downscale);} 
 
     vec4 res = vec4(1.0);
-    /* Eternal Poison Recomp (2026-12-09), change 2: alpha = the corner factor (0 outside
-     * the curved screen) instead of 1, so the program can show its background picture
-     * there instead of black (presets marked "eternal-poison: transparent-outside").
-     * The colour is already multiplied by it (premultiplied alpha). */
-    float edge = 1.0;
-    if (global.corner != 0.0) edge = corner0(pC4);
-    else if (any(lessThan(pC4, vec2(0.0))) || any(greaterThan(pC4, vec2(1.0)))) edge = 0.0;
 
     if (global.alloff == 1.0)
         res = vec4(texture(Source, pC4).rgb, 1.0);
@@ -537,7 +514,6 @@ void main()
                 if (global.glow_str != 0.0) color += glow0(coords,color);
 
         if (global.sat    != 1.0) color  = saturation(color);
-        if (global.corner != 0.0) color *= corner0(pC4);
         if (global.nois   != 0.0) color *= 1.0 + noise(coords * 2.0) / global.nois;
 
         color *= mix(1.0, global.postbr, lum);
@@ -548,10 +524,10 @@ void main()
          * frame by 5 percent (a 30 Hz flicker on a 480i game such as this one).
         if (global.inter > 0.5 && params.SourceSize.y > 400.0 && fract(iTime) < 0.5) res = res * 0.95; */
         res.rgb *= vign(lum);
-        res.rgb *= step(0.0001, edge);      /* change 2: nothing left outside (contrast offsets) */
-        res.a = edge;
 
     }
 
+    /* linear: Mega Bezel adds its frame in linear light, then encodes with 2.2 */
+    res = vec4(pow(clamp(res.rgb, 0.0, 1.0), vec3(2.2)), 1.0) * inside;
     FragColor = res;
 }

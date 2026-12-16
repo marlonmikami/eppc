@@ -1,17 +1,15 @@
 #version 450
 
-// crt-lottes.slang from the libretro slang-shaders collection, with one change for
-// Eternal Poison Recomp (2026-12-12): outside the curved screen the pass writes alpha 0
-// (premultiplied: colour 0 too), with an anti-aliased edge, so the program shows
-// [Video] background there instead of black (the preset's "transparent-outside";
-// runtime/src/shaders.c preset_transparent). Inside the screen the picture is unchanged.
+// crt-lottes.slang from the libretro slang-shaders collection.
+// Eternal Poison Recomp (2026-12-15): drawn inside Mega Bezel's TV frame. The curve comes
+// from Mega Bezel's coordinates (ScreenCoordPass, bezel-screen-coord.slang) instead of the
+// shader's own curvature and corner settings (removed), so picture and frame fit. The
+// output is linear light (power 2.2): Mega Bezel encodes at the end.
 
 layout(push_constant) uniform Push
 {
     float hardScan;
     float hardPix;
-    float warpX;
-    float warpY;
     float maskDark;
     float maskLight;
     float scaleInLinearGamma;
@@ -25,8 +23,6 @@ layout(push_constant) uniform Push
 
 #pragma parameter hardScan "hardScan" -8.0 -20.0 0.0 1.0
 #pragma parameter hardPix "hardPix" -3.0 -20.0 0.0 1.0
-#pragma parameter warpX "warpX" 0.031 0.0 0.125 0.01
-#pragma parameter warpY "warpY" 0.041 0.0 0.125 0.01
 #pragma parameter maskDark "maskDark" 0.5 0.0 2.0 0.1
 #pragma parameter maskLight "maskLight" 1.5 0.0 2.0 0.1
 #pragma parameter scaleInLinearGamma "scaleInLinearGamma" 1.0 0.0 1.0 1.0
@@ -73,6 +69,8 @@ void main()
 layout(location = 0) in vec2 vTexCoord;
 layout(location = 0) out vec4 FragColor;
 layout(set = 0, binding = 2) uniform sampler2D Source;
+/* bezel-screen-coord.slang: xy the curved screen coordinate, zw the flat one */
+layout(set = 0, binding = 3) uniform sampler2D ScreenCoordPass;
 
 //Uncomment to reduce instructions with simpler linearization
 //(fixes HD3000 Sandy Bridge IGP)
@@ -272,15 +270,6 @@ vec3 Bloom(vec2 pos)
     return a*wa+b*wb+c*wc+d*wd+e*we;
 }
   
-// Distortion of scanlines, and end of screen alpha.
-vec2 Warp(vec2 pos)
-{
-    pos  = pos*2.0-1.0;    
-    pos *= vec2(1.0 + (pos.y*pos.y)*params.warpX, 1.0 + (pos.x*pos.x)*params.warpY);
-    
-    return pos*0.5 + 0.5;
-}
-  
 // Shadow mask.
 vec3 Mask(vec2 pos)
 {
@@ -341,7 +330,13 @@ vec3 Mask(vec2 pos)
 
 void main()
 {
-    vec2 pos = Warp(vTexCoord);
+    vec4 sc = texelFetch(ScreenCoordPass, ivec2(gl_FragCoord.xy), 0);
+    if (any(lessThan(sc.zw, vec2(0.0))) || any(greaterThan(sc.zw, vec2(1.0))))
+    {
+        FragColor = vec4(0.0);
+        return;
+    }
+    vec2 pos = sc.xy;
     vec3 outColor = Tri(pos);
 
 #ifdef DO_BLOOM
@@ -359,9 +354,6 @@ void main()
     else
         outColor.rgb = vec3(0.0);
 #endif
-    /* Eternal Poison Recomp: coverage of the warped screen, about one output pixel wide */
-    vec2 e2 = min(pos, vec2(1.0) - pos);
-    float e = min(e2.x, e2.y);
-    float a = clamp(e / max(fwidth(e), 1e-6) + 0.5, 0.0, 1.0);
-    FragColor = vec4(ToSrgb(outColor.rgb) * a, a);
+    /* linear: Mega Bezel adds its frame in linear light, then encodes with 2.2 */
+    FragColor = vec4(pow(clamp(ToSrgb(outColor.rgb), 0.0, 1.0), vec3(2.2)), 1.0);
 }
