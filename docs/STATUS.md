@@ -15,22 +15,21 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. A third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md), the default since 1.0.0-beta.3: real GPU draws, within a few levels of the exact one. Internal resolution 2x-6x for "GPU (fast)" (`resolution_scale`, docs/HIGH_RESOLUTION.md; released in beta.4) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. The game's mixer, SE volume / pan and stops, looping SEs (2026-12-11; the owner compared with PCSX2 by ear: fine). Reverb: the game only ever turns it off. Slow disc reads no longer stop it: music read ahead, loads on their own thread (2026-12-15) |
-| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.5 (EP icon, no console, DPI-aware), game.ini, settings menu in the look of the game's own OPTIONS screen, its art, font and sounds, inside the shader picture (menu_art.c, 2026-12-15) (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.6 (EP icon, no console, DPI-aware), game.ini, settings menu in the look of the game's own OPTIONS screen, its art, font and sounds, inside the shader picture (menu_art.c, 2026-12-15) (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
 | Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, button prompt styles (Original, Nintendo, PlayStation, Xbox), Press Start with Cross, the title's copyright lines drawn smooth, the font's stray marks under z and ~ (data fixes as the disc is read, iso.c), the message box lace seam; list: docs/PORT_FEATURES.md "Fixes to the original game" |
 | Gameplay | first battle to the end, the next scenes, the town (Twilight's Rest, Uzaporium, Traviata house, the pub's Stones of Fate), saving, battle animations ON (3D attack view); the owner's recordings rec0-14 (docs/TEST_SCRIPTS.md). Port addition: monster info while targeting (docs/TARGET_INFO.md) |
-| Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); published on GitHub by the owner with tools/release.py (up to 1.0.0-beta.5); RecompLauncher support (docs/RECOMPLAUNCHER.md) |
+| Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); published on GitHub with tools/release.py (up to 1.0.0-beta.6); RecompLauncher support (docs/RECOMPLAUNCHER.md) |
 | Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", the default since beta.3) holds 60 fps there, the 3D attack included (test.3, 2026-12-11: 6.6-8.5 ms GS busy, no frame over 24 ms) |
 | Tools | input recording/replay, parallel test runs and the watchdog, the thread checker (Diag), EP_DISC_DELAY (a busy drive on demand), VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, the performance overlay's hitch log, gs_compare `--scale`, Diag tracing (EP_BREAK, EP_WATCH_READS, EP_TEXMAP_WATCH), sprite tools (prims_at, tile_seam, find_placer) (docs/TOOLS.md) |
 
 ## Resume here
 
-**Released: 1.0.0-beta.5 (2026-12-12). On main since then, not released (and not all pushed):**
-the thread checker, controllers through SDL 3, the slow disc read fixes, button prompt styles,
-Press Start with Cross, the settings menu in the game's look. The next release is the owner's
-call: 1.0.0-beta.6 in preparation (notes: docs/releases/1.0.0-beta.6.md). The Nintendo prompts wait
-for the author's permission; without it the package leaves them out.
+**Released: 1.0.0-beta.6 (2026-12-15)**: controllers through SDL 3, the slow disc read fixes,
+button prompt styles, Press Start with Cross, the settings menu in the game's look. Nothing on
+main since then. The Nintendo prompts wait for the author's permission: the package leaves
+them out and the menu does not offer them.
 
 **Done (2026-12-15): the settings menu in the game's own look**, merged into main the same day
 (branch game-style-menu): the game's menu sounds; drawn inside the shader picture; the OPTIONS
@@ -98,17 +97,19 @@ hardware renderer and beta.3 (2026-12-10/11)". Known, not looked into: ws_town_0
 within 5 levels on "GPU (fast)" (HARDWARE_RENDERER.md 13.4); one 231 ms pause on the first
 frame with fast on the laptop.
 
-**Releases** (all pre-releases, published by the owner on GitHub; tags v<version>):
+**Releases** (all pre-releases on GitHub; tags v<version>):
 beta.1 2026-12-09; beta.2 12-10 (the integrated-GPU fix); beta.2.1 12-10 (branch
 hotfix-1.0.0-beta.2.1: the prologue battle freeze); beta.3 12-11 ("GPU (fast)" the default, the
 game-of-skill crash, the sound mix, the reset combo off, precompiled shaders); beta.4 12-12
 (monster info while targeting, internal resolution 1x-6x, sharper dialog font, faster
 conversations, the detailed overlay, the uneven-motion and Uzaporium fixes); beta.5 12-12
-(RecompLauncher support). Notes since beta.4: docs/releases/.
+(RecompLauncher support); beta.6 12-15 (above). Notes since beta.4: docs/releases/.
 **Making a release:** draft docs/releases/<version>.md (first line "# vX - summary", then what's
 new, updating, install, beta note, the `{sha256}` line); the owner confirms it; bump
-GAME_PORT_VERSION (runtime/src/game_info.h), commit both; the owner runs
-`python tools/release.py` (docs/TOOLS.md). Clean-PC test: passed (owner's laptop, 2026-12-12).
+GAME_PORT_VERSION (runtime/src/game_info.h), commit both; then
+`python tools/release.py --yes` (docs/TOOLS.md): run by the agent once the owner has confirmed
+that version's notes (2026-12-15). Do not run make_release.py first: release.py builds and
+tests by itself and refuses a folder it did not stamp. Clean-PC test: passed (owner's laptop, 2026-12-12).
 
 **Targeted decomp (owner, 2026-12-10; started 2026-12-12)** (rewrite only what a feature needs;
 the recompiled game keeps running; no full / matching decomp). The first feature, monster info
