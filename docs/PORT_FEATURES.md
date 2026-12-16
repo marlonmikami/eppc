@@ -77,7 +77,7 @@ PlayStation for a PlayStation one; the game's own for other controllers and with
 when chosen. Decided per picture the game loads, so a change shows from the next screen; the
 main icon sheet (loaded at boot) keeps its style until a restart. Nintendo ships only once the
 pack's author agrees (asked 2026-12-15): without config/prompts/nintendo-LICENSE.txt the
-package leaves it out.
+package leaves it out, and the menu offers a style only when its pictures are installed.
 
 **Combinations the game itself would react to:** its SoftReset (L1 + R1 + Select + Start) is
 switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no reset combo,

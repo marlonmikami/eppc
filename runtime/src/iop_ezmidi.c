@@ -109,6 +109,21 @@ static int prompt_style(void) {
     return st;
 }
 
+/* the settings menu: 1 when a [Video] button_prompts value can be chosen, i.e. its
+ * pictures are installed (Nintendo's are not in the releases yet) */
+int prompt_style_installed(const char *value) {
+    for (int st = PS_NINTENDO; st < PS_COUNT; st++) {
+        if (_stricmp(value, k_style_name[st])) continue;
+        char dir[MAX_PATH + 40];
+        DWORD len = GetModuleFileNameA(NULL, dir, MAX_PATH);
+        char *slash = len ? strrchr(dir, '\\') : NULL;
+        snprintf(slash ? slash + 1 : dir, 40, "mods\\%s", k_style_dir[st]);
+        DWORD attr = GetFileAttributesA(dir);
+        return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+    }
+    return 1;       /* auto, original */
+}
+
 static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf, int prompts);
 static int mod_read(const char *path, uint32_t pos, uint32_t n, uint8_t *buf) {
     return mod_read_ex(path, pos, n, buf, prompt_style());

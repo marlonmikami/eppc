@@ -15,6 +15,8 @@ backs up their saves. Its rules: https://github.com/elripalda/RecompLauncher/tre
     No `dumps`: no Redump size / CRC32 verified for it.
   - `prepare`: `Eternal Poison Recomp.exe --prepare --iso=<image>`, `keeps_copy` (an update
     rebuilds from game/data without the disc), `done`: game/<GAME_EXE> and port_version.txt.
+  - Button Prompts has no Nintendo choice until those pictures ship (add it back then; the
+    game's own menu offers it by itself once mods/prompts_nintendo is there).
   - `start`: the launcher exe, no arguments. `saves`, `folders` (game, saves, logs, screenshots,
     mods) and three folder buttons; `config` game.ini (INI, `Section/key`); twelve settings in
     Video / Gameplay / Advanced; `system`: Windows 10, D3D11 feature level 11_0.

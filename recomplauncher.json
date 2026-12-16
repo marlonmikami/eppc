@@ -101,7 +101,6 @@
       "choices": [
         { "label": "Auto", "set": { "Video/button_prompts": "auto" } },
         { "label": "Original (PS2)", "set": { "Video/button_prompts": "original" } },
-        { "label": "Nintendo", "set": { "Video/button_prompts": "nintendo" } },
         { "label": "PlayStation", "set": { "Video/button_prompts": "playstation" } },
         { "label": "Xbox", "set": { "Video/button_prompts": "xbox" } }
       ],

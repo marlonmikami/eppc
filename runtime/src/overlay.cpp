@@ -57,6 +57,7 @@ enum { TAB_CONTROLS, TAB_VIDEO, TAB_AUDIO, TAB_GENERAL, TAB_ABOUT, TAB_SHADER };
 static ImGuiStyle g_style_plain, g_style_game;
 static ID3D11Device *g_dev11;
 static void look_prepare(void);
+extern "C" int prompt_style_installed(const char *value);   /* iop_ezmidi.c */
 static void look_style(ImGuiStyle &st);
 static bool g_pic_next, g_in_pic;
 static bool g_look_frame;
@@ -639,7 +640,11 @@ static void option_row(int k) {
         std::vector<std::string> items, labels;
         if (kind == K_SHADER) items = g_presets;
         else if (kind == K_BACKGROUND) items = g_backgrounds;
-        else for (const char *p = h->list; *p; p += strlen(p) + 1) items.push_back(p);
+        else for (const char *p = h->list; *p; p += strlen(p) + 1) {
+            /* a prompt style without its pictures would show the PS2 ones: not offered */
+            if (!_stricmp(key, "button_prompts") && !prompt_style_installed(std::string(p, strcspn(p, "=")).c_str())) continue;
+            items.push_back(p);
+        }
         for (std::string &it : items) {
             size_t eq = it.find('=');
             labels.push_back(eq == std::string::npos ? it : it.substr(eq + 1));
