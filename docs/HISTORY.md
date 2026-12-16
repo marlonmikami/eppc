@@ -1673,3 +1673,24 @@ game-style-menu; step 1, the sounds.
 - Checked: the menu tour with CRT Lottes (present shots): the pages inside the curved
   picture, readable at 448 lines; the Shader page as the side panel. Owner: working.
 - Open: a tab's sound is cut short by the next move (owner: later).
+
+## A game-style settings menu, step 3: the game's own look (2026-12-15)
+
+- menu_art.c reads the art from the player's disc when the menu first opens (game_file_read,
+  iop_ezmidi.c: an archive file by name, prompt replacements applied): /status/sbg000
+  (backdrop), sys010 (banner, cursor, scrollbar), sys009 (ornaments, slider, prompts), ev_win2
+  (message box) and the font /system/eng.dat. Nothing is shipped.
+- Laid out in the game's own pixels (640 x 448) at coordinates read from GS dumps of the OPTIONS
+  screen (tools/prims_at.py). The whole menu is drawn half a pixel off: the game's softness.
+  art_part repeats each part's edge texels over the outer half texel, so neighbouring art
+  does not bleed in and joins stay closed.
+- ImGui still does navigation and values. Coloured glyphs ignore the text tint: one font per
+  colour; the box's letters use an untinted font (look_letters). Rows are 42 pixels, on the
+  circles of the left band; the scroll is put on a row before layout (a frame later it flickered).
+- The quit / restart box: the game's "Exit without saving changes?" (recording 15). Its glow
+  rises for 15 frames and falls for 45; the picture behind is not darkened, the rows' text is
+  faded (our strength is an estimate).
+- BACK goes question / list -> tab -> Resume; Delete or the controller's Back clears a binding;
+  the menu reopens where it was. Widescreen moved to Upscaling; `iso` and `data` are game.ini only.
+- A new menu sound fades out the one still playing over 5 ms (it popped).
+- Checked: menu tours, simulated keys on every page, and the owner on each build.

@@ -19,7 +19,9 @@ int overlay_visible(void);                                   /* overlay_draw has
  * lw x lh screen (the picture's shape), the picture shown at wx, wy, ww x wh in the window
  * (mouse positions are mapped from there) */
 int overlay_menu_in_picture(void);
-void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int wx, int wy, int ww, int wh);
+int overlay_menu_styled(void);      /* in the game's own look (menu_art.c): always inside the picture */
+/* nw: the picture's native width (the game's look is laid out in the game's own pixels) */
+void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int nw, int wx, int wy, int ww, int wh);
 void overlay_toast(const char *text, double seconds);        /* a short note in the corner ("Screenshot saved") */
 /* tests (pad script "menu" step): open the menu and show each page in turn */
 void overlay_tour_start(void);

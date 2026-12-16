@@ -12,11 +12,16 @@ The game pauses while the menu is open (clock stopped, sound silent). The menu p
 own menu sounds (owner, 2026-12-15): cursor when the highlight moves, a page turns or a value
 steps; confirm on choosing and on opening; cancel on backing out and on closing. With a shader
 preset on, the menu is drawn inside the game's picture, before the preset, so it gets the same
-curvature and scanlines (owner, 2026-12-15); the Shader page stays a side panel over the
+curvature and scanlines (owner, 2026-12-15). It wears the look of the game's own OPTIONS
+screen: its art and English font read from the player's disc (menu_art.c), its gold cursor,
+sliders and scrollbar, and its message box for the quit and restart questions (`EP_MENU_LOOK=0`,
+or art that cannot be read: the plain look). The Shader page stays a plain side panel over the
 picture, and the mouse is not corrected for a curved screen (a little off near its edges).
 Changes are written to
 game.ini at once. Settings marked "after restart" apply at the next start; the rest apply
-at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB to change tabs.
+at once. Controller: d-pad / stick to move, A to choose, LB / RB to change tabs. B (Backspace)
+goes back: closes a question or list, then from a setting to its page's tab, then to Resume.
+The menu reopens on the page and row where it was closed.
 
 **Top row:**
 
@@ -25,16 +30,17 @@ at once. Controller: d-pad / stick to move, A to choose, B to go back, LB / RB t
 | Resume | closes the menu |
 | Restart game | asks first ("Unsaved progress is lost"), then starts a new copy with the same command line and closes this one (`restart_game`; the new copy waits for the old one to close: `EP_RESTART_WAIT`, main.c). Also how "after restart" settings get applied |
 | Quit game | asks first, then closes the game |
+| Shader: on / off | with shader presets present: the preset off and on to compare (as F8) |
 
 **Tabs:**
 
 | Tab | Contents (game.ini key; L = applies at once, R = after restart) |
 | --- | --- |
-| Controls | remap every PS2 button to a controller button and a key; also Fast forward and FPS counter. Esc cancels a capture (or 5 s). "Reset to defaults" |
-| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Widescreen 16:9 (R); Internal resolution (`resolution_scale`: Native, 2x-6x, L; in the group "Upscaling (Work in progress)"; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; at 2x and up the dialog letters are drawn from BIZ UDPGothic Bold (game\fonts\, OFL), no setting; docs/HIGH_RESOLUTION.md 4.8); Button prompts (`button_prompts`: Auto, the default / Original (PS2) / Nintendo / PlayStation / Xbox; Auto follows the controller (below); live: screens loaded after the change show the new style, the main icon sheet loaded at boot keeps its style until a restart, L); Original anti-flicker filter (off by default since 2026-12-12: it barely shows, shaders want the sharp picture, Smooth scaling is the softer look; L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log; the last-4-s line counts sound gaps too, L); Vsync (R); Smooth scaling (L); HDR auto/off/on, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
+| Controls | remap every PS2 button to a controller button and a key; also Fast forward and FPS counter. Esc cancels a capture (or 5 s); Back on the controller or Delete clears the selected binding. "Reset to defaults" |
+| Video | Renderer (`renderer`: GPU (exact) / GPU (fast), the default / Software, R); Start in fullscreen (R); Picture size (`scale`: stretch 4:3 / keep aspect / integer, L); Internal resolution (`resolution_scale`: Native, 2x-6x, L; in the group "Upscaling (Work in progress)"; only with GPU (fast), greyed out otherwise; a shader preset gets the native picture, with a note on screen; at 2x and up the dialog letters are drawn from BIZ UDPGothic Bold (game\fonts\, OFL), no setting; docs/HIGH_RESOLUTION.md 4.8); Widescreen 16:9 (R; same group); Button prompts (`button_prompts`: Auto, the default / Original (PS2) / Nintendo / PlayStation / Xbox; Auto follows the controller (below); live: screens loaded after the change show the new style, the main icon sheet loaded at boot keeps its style until a restart, L); Original anti-flicker filter (off by default since 2026-12-12: it barely shows, shaders want the sharp picture, Smooth scaling is the softer look; L); Performance overlay (`show_fps`: Off / FPS / Detailed: frame rates, frame-time graph, where the time goes, uneven frames also in game.log; the last-4-s line counts sound gaps too, L); Vsync (R); Smooth scaling (L); HDR auto/off, brightness, peak, saturation (L); Graphics on its own core (R); Frame skip (R) |
 | Shader | shader preset (`shader`, L), Shader cache (L), the preset's parameters with a Reset each and "Reset all to the preset"; background picture, brightness and blur (L) |
 | Audio | Volume 0-10 (L) |
-| General | Disc image (`iso`, R); Extracted game files (`data`, R); Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Faster conversations (`fast_dialog`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
+| General | (`iso` and `data`, the disc image and the extracted files: game.ini only, R) Skip the logos at start (R); Short memory card screens (`fast_memory_card`, L); Faster conversations (`fast_dialog`, L); Fast forward speed 1.5-8 (L); When another window is in front: pause / mute / run (L); Save backups to keep 0-30 (R) |
 | About | version, beta note (report problems with game.log), buttons: Open the program folder / screenshots folder / saves folder; credits |
 
 ## Keys and buttons outside the menu

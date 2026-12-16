@@ -19,6 +19,7 @@
 #include <xinput.h>
 #include "host_pad.h"
 #include <stdarg.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
@@ -37,6 +38,7 @@ extern "C" {
 #include "shaders.h"
 #include "game_info.h"
 #include "perf_hud.h"
+#include "menu_art.h"
 int gs_gpu_hw_on(void);                     /* gs/gs_gpu.h */
 void audio_set_volume(int level);
 void audio_menu_sound(int prog);            /* audio.c: the game's own menu sounds */
@@ -47,9 +49,29 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 static int g_ready;
 static volatile int g_open;
 static int g_tab, g_tab_request = -1;
+/* the pages in tab order; the Shader page last (it turns the menu into a side panel) */
+enum { TAB_CONTROLS, TAB_VIDEO, TAB_AUDIO, TAB_GENERAL, TAB_ABOUT, TAB_SHADER };
 /* the menu drawn inside the picture (overlay_draw_in_picture): next frame's request, and
  * the last frame's mapping for the mouse: the picture's place in the window, its layout size */
+/* the game's own look (below, "the game's own look") */
+static ImGuiStyle g_style_plain, g_style_game;
+static ID3D11Device *g_dev11;
+static void look_prepare(void);
+static void look_style(ImGuiStyle &st);
 static bool g_pic_next, g_in_pic;
+static bool g_look_frame;
+/* B (Backspace) with nothing open (owner, 2026-12-15): from a setting to the page's tab,
+ * from a tab to Resume. Asked at the end of a frame, done while the next one is built. */
+enum { BACK_NONE, BACK_TO_TAB, BACK_TO_RESUME };
+static int g_back_req;
+static ImGuiID g_tab_item_id;
+static float g_tabs_top;                         /* where the tab row starts (layout y) */
+static float g_page_top;                         /* where the page's rows start (layout y) */
+static float g_page_left;                        /* where the page's text starts (layout x) */
+static void focus_here(void) {                   /* the item just drawn gets the highlight */
+    ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+    ImGui::SetNavCursorVisibleAfterMove();
+}                        /* this frame is drawn in the game's look */
 static int g_pic_lw, g_pic_lh;
 static float g_pic_wx, g_pic_wy, g_pic_ww = 1, g_pic_wh = 1;
 /* the game's menu sounds (audio_menu_sound): 2 cursor, 1 confirm, 3 cancel; the one to
@@ -75,30 +97,32 @@ static volatile int g_cap_vk;           /* key from the window procedure */
 enum { K_TEXT, K_BOOL, K_LIST, K_INT, K_FLOAT, K_SHADER, K_BACKGROUND, K_HIDDEN };
 struct Hint { const char *section, *key; int kind; const char *list; double lo, hi; bool live; const char *label;
               const char *tag = nullptr;   /* a short grey note after the label */
-              int step = 0; };             /* K_INT: values in steps of this (0: 1, or 1% of a range over 100) */
+              int step = 0;                /* K_INT: values in steps of this (0: 1, or 1% of a range over 100) */
+              bool arrows = false; };      /* K_LIST in the game's look: "< value >" even when the words fit */
 static const Hint k_hints[] = {
-    {"General", "iso", K_TEXT, NULL, 0, 0, false, "Disc image"},
-    {"General", "data", K_TEXT, NULL, 0, 0, false, "Extracted game files"},
+    {"General", "iso", K_HIDDEN, NULL, 0, 0, false, NULL},     /* iso, data: game.ini only (owner, 2026-12-15) */
+    {"General", "data", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
     {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
-    {"General", "in_background", K_LIST, "pause\0mute\0run\0", 0, 0, true, "When another window is in front"},
+    {"General", "in_background", K_LIST, "pause=Pause\0mute=Mute\0run=Run\0", 0, 0, true, "When not in focus",
+     nullptr, 0, true},
     {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},
     {"Audio", "volume", K_INT, NULL, 0, 10, true, "Volume"},
     {"Video", "renderer", K_LIST, "gpu=GPU (exact)\0hardware=GPU (fast)\0software=Software (CPU)\0", 0, 0, false, "Renderer"},
     {"Video", "fullscreen", K_BOOL, NULL, 0, 0, false, "Start in fullscreen"},
-    {"Video", "scale", K_LIST, "stretch=Stretch (4:3)\0" "stretch_aspect=Stretch (keep aspect ratio)\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
+    {"Video", "scale", K_LIST, "stretch=Stretch 4:3\0" "stretch_aspect=Aspect Ratio\0" "integer=Integer Scaling\0", 0, 0, true, "Picture size"},
     {"Video", "widescreen", K_BOOL, NULL, 0, 0, false, "Widescreen (16:9)"},
     {"Video", "button_prompts", K_LIST,
-     "auto=Auto (from the controller)\0original=Original (PS2)\0nintendo=Nintendo\0playstation=PlayStation\0xbox=Xbox\0",
+     "auto=Auto\0original=Original (PS2)\0nintendo=Nintendo\0playstation=PlayStation\0xbox=Xbox\0",
      0, 0, true, "Button prompts"},
     {"Video", "resolution_scale", K_LIST,
-     "1=Native (640x448)\0" "2=2x (1280x896, ~720p)\0" "3=3x (1920x1344, ~1080p)\0" "4=4x (2560x1792, ~1440p)\0"
-     "5=5x (3200x2240)\0" "6=6x (3840x2688, ~4K)\0", 0, 0, true, "Internal resolution"},
-    {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker filter (softer)"},
-    {"Video", "show_fps", K_LIST, "false=Off\0" "true=FPS\0" "detailed=Detailed (frame times, for odd moments)\0", 0, 0, true,
+     "1=Native (640x448)\0" "2=2x (1280x896)\0" "3=3x (1920x1344)\0" "4=4x (2560x1792)\0"
+     "5=5x (3200x2240)\0" "6=6x (3840x2688)\0", 0, 0, true, "Internal resolution"},
+    {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker"},
+    {"Video", "show_fps", K_LIST, "false=Off\0" "true=FPS\0" "detailed=Detailed\0", 0, 0, true,
      "Performance overlay"},
     {"Video", "vsync", K_BOOL, NULL, 0, 0, false, "Vsync"},
     {"Video", "smooth", K_BOOL, NULL, 0, 0, true, "Smooth scaling"},
@@ -107,7 +131,7 @@ static const Hint k_hints[] = {
     {"Video", "background_blur", K_INT, NULL, 0, 100, true, "Background blur"},
     {"Video", "shader", K_SHADER, NULL, 0, 0, true, "Shader"},
     {"Video", "shader_cache", K_BOOL, NULL, 0, 0, true, "Shader cache", "(Recommended ON)"},
-    {"Video", "hdr", K_LIST, "auto\0off\0on\0", 0, 0, true, "HDR"},
+    {"Video", "hdr", K_LIST, "auto=AUTO\0off=OFF\0", 0, 0, true, "HDR"},
     {"Video", "hdr_brightness", K_INT, NULL, 80, 480, true, "HDR brightness (nits)", nullptr, 5},
     {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)", nullptr, 5},
     {"Video", "hdr_saturation", K_FLOAT, NULL, 0.5, 2, true, "HDR saturation"},
@@ -208,6 +232,9 @@ extern "C" int overlay_init(void *hwnd, void *dev, void *ctx) {
     c[ImGuiCol_Header] = ImVec4(0.30f, 0.12f, 0.11f, 1);
     c[ImGuiCol_HeaderHovered] = ImVec4(0.55f, 0.20f, 0.17f, 1);
     c[ImGuiCol_NavCursor] = ImVec4(1.0f, 0.75f, 0.40f, 1);
+    g_style_plain = g_style_game = st;
+    look_style(g_style_game);
+    g_dev11 = (ID3D11Device *)dev;
     if (!ImGui_ImplWin32_Init(hwnd) || !ImGui_ImplDX11_Init((ID3D11Device *)dev, (ID3D11DeviceContext *)ctx)) {
         ep_log("overlay", "ImGui set-up failed: no settings menu");
         return 0;
@@ -371,9 +398,20 @@ static void draw_toast(int width, int height) {
     dl->AddText(NULL, fs, p, IM_COL32(255, 255, 255, 255), g_toast);
 }
 
+/* the highlighted item when the menu closed: it opens again there (owner, 2026-12-15;
+ * the page is kept by g_tab) */
+static ImGuiID g_saved_nav;
+static ImGuiWindow *g_saved_nav_win;
+
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
-    if (on) { scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
+    if (!on) {
+        ImGuiContext &g = *GImGui;
+        bool ok = g.NavId && g.NavWindow && !(g.NavWindow->Flags & ImGuiWindowFlags_Popup);
+        g_saved_nav = ok ? g.NavId : 0;
+        g_saved_nav_win = ok ? g.NavWindow : NULL;
+    }
+    if (on) { look_prepare(); scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
     g_open = on;
     if (!on) g_in_pic = false;
     audio_menu_sound(on ? SND_CONFIRM : SND_CANCEL);
@@ -425,7 +463,7 @@ extern "C" int overlay_tour_frame(void) {
             return -1;
         }
         if (g_tour == 7 && g_tour_frames >= 0) {   /* the popup closed: to the About page, 3 frames */
-            g_tab_request = 5;
+            g_tab_request = TAB_ABOUT;
             g_tour_frames = -3;
             return -1;
         }
@@ -550,6 +588,24 @@ static bool nav_nudge(float *v, float step, float lo, float hi) {
     return true;
 }
 
+/* The game's look puts its rows one ornament of the left band apart (42 game pixels,
+ * owner 2026-12-15), so the cursor's ring sits on one of the band's circles, as on the
+ * game's OPTIONS screen: the page starts at a row line, each row is 24 high with 18
+ * below it, and anything taller (a wrapped note) is followed by a snap to the next line. */
+static const float k_row = 42;
+static void row_snap(void) {
+    if (!g_look_frame) return;
+    float y = ImGui::GetCursorPosY(), s = ceilf(y / k_row - 0.01f) * k_row;
+    if (s > y) ImGui::SetCursorPosY(s);
+}
+
+/* the values in the game's look (defined with the look, below): words with the chosen
+ * one yellow; "< value >" with a list behind A; the game's slider */
+static bool look_choice_fits(const std::vector<std::string> &labels);
+static bool look_choice(const std::vector<std::string> &labels, int *idx);
+static bool look_arrows(const std::vector<std::string> &labels, int *idx);
+static bool look_slider(float *v, float lo, float hi, float step, const char *text);
+
 static void option_row(int k) {
     const char *sec, *key, *def, *help;
     config_info(k, &sec, &key, &def, &help);
@@ -557,14 +613,16 @@ static void option_row(int k) {
     if (h && h->kind == K_HIDDEN) return;
     const char *label = h && h->label ? h->label : key;
     std::string cur = config_str(sec, key);
+    row_snap();
     ImGui::PushID(k);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
     if (h && h->tag) { ImGui::SameLine(); ImGui::TextDisabled("%s", h->tag); }
-    if (h && !h->live) { ImGui::SameLine(); ImGui::TextDisabled("(after restart)"); }
+    /* the game's look: its letters are wide; a star, the help line says why */
+    if (h && !h->live) { ImGui::SameLine(); ImGui::TextDisabled(g_look_frame ? "*" : "(after restart)"); }
     /* the internal resolution needs the hardware renderer running (GPU (fast)) */
     bool off = !_stricmp(key, "resolution_scale") && !gs_gpu_hw_on();
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.0f + ImGui::GetFontSize() * 14);
+    ImGui::SameLine(g_look_frame ? ImGui::GetContentRegionAvail().x * 0.56f : ImGui::GetFontSize() * 14);
     ImGui::SetNextItemWidth(-1);
     if (off) ImGui::BeginDisabled();
     bool changed = false;
@@ -572,7 +630,10 @@ static void option_row(int k) {
     int kind = h ? h->kind : K_TEXT;
     if (kind == K_BOOL) {
         bool b = !_stricmp(cur.c_str(), "true") || cur == "1" || !_stricmp(cur.c_str(), "on") || !_stricmp(cur.c_str(), "yes");
-        if (ImGui::Checkbox("##v", &b)) { val = b ? "true" : "false"; changed = true; }
+        if (g_look_frame) {         /* ON  OFF, as the game's OPTIONS screen */
+            int i = b ? 0 : 1;
+            if (look_choice({"ON", "OFF"}, &i)) { val = i == 0 ? "true" : "false"; changed = true; }
+        } else if (ImGui::Checkbox("##v", &b)) { val = b ? "true" : "false"; changed = true; }
     } else if (kind == K_LIST || kind == K_SHADER || kind == K_BACKGROUND) {
         /* list entries "value" or "value=Label" (the label is what the menu shows) */
         std::vector<std::string> items, labels;
@@ -592,7 +653,13 @@ static void option_row(int k) {
             items.push_back(cur); labels.push_back(kind == K_LIST ? cur : name);
         }
         size_t ci = std::find(items.begin(), items.end(), cur) - items.begin();
-        if (ImGui::BeginCombo("##v", cur.empty() ? "(none)" : labels[ci].c_str())) {
+        if (g_look_frame) {         /* a few short words side by side; else "< value >" */
+            std::vector<std::string> shown;
+            for (size_t i = 0; i < items.size(); i++) shown.push_back(items[i].empty() ? "(none)" : labels[i]);
+            int i = (int)ci;
+            bool words = kind == K_LIST && !h->arrows && look_choice_fits(shown);
+            if (words ? look_choice(shown, &i) : look_arrows(shown, &i)) { val = items[i]; changed = true; }
+        } else if (ImGui::BeginCombo("##v", cur.empty() ? "(none)" : labels[ci].c_str())) {
             for (size_t i = 0; i < items.size(); i++) {
                 bool sel = items[i] == cur;
                 if (ImGui::Selectable(items[i].empty() ? "(none)" : labels[i].c_str(), sel)) { val = items[i]; changed = true; }
@@ -602,15 +669,20 @@ static void option_row(int k) {
         }
     } else if (kind == K_INT) {
         int v = atoi(cur.c_str());
+        float range = (float)(h->hi - h->lo);
+        float step = h->step > 0 ? (float)h->step : range > 100 ? (float)(int)(range / 100) : 1.0f;
+        float lv = (float)v;
+        char num[32];
+        snprintf(num, sizeof num, "%d", v);
         /* NoInput: Enter does not open a text box (owner, 2026-12-09); Left / Right change it */
-        if (ImGui::SliderInt("##v", &v, (int)h->lo, (int)h->hi, "%d", ImGuiSliderFlags_NoInput)) {
+        if (g_look_frame ? look_slider(&lv, (float)h->lo, (float)h->hi, step, num) && (v = (int)lroundf(lv), true)
+                         : ImGui::SliderInt("##v", &v, (int)h->lo, (int)h->hi, "%d", ImGuiSliderFlags_NoInput)) {
             if (h->step > 1) v = (int)h->lo + (v - (int)h->lo + h->step / 2) / h->step * h->step;   /* dragging snaps */
             if (v > (int)h->hi) v = (int)h->hi;
             val = std::to_string(v); changed = true;
             if (val != cur) drag_sound();
         }
-        float fv = (float)v, range = (float)(h->hi - h->lo);
-        float step = h->step > 0 ? (float)h->step : range > 100 ? (float)(int)(range / 100) : 1.0f;
+        float fv = (float)v;
         if (nav_nudge(&fv, step, (float)h->lo, (float)h->hi)) {
             int n = (int)fv;
             if (h->step > 1) {          /* onto the grid (a hand-set 203 goes to 200 / 205) */
@@ -623,7 +695,10 @@ static void option_row(int k) {
         }
     } else if (kind == K_FLOAT) {
         float v = (float)atof(cur.c_str());
-        bool moved = ImGui::SliderFloat("##v", &v, (float)h->lo, (float)h->hi, "%.1f", ImGuiSliderFlags_NoInput);
+        char num[32];
+        snprintf(num, sizeof num, "%.1f", v);
+        bool moved = g_look_frame ? look_slider(&v, (float)h->lo, (float)h->hi, 0.1f, num)
+                                  : ImGui::SliderFloat("##v", &v, (float)h->lo, (float)h->hi, "%.1f", ImGuiSliderFlags_NoInput);
         if (moved) drag_sound();
         moved |= nav_nudge(&v, 0.1f, (float)h->lo, (float)h->hi);
         if (moved) { char b[32]; snprintf(b, sizeof b, "%.1f", v); val = b; changed = true; }
@@ -636,7 +711,10 @@ static void option_row(int k) {
         ImGui::EndDisabled();
         ImGui::TextDisabled("Needs the GPU (fast) renderer (Performance, below; after restart).");
     }
-    note_help(help);
+    if (g_look_frame && h && !h->live && (ImGui::IsItemFocused() || ImGui::IsItemHovered()))
+        g_help = std::string(help ? help : "") + " (*: after a restart)";
+    else
+        note_help(help);
     if (!_stricmp(key, "resolution_scale") && !off && atoi(cur.c_str()) > 1 && shaders_enabled())
         ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "A shader preset is on: it gets the native picture (Shader page).");
     if (kind == K_SHADER) {     /* a switch compiles in the background; the old shader draws meanwhile */
@@ -675,6 +753,7 @@ static int option_index(const char *section, const char *key) {
 }
 static void page_groups(const char *section, const Group *groups, int ngroups, bool others) {
     for (int g = 0; g < ngroups; g++) {
+        row_snap();
         ImGui::SeparatorText(groups[g].title);
         if (groups[g].note) {
             ImGui::PushTextWrapPos(0.0f);
@@ -700,16 +779,16 @@ static void page_groups(const char *section, const Group *groups, int ngroups, b
             if (!_stricmp(sh, key)) listed = true;            /* on the Shader page */
         const Hint *h = hint_of(sec, key);
         if (listed || (h && h->kind == K_HIDDEN)) continue;
-        if (!head) { ImGui::SeparatorText("Other"); head = true; }
+        if (!head) { row_snap(); ImGui::SeparatorText("Other"); head = true; }
         option_row(k);
     }
 }
 static const Group k_video_groups[] = {
-    {"Display", {"fullscreen", "scale", "widescreen", "smooth", "vsync", "show_fps"}, NULL},
+    {"Display", {"fullscreen", "scale", "smooth", "vsync", "show_fps"}, NULL},
     {"Game picture", {"flicker_filter", "button_prompts"}, NULL},
     {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}, NULL},
     {"Performance", {"renderer", "graphics_thread", "frame_skip"}, NULL},
-    {"Upscaling (Work in progress)", {"resolution_scale"}, NULL},   /* owner, 2026-12-12 */
+    {"Upscaling (Work in progress)", {"resolution_scale", "widescreen"}, NULL},   /* owner, 2026-12-12, 12-15 */
 };
 static const Group k_shader_groups[] = {
     {"Shader", {"shader", "shader_cache"},
@@ -729,6 +808,34 @@ static void open_folder(const char *sub) {
 }
 
 /* About: the version and the credits (the licences are in the release's licenses folder) */
+/* A page with long text around its buttons (About). Navigation only reaches items, and from
+ * the tabs only visible ones, so the text is scrolled here: Down on the tabs until the first
+ * button shows, Down on the last button to the end of the text; Up on the last button until it
+ * shows again, Up on the first back to the top (then navigation moves to the tab).
+ * btn: the IDs; top: their places in the page. A row of buttons counts as first and last. */
+static void text_scrolls(const ImGuiID *btn, const float *top, int n, bool one_row) {
+    ImGuiContext &g = *GImGui;
+    ImGuiWindow *w = ImGui::GetCurrentWindow();
+    if (!g.NavId || !g.NavWindow || g.OpenPopupStack.Size) return;
+    float y = w->Scroll.y, ymax = w->ScrollMax.y, fs = ImGui::GetFontSize(), step = g_look_frame ? k_row : fs * 2;
+    bool first = false, last = false;
+    for (int i = 0; i < n; i++)
+        if (g.NavId == btn[i]) { first = one_row || i == 0; last = one_row || i == n - 1; }
+    /* on any tab: coming down from Resume the highlight is on the first, not the open page's */
+    float ny = ImGui::WindowRectRelToAbs(g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]).Min.y;
+    bool on_tab = !(g.NavWindow->Flags & ImGuiWindowFlags_ChildWindow) && ny >= g_tabs_top - 1 && ny < g_page_top - 1;
+    bool down = (on_tab && top[0] + fs > y + w->Size.y + 1) || (last && y < ymax);
+    bool up = (first && y > 0) || (last && top[n - 1] < y);
+    auto keys = [&](std::initializer_list<ImGuiKey> ks, float d) {
+        for (ImGuiKey k : ks) {
+            ImGui::SetKeyOwner(k, g.NavId);
+            if (ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, g.NavId)) ImGui::SetScrollY(ImClamp(y + d, 0.0f, ymax));
+        }
+    };
+    if (down) keys({ImGuiKey_DownArrow, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown}, step);
+    if (up) keys({ImGuiKey_UpArrow, ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadLStickUp}, -step);
+}
+
 static void page_about(void) {
     ImGui::Text("%s", GAME_PORT_NAME);
     ImGui::TextDisabled("Version %s", GAME_PORT_VERSION);
@@ -737,15 +844,22 @@ static void page_about(void) {
     if (strstr(GAME_PORT_VERSION, "beta"))
         ImGui::TextWrapped("This is a beta. If something goes wrong, please report it with the game.log file "
                            "from the program's folder (it says what happened).");
-    ImGui::Spacing();
-    if (ImGui::Button("Open the program folder")) open_folder("");
-    note_help("game.log (for problem reports) and game.ini (the settings) are here.");
-    ImGui::SameLine();
-    if (ImGui::Button("Open the screenshots folder")) open_folder("screenshots");
-    note_help("Screenshots taken with F12.");
-    ImGui::SameLine();
-    if (ImGui::Button("Open the saves folder")) open_folder("saves");
-    note_help("The memory cards (mc0, mc1) and, in backups, copies made at each start.");
+    if (!g_look_frame) ImGui::Spacing();
+    static const struct { const char *label, *dir, *help; } folders[3] = {
+        {"Open the program folder", "", "game.log (for problem reports) and game.ini (the settings) are here."},
+        {"Open the screenshots folder", "screenshots", "Screenshots taken with F12."},
+        {"Open the saves folder", "saves", "The memory cards (mc0, mc1) and, in backups, copies made at each start."},
+    };
+    ImGuiID btn[3];
+    float top[3];
+    for (int i = 0; i < 3; i++) {       /* the game's look: one under the other (its letters are wide) */
+        if (g_look_frame) row_snap(); else if (i) ImGui::SameLine();
+        top[i] = ImGui::GetCursorPosY();
+        if (ImGui::Button(folders[i].label)) open_folder(folders[i].dir);
+        btn[i] = ImGui::GetItemID();
+        note_help(folders[i].help);
+    }
+    text_scrolls(btn, top, 3, !g_look_frame);
     ImGui::Spacing();
     ImGui::SeparatorText("Credits");
     static const char *const credits[] = {
@@ -853,18 +967,47 @@ static void page_shader(void) {
     ImGui::EndTable();
 }
 
+/* Select (the controller's Back) or Delete on a remap button: no button / key for it
+ * (owner, 2026-12-15). Back counts on its release, and not when Start came with it (Back +
+ * Start closes the menu). Backspace stays BACK (menu_sounds), as everywhere in the menu. */
+static bool g_cleared;                  /* this frame: a remap was cleared */
+static bool clear_pressed(void) {
+    static ImGuiID armed;               /* Back went down on this remap button */
+    if (g_cap_row >= 0 || !ImGui::IsItemFocused()) return false;
+    ImGuiID id = ImGui::GetItemID();
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false)) return true;
+    if (ImGui::IsKeyPressed(ImGuiKey_GamepadBack, false)) armed = id;
+    if (armed == id && ImGui::IsKeyDown(ImGuiKey_GamepadStart)) armed = 0;
+    if (armed == id && ImGui::IsKeyReleased(ImGuiKey_GamepadBack)) { armed = 0; return true; }
+    return false;
+}
+
 static void page_controls(void) {
-    ImGui::TextWrapped("Choose a button, then press the controller button or key to use for it. "
-                       "Esc cancels (or wait 5 seconds).");
-    ImGui::Spacing();
-    if (ImGui::BeginTable("controls", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchSame)) {
+    /* the game's look: rows on the band's lines (row_snap), each one row line high */
+    bool look = g_look_frame;
+    if (look) row_snap(); else ImGui::Spacing();
+    if (look) ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ImGui::GetStyle().CellPadding.x, 0));
+    /* (the cell padding stays pushed to the table's end: each row reads it as it starts) */
+    bool table = ImGui::BeginTable("controls", 3, (look ? 0 : ImGuiTableFlags_RowBg) | ImGuiTableFlags_SizingStretchSame);
+    if (table) {
         ImGui::TableSetupColumn("Button");
         ImGui::TableSetupColumn("Controller");
         ImGui::TableSetupColumn("Keyboard");
-        ImGui::TableHeadersRow();
+        /* the column names are labels, not something to highlight (owner, 2026-12-15) */
+        if (look) {
+            ImGui::TableNextRow(ImGuiTableRowFlags_Headers, k_row);
+            for (int i = 0; i < 3; i++) {
+                ImGui::TableSetColumnIndex(i);
+                ImGui::TextUnformatted(ImGui::TableGetColumnName(i));
+            }
+        } else {
+            ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+            ImGui::TableHeadersRow();
+            ImGui::PopItemFlag();
+        }
         for (int c = 0; c < CTL_COUNT; c++) {
             ImGui::PushID(c);
-            ImGui::TableNextRow();
+            ImGui::TableNextRow(0, look ? k_row : 0.0f);
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(controls_label(c));
@@ -874,6 +1017,7 @@ static void page_controls(void) {
             if (ImGui::Button((pl + "##pad").c_str(), ImVec2(-1, 0))) {
                 g_cap_row = c; g_cap_pad = 1; g_cap_t0 = GetTickCount64(); g_cap_armed = 0;
             }
+            if (clear_pressed()) { controls_set_pad(c, ""); g_cleared = true; }
             note_help(c == CTL_FF    ? "The controller button that turns fast forward on and off."
                       : c == CTL_FPS ? "The controller button that shows or hides the FPS counter."
                                      : "The controller button for this PS2 button.");
@@ -883,6 +1027,7 @@ static void page_controls(void) {
             if (ImGui::Button((kl + "##key").c_str(), ImVec2(-1, 0))) {
                 g_cap_row = c; g_cap_pad = 0; g_cap_t0 = GetTickCount64(); g_cap_vk = 0;
             }
+            if (clear_pressed()) { controls_set_key(c, 0); g_cleared = true; }
             note_help(c == CTL_FF    ? "The keyboard key that turns fast forward on and off."
                       : c == CTL_FPS ? "The keyboard key that shows or hides the FPS counter."
                                      : "The keyboard key for this PS2 button.");
@@ -890,7 +1035,8 @@ static void page_controls(void) {
         }
         ImGui::EndTable();
     }
-    ImGui::Spacing();
+    if (look) ImGui::PopStyleVar();
+    if (look) row_snap(); else ImGui::Spacing();
     if (ImGui::Button("Reset to defaults")) controls_reset();
     note_help("Back to the original layout (controller: A Cross, B Circle, X Square, Y Triangle; keyboard: Z X A S, "
               "arrows, Enter, Backspace, Q W 1 2; fast forward: left stick click, Tab; FPS counter: F3).");
@@ -974,6 +1120,8 @@ static void menu_sounds(bool capturing) {
     ImGuiContext &g = *GImGui;
     static ImGuiID last_nav;
     static bool had_open;              /* last frame: a popup open or an item in use */
+    static ImRect last_rect;           /* last frame: where the highlight was */
+    static bool last_in_page;          /* ... in the page (also when scrolled out of sight) */
     double now = ImGui::GetTime();
     if (!g_open) {                     /* closed during this frame (Resume): its sound played */
         g_sound = SND_NONE;
@@ -986,7 +1134,15 @@ static void menu_sounds(bool capturing) {
             keys |= ImGui::IsKeyPressed(k, false);
         if ((keys && g.NavId && g.NavCursorVisible) || (ImGui::IsMouseClicked(0) && ImGui::IsAnyItemHovered()))
             sound_request(SND_CONFIRM);
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) && had_open) sound_request(SND_CANCEL);
+        bool back = ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false);
+        if (g_cleared) sound_request(SND_CANCEL);
+        if (back && had_open) sound_request(SND_CANCEL);
+        /* nothing open: back out a level (a setting -> its page's tab -> Resume; the top row -> Resume) */
+        if (back && !had_open && last_nav) {
+            if (last_in_page || last_rect.Min.y >= g_page_top - 1) g_back_req = BACK_TO_TAB;
+            else g_back_req = BACK_TO_RESUME;   /* a tab or the top row; on Resume: stays, with the sound */
+            if (g_back_req) sound_request(SND_CANCEL);
+        }
         if (g.NavId != last_nav && last_nav && g.NavId && g.NavCursorVisible && now >= g_sound_quiet)
             sound_request(SND_CURSOR);
     } else if (!capturing) {
@@ -994,10 +1150,599 @@ static void menu_sounds(bool capturing) {
     }
     if (capturing) g_sound = SND_NONE;
     if (g_sound == SND_CONFIRM || g_sound == SND_CANCEL) g_sound_quiet = now + 0.15;
+    /* a page turned: its sound has played (LB / RB, or the tab); the highlight then settles
+     * on the new page by itself for a frame or two, no second cursor sound for that
+     * (owner, 2026-12-15) */
+    static int last_tab = -1;
+    if (g_tab != last_tab && last_tab >= 0 && g_sound_quiet < now + 0.15) g_sound_quiet = now + 0.15;
+    last_tab = g_tab;
     if (g_sound) audio_menu_sound(g_sound);
     g_sound = SND_NONE;
     last_nav = g.NavId;
+    if (g.NavId && g.NavWindow) last_rect = ImGui::WindowRectRelToAbs(g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]);
+    last_in_page = g.NavWindow && (g.NavWindow->Flags & ImGuiWindowFlags_ChildWindow);
     had_open = g.OpenPopupStack.Size > 0 || g.ActiveId != 0;
+    g_cleared = false;
+}
+
+/* ---- the game's own look (owner, 2026-12-15) ----------------------------------------
+ * Inside the picture, the menu wears the art of the game's OPTIONS screen and its English
+ * font (menu_art.c, read from the player's disc): laid out in the game's own pixels (the
+ * picture's native size, e.g. 640 x 448), so the art is drawn texel for texel and the menu
+ * is scaled with the picture like the game's own screens. ImGui still does the work (rows,
+ * navigation, values); its boxes become transparent or dark, and the gold cursor of the
+ * game marks the highlighted row. Without the art (or EP_MENU_LOOK=0) the plain look. */
+struct GameFontColour { unsigned char r, g, b; bool bare; };
+static const GameFontColour k_font_cream = {228, 220, 198, false}, k_font_gold = {255, 214, 140, false},
+                            k_font_yellow = {240, 230, 125, false}, k_font_bare = {255, 255, 255, true};
+static ImFont *g_gfont, *g_gtitle, *g_gyellow;  /* the game's letters: text, titles, a chosen value */
+static ImFont *g_gbare;                         /* ... without an outline, tinted when drawn (look_letters) */
+static ID3D11ShaderResourceView *g_art[MENU_TEX_COUNT];
+static unsigned g_art_gen[MENU_TEX_COUNT];
+static bool g_look_ok;
+static int g_pic_nw;                             /* the picture's native width (game pixels) */
+
+/* the font: one ImGui font source per colour, each letter the game's 24 x 24 cell with a
+ * dark outline (the game draws a letter four times shifted by a texel on the diagonals,
+ * then the letter: the GS dump of its OPTIONS screen), baked in colour (ImGui does not tint
+ * coloured glyphs, so a colour is a font). Codes 0x20-0x7E and 0xA0-0xFF (the game's
+ * table is Latin-1 there); other characters come from the plain font merged behind. */
+static int gf_index(ImFontAtlas *, ImFontConfig *, ImWchar c) {
+    return (c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF) ? (int)c : 0;
+}
+static bool gf_contains(ImFontAtlas *, ImFontConfig *, int g) { return g != 0; }
+static bool gf_src_init(ImFontAtlas *, ImFontConfig *) { return true; }
+static bool gf_baked_init(ImFontAtlas *, ImFontConfig *src, ImFontBaked *b, void *) {
+    if (!src->MergeMode) {                       /* the game's baseline: row 20 of 24 */
+        b->Ascent = ImCeil(b->Size * 20.0f / 24.0f);
+        b->Descent = -ImFloor(b->Size * 4.0f / 24.0f);
+    }
+    return true;
+}
+static float cell_at(const uint8_t c[24][24], float u, float v) {
+    int x0 = (int)floorf(u), y0 = (int)floorf(v);
+    float fx = u - (float)x0, fy = v - (float)y0, s = 0;
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 2; i++) {
+            int x = x0 + i, y = y0 + j;
+            if (x < 0 || y < 0 || x >= 24 || y >= 24) continue;
+            s += c[y][x] * (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
+        }
+    return s / 255.0f;
+}
+static bool gf_load(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *, int gi, ImFontGlyph *out,
+                    float *out_adv) {
+    uint8_t cell[24][24];
+    int adv;
+    if (!menu_font_cell(gi, cell, &adv)) return false;
+    float S = baked->Size, D = src->RasterizerDensity * baked->RasterizerDensity, k = S * D / 24.0f;
+    float advance = (float)adv * S / 24.0f;
+    if (out_adv) { *out_adv = advance; return true; }
+    out->AdvanceX = advance;
+    bool ink = false;
+    for (int y = 0; y < 24 && !ink; y++)
+        for (int x = 0; x < 24; x++) if (cell[y][x]) { ink = true; break; }
+    if (!ink) return true;                       /* a space */
+    int W = (int)ceilf(26.0f * k), H = W;   /* the cell and a texel of outline on each side */
+    ImFontAtlasRectId id = ImFontAtlasPackAddRect(atlas, W, H);
+    if (id == ImFontAtlasRectId_Invalid) return false;
+    ImTextureRect *r = ImFontAtlasPackGetRect(atlas, id);
+    const GameFontColour *col = (const GameFontColour *)src->FontData;
+    std::vector<unsigned char> px((size_t)W * H * 4);
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            float u = ((float)x + 0.5f) / k - 1.5f, v = ((float)y + 0.5f) / k - 1.5f;
+            float L = cell_at(cell, u, v), Sh = 0;
+            for (int d = 0; d < 4; d++) {
+                float o = cell_at(cell, u + ((d & 1) ? 1.0f : -1.0f), v + ((d & 2) ? 1.0f : -1.0f));
+                if (o > Sh) Sh = o;
+            }
+            if (col->bare) Sh = 0;
+            float a = L + Sh * (1 - L);
+            unsigned char *p = &px[((size_t)y * W + x) * 4];
+            float f = col->bare ? 1 : a > 0 ? L / a : 0;
+            p[0] = (unsigned char)(col->r * f + 0.5f);
+            p[1] = (unsigned char)(col->g * f + 0.5f);
+            p[2] = (unsigned char)(col->b * f + 0.5f);
+            p[3] = (unsigned char)(a * 255 + 0.5f);
+        }
+    out->X0 = -S / 24.0f; out->Y0 = -S / 24.0f;   /* the outline's texel left of and above the cell */
+    out->X1 = out->X0 + (float)W / D; out->Y1 = out->Y0 + (float)H / D;
+    out->Visible = true;
+    out->Colored = !col->bare;
+    out->PackId = id;
+    ImFontAtlasBakedSetFontGlyphBitmap(atlas, baked, src, out, r, px.data(), ImTextureFormat_RGBA32, W * 4);
+    return true;
+}
+static const ImFontLoader *game_font_loader(void) {
+    static ImFontLoader l;
+    l.Name = "eternal poison";
+    l.FontSrcInit = gf_src_init;
+    l.FontSrcGetGlyphIndexFromCodepoint = gf_index;
+    l.FontSrcContainsGlyph = gf_contains;
+    l.FontBakedInit = gf_baked_init;
+    l.FontBakedLoadGlyph = gf_load;
+    return &l;
+}
+static ImFont *add_game_font(const GameFontColour *col, const char *fallback) {
+    ImGuiIO &io = ImGui::GetIO();
+    ImFontConfig c;
+    c.FontLoader = game_font_loader();
+    c.FontData = (void *)col;
+    c.FontDataSize = (int)sizeof *col;
+    c.FontDataOwnedByAtlas = false;
+    c.SizePixels = 24;
+    snprintf(c.Name, sizeof c.Name, "game font");
+    ImFont *f = io.Fonts->AddFont(&c);
+    if (f && fallback && GetFileAttributesA(fallback) != INVALID_FILE_ATTRIBUTES) {
+        ImFontConfig m;
+        m.MergeMode = true;
+        m.DstFont = f;
+        io.Fonts->AddFontFromFileTTF(fallback, 0, &m);
+    }
+    return f;
+}
+
+static ID3D11ShaderResourceView *art_srv(const MenuTex *t) {
+    if (!t || !g_dev11) return NULL;
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width = (UINT)t->w; td.Height = (UINT)t->h; td.MipLevels = 1; td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA sd = {t->rgba, (UINT)t->w * 4, 0};
+    ID3D11Texture2D *tex = NULL;
+    ID3D11ShaderResourceView *srv = NULL;
+    if (SUCCEEDED(g_dev11->CreateTexture2D(&td, &sd, &tex))) {
+        g_dev11->CreateShaderResourceView(tex, NULL, &srv);
+        tex->Release();
+    }
+    return srv;
+}
+
+/* when the menu opens: the art (the prompt bar again: the style may have changed), the fonts */
+static void look_prepare(void) {
+    const char *e = getenv("EP_MENU_LOOK");
+    if (e && !strcmp(e, "0")) { g_look_ok = false; return; }
+    bool ok = menu_art_load() != 0;
+    for (int t = 0; t < MENU_TEX_COUNT && ok; t++) {
+        const MenuTex *m = menu_art_tex(t);
+        if (!m) { ok = false; break; }
+        if (!g_art[t] || g_art_gen[t] != m->gen) {
+            if (g_art[t]) g_art[t]->Release();
+            g_art[t] = art_srv(m);
+            g_art_gen[t] = m->gen;
+        }
+        if (!g_art[t]) ok = false;
+    }
+    if (ok && !g_gfont) {
+        char fb[MAX_PATH];
+        GetWindowsDirectoryA(fb, MAX_PATH);
+        strcat(fb, "\\Fonts\\segoeui.ttf");
+        g_gfont = add_game_font(&k_font_cream, fb);
+        g_gtitle = add_game_font(&k_font_gold, fb);
+        g_gyellow = add_game_font(&k_font_yellow, fb);
+        g_gbare = add_game_font(&k_font_bare, NULL);
+    }
+    g_look_ok = ok && g_gfont && g_gtitle && g_gyellow && g_gbare;
+}
+
+/* a sprite of a texture (its .uad record), or a part of it (texels sx, sy, sw, sh of the
+ * texture), drawn into the layout rectangle x0, y0 - x1, y1 (flip: mirrored) */
+static void art_part(ImDrawList *dl, int t, float sx, float sy, float sw, float sh, float x0, float y0, float x1,
+                     float y1, bool flip = false, bool flipv = false, ImU32 col = IM_COL32_WHITE) {
+    const MenuTex *m = menu_art_tex(t);
+    if (!m || !g_art[t]) return;
+    /* The menu is drawn half a pixel off (overlay_draw): each pixel takes half of two
+     * texels, the game's softness. An edge pixel would take half of what lies outside the
+     * part in the texture (other art, or a see-through texel's leftover colour: a thin
+     * line), so the outer half texel of each side repeats the part's own edge texel (a
+     * clamp); the part keeps its size and joins stay closed (owner, 2026-12-15). */
+    const float cut = 0.5f;
+    /* three bands each way: the clamped edge, the part, the clamped edge */
+    float kx = (x1 - x0) / sw, ky = (y1 - y0) / sh;
+    float px[4] = {0, cut * kx, (sw - cut) * kx, sw * kx}, py[4] = {0, cut * ky, (sh - cut) * ky, sh * ky};
+    float ul = (sx + cut) / m->w, ur = (sx + sw - cut) / m->w;
+    float vt = (sy + cut) / m->h, vb = (sy + sh - cut) / m->h;
+    float u[4] = {ul, ul, ur, ur}, v[4] = {vt, vt, vb, vb};
+    ImTextureRef tex((ImTextureID)(intptr_t)g_art[t]);
+    for (int j = 0; j < 3; j++)
+        for (int i = 0; i < 3; i++) {
+            if (px[i + 1] <= px[i] || py[j + 1] <= py[j]) continue;
+            float xa = flip ? x1 - px[i + 1] : x0 + px[i], xb = flip ? x1 - px[i] : x0 + px[i + 1];
+            float ya = flipv ? y1 - py[j + 1] : y0 + py[j], yb = flipv ? y1 - py[j] : y0 + py[j + 1];
+            dl->AddImage(tex, ImVec2(xa, ya), ImVec2(xb, yb), ImVec2(flip ? u[i + 1] : u[i], flipv ? v[j + 1] : v[j]),
+                         ImVec2(flip ? u[i] : u[i + 1], flipv ? v[j] : v[j + 1]), col);
+        }
+}
+static const MenuSprite *art_spr(int t, int i) {
+    const MenuTex *m = menu_art_tex(t);
+    return m && i < m->nspr ? &m->spr[i] : NULL;
+}
+static void art_sprite(ImDrawList *dl, int t, int i, float x, float y, bool flip = false) {
+    const MenuSprite *s = art_spr(t, i);
+    if (s) art_part(dl, t, (float)s->x, (float)s->y, (float)s->w, (float)s->h, x, y, x + s->w, y + s->h, flip);
+}
+
+/* a part of a texture (texels sx, sy, sw x sh) at x, y, its own size; and the same part
+ * mirrored onto the other half of the screen (x -> W - x) */
+static void art_at(ImDrawList *dl, int t, float sx, float sy, float sw, float sh, float x, float y, bool flip = false,
+                   bool flipv = false) {
+    art_part(dl, t, sx, sy, sw, sh, x, y, x + sw, y + sh, flip, flipv);
+}
+static void art_pair(ImDrawList *dl, int t, float sx, float sy, float sw, float sh, float x, float y, float W) {
+    art_at(dl, t, sx, sy, sw, sh, x, y, true);                 /* the left one mirrored */
+    art_at(dl, t, sx, sy, sw, sh, W - x - sw, y);
+}
+
+/* behind the menu: the game's OPTIONS screen, piece for piece as the game draws it (a GS
+ * dump of that screen in rec12, 2026-12-15: tools/prims_at.py), for a screen W x H (the
+ * game's 640 x 448; other sizes keep the pieces at the edges and the centre). sys009 =
+ * MENU_PARTS, sys010 = MENU_FRAME; texel rectangles as the game reads them. */
+static void look_backdrop(float W, float H, const char *title) {
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    const MenuSprite *bg = art_spr(MENU_BG, 0);
+    if (bg) art_part(dl, MENU_BG, (float)bg->x, (float)bg->y, (float)bg->w, (float)bg->h, 0, 0, W, H);
+    float c = floorf(W / 2), dy = H - 448;     /* bottom pieces follow the bottom edge */
+    /* the ornament column down the left side */
+    art_at(dl, MENU_PARTS, 0, 48, 56, 72, 24, 45, false, true);
+    for (float y = 118; y < 328 + dy - 1; y += 42) art_at(dl, MENU_PARTS, 0, 0, 56, 48, 24, y);
+    art_at(dl, MENU_PARTS, 0, 48, 56, 72, 24, 328 + dy);
+    /* the bottom ribbon: one piece mirrored left of the centre, one right; the corner
+     * shades over its ends; the prompt bar (OK, Back, Select: the prompt style's) */
+    art_at(dl, MENU_PARTS, 0, 208, 256, 48, c - 256, 400 + dy, true);
+    art_at(dl, MENU_PARTS, 0, 208, 256, 48, c, 400 + dy);
+    art_pair(dl, MENU_PARTS, 152, 0, 64, 120, 0, 328 + dy, W);
+    art_at(dl, MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + dy);
+    art_at(dl, MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + dy);
+    /* the banner: mirrored left of the centre, its end pieces at the edges */
+    art_at(dl, MENU_FRAME, 0, 0, 256, 96, c - 256, 0, true);
+    art_at(dl, MENU_FRAME, 0, 0, 256, 96, c, 0);
+    for (float x = c - 256; x > 64; x -= 256) art_at(dl, MENU_FRAME, 0, 0, 256, 96, x - 256, 0, false);   /* wider screens */
+    for (float x = c + 256; x < W - 64; x += 256) art_at(dl, MENU_FRAME, 0, 0, 256, 96, x, 0, true);
+    art_pair(dl, MENU_FRAME, 0, 96, 64, 96, 0, 0, W);
+    /* the corner ornaments (three pieces each side) */
+    art_pair(dl, MENU_PARTS, 32, 160, 64, 48, 96, 0, W);
+    art_pair(dl, MENU_PARTS, 56, 0, 96, 88, 0, 0, W);
+    art_pair(dl, MENU_PARTS, 104, 88, 48, 32, 0, 0, W);
+    /* the page's name where the game writes OPTIONS (a picture there: here its letters) */
+    if (title && g_gtitle) {
+        std::string t(title);
+        for (char &ch : t) ch = (char)toupper((unsigned char)ch);
+        float fs = 36;
+        ImVec2 sz = g_gtitle->CalcTextSizeA(fs, FLT_MAX, 0, t.c_str());
+        dl->AddText(g_gtitle, fs, ImVec2(floorf(c - sz.x / 2), 28), IM_COL32_WHITE, t.c_str());
+    }
+}
+
+/* over the menu: the game's gold cursor at the highlighted row (keyboard / controller),
+ * as the game draws it (the GS dump): the swirl sprite at its own size 38 texels left of
+ * and 11 above the row's text, then a 256-texel line piece, then the thin line to the
+ * right edge. For the buttons and pages above the rows and in the questions, the thin
+ * line alone under the item. */
+/* the game's scrollbar (its OPTIONS screen, sys010) for the page being drawn (a child
+ * window): the shaft with its ornamental tip (texels 68-215 x 152-176, lying down in the
+ * texture: drawn upright, mirrored so both ends have the tip) and the bead knob (240, 152,
+ * 16 x 32) at x 600 as the game's. A click or drag on it scrolls (whole rows). */
+static void look_scrollbar(float W) {
+    ImGuiWindow *w = ImGui::GetCurrentWindow();
+    float smax = w->ScrollMax.y;
+    const MenuTex *m = menu_art_tex(MENU_FRAME);
+    if (smax <= 0 || !m || !g_art[MENU_FRAME]) return;
+    float cx = W - 32, y0 = w->Pos.y, y1 = w->Pos.y + w->Size.y, mid = floorf((y0 + y1) / 2);
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    ImTextureRef tex((ImTextureID)(intptr_t)g_art[MENU_FRAME]);
+    ImU32 col = ImGui::GetColorU32(ImVec4(1, 1, 1, 1));
+    float tw = (float)m->w, th = (float)m->h;
+    float v0 = 152.5f / th, v1 = 176.0f / th;            /* (row 151 is other art) */
+    float len = mid - y0 < 147 ? mid - y0 : 147;
+    float u0 = 68.0f / tw, u1 = (68.0f + len) / tw;
+    ImVec2 a(cx - 12, y0), b(cx + 12, y0), c(cx + 12, mid), d(cx - 12, mid);
+    dl->AddImageQuad(tex, a, b, c, d, ImVec2(u0, v0), ImVec2(u0, v1), ImVec2(u1, v1), ImVec2(u1, v0), col);
+    a = ImVec2(cx - 12, mid); b = ImVec2(cx + 12, mid); c = ImVec2(cx + 12, y1); d = ImVec2(cx - 12, y1);
+    dl->AddImageQuad(tex, a, b, c, d, ImVec2(u1, v0), ImVec2(u1, v1), ImVec2(u0, v1), ImVec2(u0, v0), col);
+    float ky = floorf(y0 + w->Scroll.y / smax * (y1 - y0 - 32));
+    art_part(dl, MENU_FRAME, 240, 152, 16, 32, cx - 8, ky, cx + 8, ky + 32, false, false, col);
+    ImGuiIO &io = ImGui::GetIO();
+    static bool drag;
+    if (io.MouseClicked[0] && ImRect(cx - 12, y0, cx + 12, y1).Contains(io.MousePos)) drag = true;
+    if (!io.MouseDown[0]) drag = false;
+    if (drag) {
+        float f = (io.MousePos.y - y0 - 16) / (y1 - y0 - 32);
+        f = f < 0 ? 0 : f > 1 ? 1 : f;
+        ImGui::SetScrollY(roundf(f * smax / k_row) * k_row);
+    }
+}
+
+static void look_cursor(void) {
+    ImGuiContext &g = *GImGui;
+    if (!g.NavCursorVisible || !g.NavId || !g.NavWindow) return;
+    if (g.NavWindow->Flags & ImGuiWindowFlags_Modal) return;    /* look_question marks its own choice */
+    ImRect r = ImGui::WindowRectRelToAbs(g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]);
+    /* a button scrolled out of the page with its text (text_scrolls): no cursor */
+    if ((g.NavWindow->Flags & ImGuiWindowFlags_ChildWindow) && !(g.NavWindow->Flags & ImGuiWindowFlags_Popup) &&
+        !g.NavWindow->InnerRect.Overlaps(r)) return;
+    /* a tab: no line under it, its brighter colour marks it (owner, 2026-12-15) */
+    if (!(g.NavWindow->Flags & (ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Popup)) && r.Min.y >= g_tabs_top - 1 &&
+        r.Min.y < g_page_top - 1) return;
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    if (r.Min.y < g_page_top - 1 || (g.NavWindow->Flags & ImGuiWindowFlags_Popup)) {
+        art_part(dl, MENU_FRAME, 64, 144, 192, 8, r.Min.x - 4, r.Max.y - 3, r.Max.x + 4, r.Max.y + 5);
+        return;
+    }
+    /* as the game: 38 left of the text (x 40), 11 above it; with the rows on the band's
+     * lines the ring (50 in, 12 down) sits on one of its circles (x 52) */
+    /* 2 left and 1 up of the game's offsets, matched by eye against the game (owner, 2026-12-15) */
+    float x = g_page_left - 40, y = floorf((r.Min.y + r.Max.y) / 2 - 12) - 12;
+    float right = g.NavWindow->InnerRect.Max.x + 12;
+    /* the texel rectangles exactly as the game reads them: one texel more than drawn (193
+     * into 192; the line piece 257 x 25 into 256 x 24), which sets where its line falls */
+    art_part(dl, MENU_FRAME, 64, 96, 193, 48, x, y, x + 192, y + 48);
+    float lx = x + 192;
+    if (lx < right) {
+        float w = right - lx < 256 ? right - lx : 256;
+        art_part(dl, MENU_FRAME, 0, 232, w * 257.0f / 256.0f, 25, lx, y + 17, lx + w, y + 41);
+        lx += w;
+    }
+    if (lx < right) art_part(dl, MENU_FRAME, 64, 144, 193, 8, lx, y + 32, right, y + 40);
+}
+
+/* ---- a question in the game's message box, piece for piece as the game draws "Exit without
+ * saving changes?" on its OPTIONS screen (GS dumps of rec15, 2026-12-15; ev_win2 = MENU_BOX).
+ * The picture behind is not darkened. */
+/* letters as the game draws them: the 24 x 24 cells scaled to size, at fractions of a pixel */
+static void look_letters(ImDrawList *dl, const char *text, float x, float y, float size, ImU32 col) {
+    ImFontBaked *b = g_gbare->GetFontBaked(24);
+    for (const char *p = text; *p; p++) b->FindGlyph((unsigned char)*p);   /* all in the atlas before drawing */
+    dl->PushTexture(ImGui::GetIO().Fonts->TexRef);
+    float k = size / 24;
+    for (const char *p = text; *p; p++) {
+        const ImFontGlyph *g = b->FindGlyph((unsigned char)*p);
+        if (g->Visible) {
+            dl->PrimReserve(6, 4);
+            dl->PrimRectUV(ImVec2(x + g->X0 * k, y + g->Y0 * k), ImVec2(x + g->X1 * k, y + g->Y1 * k),
+                           ImVec2(g->U0, g->V0), ImVec2(g->U1, g->V1), col);
+        }
+        x += g->AdvanceX * k;
+    }
+    dl->PopTexture();
+}
+static float look_letters_width(const char *text, float size) {
+    float w = 0;
+    for (const char *p = text; *p; p++) w += g_gbare->GetFontBaked(24)->GetCharAdvance((unsigned char)*p);
+    return w * size / 24;
+}
+/* BACK (B, Backspace) in a question: the same as No. ImGui closes dropdowns by itself on it, but not modals */
+static bool question_back(void) {
+    return !ImGui::IsWindowAppearing() && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                                           ImGui::IsKeyPressed(ImGuiKey_Backspace, false));
+}
+/* the question `name` (opened with OpenPopup): 1 = Yes was chosen. No and BACK close it. */
+static bool look_question(const char *name, const char *text, float W, float H) {
+    float x = floorf((W - 640) / 2) + 77, y = floorf((H - 448) / 2) + 168;
+    ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(496, 112), ImGuiCond_Always);
+    if (!ImGui::BeginPopupModal(name, NULL, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                                ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
+                                                ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings))
+        return false;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->PushClipRectFullScreen();
+    art_part(dl, MENU_BOX, 0, 0, 496, 112, x, y, x + 496, y + 112);
+    /* the question: 20-pixel letters, a soft shadow below right */
+    float tx = x + 245 - look_letters_width(text, 20) / 2;
+    look_letters(dl, text, tx + 0.8125f, y + 18.8125f, 20, IM_COL32(0, 0, 0, 255));
+    look_letters(dl, text, tx, y + 18, 20, IM_COL32(223, 223, 223, 255));
+    static const char *const word[2] = {"Yes", "No"};
+    int chosen = -1;
+    for (int i = 0; i < 2; i++) {
+        float sx = x + 196.0f * (float)i;            /* Yes; No 196 to the right */
+        ImGui::SetCursorScreenPos(ImVec2(sx + 47, y + 62));
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##choice", ImVec2(196, 38), ImGuiButtonFlags_EnableNav)) chosen = i;
+        ImGui::PopID();
+        ImGuiIO &io = ImGui::GetIO();
+        /* one choice is always lit, the one Enter / A takes: Yes at first; the mouse moves it */
+        if ((i == 0 && ImGui::IsWindowAppearing()) ||
+            (ImGui::IsItemHovered() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)))
+            ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+        bool lit = ImGui::IsItemFocused();
+        if (lit) {
+            /* the glow breathes once a second: 15 frames up, 45 down */
+            float f = (float)fmod(ImGui::GetTime(), 1.0) * 60, a = f < 15 ? f / 15 : (60 - f) / 45;
+            art_part(dl, MENU_BOX, 176, 112, 208, 16, sx + 41, y + 70, sx + 249, y + 86, false, false,
+                     IM_COL32(255, 255, 255, (int)(a * 255)));
+            art_part(dl, MENU_BOX, 48, 112, 128, 8, sx + 81, y + 90, sx + 209, y + 98);
+        }
+        float size = lit ? 25.0f : 20.0f, o = size / 24;
+        ImU32 edge = lit ? IM_COL32(147, 0, 52, 255) : IM_COL32(4, 8, 6, 255);
+        float wx = sx + 144.5f - look_letters_width(word[i], size) / 2, wy = y + (lit ? 64.0f : 69.0f);
+        for (int d = 0; d < 4; d++)
+            look_letters(dl, word[i], wx + (d & 1 ? o : -o), wy + (d & 2 ? o : -o), size, edge);
+        look_letters(dl, word[i], wx, wy, size, lit ? IM_COL32(255, 243, 143, 255) : IM_COL32(149, 145, 127, 255));
+    }
+    dl->PopClipRect();
+    if (chosen == 1 || (chosen < 0 && question_back())) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    return chosen == 0;
+}
+
+/* ---- the values in the game's look. Each is one ImGui item across the value column
+ * (an invisible button: the row's cursor, BACK and the sounds work as for any item);
+ * Left / Right change it (nav_nudge), A acts, the mouse clicks the parts. */
+static ImRect look_value_item(bool *pressed, bool *by_mouse) {
+    float w = ImGui::GetContentRegionAvail().x;
+    /* EnableNav: an invisible button is skipped by keyboard / pad navigation otherwise */
+    *pressed = ImGui::InvisibleButton("##v", ImVec2(w > 1 ? w : 1, ImGui::GetFrameHeight()),
+                                      ImGuiButtonFlags_EnableNav);
+    *by_mouse = *pressed && GImGui->NavActivateId != ImGui::GetItemID();
+    return ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+}
+static ImU32 look_alpha(float a) {          /* white at a (and the disabled fade) */
+    return ImGui::GetColorU32(ImVec4(1, 1, 1, a));
+}
+
+/* the words fit side by side (2 or 3 of them, each in its share of the column) */
+static bool look_choice_fits(const std::vector<std::string> &labels) {
+    size_t n = labels.size();
+    if (n < 2 || n > 3) return false;
+    float slot = ImGui::GetContentRegionAvail().x / n, fs = ImGui::GetFontSize();
+    for (const std::string &l : labels)
+        if (g_gfont->CalcTextSizeA(fs, FLT_MAX, 0, l.c_str()).x > slot - fs * 0.5f) return false;
+    return true;
+}
+
+/* ON  OFF: the words side by side, the chosen one yellow (the game's OPTIONS screen); A
+ * takes the next, a click the word clicked */
+static bool look_choice(const std::vector<std::string> &labels, int *idx) {
+    bool pressed, mouse;
+    ImRect r = look_value_item(&pressed, &mouse);
+    int n = (int)labels.size(), was = *idx;
+    float slot = r.GetWidth() / n, fs = ImGui::GetFontSize();
+    if (pressed) {
+        int i = mouse ? (int)((ImGui::GetIO().MousePos.x - r.Min.x) / slot) : (*idx + 1) % n;
+        *idx = i < 0 ? 0 : i >= n ? n - 1 : i;
+    }
+    float f = (float)*idx;
+    if (nav_nudge(&f, 1, 0, (float)(n - 1))) *idx = (int)f;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    for (int i = 0; i < n; i++)
+        dl->AddText(i == *idx ? g_gyellow : g_gfont, fs, ImVec2(floorf(r.Min.x + slot * i), r.Min.y),
+                    look_alpha(i == *idx ? 1.0f : 0.5f), labels[i].c_str());
+    return *idx != was;
+}
+
+/* < value >: Left / Right step through the list, A (or a click on the value) opens it
+ * as a popup; the arrows are the game's slider chevrons, dark at the ends */
+static bool look_arrows(const std::vector<std::string> &labels, int *idx) {
+    bool pressed, mouse;
+    ImRect r = look_value_item(&pressed, &mouse);
+    int n = (int)labels.size(), was = *idx;
+    float fs = ImGui::GetFontSize(), aw = 24, cy = floorf((r.Min.y + r.Max.y) / 2);
+    bool hot = ImGui::IsItemFocused() || ImGui::IsItemHovered();
+    if (pressed) {
+        float mx = ImGui::GetIO().MousePos.x;
+        if (mouse && mx < r.Min.x + aw) { if (*idx > 0) (*idx)--; }
+        else if (mouse && mx > r.Max.x - aw) { if (*idx < n - 1) (*idx)++; }
+        else ImGui::OpenPopup("##list");
+    }
+    float f = (float)*idx;
+    if (nav_nudge(&f, 1, 0, (float)(n - 1))) *idx = (int)f;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImU32 col = look_alpha(1);
+    art_part(dl, MENU_PARTS, 217, hot && *idx > 0 ? 0.0f : 24.0f, 23, 24, r.Min.x, cy - 12, r.Min.x + aw - 1, cy + 12,
+             true, false, col);
+    art_part(dl, MENU_PARTS, 217, hot && *idx < n - 1 ? 0.0f : 24.0f, 23, 24, r.Max.x - aw + 1, cy - 12, r.Max.x,
+             cy + 12, false, false, col);
+    const char *t = *idx >= 0 && *idx < n ? labels[*idx].c_str() : "";
+    float x0 = r.Min.x + aw + 4, x1 = r.Max.x - aw - 4;
+    float tw = g_gyellow->CalcTextSizeA(fs, FLT_MAX, 0, t).x;
+    if (tw <= x1 - x0) dl->AddText(g_gyellow, fs, ImVec2(floorf((x0 + x1 - tw) / 2), r.Min.y), col, t);
+    else {                                  /* too long: cut with "..." */
+        ImGui::PushFont(g_gyellow, 0.0f);
+        ImGui::RenderTextEllipsis(dl, ImVec2(x0, r.Min.y), ImVec2(x1, r.Max.y), x1, t, NULL, NULL);
+        ImGui::PopFont();
+    }
+    ImGui::SetNextWindowPos(ImVec2(r.Min.x, r.Max.y));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(r.GetWidth(), 0), ImVec2(FLT_MAX, fs * 11));
+    if (ImGui::BeginPopup("##list")) {
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, g_style_game.ItemSpacing);   /* not the page's row gap */
+        for (int i = 0; i < n; i++) {
+            if (ImGui::Selectable(labels[i].c_str(), i == *idx)) *idx = i;
+            if (i == *idx) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::PopStyleVar();
+        ImGui::EndPopup();
+    }
+    return *idx != was;
+}
+
+/* the game's slider (its OPTIONS screen; sys009 texels): minus, a row of chevrons
+ * (copper, pointing left, up to the knob; grey after it), the bead knob, plus; the
+ * number after it. Mouse: drag on the row, click minus / plus. Left / Right: the
+ * caller's nav_nudge. Returns true when the mouse changed *v. */
+static bool look_slider(float *v, float lo, float hi, float step, const char *text) {
+    bool pressed, mouse;
+    ImRect r = look_value_item(&pressed, &mouse);
+    ImGuiContext &g = *GImGui;
+    float fs = ImGui::GetFontSize(), cy = floorf((r.Min.y + r.Max.y) / 2);
+    float x0 = r.Min.x, x1 = r.Max.x - fs * 2.6f;       /* minus at x0, plus ending at x1 */
+    float t0 = x0 + 24 + 12, t1 = x1 - 24 - 12;         /* the chevrons' centres */
+    float was = *v;
+    if (ImGui::IsItemActive() && g.ActiveIdSource == ImGuiInputSource_Mouse && t1 > t0) {
+        float cx = g.IO.MouseClickedPos[0].x;
+        if (cx >= t0 - 8 && cx <= t1 + 8) {
+            float f = (g.IO.MousePos.x - t0) / (t1 - t0);
+            f = f < 0 ? 0 : f > 1 ? 1 : f;
+            *v = lo + f * (hi - lo);
+        } else if (ImGui::IsItemActivated()) {
+            if (cx < t0) *v -= step;
+            else if (cx < x1 + 4) *v += step;
+            *v = *v < lo ? lo : *v > hi ? hi : *v;
+        }
+    }
+    bool hot = ImGui::IsItemFocused() || ImGui::IsItemHovered() || ImGui::IsItemActive();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImU32 col = look_alpha(1);
+    float f = hi > lo ? (*v - lo) / (hi - lo) : 0, kx = floorf(t0 + f * (t1 - t0));
+    /* sys009 parts start one texel in where other art touches them (texel column 215, row
+     * 47): the filtering would pick it up, a thin line (owner, 2026-12-15); the minus
+     * itself is texels 220-236 */
+    art_part(dl, MENU_PARTS, 218, hot && *v > lo ? 80.0f : 96.0f, 22, 16, x0 + 2, cy - 8, x0 + 24, cy + 8, false,
+             false, col);
+    for (float c = t0; c <= t1 + 0.5f; c += 14) {
+        if (fabsf(c - kx) < 9) continue;
+        if (c < kx) art_part(dl, MENU_PARTS, 217, 49, 23, 31, c - 12, cy - 15, c + 11, cy + 16, true, false, col);
+        else art_part(dl, MENU_PARTS, 217, hot ? 0.0f : 24.0f, 23, 24, c - 11, cy - 12, c + 12, cy + 12, false, false,
+                      col);
+    }
+    art_part(dl, MENU_PARTS, 240, 49, 16, 39, kx - 8, cy - 19, kx + 8, cy + 20, false, false, col);
+    art_part(dl, MENU_PARTS, 224, hot && *v < hi ? 160.0f : 184.0f, 24, 24, x1 - 24, cy - 12, x1, cy + 12, false,
+             false, col);
+    float tw = g_gfont->CalcTextSizeA(fs, FLT_MAX, 0, text).x;
+    dl->AddText(g_gfont, fs, ImVec2(floorf(r.Max.x - tw), r.Min.y), col, text);
+    return *v != was;
+}
+
+/* the game look's ImGui colours: no window, dark brown fields, gold marks, no ImGui
+ * highlight frame (the cursor is the game's) */
+static void look_style(ImGuiStyle &st) {
+    st.WindowRounding = 0; st.FrameRounding = 2; st.TabRounding = 2; st.GrabRounding = 2; st.ChildRounding = 0;
+    st.WindowBorderSize = 0; st.ChildBorderSize = 0; st.FrameBorderSize = 0; st.PopupBorderSize = 1;
+    st.WindowPadding = ImVec2(10, 4); st.ItemSpacing = ImVec2(10, 4); st.FramePadding = ImVec2(6, 0);
+    st.ScrollbarSize = 10;
+    st.SeparatorTextPadding.y = 0;          /* a heading is one row high (row_snap) */
+    ImVec4 *c = st.Colors;
+    c[ImGuiCol_Text] = ImVec4(0.89f, 0.86f, 0.78f, 1);
+    c[ImGuiCol_TextDisabled] = ImVec4(0.62f, 0.58f, 0.50f, 1);
+    c[ImGuiCol_WindowBg] = c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_PopupBg] = ImVec4(0.12f, 0.09f, 0.06f, 0.96f);
+    c[ImGuiCol_Border] = ImVec4(0.55f, 0.42f, 0.22f, 0.8f);
+    c[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.06f, 0.04f, 0.45f);
+    c[ImGuiCol_FrameBgHovered] = c[ImGuiCol_FrameBgActive] = ImVec4(0.30f, 0.22f, 0.10f, 0.55f);
+    c[ImGuiCol_Button] = ImVec4(0.08f, 0.06f, 0.04f, 0.45f);
+    c[ImGuiCol_ButtonHovered] = c[ImGuiCol_ButtonActive] = ImVec4(0.36f, 0.26f, 0.10f, 0.65f);
+    c[ImGuiCol_Header] = ImVec4(0.30f, 0.22f, 0.10f, 0.45f);
+    c[ImGuiCol_HeaderHovered] = c[ImGuiCol_HeaderActive] = ImVec4(0.40f, 0.30f, 0.12f, 0.6f);
+    c[ImGuiCol_Tab] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TabHovered] = ImVec4(0.72f, 0.53f, 0.20f, 0.65f);    /* the highlight on it: clearly not just the open page */
+    c[ImGuiCol_TabSelected] = ImVec4(0.40f, 0.30f, 0.12f, 0.6f);
+    c[ImGuiCol_TabSelectedOverline] = ImVec4(0.95f, 0.75f, 0.40f, 1);
+    c[ImGuiCol_Separator] = ImVec4(0.55f, 0.42f, 0.22f, 0.6f);
+    c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrab] = c[ImGuiCol_SliderGrabActive] = ImVec4(0.96f, 0.80f, 0.45f, 1);
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0.2f);
+    c[ImGuiCol_ScrollbarGrab] = ImVec4(0.55f, 0.45f, 0.30f, 0.8f);
+    c[ImGuiCol_NavCursor] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TableHeaderBg] = ImVec4(0, 0, 0, 0);   /* the header is a row like the others */
+    c[ImGuiCol_TableBorderStrong] = c[ImGuiCol_TableBorderLight] = ImVec4(0.55f, 0.42f, 0.22f, 0.5f);
+    c[ImGuiCol_TableRowBgAlt] = ImVec4(0, 0, 0, 0.12f);
+    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = ImVec4(0.20f, 0.14f, 0.07f, 1);
+    c[ImGuiCol_ModalWindowDimBg] = ImVec4(0, 0, 0, 0);     /* the game's box leaves the screen as it is */
+}
+
+extern "C" int overlay_menu_styled(void) {
+    return g_ready && g_open && g_look_ok && !(g_tab == TAB_SHADER && g_tab_request < 0);
 }
 
 extern "C" void overlay_draw(void *rtv, int width, int height) {
@@ -1025,6 +1770,9 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     g_in_pic = g_pic_next;
     g_pic_next = false;
     if (g_in_pic) { width = g_pic_lw; height = g_pic_lh; }
+    bool look = g_in_pic && g_look_ok;     /* the game's own look (inside the picture only) */
+    g_look_frame = look;
+    ImGui::GetStyle() = look ? g_style_game : g_style_plain;
     capture_update();
     ImGuiIO &io = ImGui::GetIO();
     /* while waiting for a controller button the pad must not move the menu */
@@ -1040,12 +1788,13 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
      * picture's width may be squeezed, its rows are what the shader shows as lines */
     if (g_in_pic) ImGui::GetMainViewport()->FramebufferScale = ImVec2((float)rh / (float)height, (float)rh / (float)height);
     /* the Shader page: a side panel, smaller text, no dark backdrop (the picture is what is being tuned) */
-    bool side = g_tab == 2 && g_tab_request < 0;
+    bool side = g_tab == TAB_SHADER && g_tab_request < 0;
     float fs = height / (side ? 36.0f : 26.0f);
     if (fs < 16) fs = 16;
     if (fs > 44) fs = 44;
-    ImGui::PushFont(NULL, fs);
-    if (!side)
+    if (look) fs = 24;                     /* the game's letters at their own size */
+    ImGui::PushFont(look ? g_gfont : NULL, fs);
+    if (!side && !look)
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)width, (float)height),
                                                       IM_COL32(0, 0, 0, 120));
     ImVec2 size = side ? ImVec2(width * 0.40f, height * 0.96f) : ImVec2(width * 0.72f, height * 0.82f);
@@ -1053,26 +1802,42 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImVec2 pos = side ? ImVec2(width - size.x - height * 0.02f, (height - size.y) / 2)
                       : ImVec2((width - size.x) / 2, (height - size.y) / 2);
     if (pos.x < 0) pos.x = 0;
+    if (look) {                            /* between the banner and the bottom border; the text at */
+        pos = ImVec2(30, 102);             /* x 40 as the game's rows, the buttons' row at y 106 */
+        size = ImVec2(width - 30.0f - 34.0f, height - 102.0f - 50.0f);
+    }
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+    bool restore = g_focus_once;
     if (g_focus_once) { ImGui::SetNextWindowFocus(); g_focus_once = false; }
     ImGui::Begin("Settings", NULL, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                                       ImGuiWindowFlags_NoSavedSettings);
+                                       ImGuiWindowFlags_NoSavedSettings |
+                                       (look ? ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar |
+                                                   ImGuiWindowFlags_NoScrollWithMouse : 0));
+    /* opening: the highlight back where it was when the menu closed (instead of ImGui's
+     * first item); the window's scroll is kept by ImGui */
+    if (restore && g_saved_nav && g_saved_nav_win && g_saved_nav_win->RootWindow == ImGui::GetCurrentWindow()) {
+        ImGuiContext &g = *GImGui;
+        ImGui::SetFocusID(g_saved_nav, g_saved_nav_win);
+        g.NavInitRequest = false;
+        g.NavInitResult.ID = 0;
+        ImGui::SetNavCursorVisibleAfterMove();
+    }
     /* LB / RB: previous / next page */
-    static const char *const tabs[] = {"Controls", "Video", "Shader", "Audio", "General", "About"};
+    static const char *const tabs[] = {"Controls", "Video", "Audio", "General", "About", "Shader"};
     const int ntabs = 6;
+    if (look) look_backdrop((float)width, (float)height, tabs[g_tab]);
     if (g_cap_row < 0) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) { g_tab_request = (g_tab + ntabs - 1) % ntabs; sound_request(SND_CURSOR); }
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) { g_tab_request = (g_tab + 1) % ntabs; sound_request(SND_CURSOR); }
     }
     g_help.clear();
+    /* behind a question the game fades its rows' text (not the picture): the same here */
+    bool faded = look && (ImGui::IsPopupOpen("restart") || ImGui::IsPopupOpen("quit"));
+    if (faded) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.55f);
     if (ImGui::Button("Resume")) overlay_set_open(0);
+    if (g_back_req == BACK_TO_RESUME) { focus_here(); g_back_req = BACK_NONE; }
     note_help("Back to the game (also F1, Esc, or Back + Start).");
-    if (shaders_loaded()) {           /* F8 without a keyboard */
-        ImGui::SameLine();
-        if (ImGui::Button(shaders_enabled() ? "Shader: on" : "Shader: off")) shaders_toggle();
-        note_help("Switch the shader off and on to compare (F8 on the keyboard).");
-    }
     ImGui::SameLine();
     if (ImGui::Button("Restart game")) ImGui::OpenPopup("restart");
     note_help("Close the game and start it again (settings marked \"after restart\" take effect). "
@@ -1080,31 +1845,101 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui::SameLine();
     if (ImGui::Button("Quit game")) ImGui::OpenPopup("quit");
     note_help("Close the game. Save first: the game's own save points are the only saves.");
+    if (shaders_loaded()) {           /* F8 without a keyboard; at the right end of the row */
+        /* "###shader": the same ID for both labels, so the highlight stays on it when it flips */
+        const char *sl = shaders_enabled() ? "Shader: on###shader" : "Shader: off###shader";
+        float bw = ImGui::CalcTextSize(sl, NULL, true).x + ImGui::GetStyle().FramePadding.x * 2;
+        ImGui::SameLine();
+        float room = ImGui::GetContentRegionAvail().x - bw;
+        if (room > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + room);
+        if (ImGui::Button(sl)) shaders_toggle();
+        note_help("Switch the shader off and on to compare (F8 on the keyboard).");
+    }
     for (int restart = 1; restart >= 0; restart--) {
-        if (!ImGui::BeginPopupModal(restart ? "restart" : "quit", NULL, ImGuiWindowFlags_AlwaysAutoResize)) continue;
-        ImGui::TextUnformatted(restart ? "Restart the game? Unsaved progress is lost." : "Quit the game? Unsaved progress is lost.");
-        if (ImGui::Button(restart ? "Restart" : "Quit")) {
+        const char *name = restart ? "restart" : "quit";
+        const char *text = restart ? "Restart the game? Unsaved progress is lost." : "Quit the game? Unsaved progress is lost.";
+        bool yes;
+        if (look) {
+            yes = look_question(name, text, (float)width, (float)height);
+        } else {
+            if (!ImGui::BeginPopupModal(name, NULL, ImGuiWindowFlags_AlwaysAutoResize)) continue;
+            ImGui::TextUnformatted(text);
+            yes = ImGui::Button(restart ? "Restart" : "Quit");
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel") || question_back()) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        if (yes) {
             if (restart) restart_game();
             ep_log("overlay", "%s from the settings menu", restart ? "restart" : "quit");
             /* as the window's close button: gfx.c's loop exits outside its locks */
             PostMessageA((HWND)ImGui::GetMainViewport()->PlatformHandleRaw, WM_CLOSE, 0, 0);
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
     }
     ImGui::Separator();
+    if (look) ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, 148));   /* a row line */
+    g_tabs_top = ImGui::GetCursorScreenPos().y;
+    /* the game's look: the bottom line is a fixed note per page (owner, 2026-12-15), none on
+     * Audio and About (the page takes the room) */
+    const char *foot = NULL;
     if (ImGui::BeginTabBar("pages")) {
         for (int t = 0; t < ntabs; t++) {
             ImGuiTabItemFlags f = g_tab_request == t ? ImGuiTabItemFlags_SetSelected : 0;
+            if (t == TAB_SHADER) {      /* at the right end of the row (owner, 2026-12-15): ImGui puts a
+                                         * trailing tab right after the others; its place is set here,
+                                         * before the tab is drawn from it */
+                f |= ImGuiTabItemFlags_Trailing;
+                ImGuiTabBar *tb = GImGui->CurrentTabBar;
+                for (ImGuiTabItem &ti : tb->Tabs)
+                    if (ti.Flags & ImGuiTabItemFlags_Trailing) ti.Offset = ImMax(ti.Offset, tb->BarRect.GetWidth() - ti.Width);
+            }
             if (ImGui::BeginTabItem(tabs[t], NULL, f)) {
                 g_tab = t;
-                ImGui::BeginChild("page", ImVec2(0, -fs * 4.2f), ImGuiChildFlags_NavFlattened);   /* the controller can move into the page */
-                if (t == 0) page_controls();
-                else if (t == 1) page_groups("Video", k_video_groups, (int)(sizeof k_video_groups / sizeof k_video_groups[0]), true);
-                else if (t == 2) page_shader();
-                else if (t == 5) page_about();
+                g_tab_item_id = ImGui::GetItemID();
+                if (g_back_req == BACK_TO_TAB) { focus_here(); g_back_req = BACK_NONE; }
+                if (look) ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, 190));   /* a row line */
+                g_page_top = ImGui::GetCursorScreenPos().y;
+                g_page_left = ImGui::GetCursorScreenPos().x;
+                if (look) foot = t == TAB_CONTROLS ? "Select/Delete to clear"
+                                 : t == TAB_VIDEO || t == TAB_GENERAL ? "* = After restart" : NULL;
+                float below = !look ? 4.2f : foot ? 1.75f : 0.6f;
+                /* the game's look: 4 rows (190, 232, 274, 316: the band's circles 202 - 328) */
+                /* (the look: the page stops short of the game's scrollbar, x 596 - 620) */
+                ImGui::BeginChild("page", ImVec2(look ? -22.0f : 0.0f, look ? 3 * k_row + fs : -fs * below), ImGuiChildFlags_NavFlattened,
+                                  look ? ImGuiWindowFlags_NoScrollbar : 0);   /* the look: the game's bar */
+                if (look) {     /* the scroll on a row line before the rows are laid out: ImGui's
+                                 * own scrolling (a move past the edge) lands between lines, and a
+                                 * correction a frame later showed as a flicker (owner, 2026-12-15) */
+                    ImGuiWindow *pw = ImGui::GetCurrentWindow();
+                    float q = roundf(pw->Scroll.y / k_row) * k_row;
+                    q = q > pw->ScrollMax.y ? pw->ScrollMax.y : q < 0 ? 0 : q;
+                    float d = pw->Scroll.y - q;
+                    if (fabsf(d) > 0.01f) {
+                        pw->Scroll.y = q;
+                        pw->DC.CursorPos.y += d; pw->DC.CursorStartPos.y += d; pw->DC.CursorMaxPos.y += d;
+                        pw->DC.CursorPosPrevLine.y += d; pw->DC.IdealMaxPos.y += d;
+                    }
+                    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, k_row - fs));
+                }   /* the controller can move into the page */
+                if (t == TAB_CONTROLS) page_controls();
+                else if (t == TAB_VIDEO) page_groups("Video", k_video_groups, (int)(sizeof k_video_groups / sizeof k_video_groups[0]), true);
+                else if (t == TAB_SHADER) page_shader();
+                else if (t == TAB_ABOUT) page_about();
                 else page_options(tabs[t]);
+                if (look) {     /* whole rows: the right stick a row at a time; any other scroll lands on one */
+                    ImGui::PopStyleVar();
+                    look_scrollbar((float)width);
+                    float sy = ImGui::GetScrollY();
+                    if (ImGui::IsKeyPressed(ImGuiKey_GamepadRStickDown, ImGuiInputFlags_Repeat)) sy += k_row;
+                    if (ImGui::IsKeyPressed(ImGuiKey_GamepadRStickUp, ImGuiInputFlags_Repeat)) sy -= k_row;
+                    float q = roundf(sy / k_row) * k_row, qmax = ImGui::GetScrollMaxY();
+                    q = q > qmax ? qmax : q < 0 ? 0 : q;
+                    if (fabsf(q - ImGui::GetScrollY()) > 0.5f) ImGui::SetScrollY(q);
+                } else {        /* the right stick scrolls the page (the text of About, a long list) */
+                    float d = ImGui::GetKeyMagnitude2d(ImGuiKey_GamepadRStickLeft, ImGuiKey_GamepadRStickRight,
+                                                       ImGuiKey_GamepadRStickUp, ImGuiKey_GamepadRStickDown).y;
+                    if (d != 0) ImGui::SetScrollY(ImGui::GetScrollY() + d * fs * 20 * ImGui::GetIO().DeltaTime);
+                }
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
@@ -1113,25 +1948,42 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
         ImGui::EndTabBar();
     }
     ImGui::Separator();
-    if (g_restart_note) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Some changes take effect at the next start.");
-    ImGui::PushTextWrapPos(0);
-    ImGui::TextDisabled("%s", g_help.c_str());
-    ImGui::PopTextWrapPos();
+    if (g_restart_note && !look) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Some changes take effect at the next start.");
+    if (look) {
+        if (foot) ImGui::TextDisabled("%s", foot);
+    } else {
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextDisabled("%s", g_help.c_str());
+        ImGui::PopTextWrapPos();
+    }
+    if (look) look_cursor();
+    if (faded) ImGui::PopStyleVar();
     ImGui::End();
     ImGui::PopFont();
     menu_sounds(capturing);
     ImGui::Render();
+    /* the game's look: everything half a game pixel right and down. The game places its
+     * menu pieces at half pixels (its row text at x 38.5) and the GS filters them, so each
+     * texel spreads over two pixels; drawn on whole pixels, ours looked sharper than the
+     * game's (owner, 2026-12-15). ImGui's sampler is linear: the same softening. */
+    if (look) {
+        ImDrawData *dd = ImGui::GetDrawData();
+        dd->DisplayPos.x -= 0.5f;
+        dd->DisplayPos.y -= 0.5f;
+    }
     render_to(rtv, rw, rh);
 }
 
 extern "C" int overlay_menu_in_picture(void) {
     /* not the Shader page: a side panel over the picture being tuned, as before */
-    return g_ready && g_open && !(g_tab == 2 && g_tab_request < 0);
+    return g_ready && g_open && !(g_tab == TAB_SHADER && g_tab_request < 0);
 }
 
-extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int wx, int wy, int ww, int wh) {
+extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh, int nw, int wx, int wy, int ww, int wh) {
     if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
     g_pic_next = true;
+    g_pic_nw = nw;
+    if (g_look_ok && nw > 0) lw = nw;       /* the game's look: the game's own pixels */
     g_pic_lw = lw; g_pic_lh = lh;
     g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
     overlay_draw(rtv, w, h);

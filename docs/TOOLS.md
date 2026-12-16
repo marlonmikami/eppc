@@ -135,6 +135,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |
 | `present_shot_N.png` (with every screenshot) | what the window shows, post-processing shaders included (the swap chain's picture), next to shot_N.png (the GS picture) | runtime/src/d3d.c |
 | pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104, a dropdown opened by keyboard navigation 105, the quit question 106 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
+| `EP_MENU_LOOK=0` | the settings menu in its plain look instead of the game's art and font | runtime/src/overlay.cpp |
 | `EP_NO_DIALOGS=1` | no error message boxes (fatal errors, crashes); scripted runs (EP_PAD_SCRIPT) never show them | runtime/src/log.c |
 | `EP_RESTART_WAIT=<pid>` | set by the menu's Restart for the new copy: wait for that process to exit before starting | runtime/src/main.c |
 | `EP_HDR=on/off/auto` | [Video] hdr for one run; `on` forces HDR10 output on an SDR display (present_shot then decodes it back and logs peak nits) | runtime/src/d3d.c, docs/HDR.md |

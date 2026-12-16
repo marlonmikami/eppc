@@ -159,6 +159,52 @@ static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32
     return ok;
 }
 
+/* A file at the top of an archive by the game's path ("/status/sbg000.tm2"), read whole,
+ * with the replacement files applied as for the game's own loads (mods/, the prompt style
+ * in use): the settings menu's art (menu_art.c). The archive's index X.HED: 44-byte
+ * records, each name preceded by three numbers (hash, byte offset, size); the top folder's
+ * list starts at record 2 and ends at --DirEnd-- (tools/dat_extract.py read_paths).
+ * Returns a malloc'd buffer (caller frees) or NULL. */
+uint8_t *game_file_read(const char *path, uint32_t *size_out) {
+    IsoFile dat, hed;
+    if (!iso_ready() || !archive_for(path, &dat)) return NULL;
+    const char *p = path;
+    while (*p == '/' || *p == '\\') p++;
+    const char *name = strchr(p, '/');
+    if (!name || strchr(name + 1, '/')) return NULL;          /* top-level files only */
+    name++;
+    char hp[64];
+    int n = (int)(name - 1 - p);
+    if (n <= 0 || n > 31) return NULL;
+    snprintf(hp, sizeof hp, "cdrom0:/DATA/%.*s.HED;1", n, p);
+    for (char *c = hp; *c; c++) *c = (char)toupper((unsigned char)*c);
+    if (!iso_find(hp, &hed) || hed.is_dir || hed.size < 64 || hed.size > (4u << 20)) return NULL;
+    uint8_t *h = (uint8_t *)malloc(hed.size);
+    if (!h) return NULL;
+    uint8_t *out = NULL;
+    if (iso_read(hed.lsn, 0, hed.size, h)) {
+        uint32_t end = 0;
+        for (uint32_t k = 0; k + 10 <= hed.size; k++)
+            if (!memcmp(h + k, "--DirEnd--", 10)) { end = k; break; }
+        if (end >= 8) {
+            uint32_t base = end - 44 * ((end - 8) / 44);
+            for (uint32_t i = 2; base + 44 * i + 32 <= hed.size; i++) {
+                const char *nm = (const char *)h + base + 44 * i;
+                if (!strncmp(nm, "--DirEnd--", 10)) break;
+                if (_strnicmp(nm, name, 32) || base + 44 * i < 12) continue;
+                uint32_t off = rd32(h, base + 44 * i - 8), sz = rd32(h, base + 44 * i - 4);
+                if (off % 0x800 || !sz || sz > (16u << 20) || (uint64_t)off + sz > dat.size) break;
+                out = (uint8_t *)malloc(sz);
+                if (out && (mod_read(path, 0, sz, out) || iso_read(dat.lsn, off, sz, out))) *size_out = sz;
+                else { free(out); out = NULL; }
+                break;
+            }
+        }
+    }
+    free(h);
+    return out;
+}
+
 /* ---- loads in the background ------------------------------------------------------ */
 enum { J_EE, J_BANK, J_VOICE, J_BGM };
 typedef struct Job {

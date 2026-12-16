@@ -110,6 +110,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/shaders.c
     runtime/src/controls.c
     runtime/src/overlay.cpp
+    runtime/src/menu_art.c
     runtime/src/ipu.c
     runtime/src/memory.c
     runtime/src/hw.c

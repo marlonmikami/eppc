@@ -651,7 +651,7 @@ static ID3D11ShaderResourceView *g_mp_srv;
 static int g_mp_w, g_mp_h, g_menu_in_pic;
 
 static ID3D11ShaderResourceView *menu_into_picture(ID3D11ShaderResourceView *src, int w, int h, int lw, int lh,
-                                                   int wx, int wy, int ww, int wh) {
+                                                   int nw, int wx, int wy, int ww, int wh) {
     if (!src || w <= 0 || h <= 0) return NULL;
     if (w != g_mp_w || h != g_mp_h) {
         if (g_mp_srv) ID3D11ShaderResourceView_Release(g_mp_srv);
@@ -684,7 +684,7 @@ static ID3D11ShaderResourceView *menu_into_picture(ID3D11ShaderResourceView *src
     ID3D11DeviceContext_Draw(g_ctx, 3, 0);
     ID3D11ShaderResourceView *none = NULL;
     ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &none);
-    overlay_draw_in_picture(g_mp_rtv, w, h, lw, lh, wx, wy, ww, wh);
+    overlay_draw_in_picture(g_mp_rtv, w, h, lw, lh, nw, wx, wy, ww, wh);
     return g_mp_srv;
 }
 static int g_msg_w, g_msg_h;
@@ -1176,19 +1176,21 @@ void d3d_present(void) {
          * writes the back buffer directly) */
         if (!hdr_preset && !(whole && shaders_loaded() && shaders_enabled())) background_draw(rt, bw, bh);
         if (shaders_takes_background()) background_feed(bw, bh);    /* Mega Bezel: its own copy */
-        /* the settings menu inside the picture, through the preset: laid out in the shape
-         * the picture is shown at (vw x vh), at the picture's height */
+        /* the settings menu inside the picture: through a preset, and always in the game's
+         * own look (overlay_menu_styled: shown like the game's own screens). Laid out at the
+         * picture's native height, in the shape it is shown at (vw x vh), or in the game's own
+         * native pixels (nw) for the game's look; drawn into the picture's texels */
         ID3D11ShaderResourceView *src = g_frame_srv;
-        if (shaders_loaded() && shaders_enabled() && overlay_menu_in_picture() && vh > 0) {
-            int lh = g_frame_h, lw = (int)(((long long)g_frame_h * vw + vh / 2) / vh);
-            ID3D11ShaderResourceView *m = menu_into_picture(g_frame_srv, g_frame_w, g_frame_h, lw, lh,
+        if (overlay_menu_in_picture() && ((shaders_loaded() && shaders_enabled()) || overlay_menu_styled()) &&
+            vh > 0 && nh > 0) {
+            int lh = nh, lw = (int)(((long long)nh * vw + vh / 2) / vh);
+            ID3D11ShaderResourceView *m = menu_into_picture(g_frame_srv, g_frame_w, g_frame_h, lw, lh, nw,
                                                             (bw - vw) / 2, (bh - vh) / 2, vw, vh);
             if (m) { src = m; g_menu_in_pic = 1; }
         }
         int drawn = shaders_draw(g_dev, g_ctx, src, g_frame_w, g_frame_h, hdr_preset ? g_rtv : rt,
                                  whole ? 0 : (bw - vw) / 2, whole ? 0 : (bh - vh) / 2, whole ? bw : vw,
                                  whole ? bh : vh, hdr_preset, g_paper);
-        if (!drawn) g_menu_in_pic = 0;       /* the preset did not draw: the menu over the plain picture */
         if (drawn == 2) {
             /* a preset whose alpha is coverage (shaders.c preset_transparent): its picture
              * blended over the background, which shows outside its curved screen */
@@ -1234,7 +1236,7 @@ void d3d_present(void) {
             ID3D11DeviceContext_PSSetConstantBuffers(g_ctx, 0, 1, &g_down_cb);
         }
         ID3D11DeviceContext_PSSetShader(g_ctx, down ? g_ps_down : g_ps, NULL, 0);
-        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &g_frame_srv);
+        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 0, 1, &src);   /* the picture, or it with the menu */
         ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1,
                                           (down || config_bool("Video", "smooth")) && g_samp_smooth ? &g_samp_smooth
                                                                                                     : &g_samp);

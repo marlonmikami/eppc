@@ -556,7 +556,13 @@ void audio_menu_sound(int prog) {
     SeBank *b = &g_bank[0];
     if (b->th && b->bd && se_resolve(b, prog, &vag, &svol, &rel) && (pcm = se_sample(b, vag, &len, &rate, &loop))) {
         int v;
-        for (v = 0; v < SE_VOICES && g_voice[v].active && !g_voice[v].menu; v++) {}
+        /* a menu sound still playing fades out over 5 ms: cut mid-wave by the next one (Down
+         * held, the cursor sound at the key repeat) it clicked (owner, 2026-12-15) */
+        for (v = 0; v < SE_VOICES; v++)
+            if (g_voice[v].active && g_voice[v].menu && g_voice[v].rel == 0) g_voice[v].rel = 1.0f / (0.005f * RATE);
+        for (v = 0; v < SE_VOICES && g_voice[v].active; v++) {}            /* a free voice */
+        if (v == SE_VOICES)                                                 /* else a menu one */
+            for (v = 0; v < SE_VOICES && !g_voice[v].menu; v++) {}
         if (v < SE_VOICES) {
             Voice *vo = &g_voice[v];
             voice_init(vo, pcm, len, rate, MIX_SE);
