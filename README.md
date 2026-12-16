@@ -19,7 +19,7 @@ What the port does beyond running the game:
 - **Higher internal resolution (WIP)**: with "GPU (fast)", the game can be drawn at 2x to 6x the PS2's resolution (up to about 4K), for sharper 3D, edges and effects (Video, "Internal resolution"; Native by default).
 - **16:9 widescreen**: based on the PCSX2 widescreen patch by Arapapa.
 - **Performance overlay**: press F3 (can be changed, also to a controller button) to cycle between off, the frames per second in the corner, and a detailed view with frame times and a graph, for when something feels off; also in fullscreen.
-- **Button prompts for your controller**: the game shows Xbox or modern PlayStation buttons, picked automatically from the controller in use, or the original PS2 ones. Can also be set by hand.
+- **Button prompts for your controller**: the game shows Xbox, modern PlayStation or Nintendo buttons, picked automatically from the controller in use, or the original PS2 ones. Can also be set by hand.
 - **CRT and other shaders**: five RetroArch shader presets come with the game, tuned for it: CRT Consumer (best at 1080p), CRT Lottes, two Mega Bezel presets (best at 4K) and FSR sharp upscaling. F8 turns the shader off and on.
 - **Background picture**: instead of black bars, a picture made from the game's own art can surround the game's image.
 - **HDR** on HDR displays: the picture is expanded to HDR (whites at a set brightness, highlights up to the TV's peak), adjustable live in the settings menu.
@@ -66,11 +66,12 @@ sh tools/build_from_iso.sh "path/to/Eternal Poison (USA).iso"   # -> build/Relea
 
 That one command takes the executable out of your ISO, recompiles it, builds the program, and extracts the game files into `build/Release/data` (2.6 GB); from then on, the ISO is no longer needed.
 
-The Xbox and PlayStation button prompts and the background pictures are made from the game's files by two separate scripts, which need [Pillow](https://pypi.org/project/pillow/) (`pip install pillow`):
+The Xbox, PlayStation and Nintendo button prompts and the background pictures are made from the game's files by two separate scripts, which need [Pillow](https://pypi.org/project/pillow/) (`pip install pillow`):
 
 ```
 python tools/prompt_paste.py config/prompt_layout.json config/prompts/xbox.json build/Release/data/DATA build/Release/mods/prompts
 python tools/prompt_paste.py config/prompt_layout.json config/prompts/playstation.json build/Release/data/DATA build/Release/mods/prompts_playstation
+python tools/prompt_paste.py config/prompt_layout.json config/prompts/nintendo.json build/Release/data/DATA build/Release/mods/prompts_nintendo
 python tools/bezel_bg.py build/Release/data/DATA build/Release/shaders --all
 ```
 
@@ -92,6 +93,7 @@ Eternal Poison is © 2008 Flight-Plan / Namco Bandai Games, published in North A
 Third-party work included (the full licence texts are in the release's `licenses` folder):
 
 - Xbox and PlayStation button prompts: "UI Elements" by Mikkel 'Arks' Petersen ([Xbox Buttons](https://arks.itch.io/xbox-buttons), [PS4 Buttons](https://arks.itch.io/ps4-buttons)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); adapted to the game's textures when the game is built.
+- Nintendo button prompts: "UI Elements" by Mikkel 'Arks' Petersen ([Switch Buttons](https://arks.itch.io/switch-buttons)), used with the author's permission; adapted to the game's textures when the game is built.
 - Controller support: [SDL 3](https://github.com/libsdl-org/SDL) by Sam Lantinga and contributors (zlib licence).
 - Settings menu: [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and contributors (MIT licence).
 - Shaders: [librashader](https://github.com/SnowflakePowered/librashader) (MPL 2.0) running RetroArch slang shaders by their authors: Mega Bezel by HyperspaceMadness, CRT Lottes by Timothy Lottes, FSR by AMD, CRT Consumer, and the shaders they build on (licences in the `shaders` folder).
