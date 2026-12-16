@@ -829,7 +829,7 @@ static const Group k_video_groups[] = {
 };
 static const Group k_shader_groups[] = {
     {"Shader", {"shader", "shader_cache"},
-     "Some shaders look best at certain resolutions: the Mega Bezel presets at 4K, CRT Consumer at 1080p or 4K."},
+     "The Mega Bezel presets look best at 4K."},
     {"Background", {"background", "background_brightness", "background_blur"}, NULL},
 };
 

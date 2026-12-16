@@ -22,7 +22,7 @@ partial progress is noted on the item.
 - [x] Supports the undubbed version
 - [x] Detailed fps and performance overlay
 - [x] Testing tools: a thread checker
-- [ ] Suggest graphical settings on first load
+- [x] Suggest graphical settings on first load
 - [ ] Auto updater?
 - [ ] Easy, copy/paste import PCSX2 memory cards
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
