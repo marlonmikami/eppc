@@ -20,11 +20,13 @@
 #include "gs.h"
 #include "gs_internal.h"
 #include "prompt_hi.h"
+#include "picture_hi.h"
 
 #define MAX_FILES 4
 #define MAX_SHEETS 127                       /* 7 bits in the record (gs_hw.c, texmode) */
 #define MAX_PLACES 1024
 #define NAT 32                               /* sheets in GS memory at once */
+#define PICTURE 1000                         /* g_at sheet: above this a larger picture (picture_hi.h) */
 
 typedef struct { uint32_t w, h, first, n, psm; } Sheet;
 typedef struct { uint32_t x, y, w, h, ref[4]; const uint8_t *idx, *rgba; } Place;
@@ -131,24 +133,24 @@ static int match(uint32_t psm, uint32_t w, uint32_t h, const uint32_t *px, const
 
 void prompt_hi_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, uint32_t w, uint32_t n,
                       const uint32_t *px) {
-    if (!g_nsheets || !w || !n) return;
+    if (!w || !n) return;
     uint32_t lo, hi;
     gs_buf_range(bp, bw, psm, x + w, y + (n + w - 1) / w, &lo, &hi);
     prompt_hi_drawn(lo, hi);
     if ((psm != PSMT8 && psm != PSMT4) || x || y || n % w) return;
-    int sheet = match(psm, w, n / w, px, NULL);
-    for (int k = 0; k < NAT && sheet; k++)
+    int sheet = match(psm, w, n / w, px, NULL), picture = picture_hi_match(psm, w, n, px);
+    if (picture) picture += PICTURE;
+    for (int k = 0; k < NAT && (sheet || picture); k++)
         if (!g_at[k].sheet) {
-            g_at[k].sheet = sheet;
+            g_at[k].sheet = sheet ? sheet : picture;
             g_at[k].bp = bp; g_at[k].bw = bw; g_at[k].psm = psm; g_at[k].lo = lo; g_at[k].hi = hi;
             if (g_ahi == 0 || lo < g_alo) g_alo = lo;
             if (hi > g_ahi) g_ahi = hi;
-            break;
+            if (sheet) sheet = 0; else picture = 0;
         }
 }
 
 void prompt_hi_copy(uint32_t dpsm, uint32_t dbp, uint32_t dbw, uint32_t dx, uint32_t dy, uint32_t w, uint32_t h) {
-    if (!g_nsheets) return;
     uint32_t lo, hi;
     gs_buf_range(dbp, dbw, dpsm, dx + w, dy + h, &lo, &hi);
     prompt_hi_drawn(lo, hi);
@@ -156,11 +158,18 @@ void prompt_hi_copy(uint32_t dpsm, uint32_t dbp, uint32_t dbw, uint32_t dx, uint
 
 void prompt_hi_vram_loaded(void) { memset(g_at, 0, sizeof g_at); g_alo = g_ahi = 0; }
 
-int prompt_hi_sheet(uint32_t tbp, uint32_t tbw, uint32_t tpsm) {
+static int at(uint32_t tbp, uint32_t tbw, uint32_t tpsm, int picture) {
     if (tpsm != PSMT8 && tpsm != PSMT4) return 0;
     for (int i = 0; i < NAT; i++)
-        if (g_at[i].sheet && g_at[i].bp == tbp && g_at[i].bw == tbw && g_at[i].psm == tpsm) return g_at[i].sheet;
+        if (g_at[i].sheet && (g_at[i].sheet > PICTURE) == picture && g_at[i].bp == tbp && g_at[i].bw == tbw && g_at[i].psm == tpsm) return g_at[i].sheet;
     return 0;
+}
+
+int prompt_hi_sheet(uint32_t tbp, uint32_t tbw, uint32_t tpsm) { return at(tbp, tbw, tpsm, 0); }
+
+int prompt_hi_picture_at(uint32_t tbp, uint32_t tbw, uint32_t tpsm) {
+    int s = at(tbp, tbw, tpsm, 1);
+    return s ? s - PICTURE : 0;
 }
 
 /* ---- the pictures at the renderer's scale --------------------------------------------------- */

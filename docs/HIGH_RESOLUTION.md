@@ -241,6 +241,31 @@ the dialog font's replacement (BIZ UDPGothic Bold) at 6x, as places in a sharp.b
 - **Checked:** ws_rest (49 pictures) with Original 4x, Xbox 2x, PlayStation 6x; two battles at 6x;
   the settings menu; native: the same 49 pictures identical to the build before.
 
+### 4.11 The player's own larger pictures (2026-12-16)
+
+`mods/hd/<game path>.png` is drawn in place of the whole texture of that name at 2x and up, e.g.
+`mods/hd/dmap/ev/ev000.png` for /dmap/ev/ev000.tm2. For trying out enlarged or repainted
+backgrounds; nothing is shipped (an enlarged copy of the game's art is still the game's art).
+
+- **Getting the originals:** `tools/hd_export.py` writes them under those names (398 large 2D
+  pictures by default). Any size up to 8192, the same proportions (the title's is stored square
+  and stretched by the game); 6x is the most the screen shows.
+- **How:** hd_pictures.c sees each TIM2 the game loads and, when a PNG is there, keeps its
+  palette indices (gs/picture_hi.c, the last 8) and reads the PNG on a thread (80-95 ms for
+  4x). An upload with the same indices is that texture (followed in GS memory with the prompts);
+  gs_hw.hlsl `big_texel` reads the PNG there, with mip levels for lower scales. Wrapping, vertex
+  colours, fades and blending stay the game's; opaque parts get the texture's own largest
+  alpha (128, or 255 on the title). With other colours in the palette the game's picture is drawn.
+- The file's date is looked at each time the game loads the texture: leave the screen and come
+  back to see a changed picture. game.log (`hd]`) says what was read.
+- Only whole palette textures with 32-bit colours (all 2D art); "GPU (fast)", no shader preset.
+  Words and prompts (4.9, 4.10) come first where a sheet has both.
+- **Checked:** title and Twilight's Rest at 6x and 2x: a plain 4x copy sits on the original
+  exactly (a shift of one pixel is 6-10 times worse) with the same brightness; without mods/hd
+  ws_rest's 49 pictures at 1x and 4x are identical to the build before.
+- HLSL note: `a || !f(x, out y)` and `&&` run both sides; two functions writing the same out
+  value need separate ifs (the prompts vanished until then).
+
 ## 5. How it is checked
 
 1. **Exactness at every scale (automatic):** gsreplay at scale S writes GS memory

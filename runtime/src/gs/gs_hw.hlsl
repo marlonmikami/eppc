@@ -9,7 +9,7 @@
 #define REC_WORDS 16
 // record words (gs_hw.c, rec_of): 0 tbp, 1 tbw, 2 tpsm, 3 tw, 4 th, 5 texmode (bits 18-19:
 // the direct read mode, gs_mem.hlsl Tex.direct; bit 20: a letter of the sharper font, font_texel;
-// bits 21-27: a texture with sharper button prompts, prompt_texel),
+// bits 21-27: a texture with sharper button prompts, prompt_texel; bit 28: big_texel),
 // 6-9 minu maxu minv maxv, 10 texa, 11 clut slot, 12 flags, 13 fog colour
 // (bits 24-31: where the places start in prompt_tab),
 // 14 alpha test (ate | atst << 1 | aref << 4), 15 blend: FIX | C << 8 | A << 10 | B << 12 |
@@ -51,6 +51,8 @@ cbuffer Hw : register(b1) {
     float hw_off;          // 0.5 / scale: the GS samples pixel (x, y) at (x, y) (docs/HIGH_RESOLUTION.md)
     uint hw_s;             // the internal resolution scale S: S x S samples per GS pixel
     float2 hw_pad;
+    uint4 big_ref;         // the larger picture (picture_hi.c): two palette entries of the game's
+    float4 big_dim;        // texture (index, colour); that texture's size, the mip level, its alpha
 };
 
 #ifdef GS_PS
@@ -174,6 +176,28 @@ bool prompt_texel(Tex T, uint at, float tu, float tv, out uint tc) {
         return true;
     }
     return false;
+}
+
+// a larger picture in place of the whole texture (picture_hi.c, docs/HIGH_RESOLUTION.md 4.11),
+// premultiplied; alpha 255 = the most the game's texture has (128 or 255, big_dim.w); not with
+// other colours in the palette
+Texture2D<float4> big_pic : register(t11);
+bool big_texel(Tex T, float tu, float tv, out uint tc) {
+    tc = 0;
+    // repeated (the title picture is mapped from 0 down to -1), else kept at its edge
+    if (((T.texmode >> 14) & 3) == 0) tu -= floor(tu / (float)T.tw) * (float)T.tw;
+    if (((T.texmode >> 16) & 3) == 0) tv -= floor(tv / (float)T.th) * (float)T.th;
+    if (tu < 0 || tv < 0 || tu >= big_dim.x || tv >= big_dim.y) return false;
+    uint cpsm = (T.texmode >> 4) & 15, csa = (T.texmode >> 8) & 31;
+    bool t4 = T.tpsm == 0x14;
+    if (clut_lookup(T.clut, big_ref.x, cpsm, csa, t4, T.texa) != big_ref.y ||
+        clut_lookup(T.clut, big_ref.z, cpsm, csa, t4, T.texa) != big_ref.w)
+        return false;
+    float4 c = big_pic.SampleLevel(font_smp, (float2(tu, tv) + 0.5f / (float)T.ss) / big_dim.xy, big_dim.z);
+    float3 rgb = c.a > 0 ? saturate(c.rgb / c.a) : float3(0, 0, 0);
+    uint4 v = uint4((uint3)(rgb * 255.0f + 0.5f), (uint)(c.a * big_dim.w + 0.5f));
+    tc = v.r | (v.g << 8) | (v.b << 16) | (v.a << 24);
+    return true;
 }
 
 // the range a sprite's sub-samples may read on one axis, from its outermost native sample
@@ -319,8 +343,10 @@ POut ps_draw(VOut i) {
         }
         if (!(flags & H_SPRITE)) { pu = tu; pv = tv; }
         uint tc = 0;
-        if (((T.texmode >> 21) & 127) == 0 || !prompt_texel(T, rw(r, 13) >> 24, pu, pv, tc))
-            tc = ((T.texmode >> 20) & 1) ? font_texel(T, tu, tv) : tex_sample(T, tu, tv);
+        bool got = false;                    // one at a time: && calls both sides in HLSL
+        if (((T.texmode >> 21) & 127) != 0) got = prompt_texel(T, rw(r, 13) >> 24, pu, pv, tc);
+        if (!got && ((T.texmode >> 28) & 1) != 0) got = big_texel(T, pu, pv, tc);
+        if (!got) tc = ((T.texmode >> 20) & 1) ? font_texel(T, tu, tv) : tex_sample(T, tu, tv);
         tex_function(tc, T.texmode, cr, cg, cb, ca);
     }
     if (flags & H_FGE) fog_apply((int)fogv, rw(r, 13), cr, cg, cb);

@@ -20,6 +20,9 @@ void prompt_hi_vram_loaded(void);
 /* the sheet this texture is (1 and up), 0 when it is none of them */
 int prompt_hi_sheet(uint32_t tbp, uint32_t tbw, uint32_t tpsm);
 
+/* the larger picture (picture_hi.h) this texture has, slot + 1; 0: none */
+int prompt_hi_picture_at(uint32_t tbp, uint32_t tbw, uint32_t tpsm);
+
 /* the pictures at scale S in one RGBA texture (premultiplied) and the table the shader reads
  * (gs_hw.hlsl prompt_texel): per sheet 2 words (first place, places), from sheet 1 at word 0,
  * then per place PROMPT_HI_WORDS at *places_at; *changed when they differ from the last call's.

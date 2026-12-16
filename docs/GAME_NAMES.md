@@ -88,6 +88,92 @@ the PS2 pad's second button byte, high byte = its first). Input objects copy it 
   table), f_00265208 at 0x00265350 and 0x00264a1c (other Start tests, not the title's),
   f_002d5330.
 
+## Pictures and sprites (found 2026-12-16)
+
+Seen with EP_WATCH_READS on the load buffer (title to Twilight's Rest). A picture is a TIM2
+file, its sprites a .uad table beside it (format: TEXTURE_MAP.md).
+
+| Function | What it does |
+| --- | --- |
+| f_0020c6c8 | loads a sprite sheet for the 2D screens: the .tm2, then the .uad; called by each screen's own loader (f_0026a6c8 sysicn, f_0026a860 sysnum, f_00265470 the conversation windows, f_002d31e8 faces, f_0026c590 sic000) |
+| f_001bcaf0 -> f_001bcba0 | makes a texture object from a TIM2 file in memory (probably ulib/utex.c, whose known functions lie just before) |
+| f_001bdef8 -> f_001bdcc0 -> f_001bdc50 | copies the pixels into the game's own memory |
+| f_00205058, f_00205110 | TIM2: check the file header ("TIM2", version, alignment); find picture n |
+| f_00206b48, f_00205ff8, f_00206a10, f_00206b30, f_00206b78 | TIM2: read the picture header's palette and image types and sizes |
+| f_001cc450 -> f_001cc560 -> f_001cc588 | makes the sprite table object from a .uad (+0 rectangles, +2 sprites, +4 the rectangle array) |
+| f_001ce810 | sets a sprite node's sprite (+76 table object, +80 rectangle, +84 its number, +88 the sprite) |
+| f_001ce8e8 -> f_001ce7e0 -> f_001ccda0 | draws a sprite node |
+| f_001cea98 | decodes a .vly picture (the loading screen; ulib/uvly.c), not TIM2 |
+
+- **The load buffer** (0x009a26f0 in these runs) is shared: every .tm2, .uad, .vly, .upl goes
+  through it, and the game keeps its own copy. To change a picture for good, change it as it is
+  loaded (mods/) or find the copy (iop_ezmidi.c prompt_sheets_follow).
+- **In GS memory** pictures go mostly to block 0x3200 with their palette at 0x3f14, uploaded
+  whole again every frame they are used: a picture has no fixed place, only its content.
+- **What each label sprite says:** config/word_layout.json (sys009, sys027, sys040, sysnum: text
+  and rectangle), for code that needs "the sprite of STATUS".
+- The title background (/dmap/title/tit_bg00.tm2) is not a sprite but triangles, its texture
+  mapped from 0 down to -1 (wrapped); Twilight's Rest's (/dmap/ev/ev000.tm2) is a plain sprite.
+
+## The developers' source files (found 2026-12-16)
+
+The executable keeps `__FILE__` strings, passed with `__LINE__` to the debug allocator
+(f_001b29a8 allocate, f_001b2a18 free, f_001e5910 a pool's allocate) and to asserts.
+`tools/source_names.py` lists the functions that use one (line numbers in brackets). The linker
+keeps a file's functions together, so a function between two of the same file is most likely from
+it. ulib = the engine's library (textures, sprites, models, files), status = the 2D screens
+and menus, dmap = towns and maps, battle, fs = files and sound, lib / yolib / onlib = helpers.
+
+```
+test.c: f_001013c0
+view/vwdbg.c: f_00107b98, f_00107db0, f_00107ea0, f_00107f90, f_00108080, f_00108170, f_00108260, f_00108350, f_00108440
+dmap/preload.cc: f_0013d408, f_0013d880, f_0013daa0
+dmap/config.c: f_0015c150
+battle/btl_zchr.cc: f_0016fd00
+fs/cdfile.c: f_0018cff0, f_0018d058 (1449)
+fs/fsext.c: f_0018eec8 (54), f_0018f0c8 (134)
+fs/m_playpss.c: f_00192e88 (119/129), f_00194778
+fs/dbg_station.c: f_001990b8
+ulib/upleff.c: f_0019d740 (75), f_0019d910 (93)
+ulib/uplmot.c: f_001a0cb8 (176), f_001a11a8, f_001a12f8, f_001a14a0 (483), f_001a2b90
+ulib/upsload.c: f_001a3108 (82/729/811), f_001a49f0, f_001a4b78 (927), f_001a6070 (1577/1583)
+ulib/uplmodel.c: f_001a9658
+ulib/uplgbone.c: f_001ac038 (25)
+ulib/uplmcol.c: f_001ac970 (78/79), f_001aca50 (104), f_001acad8
+ulib/uplmem.c: f_001b2c68 (190)
+ulib/uplload.c: f_001b4238 (301/365/487/523/543/689/710/777/874/883), f_001b6a00 (1211/1245), f_001b7210 (1364), f_001b7468 (1405), f_001b77a0 (1477/1489), f_001b7938, f_001b7cd0 (1589/1590), f_001b7df0, f_001b8708, f_001b8910, f_001b8a60, f_001b8e40
+ulib/upmload.c: f_001b92e8, f_001b9d78 (491), f_001ba730, f_001ba7f0, f_001ba948 (810), f_001baa10 (827), f_001baad8, f_001bacf0, f_001bada0 (937/945)
+ulib/utex.c: f_001bbcf0 (612), f_001bc200, f_001bc2f0
+ulib/uvly.c: f_001cea98 (141/149)
+ulib/uptcl2.c: f_001d0f88, f_001d12d0, f_001d1358 (125)
+ulib/ufile.c: f_001d51b0 (460)
+ulib/uknj.c: f_001d5648 (374), f_001d6d10, f_001d80a0
+ulib/udraw.c: f_001d9660 (890/891), f_001d9fe8 (1276)
+ulib/umalloc.c: f_001e5c68
+ulib/uptclobj.c: f_001f2598 (39/43/80), f_001f26a0
+ulib/uipu.c: f_001f9d38, f_001f9e78 (541)
+ulib/uplmk.c: f_001ff890 (307), f_002010b8, f_00201470, f_002014d0, f_00201590 (1232), f_00201b18 (1635/1731)
+ulib/uplmksv.c: f_00202930 (76), f_00202e90
+ulib/uplconv.c: f_00203d48 (486), f_002043f8 (610/616), f_00204728 (653/654)
+yolib/mc.c: f_00206fb8, f_00207990, f_00207cd0, f_00207f90
+onlib/clsn.c: f_0020e480, f_002105b0, f_00213720
+lib/l10n.cc: f_00219798, f_00219f58, f_003b0740, f_003b0bd0 (88), f_003b0c38
+status/yomovie.c: f_00265208 (73)
+status/yomesswin.cc: f_00266318 (1178), f_002663f8
+status/YoPcp.cc: f_00268a18 (629)
+status/arbtnspr.c: f_0026a6c8 (56)
+status/PPPrmCtr.cc: f_0026d610 (300), f_0026dd48 (563), f_0026e000 (663), f_0026e220 (743), f_0026e440 (830), f_0026e5f8 (896), f_0026e898 (986)
+status/PPItem.cc: f_00276448 (698), f_002768d0 (856), f_00276c38 (976), f_00276f20 (1074)
+status/PPSkill.cc: f_00277e70 (94)
+status/PPLvPrm.cc: f_00278c18 (129), f_00278fa8 (265)
+status/himemblk.c: f_002d0728, f_002d0ad8, f_002d0b70
+status/hi_face.cc: f_002d32e8, f_002d3870, f_002d3f98 (491/492/519)
+status/hi_mf_utils.cc: f_002e3f70
+status/hi_battle_start.cc: f_002e6838 (208)
+status/yocopyright.c: f_00311738
+dmap/terrain.cc: f_00377b50
+```
+
 ## Other
 
 - 0x00552d58: pointer to the battle HUD (f_001196b0(hud, on): its +64 flag; +124 the cursor

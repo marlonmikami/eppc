@@ -35,6 +35,7 @@
 #include "gs_hw.h"
 #include "font_hi.h"
 #include "prompt_hi.h"
+#include "picture_hi.h"
 #include "thread_check.h"
 
 extern const char g_gs_hw_hlsl[];           /* gs_hw.hlsl, embedded at build time */
@@ -115,6 +116,7 @@ static struct {
     struct { uint32_t lo, hi; } treads[MAX_TREADS];   /* texture blocks the queued draws read */
     int ntreads;
     struct Surf *tsurf;                      /* the surface the queued draws read directly (t1) */
+    int big;                                 /* the larger picture they read (g_big index + 1), 0: none */
 } H;
 
 static int g_ok;
@@ -159,6 +161,9 @@ static ID3D11Texture2D *g_prompt_tex;
 static ID3D11ShaderResourceView *g_prompt_srv, *g_prompt_tab_srv;
 static ID3D11Buffer *g_prompt_tab;
 static uint32_t g_prompt_at;                 /* where the places start in the table */
+/* larger pictures in place of whole textures (picture_hi.c): t11, one a batch */
+typedef struct { ID3D11Texture2D *tex; ID3D11ShaderResourceView *srv; uint32_t w, h, ref[5], serial, pw; } BigPic;
+static BigPic g_big[PICTURE_HI_N];
 static ID3D11ShaderResourceView *g_snap_srv;
 static const Surf *g_snap_of;
 static Rect g_snap_rgb, g_snap_a;
@@ -203,6 +208,7 @@ int gs_hw_init(void) {
     g_scale = sc ? atoi(sc) : 1;
     if (g_scale < 1) g_scale = 1;
     if (g_scale > 8) g_scale = 8;
+    picture_hi_scale(g_scale);
     const char *dr = getenv("GS_DIRECT");
     g_direct = dr ? atoi(dr) != 0 : g_scale > 1;
     double t0 = (double)GetTickCount64();
@@ -247,7 +253,7 @@ int gs_hw_init(void) {
     d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     if (FAILED(ID3D11Device_CreateBuffer(g_dev, &d, NULL, &b_verts))) return 0;
     memset(&d, 0, sizeof d);
-    d.ByteWidth = 48;
+    d.ByteWidth = 80;
     d.Usage = D3D11_USAGE_DYNAMIC;
     d.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -374,6 +380,12 @@ static void cb_set(uint32_t rec_base, uint32_t tri_base, const uint32_t a[4]) {
     f[8] = 0.5f / (float)g_scale;
     u[9] = (uint32_t)g_scale;
     u[10] = u[11] = 0;
+    const BigPic *b = H.big ? &g_big[H.big - 1] : NULL;
+    for (int k = 0; k < 4; k++) u[12 + k] = b ? b->ref[k] : 0;
+    f[16] = b ? (float)b->w : 1; f[17] = b ? (float)b->h : 1;
+    float lod = b ? log2f((float)b->pw / (float)b->w / (float)g_scale) : 0;   /* smaller than it is: its mip levels */
+    f[18] = lod > 0 ? lod : 0;
+    f[19] = b ? (float)b->ref[4] : 0;
     ID3D11DeviceContext_Unmap(g_ctx, (ID3D11Resource *)b_hw, 0);
 }
 
@@ -755,7 +767,7 @@ void gs_hw_reset(void) {
 /* ---- drawing --------------------------------------------------------------------------- */
 static void hw_flush(void) {
     gs_gpu_execute();                        /* what the exact renderer queued comes first */
-    if (!H.nverts) { H.ntreads = 0; H.tsurf = NULL; return; }
+    if (!H.nverts) { H.ntreads = 0; H.tsurf = NULL; H.big = 0; return; }
     uint64_t c0 = __builtin_ia32_rdtsc();
     g_tq_kind = GSM_TQ_HW_DRAW;
     gsm_tq_begin_batch();
@@ -778,6 +790,10 @@ static void hw_flush(void) {
     if (g_prompt_srv) {
         ID3D11DeviceContext_PSSetShaderResources(g_ctx, 9, 1, &g_prompt_srv);
         ID3D11DeviceContext_PSSetShaderResources(g_ctx, 10, 1, &g_prompt_tab_srv);
+        ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_font_smp);
+    }
+    if (H.big) {
+        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 11, 1, &g_big[H.big - 1].srv);
         ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_font_smp);
     }
     ID3D11DeviceContext_VSSetShader(g_ctx, vs_draw, NULL, 0);
@@ -816,6 +832,7 @@ static void hw_flush(void) {
     H.nverts = H.nrecs = H.nruns = H.ntris = 0;
     H.ntreads = 0;
     H.tsurf = NULL;
+    H.big = 0;
     g_gpu_cycles += __builtin_ia32_rdtsc() - c0;
 }
 
@@ -1217,6 +1234,36 @@ static int prompts_ready(void) {
     return a && g_prompt_srv && g_font_smp;
 }
 
+/* a larger picture as a texture with its mip levels, made when its pixels arrive: 1 when there */
+static int big_ready(int slot) {
+    BigPic *b = &g_big[slot];
+    PictureHi p;
+    if (!picture_hi_get(slot, &p)) return 0;
+    if (p.serial != b->serial || p.px) {
+        hw_flush();                          /* queued draws keep the one they were made with */
+        if (b->srv) ID3D11ShaderResourceView_Release(b->srv);
+        if (b->tex) ID3D11Texture2D_Release(b->tex);
+        memset(b, 0, sizeof *b);
+        b->serial = p.serial; b->w = p.w; b->h = p.h; b->pw = (uint32_t)p.pw;
+        memcpy(b->ref, p.ref, sizeof b->ref);
+    }
+    if (p.px) {
+        D3D11_TEXTURE2D_DESC d = {0};
+        d.Width = (UINT)p.pw; d.Height = (UINT)p.ph; d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM; d.SampleDesc.Count = 1;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        d.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+        if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, NULL, &b->tex)) &&
+            SUCCEEDED(ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)b->tex, NULL, &b->srv))) {
+            ID3D11DeviceContext_UpdateSubresource(g_ctx, (ID3D11Resource *)b->tex, 0, NULL, p.px, (UINT)p.pw * 4, 0);
+            ID3D11DeviceContext_GenerateMips(g_ctx, b->srv);
+        }
+        free(p.px);
+        linear_sampler();
+    }
+    return b->srv && g_font_smp;
+}
+
 int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     TC_GPU();
     if (!g_ok) return 0;
@@ -1324,6 +1371,11 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         prompts = prompt_hi_sheet(S->tbp, S->tbw, S->tpsm);
         if (prompts && !prompts_ready()) prompts = 0;
     }
+    int big = 0;                             /* a texture with a larger picture (picture_hi.c) */
+    if (S->tme && g_scale > 1) {
+        big = prompt_hi_picture_at(S->tbp, S->tbw, S->tpsm);
+        if (big && !big_ready(big - 1)) big = 0;
+    }
     size_for(S->fbw * 64, h);                /* before either surface: growing drops them all */
     Surf *rt = get_surf(0, S->fbp, S->fbw, S->fpsm, h);
     Surf *ds = need_z ? get_surf(1, S->zbp, S->fbw, S->zpsm, h) : NULL;
@@ -1371,8 +1423,10 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
      * batch (queued draws may render to it), and so does a draw into the bound one */
     if (H.tsurf && rt == H.tsurf) hw_flush();
     else if ((dmode == 1 || dmode == 2) && tsurf != H.tsurf && H.nverts) hw_flush();
+    if (big && H.big != big && H.nverts) hw_flush();
     if (H.nverts + 6 > MAX_VERTS || H.nrecs >= MAX_RECS || H.nruns >= MAX_RUNS || H.ntris >= MAX_TRIS) hw_flush();
     if (dmode == 1 || dmode == 2) H.tsurf = tsurf;
+    if (big) H.big = big;
     if (dmode) st.direct++;
     if (S->tme) add_tread(tlo, thi);
     if (wmask & 8) {                         /* the alpha written: As (| 0x80 with FBA) */
@@ -1422,7 +1476,8 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         rec[0] = S->tbp; rec[1] = S->tbw; rec[2] = S->tpsm; rec[3] = S->tw; rec[4] = S->th;
         rec[5] = (uint32_t)S->tfx | ((uint32_t)S->tcc << 2) | (S->cpsm << 4) | (S->csa << 8) |
                  ((uint32_t)S->bilinear << 13) | ((uint32_t)S->wms << 14) | ((uint32_t)S->wmt << 16) |
-                 ((uint32_t)dmode << 18) | ((uint32_t)font << 20) | ((uint32_t)prompts << 21);
+                 ((uint32_t)dmode << 18) | ((uint32_t)font << 20) | ((uint32_t)prompts << 21) |
+                 (big ? 1u << 28 : 0);
         if (prompts) rec[13] = g_prompt_at << 24;
         rec[6] = (uint32_t)S->minu; rec[7] = (uint32_t)S->maxu; rec[8] = (uint32_t)S->minv; rec[9] = (uint32_t)S->maxv;
         rec[10] = BITS(S->texa, 0, 8) | (BITS(S->texa, 15, 1) << 8) | (BITS(S->texa, 32, 8) << 16);
@@ -1604,6 +1659,7 @@ void gs_hw_vblank(void) {
         drop_all();
         gs_logf("hardware renderer: scale %d -> %d", g_scale, want);
         g_scale = want;
+        picture_hi_scale(g_scale);
         const char *dr = getenv("GS_DIRECT");
         g_direct = dr ? atoi(dr) != 0 : g_scale > 1;
         gs_logf("hardware renderer: surfaces %dx%d at scale %d (%.0f MB each, %.0f MB a 16-bit one)", g_rt_w, g_rt_h,

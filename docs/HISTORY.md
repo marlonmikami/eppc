@@ -1697,3 +1697,6 @@ game-style-menu; step 1, the sounds.
 - Owner: the menu's yellow values and gold title were still soft: those fonts did not get the
   picture's density (only PushFont sets it); set for all four now. Painted words and numbers drawn
   again with the font, from config/word_layout.json: HIGH_RESOLUTION.md 4.10.
+- Larger pictures from mods/hd (owner: to try upscaled backgrounds): HIGH_RESOLUTION.md 4.11. For the
+  targeted decomp: the picture and sprite functions, and the source files' names left in the
+  executable (tools/source_names.py): GAME_NAMES.md.

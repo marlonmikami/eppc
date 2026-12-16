@@ -42,6 +42,11 @@ Original (PS2) / Nintendo / PlayStation / Xbox, switched live; each style a pack
 config/prompts/. Nintendo waits for the pack author's permission (asked; nintendo.json and
 nintendo.bin stay out of git until then). HISTORY.md, 2026-12-15 entries.
 
+**Done (2026-12-16, waiting for the owner's try): larger pictures from mods/hd** in place of the
+game's, for the owner's upscaling tests (HIGH_RESOLUTION.md 4.11). Open, depending on how they
+look: an upscaler run by the setup on the player's own disc (nothing of the game shipped), or
+reading PCSX2's texture pack names.
+
 **Done (2026-12-16, waiting for the owner's look): painted words and numbers sharp at 2x and up**:
 the OK / Back / Select bars, the save list, the Twilight's Rest plates, all digits and stat labels
 (docs/HIGH_RESOLUTION.md 4.10, with what is still soft). An update needs the setup's picture step.
@@ -137,6 +142,8 @@ with code patches; no function override was needed for it. The two pieces planne
    states, the battle map, UI tree, input): address -> function / variable name, struct layouts; used by the generated
    code (comments or names), the tools (traces, profiler, disassembler) and the overrides, so
    what is learned accumulates.
+   2026-12-16: pictures and sprites (file to screen), and tools/source_names.py: 130 functions
+   placed in 47 of the developers' own source files.
 Then a first feature to rewrite (suggested: the text renderer, for the sharper-text goal);
 verify each rewrite against the recompiled original with replays.
 
@@ -179,8 +186,8 @@ trying saves/mc0 as a folder card in PCSX2.
   version, the performance items, icon tooltips, more than 60 fps, more save slots, widescreen
   menus, depth effects. Parked: Discord, sharper text / higher resolution (partly done).
 - Longer-term ideas (2026-12-10): save states, depth-buffer post effects (AO, depth of field on
-  the 3D maps). HD texture packs: dropped (owner, 2026-12-12: the existing AI-upscaled pack
-  looks bad; not supported).
+  the 3D maps). HD texture packs: dropped 2026-12-12 (the existing AI-upscaled pack
+  looks bad); since 2026-12-16 the player's own larger pictures load from mods/hd (below "Done").
 
 ## Renderers
 

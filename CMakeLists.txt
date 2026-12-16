@@ -54,7 +54,7 @@ foreach(hlsl gs_mem gs_gpu gs_hw)
 endforeach()
 add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c
     runtime/src/gs/gs_gpu_mem.c runtime/src/gs/gs_gpu.c runtime/src/gs/gs_hw.c runtime/src/gs/font_hi.c
-    runtime/src/gs/prompt_hi.c
+    runtime/src/gs/prompt_hi.c runtime/src/gs/picture_hi.c
     runtime/src/thread_check.c ${EP_GS_HLSL_C})
 target_include_directories(ep_gs PUBLIC runtime/include runtime/src/gs)
 target_link_libraries(ep_gs PUBLIC synchronization d3d11 d3dcompiler dxguid gdi32)
@@ -112,6 +112,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/controls.c
     runtime/src/overlay.cpp
     runtime/src/menu_art.c
+    runtime/src/hd_pictures.c
     runtime/src/ipu.c
     runtime/src/memory.c
     runtime/src/hw.c
