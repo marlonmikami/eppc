@@ -167,3 +167,36 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | performance overlay, `EP_SHOW_FPS=detailed` (F3 cycles Off / FPS / Detailed) | on screen: shown / game frame rates, VPS, speed, renderer, frame times with a 4 s graph (blue: between shown frames, green: game frames), the game thread's time (game, graphics, present, idle), feed thread, GPU, uneven frames, skipped pictures (a finished picture never presented: the one before was shown late; cyan marks), dropped presents, disc reads, shader compiles. In game.log while on (not in fast forward): `perf] uneven: a game frame lasted N vblanks (usual U)` with that frame's breakdown, `skipped picture`, `long vblank` (> 25 ms), `present dropped`, `slow disc read`. `EP_PRESENT_NO_WAIT=1` brings back the GPU present race of before 2026-12-12 (a test of the skipped count: recording 8 live, 85 against 0). Test screenshots (present_shot) cost about 20 ms each: a long vblank right after one is the test's | runtime/src/perf_hud.c |
 | `EP_PROF=from,to` + `tools/profres.py` | sampling profile of the EE thread in a game-time window (DLLs named) | PS2_PORT_PLAYBOOK.md section 11 |
 | `EP_CLOCK_CALLERS=1` | who reads the clock how often | src/log.c |
+
+## Less used switches
+
+Mostly from finished investigations; read the code named before relying on one.
+
+| Switch | What it does | Where |
+| --- | --- | --- |
+| `EP_DATA=<folder>`, `EP_FAST_DIALOG=0/1` | [General] data / fast_dialog for one run | config.c |
+| `EP_NO_AUDIO=1` | no sound output or mixing at all (muted runs use EP_VOLUME=0) | audio.c |
+| `EP_AUDIO_DUMP=<file>` | the mixed sound as raw samples into a file | audio.c |
+| `EP_VOICE_RATE=<Hz>` | sample rate for voice clips (44100) | iop_ezmidi.c |
+| `EP_DUMP_205=1` | the sound driver's 0x205 status requests, logged when they change | iop_ezmidi.c |
+| `EP_VU1_INTERP=1` | VU1 through the interpreter only (EP_VU1_CHECK: both, compared) | gs/vu1.c |
+| `EP_VU1_CAPTURE=<folder>`, `EP_VU1_NO_CAPTURE=1` | where VU1 programs not yet recompiled are saved; save none | gs/vu1.c |
+| `EP_VU1_TRACE_COUNT=<n>` | how many runs EP_VU1_TRACE logs (1) | gs/vu1.c |
+| `EP_TRACE_VIF=1` | the VIF1 trace for the whole run | gfx.c |
+| `EP_TRACE_BIG_DMA=<s>`, `EP_TRACE_DMA_SRC=<lo>,<hi>` | DMA transfers of 1024+ quadwords from second s on; those reading this address range (hex) | gs/vif.c |
+| `EP_TIMELINE=<from>,<to>` | logs hardware events between two times (seconds) | hw.c |
+| `EP_FLUSH_SITES=1` | which code makes the software GS wait for its workers | gs/gs.c |
+| `EP_NO_GS_IRQ=1`, `EP_GS_IRQ_DELAY=<ms>`, `EP_NO_TIMER_IRQ=1`, `EP_FIELD_INVERT=1`, `EP_FEED_NO_VBLANK_SYNC=1` | timing experiments: no GS FINISH interrupt / its delay; no timer interrupts; the other field first; no wait for a frame's graphics work at the vblank | gfx.c, hw.c |
+
+## Other tools
+
+| Tool | What it does | Details |
+| --- | --- | --- |
+| `tools/build_from_iso.sh <iso>` | disc image to a runnable build: executable, recompile, build, extract the data | header |
+| `tools/extract_iso.py <iso> <dir>` | the disc's files plus disc_index.txt, to run without the image | docstring |
+| `tools/extract_disc.py <iso> [dir]` | the disc's files only (`--list`, `--elf-only`) | docstring |
+| `tools/game_info.py <NAME>` | the game's names and numbers from runtime/src/game_info.h, for scripts | docstring |
+| `tools/mcd.py <card.ps2> [--extract dir]` | list or extract the saves in a PCSX2 memory card image | docstring |
+| `tools/gsdump.py <dump.gs.zst ...>` | decompress PCSX2 GS dumps for gsreplay (needs the zstandard package) | docstring |
+| `tools/gfxreplay.c`, `tools/vu1replay.c` | sources of the replay programs (built with the program): graphics stream recordings, VU1 runs | docs/GFX_RECORD.md, docs/VU1_RECOMPILER.md |
+| `tools/make_icon.py` | draws the program icon | docstring |

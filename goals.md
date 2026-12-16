@@ -13,6 +13,7 @@ partial progress is noted on the item.
 - [x] Performance: Run at 60 fps at least
 - [x] Save location: the `saves` folder next to the program
 - [x] Runs well on modest PCs
+- [x] Controller support: Xbox, PS5, Others
 
 ## Bonus
 
@@ -49,6 +50,8 @@ partial progress is noted on the item.
 - [x] Faster loading of saves
 - [x] Speed up dialog (being able to press X to skip sooner)
 - [x] Being able to press Y to see an enemy's weakness while targeting with an attack
+- [x] Pressing [CROSS] starts the game
+- [x] Make the menu look like it's a part of the game?
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
 
@@ -57,12 +60,16 @@ partial progress is noted on the item.
 - [x] CRT shaders: CRT Consumer, CRT Lottes, two Mega Bezel presets and FSR are included. Some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader.
 - [x] 16:9 widescreen (PCSX2 patch (Arapapa))
 - [x] HDR suport: an SDR-to-HDR expansion with brightness / peak / saturation in the settings menu
-- [x] Xbox button prompts: swap the original ps2 prompts with xbox
+- [-] Button Prompts:
+    - [X] Xbox
+    - [X] Playstation
+    - [-] Nintendo (Waiting confirmation on permission)
 - [-] Higher rendering resolution and PCSX2-like graphics options (The game doesn't benefit much from it)
 - [-] Sharper text: work on having smoother text (turn off anti-flicker, lot's of baked in fonts)
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
 - [ ] Depth effects on the 3D maps? (very small gain)
+- [ ] Upscaling the button prompts
 
 ### Fixes from the original game
 
@@ -78,5 +85,4 @@ partial progress is noted on the item.
 - [x] Slight choppiness when walking up and down the stairs
 - [x] Lottes shader black border
 - [x] Mega bezel loads twice?
-- [ ] Some stuff need to be made more project independant
 - [ ] More than 60 fps: keep the game logic at a fixed 60 per second and draw extra frames that blend positions and the camera between the last two logic frames

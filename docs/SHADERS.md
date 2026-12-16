@@ -118,7 +118,8 @@ picture as 224 lines (4 pixels per scanline at 896):
   whole multiple too (1280x896 at 1080p, a little wider than 4:3). Picture size
   now has three modes (owner: the ones that matter for shaders): Stretch (4:3)
   1440x1080 at 1080p, Stretch (keep aspect ratio, square pixels) 1543x1080,
-  Integer Scaling 1280x896.
+  Integer Scaling 1280x896. (In the menu since 2026-12-15: Stretch 4:3, Aspect Ratio,
+  Integer Scaling.)
 
 Compared on the title and Status screens (present shots, scale integer, no
 other change): at 448 lines crt-easymode and crt-guest-advanced show mostly the

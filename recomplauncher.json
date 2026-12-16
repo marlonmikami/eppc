@@ -69,7 +69,7 @@
       "defaults": { "Video/resolution_scale": "1" }
     },
     {
-      "id": "widescreen", "label": "Widescreen 16:9", "group": "Video",
+      "id": "widescreen", "label": "Widescreen (16:9)", "group": "Video",
       "help": "Shows more at the sides of the 3D view. Some menus look stretched.",
       "choices": [
         { "label": "Off", "set": { "Video/widescreen": "false" } },
@@ -89,9 +89,9 @@
       "id": "scale", "label": "Picture Size", "group": "Video",
       "help": "How the picture fills the screen.",
       "choices": [
-        { "label": "Stretch", "set": { "Video/scale": "stretch" } },
-        { "label": "Square pixels", "set": { "Video/scale": "stretch_aspect" } },
-        { "label": "Whole multiples", "set": { "Video/scale": "integer" } }
+        { "label": "Stretch 4:3", "set": { "Video/scale": "stretch" } },
+        { "label": "Aspect Ratio", "set": { "Video/scale": "stretch_aspect" } },
+        { "label": "Integer Scaling", "set": { "Video/scale": "integer" } }
       ],
       "defaults": { "Video/scale": "stretch" }
     },
@@ -108,7 +108,7 @@
       "defaults": { "Video/button_prompts": "auto" }
     },
     {
-      "id": "flicker", "label": "Original Anti-Flicker Filter", "group": "Video",
+      "id": "flicker", "label": "Original Anti-Flicker", "group": "Video",
       "help": "The game's line blending for interlaced TVs. Softer picture.",
       "choices": [
         { "label": "Off", "set": { "Video/flicker_filter": "false" } },
@@ -117,7 +117,7 @@
       "defaults": { "Video/flicker_filter": "false" }
     },
     {
-      "id": "logos", "label": "Skip Logos", "group": "Gameplay",
+      "id": "logos", "label": "Skip the Logos at Start", "group": "Gameplay",
       "choices": [
         { "label": "On", "set": { "General/skip_logos": "true" } },
         { "label": "Off", "set": { "General/skip_logos": "false" } }

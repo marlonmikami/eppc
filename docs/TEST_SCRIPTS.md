@@ -77,7 +77,9 @@ window (RAM, screenshot and thread states into game.log).
 
 The owner's recording set of 2026-12-11 (lockstep: replays exactly at any speed;
 each with its saves in `<name>_saves/`, local only; the originals are
-`dist/recordings/recording_0..9.txt`; rec10-13 of 2026-12-12 from `recording_10..13`).
+`dist/recordings/recording_0..9.txt`; rec10-14 of 2026-12-12 from `recording_10..14`).
+`recording_15` (2026-12-15; OPTIONS > a change > the game's "Exit without saving changes?"
+box) is only there: not a test route.
 Pick from this list before writing a new route; rec10 is long (233 s): use a shorter,
 more specific one when it covers the place.
 

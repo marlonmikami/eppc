@@ -54,6 +54,8 @@ working rules are in `docs/AGENT_GUIDE_DRAFT.md`.
 
 - `iop_ezmidi.c` (the game's own sound and file driver; another game has its own,
   unless it also uses EZMIDI), `sound_check.c`, `target_info.c`, `gs/font_hi.c`.
+- `menu_art.c` (the settings menu's art, read from this game's disc; without it the menu keeps
+  its plain look).
 - `dat_extract.py`, `texmap.py`, `icon_scan.py`, `prompt_paste.py`, `bezel_bg.py`,
   `make_icon.py`: this game's archives and art. The ideas transfer.
 - In `config/`: `code_patches.txt`, `extra_functions.txt` (functions the recompiler

@@ -761,3 +761,20 @@ is now handled.
   mark already visible at native was stray texels in the font file itself: find the file by
   searching the extracted data for a few texture rows taken from GS memory, and mend the bytes
   as the disc is read, each byte checked first so other disc versions are untouched.
+- 2026-12-15 Eternal Poison: **never read the disc on the mixer or the game thread.** A drive
+  can stall 20-230 ms for reasons outside the program. Read inside the mixer, that emptied the
+  sound queue and, through the audio lock, held up the game thread: a sound gap and a picture
+  hitch together. Cure: streams read ahead (~2 s) on their own thread, loads on a loader thread
+  that answers later, as the PS2's IOP did; load at once only in recorded tests. First build a
+  switch that makes the drive slow on demand (EP_DISC_DELAY) and a counter for sound gaps.
+- 2026-12-15 Eternal Poison: **controllers: XInput alone misses many pads.** DirectInput and
+  PlayStation modes need SDL 3 (loaded at run time, no build dependency; its events pumped on
+  the thread that set it up; XInput as the fallback). Map buttons by position, not by label:
+  with labels, confirm and back swapped on a Switch controller.
+- 2026-12-15 Eternal Poison: **a menu that looks like the game's, from the player's disc.** Find
+  the screen's textures from the file loads in game.log, dump one frame of it and list the
+  sprites (prims_at.py): corners, texels and colours give the layout exactly; a dump of many
+  frames gives animations (a glow's alpha per frame). Keep the UI library for navigation and
+  values and replace only the drawing. Two traps: the GS samples at whole pixel positions, so
+  the same corners in Direct3D come out sharper until everything is moved half a pixel; and
+  then each part must repeat its own edge texels, or neighbouring art in the texture bleeds in.

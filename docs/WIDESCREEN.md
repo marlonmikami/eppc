@@ -2,7 +2,8 @@
 
 ## For players
 
-`game.ini` `[Video] widescreen = true` (or the settings menu, live): the 3D view
+`game.ini` `[Video] widescreen = true` (or the settings menu, Video, in the group
+"Upscaling (Work in progress)"; after a restart): the 3D view
 shows more at the sides, the picture is shown at 16:9, and movies stay 4:3. Screens
 the patch covers keep their proportions; the rest (most menu windows and their text,
 the battle unit bar) look stretched sideways, as with the same patch on PCSX2.

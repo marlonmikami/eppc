@@ -1,4 +1,4 @@
-# Roadmap (2026-12-12)
+# Roadmap (2026-12-15)
 
 Order is a recommendation; the owner's feature list is `goals.md`, the current work is in
 docs/STATUS.md ("Resume here").
@@ -11,9 +11,11 @@ docs/STATUS.md ("Resume here").
   default since beta.3), IPU movies, sound (EZMIDI HLE), saving, the 3D attack view.
 - 60 fps on desktop PCs and on the Vega 8 laptop, the 3D attack included (docs/PERFORMANCE.md).
 - PC features: game.ini and the settings menu, remapping, logo skip, 16:9, fast forward, CRT
-  shaders (Consumer, Lottes, Mega Bezel, FSR), HDR, Xbox prompts, internal resolution 1x-6x,
-  F3 overlay, fully portable, single executable (the launcher builds the game from the
-  player's disc). Release script and clean-PC test done; public betas up to 1.0.0-beta.3.
+  shaders (Consumer, Lottes, Mega Bezel, FSR), HDR, internal resolution 1x-6x,
+  F3 overlay, controllers through SDL 3
+  (Xbox, PlayStation, Switch Pro), prompt styles, a settings menu in the game's own look, fully portable, single executable (the launcher builds the game from the
+  player's disc). Release script and clean-PC test done; public betas up to 1.0.0-beta.5;
+  RecompLauncher support.
 - Fixes to the original game: readable conversation text, texture seams and shadows, anti-flicker
   off by default (docs/PORT_FEATURES.md).
 - First targeted-decomp feature: monster info while targeting (docs/TARGET_INFO.md), with the
@@ -54,13 +56,13 @@ could be skipped (docs/HARDWARE_RENDERER.md 13.8). Details: docs/STATUS.md "Open
 
 ## D. Testing tools
 
-Savestate-like snapshots, a bug-report mode for players, a thread checker, a sound-to-image tool
-(goals.md).
+Savestate-like snapshots, a bug-report mode for players, a sound-to-image tool (goals.md).
+Done: the thread checker (docs/THREADS.md).
 
 ## E. Platforms and release
 
 1. An auto updater.
-2. PCSX2 save import / export; PlayStation controllers.
+2. PCSX2 save import / export.
 3. Linux, then Mac (the runtime is Win32 today: windowing, threads, timers, file paths, D3D11).
 4. The Japanese release (Poison Pink, SLPS-25854): recompiles and boots, but every hard-coded
    address in the port would need its Japanese twin. Parked, no priority (docs/STATUS.md).

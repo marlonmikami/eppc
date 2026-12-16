@@ -11,7 +11,7 @@ shader), written from scratch (RetroArch is GPL).
 
 | setting | default | what |
 | --- | --- | --- |
-| `hdr` | `auto` | `auto`: HDR when the window's display is in HDR mode (Windows: Settings > Display > Use HDR); `off`; `on` (always, for testing) |
+| `hdr` | `auto` | `auto`: HDR when the window's display is in HDR mode (Windows: Settings > Display > Use HDR); `off`; `on` (always, for testing; game.ini only, the menu offers AUTO and OFF) |
 | `hdr_brightness` | 200 | nits for the game's white (paper white); raise it if the picture looks dim |
 | `hdr_peak` | 600 | nits for the brightest highlights (about the TV's peak); equal to `hdr_brightness`: no expansion |
 | `hdr_saturation` | 1 | 0.5-2 |
