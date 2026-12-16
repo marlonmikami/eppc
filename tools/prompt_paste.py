@@ -12,6 +12,12 @@ and mods/prompts_nintendo the same for those styles; else the game's own prompts
 game pixels are shipped: the layout holds coordinates only, the icon set's sheet our own
 (or free-to-use) pictures.
 
+It also writes <mods dir>/sharp.bin: every pasted place again at SHARP times the size, for
+the renderer at an internal resolution above 1 (runtime/src/gs/prompt_hi.c,
+docs/HIGH_RESOLUTION.md 4.9; layout of the file: write_sharp()); with --words also the words
+painted into the same textures (word_paste.py). Made from the player's own
+textures like the .tm2 files: never shipped.
+
 layout.json (per game, committed):
     {"textures": {
         "/status/sysicn.tm2": [
@@ -78,6 +84,7 @@ import concurrent.futures
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -88,6 +95,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import dat_extract  # noqa: E402
 from tim2png import decode  # noqa: E402
+
+SHARP = 6       # the renderer's largest internal resolution: smaller ones are averaged down from it
 
 
 def find_files(data_dir):
@@ -244,31 +253,31 @@ def unlabel(im):
     return (x0 / W, y0 / H, x1 / W, y1 / H)
 
 
-def menu_lines(ic, spec):
+def menu_lines(ic, spec, k=1):
     """three white lines (a Menu symbol) drawn to the left of the scaled icon in whole
     pixels, on transparency: spec = [width, thickness, space between, gap to the icon]"""
-    w, t, s, g = spec
+    w, t, s, g = (v * k for v in spec)
     h = 3 * t + 2 * s
     out = Image.new("RGBA", (w + g + ic.width, max(h, ic.height)), (0, 0, 0, 0))
     y0 = (out.height - h) // 2
-    for k in range(3):
-        out.paste((255, 255, 255, 255), (0, y0 + k * (t + s), w, y0 + k * (t + s) + t))
+    for n in range(3):
+        out.paste((255, 255, 255, 255), (0, y0 + n * (t + s), w, y0 + n * (t + s) + t))
     out.alpha_composite(ic, (w + g, (out.height - ic.height) // 2))
     return out
 
 
-def draw_label(ic, box, text, font="verdanab.ttf", colour=(255, 255, 255, 255), fit_texts=()):
+def draw_label(ic, box, text, font="verdanab.ttf", colour=(255, 255, 255, 255), fit_texts=(), k=1):
     """text as large as fits the face (box in fractions) with a margin, centred on
     it; fit_texts: all labels of the set, so each gets the size the widest fits
-    (LB and RB alike)"""
+    (LB and RB alike); k: the icon is k times the game's size (the margins too)"""
     from PIL import ImageDraw, ImageFont
     fx0, fy0, fx1, fy1 = box[0] * ic.width, box[1] * ic.height, box[2] * ic.width, box[3] * ic.height
     fw, fh = fx1 - fx0, fy1 - fy0
     best = None
-    for size in range(4, 64):
+    for size in range(4, 64 * k):
         f = ImageFont.truetype(font, size)
         boxes = [f.getbbox(q) for q in (fit_texts or (text,))]
-        if any(r - l > fw - 3 or b - t > fh - 2 for l, t, r, b in boxes):
+        if any(r - l > fw - 3 * k or b - t > fh - 2 * k for l, t, r, b in boxes):
             break
         best = f
     if not best:
@@ -307,6 +316,114 @@ def draw_caption(pic, x, y, w, h, text, f, colour=(255, 255, 255, 255), edge=(40
     pic.alpha_composite(layer, (x, y))
 
 
+def place_icon(pic, p, icon, o, opts, k=1):
+    """one place's icon pasted into pic (the texture, or the texture k times larger: the
+    same rectangle of it, the icon in k times the detail)"""
+    x, y, w, h = p["rect"]
+    g = p.get("grow", 0) - p.get("inset", 0)
+    x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
+    if o.get("caption"):
+        ch = p.get("caption_h", 10)
+        caps = [v["caption"] for v in opts.values() if v.get("caption")]
+        f = caption_font(caps, w, ch, o.get("font", "verdanab.ttf"))
+        if f:
+            layer = Image.new("RGBA", (w, ch), (0, 0, 0, 0))
+            draw_caption(layer, 0, 0, w, ch, o["caption"], f)
+            pic.alpha_composite(layer.resize((w * k, ch * k), Image.NEAREST), (x * k, (y + h - ch) * k))
+        h -= ch
+    # the size in whole texels, then times k: both pictures put the icon on the same spot
+    nw, nh = (w, h) if o.get("stretch") else fit_size(icon, w, h, p.get("aspect", 1.0))
+    ic = scaled(icon, nw * k, nh * k)
+    if o.get("label"):
+        draw_label(ic, icon.info["face"], o["label"], o.get("font", "verdanab.ttf"),
+                   tuple(o.get("label_colour", (255, 255, 255, 255))),
+                   [v.get("label_fit", v["label"]) for v in opts.values()
+                    if v.get("label") and v.get("label_group") == o.get("label_group")], k)
+    if o.get("menu_lines"):
+        ic = menu_lines(ic, o["menu_lines"], k)
+    iw, ih = ic.width // k, ic.height // k
+    ax = {"left": 0, "right": w - iw}.get(p.get("align"), (w - iw) // 2)
+    pic.alpha_composite(ic, ((x + ax) * k, (y + (h - ih) // 2) * k))
+
+
+def sharp_place(erased, places, p, icons, opts):
+    """a place SHARP times larger -> (its rectangle in texels, the RGBA picture): the icon
+    from the sheet over the texture without it, enlarged as the GS's own filter does. The
+    rectangle: what the paste changed, and a texel around it, so that the game's own
+    picture goes on at its edge without a step."""
+    x, y, w, h = p["rect"]
+    g = max(0, p.get("grow", 0))
+    W, H = erased.size
+    m = 2                                       # the neighbours the filter reads
+    x0, y0, x1, y1 = max(0, x - g - m), max(0, y - g - m), min(W, x + w + g + m), min(H, y + h + g + m)
+    whole = erased
+    for n in places:                            # a neighbour reaching in: as the game's size has it
+        nx, ny, nw, nh = n["rect"]
+        if n is not p and icons.get(n["icon"]) is not None and \
+                nx - g < x1 and x0 < nx + nw + g and ny - g < y1 and y0 < ny + nh + g:
+            whole = whole.copy()
+            place_icon(whole, n, icons[n["icon"]], opts.get(n["icon"], {}), opts)
+    old = whole.crop((x0, y0, x1, y1))
+    icon, o = icons[p["icon"]], opts.get(p["icon"], {})
+    new = old.copy()
+    place_icon(new, dict(p, rect=[x - x0, y - y0, w, h]), icon, o, opts)
+    a, b = old.load(), new.load()
+    diff = [(i, j) for j in range(old.height) for i in range(old.width) if a[i, j] != b[i, j]]
+    if not diff:
+        return None
+    rx0, ry0 = max(0, min(i for i, j in diff) - 1), max(0, min(j for i, j in diff) - 1)
+    rx1, ry1 = min(old.width, max(i for i, j in diff) + 2), min(old.height, max(j for i, j in diff) + 2)
+    k = SHARP
+    big = old.convert("RGBa").resize((old.width * k, old.height * k), Image.BILINEAR).convert("RGBA")
+    q = dict(p, rect=[x - x0, y - y0, w, h])
+    place_icon(big, q, icon, o, opts, k)
+    return ((x0 + rx0, y0 + ry0, rx1 - rx0, ry1 - ry0), big.crop((rx0 * k, ry0 * k, rx1 * k, ry1 * k)))
+
+
+def write_sharp(path, sheets):
+    """sharp.bin, little-endian: "EPSHARP1", u32 SHARP, sheets, places; per sheet u32 width,
+    height, first place | 1 << 31 for a 4-bit texture, places; per place u32 x, y, w, h (texels), two palette entries of
+    the icon as (index, colour) pairs (the renderer keeps the game's picture while another
+    palette is in use), the file offset of w x h palette indices (what GS memory holds when
+    this picture is there), the offset of the picture, w SHARP x h SHARP RGBA,
+    premultiplied. sheets: (converted .tm2, its path or bytes, [(rectangle, picture), ...])"""
+    heads, recs, blobs = [], [], []
+    n = sum(len(pl) for _, pl in sheets)
+    pos = 20 + 16 * len(sheets) + 40 * n
+    for tm2, places in sheets:
+        d = tm2 if isinstance(tm2, bytes) else open(tm2, "rb").read()
+        at = 128 if d[5] == 1 else 16
+        _, _, isz, hdr, _, _, _, ctype, itype, W, H = struct.unpack_from("<IIIHHBBBBHH", d, at)
+        if itype not in (4, 5) or (ctype & 0x3F) != 3:
+            continue                            # not a palette picture with 32-bit colours
+        pix = d[at + hdr:at + hdr + isz]
+        if itype == 4:                          # two texels a byte, the low half first
+            pix = bytes(v for b in pix for v in (b & 15, b >> 4))
+        clut = d[at + hdr + isz:]
+        heads.append(struct.pack("<4I", W, H, len(recs) | (1 << 31 if itype == 4 else 0), len(places)))
+        for (x, y, w, h), im in places:
+            idx = b"".join(pix[j * W + x:j * W + x + w] for j in range(y, y + h))
+
+            def colour(i):
+                c = i if ctype & 0x80 or itype == 4 else (i & ~0x18) | ((i & 0x08) << 1) | ((i & 0x10) >> 1)   # CSM1
+                return struct.unpack_from("<I", clut, 4 * c)[0]
+            opaque = [i for i in idx if colour(i) >> 24 >= 0x80] or list(idx)
+            by_use = sorted(set(opaque), key=lambda i: (-opaque.count(i), i))
+            refs = [by_use[0], by_use[min(1, len(by_use) - 1)]]
+            rgba = im.convert("RGBa").tobytes()
+            recs.append(struct.pack("<10I", x, y, w, h, refs[0], colour(refs[0]), refs[1], colour(refs[1]),
+                                    pos, pos + len(idx)))
+            blobs += [idx, rgba]
+            pos += len(idx) + len(rgba)
+    skip = 16 * (len(sheets) - len(heads)) + 40 * (n - len(recs))
+    if skip:                                    # offsets counted the left-out ones
+        recs = [r[:32] + struct.pack("<2I", *(v - skip for v in struct.unpack("<2I", r[32:]))) for r in recs]
+    with open(path, "wb") as f:
+        f.write(b"EPSHARP1" + struct.pack("<3I", SHARP, len(heads), len(recs)))
+        f.write(b"".join(heads) + b"".join(recs) + b"".join(blobs))
+    return len(recs)
+
+
 def load_icons(iset, base):
     """the set's icons, cut from its sheet (prompt_sheet.py); a labelled one also gets
     its face's box (its own lettering erased)"""
@@ -322,16 +439,19 @@ def load_icons(iset, base):
     return icons
 
 
-def fit(icon, w, h, aspect=1.0):
-    """scale to fit w x h keeping the proportions on screen; aspect = how much wider
+def fit_size(icon, w, h, aspect=1.0):
+    """the size that fits w x h keeping the proportions on screen; aspect = how much wider
     the game draws the texture than it is (1.25: a 512-wide picture over a 640-wide
     screen), so the icon is made narrower by that much and looks round in the game"""
     s = min(w * aspect / icon.width, h / icon.height)
-    nw, nh = max(1, round(icon.width * s / aspect)), max(1, round(icon.height * s))
+    return max(1, round(icon.width * s / aspect)), max(1, round(icon.height * s))
+
+
+def scaled(icon, w, h):
     # premultiplied while scaling, so transparent pixels' colour does not bleed in;
     # BOX (area average): Lanczos' ringing left faint pixels around the icon (alpha
     # 2-6 at the corners of its square) and a harder edge
-    return icon.convert("RGBa").resize((nw, nh), Image.BOX).convert("RGBA")
+    return icon.convert("RGBa").resize((w, h), Image.BOX).convert("RGBA")
 
 
 def main():
@@ -341,16 +461,22 @@ def main():
     ap.add_argument("data")
     ap.add_argument("mods")
     ap.add_argument("--work", default="")
+    ap.add_argument("--words", default="", help="word_layout.json: the painted words too, in sharp.bin (word_paste.py)")
     a = ap.parse_args()
     layout = json.load(open(a.layout, encoding="utf-8"))
     iset = json.load(open(a.iconset, encoding="utf-8"))
     icons = load_icons(iset, os.path.dirname(os.path.abspath(a.iconset)))
     opts = iset["icons"]
+    words = None
+    if a.words:
+        import word_paste
+        words = word_paste.load_layout(a.words)
     files = find_files(a.data)
     work = a.work or tempfile.mkdtemp(prefix="prompts_")
     os.makedirs(work, exist_ok=True)
     done = 0
     jobs = []
+    sharp = []
     for gpath, places in layout["textures"].items():
         if gpath.lower() not in files:
             print(f"{gpath}: not in the archives, skipped")
@@ -377,37 +503,19 @@ def main():
                 fills.append((x, y, w, h))
         if fills:
             erase_fill(pic, fills)
+        erased = pic.copy()
         for p in places:
             icon = icons.get(p["icon"])
             if icon is None:
                 continue                      # this style has no picture for it: keep the game's
-            x, y, w, h = p["rect"]
-            g = p.get("grow", 0) - p.get("inset", 0)
-            x, y, w, h = x - g, y - g, w + 2 * g, h + 2 * g
-            o = opts.get(p["icon"], {})
-            if o.get("caption"):
-                ch = p.get("caption_h", 10)
-                caps = [v["caption"] for v in opts.values() if v.get("caption")]
-                f = caption_font(caps, w, ch, o.get("font", "verdanab.ttf"))
-                if f:
-                    draw_caption(pic, x, y + h - ch, w, ch, o["caption"], f)
-                h -= ch
-            if o.get("stretch"):
-                ic = icon.convert("RGBa").resize((w, h), Image.BOX).convert("RGBA")
-            else:
-                ic = fit(icon, w, h, p.get("aspect", 1.0))
-            if o.get("label"):
-                draw_label(ic, icon.info["face"], o["label"], o.get("font", "verdanab.ttf"),
-                           tuple(o.get("label_colour", (255, 255, 255, 255))),
-                           [v.get("label_fit", v["label"]) for v in opts.values()
-                            if v.get("label") and v.get("label_group") == o.get("label_group")])
-            if o.get("menu_lines"):
-                ic = menu_lines(ic, o["menu_lines"])
-            ax = {"left": 0, "right": w - ic.width}.get(p.get("align"), (w - ic.width) // 2)
-            pic.alpha_composite(ic, (x + ax, y + (h - ic.height) // 2))
+            place_icon(pic, p, icon, opts.get(p["icon"], {}), opts)
             used += 1
         if not used:
             continue
+        big = [sharp_place(erased, places, p, icons, opts) for p in places
+               if icons.get(p["icon"]) is not None]
+        if words:                             # after the icons: the first place holding a texel counts
+            big += word_paste.word_places(pic, words, gpath, SHARP)
         stem = gpath.strip("/").replace("/", "_")
         png = os.path.join(work, stem + ".png")
         src = os.path.join(work, stem + ".orig.tm2")
@@ -416,6 +524,7 @@ def main():
         out = os.path.join(a.mods, *gpath.strip("/").split("/"))
         os.makedirs(os.path.dirname(out), exist_ok=True)
         jobs.append((gpath, used, png, src, out, size))
+        sharp.append((out, [b for b in big if b]))
 
     # the conversions (png2tim2.py, pure Python, ~2 s each) are independent: one
     # process each, as many at once as there are cores
@@ -434,6 +543,9 @@ def main():
         for ok, msg in pool.map(convert, jobs):
             print(msg)
             done += ok
+    if done == len(jobs):
+        n = write_sharp(os.path.join(a.mods, "sharp.bin"), sharp)
+        print(f"sharp.bin: {n} places at {SHARP}x")
     if a.work:
         print(f"{done} textures written; edited pictures in {work}")
     else:

@@ -40,8 +40,23 @@ next move. HISTORY.md "A game-style settings menu", steps 1-3.
 **Done (2026-12-15): button prompt styles and Press Start with Cross.** Button prompts: Auto /
 Original (PS2) / Nintendo / PlayStation / Xbox, switched live; each style a packed sheet in
 config/prompts/. Nintendo waits for the pack author's permission (asked; nintendo.json and
-nintendo.bin stay out of git until then). Not started: sharper prompts at 2x and up (the
-sheets' 240 px cells are meant for it). HISTORY.md, 2026-12-15 entries.
+nintendo.bin stay out of git until then). HISTORY.md, 2026-12-15 entries.
+
+**Done (2026-12-16, waiting for the owner's look): painted words and numbers sharp at 2x and up**:
+the OK / Back / Select bars, the save list, the Twilight's Rest plates, all digits and stat labels
+(docs/HIGH_RESOLUTION.md 4.10, with what is still soft). An update needs the setup's picture step.
+**Paused here by the owner (2026-12-16).** In dist and committed: this, the sharper prompts, the
+live prompt style switch and the settings menu's sharp text. Next when resumed: the battle menu
+plates and battle labels (plain lettering: add their sheets to config/word_layout.json, run
+word_paste.py and prompt_paste.py --words), then the Lexicon's labels and SKILL / EQUIP on the
+Status page; the big titles (SAVE, OPTIONS, LEXICON) need a serif font and the owner's choice of it.
+
+**Done (2026-12-16, waiting for the owner's look): sharper button prompts at 2x and up**, all
+three styles, all 38 textures: HIGH_RESOLUTION.md 4.9. An update needs the setup to run
+prompt_paste.py again (it writes sharp.bin). The settings menu's letters and prompt bar too.
+With it: a prompt style chosen in play now reaches every prompt from the next screen (the main
+icon sheet, read only at the start, is exchanged in EE memory: iop_ezmidi.c
+prompt_sheets_follow).
 
 **Done (2026-12-15): controllers through SDL 3, the Button prompts setting, and no more snags
 from slow disc reads** (music read ahead on its own thread, the sound driver's loads in the

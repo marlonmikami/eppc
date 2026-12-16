@@ -8,8 +8,10 @@
 
 #define REC_WORDS 16
 // record words (gs_hw.c, rec_of): 0 tbp, 1 tbw, 2 tpsm, 3 tw, 4 th, 5 texmode (bits 18-19:
-// the direct read mode, gs_mem.hlsl Tex.direct; bit 20: a letter of the sharper font, font_texel),
-// 6-9 minu maxu minv maxv, 10 texa, 11 clut slot, 12 flags, 13 fog colour,
+// the direct read mode, gs_mem.hlsl Tex.direct; bit 20: a letter of the sharper font, font_texel;
+// bits 21-27: a texture with sharper button prompts, prompt_texel),
+// 6-9 minu maxu minv maxv, 10 texa, 11 clut slot, 12 flags, 13 fog colour
+// (bits 24-31: where the places start in prompt_tab),
 // 14 alpha test (ate | atst << 1 | aref << 4), 15 blend: FIX | C << 8 | A << 10 | B << 12 |
 // D << 14 | COLCLAMP << 16 | PABE << 17
 #define H_TME 1u
@@ -135,6 +137,45 @@ uint font_texel(Tex T, float tu, float tv) {
     return lerp4(lerp4(c00, c10, wx), lerp4(c01, c11, wx), wy);
 }
 
+// the sharper button prompts (prompt_hi.c, docs/HIGH_RESOLUTION.md 4.9): the pictures in one
+// texture (premultiplied, alpha 255 = the GS's 128), and the table: per sheet its first place
+// and their number (bit 31: a 4-bit texture), then 10 words per place: x0 y0 x1 y1 (floats, texels of the game's
+// texture), the picture's corner in prompt_hi (x | y << 16), its scale, two palette entries
+// of the icon (index, colour)
+Texture2D<float4> prompt_hi : register(t9);
+StructuredBuffer<uint> prompt_tab : register(t10);
+
+// the texel at (tu, tv) when it is inside a prompt and the game draws it in its own colours
+bool prompt_texel(Tex T, uint at, float tu, float tv, out uint tc) {
+    tc = 0;
+    uint sheet = ((T.texmode >> 21) & 127) - 1;
+    uint first = prompt_tab[2 * sheet], n = prompt_tab[2 * sheet + 1] & 0x7FFFFFFF;
+    for (uint i = 0; i < n; i++) {
+        uint p = at + (first + i) * 10;
+        float2 a = float2(asfloat(prompt_tab[p]), asfloat(prompt_tab[p + 1]));
+        float2 b = float2(asfloat(prompt_tab[p + 2]), asfloat(prompt_tab[p + 3]));
+        if (tu < a.x || tv < a.y || tu >= b.x || tv >= b.y) continue;
+        uint cpsm = (T.texmode >> 4) & 15, csa = (T.texmode >> 8) & 31;
+        bool t4 = (prompt_tab[2 * sheet + 1] >> 31) != 0;
+        if (clut_lookup(T.clut, prompt_tab[p + 6], cpsm, csa, t4, T.texa) != prompt_tab[p + 7] ||
+            clut_lookup(T.clut, prompt_tab[p + 8], cpsm, csa, t4, T.texa) != prompt_tab[p + 9])
+            return false;
+        float k = (float)prompt_tab[p + 5];
+        // a sub-sample stands for the 1 / S of a pixel after it: its middle
+        float2 q = (float2(tu, tv) - a) * k + 0.5f * k / (float)T.ss;
+        q = clamp(q, float2(0.5f, 0.5f), (b - a) * k - 0.5f);
+        uint w, h;
+        prompt_hi.GetDimensions(w, h);
+        float2 o = float2((float)(prompt_tab[p + 4] & 0xFFFF), (float)(prompt_tab[p + 4] >> 16));
+        float4 c = prompt_hi.SampleLevel(font_smp, (o + q) / float2((float)w, (float)h), 0);
+        float3 rgb = c.a > 0 ? saturate(c.rgb / c.a) : float3(0, 0, 0);
+        uint4 v = uint4((uint3)(rgb * 255.0f + 0.5f), (uint)(c.a * 128.0f + 0.5f));
+        tc = v.r | (v.g << 8) | (v.b << 16) | (v.a << 24);
+        return true;
+    }
+    return false;
+}
+
 // the range a sprite's sub-samples may read on one axis, from its outermost native sample
 // coordinates (4.7): bilinear reads texels floor(c - 0.5) and the next, so the far one's centre
 // is the limit; nearest reads floor(c)
@@ -237,6 +278,7 @@ POut ps_draw(VOut i) {
         T.direct = (T.texmode >> 18) & 3; T.si = si; T.sj = sj; T.ss = S;
         int ti = T.direct ? 0 : si, tj = T.direct ? 0 : sj;
         float tu = stq.x, tv = stq.y;
+        float pu = 0, pv = 0;                // for a prompt: within the texels, as a letter
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
             // below a texel edge and take the neighbour
@@ -246,6 +288,7 @@ POut ps_draw(VOut i) {
             precise float su = i.su.x + (i.su.y - i.su.x) * fx;
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;
+            pu = su; pv = sv;
             if (S > 1) {
                 // sub-samples read no texel the native pixels do not: the coordinate stops at
                 // the centre of the outermost texel the first and last GS pixels read (bilinear)
@@ -259,11 +302,13 @@ POut ps_draw(VOut i) {
                     precise float a0 = i.su.x + (i.su.y - i.su.x) * ((float)(px0 * 16 - x0) * asfloat(i.sx.z));
                     precise float a1 = i.su.x + (i.su.y - i.su.x) * ((float)(px1 * 16 - x0) * asfloat(i.sx.z));
                     tu = clamp(tu, tex_lo(min(a0, a1), bil), tex_hi(max(a0, a1), bil));
+                    pu = clamp(pu, tex_lo(min(a0, a1), false), tex_hi(max(a0, a1), false));
                 }
                 if (py1 >= py0) {
                     precise float b0 = i.su.z + (i.su.w - i.su.z) * ((float)(py0 * 16 - y0) * asfloat(i.sx.w));
                     precise float b1 = i.su.z + (i.su.w - i.su.z) * ((float)(py1 * 16 - y0) * asfloat(i.sx.w));
                     tv = clamp(tv, tex_lo(min(b0, b1), bil), tex_hi(max(b0, b1), bil));
+                    pv = clamp(pv, tex_lo(min(b0, b1), false), tex_hi(max(b0, b1), false));
                 }
             }
         } else if (flags & H_STQ) {
@@ -272,7 +317,10 @@ POut ps_draw(VOut i) {
             precise float su = stq.x / q * (float)T.tw, sv = stq.y / q * (float)T.th;
             tu = su; tv = sv;
         }
-        uint tc = ((T.texmode >> 20) & 1) ? font_texel(T, tu, tv) : tex_sample(T, tu, tv);
+        if (!(flags & H_SPRITE)) { pu = tu; pv = tv; }
+        uint tc = 0;
+        if (((T.texmode >> 21) & 127) == 0 || !prompt_texel(T, rw(r, 13) >> 24, pu, pv, tc))
+            tc = ((T.texmode >> 20) & 1) ? font_texel(T, tu, tv) : tex_sample(T, tu, tv);
         tex_function(tc, T.texmode, cr, cg, cb, ca);
     }
     if (flags & H_FGE) fog_apply((int)fogv, rw(r, 13), cr, cg, cb);

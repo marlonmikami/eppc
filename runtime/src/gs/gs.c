@@ -13,6 +13,7 @@
 #include "gs_internal.h"
 #include "gs_gpu.h"
 #include "font_hi.h"
+#include "prompt_hi.h"
 #include "gs_study.h"
 #include "png.h"
 #include "thread_check.h"
@@ -246,6 +247,7 @@ static void trx_submit(void) {
     uint32_t n = g_gs_frozen ? 0 : T.y * T.w + T.x;
     if (T.stage && n && g_gs_study_hooks.upload) g_gs_study_hooks.upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
     if (T.stage && n) font_hi_upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);   /* the sharper font */
+    if (T.stage && n) prompt_hi_upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);   /* and prompts */
     if (T.stage && n && g_gs_backend) gs_gpu_upload(T.psm, T.bp, T.bw, T.sx, T.sy, T.w, n, T.stage);
     if (T.stage && n && g_gs_backend != 1) {
         Upload *u = (Upload *)malloc(sizeof(Upload) + (size_t)n * 4);
@@ -344,6 +346,7 @@ static void trx_start(void) {
         uint32_t ssx = BITS(p, 0, 11), ssy = BITS(p, 16, 11), dsx = BITS(p, 32, 11), dsy = BITS(p, 48, 11);
         if (g_gs_frozen) return;
         font_hi_copy(spsm, sbp, sbw, ssx, ssy, dpsm, dbp, dbw, dsx, dsy, w, h);
+        prompt_hi_copy(dpsm, dbp, dbw, dsx, dsy, w, h);
         if (g_gs_backend) gs_gpu_copy(spsm, sbp, sbw, ssx, ssy, dpsm, dbp, dbw, dsx, dsy, w, h);
         if (g_gs_backend == 1) return;
         GsSurf src, dst;
@@ -1680,6 +1683,7 @@ int gs_load_pcsx2_state(const uint8_t *d, uint32_t size) {
     uint32_t vram_off = getenv("GS_VRAM_OFF") ? (uint32_t)atoi(getenv("GS_VRAM_OFF")) : 425;
     memcpy(g_gs_vram, d + vram_off, GS_VRAM_WORDS * 4);
     font_hi_vram_loaded();
+    prompt_hi_vram_loaded();
     if (g_gs_backend) gs_gpu_from_cpu();
     return 1;
 }

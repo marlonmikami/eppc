@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <windows.h>
 #include "runtime.h"
+#include "prompt_hi.h"
 #include "sound_check.h"
 #include "texmap.h"
 #include "sif.h"
@@ -67,7 +68,8 @@ static int archive_for(const char *path, IsoFile *out) {
  * for the style [Video] button_prompts names (auto: from the controller in use,
  * prompt_style), after mods/<path> (so a file of the player's own wins). Original:
  * none, the game's own PS2 prompts. Switching takes effect when the game next loads
- * a picture (the next screen).
+ * a picture (the next screen); the ones it keeps in memory are exchanged there
+ * (prompt_sheets_follow).
  * Returns 1 when it filled buf. */
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf);
 
@@ -140,7 +142,13 @@ static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf,
         if (slash) strcpy(slash, "\\mods"); else strcpy(dir, "mods");
         DWORD attr = GetFileAttributesA(dir);
         have = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
-        if (have) ep_log("mods", "replacement files from %s", dir);
+        if (have) {
+            ep_log("mods", "replacement files from %s", dir);
+            /* the painted words larger, for any prompt style (gs/prompt_hi.c) */
+            char words[MAX_PATH + 32];
+            snprintf(words, sizeof words, "%s\\words\\sharp.bin", dir);
+            prompt_hi_load(words);
+        }
     }
     if (have > 0 && mod_read_from(dir, path, pos, n, buf)) return 1;
     if (style <= PS_ORIGINAL || style >= PS_COUNT) return 0;
@@ -155,6 +163,13 @@ static int mod_read_ex(const char *path, uint32_t pos, uint32_t n, uint8_t *buf,
         if (!prompts_have[style])
             ep_log("mods", "%s button prompts chosen but %s is missing: the game's own prompts (see the README)",
                    k_style_name[style], prompts);
+        else {
+            /* the same prompts larger, for internal resolutions above 1 (gs/prompt_hi.c): read
+             * before the game gets the first picture they belong to */
+            char sharp[MAX_PATH + 48];
+            snprintf(sharp, sizeof sharp, "%s\\sharp.bin", prompts);
+            prompt_hi_load(sharp);
+        }
     }
     return prompts_have[style] && mod_read_from(prompts, path, pos, n, buf);
 }
@@ -172,6 +187,86 @@ static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32
     if (!ok) ep_log("mods", "%s: %ld bytes, the game reads %u at %u: too short, using the original", host, size, n, pos);
     else ep_log("mods", "\"%s\" replaced (%u bytes from %s)", path, n, host);
     return ok;
+}
+
+/* ---- prompt textures the game keeps in memory -----------------------------------------
+ * The game reads most pictures again for each screen, but the main icon sheet
+ * (/status/sysicn.tm2: LB, RB, Menu, the small face buttons) only at the start, and sends it to
+ * the GS again from its own copy (the load's buffer is shared: the copy is somewhere else).
+ * When the prompt style changes, EE memory is searched once for the pixels and the palette of
+ * each prompt texture loaded so far, exactly as they were, and the new style's are written over
+ * them (the same size and layout: prompt_paste.py); the next screen shows it. EE thread only. */
+#define KEPT 64                                 /* more than the prompt textures there are */
+static struct { char path[128]; uint32_t size, lsn; uint8_t *data; int style; } g_kept[KEPT];
+
+static int is_prompt_texture(const char *path) {
+    size_t l = strlen(path);
+    if (l < 5 || l >= sizeof g_kept[0].path || _stricmp(path + l - 4, ".tm2")) return 0;
+    char dir[MAX_PATH + 400];
+    DWORD len = GetModuleFileNameA(NULL, dir, MAX_PATH);
+    char *slash = len ? strrchr(dir, '\\') : NULL;
+    if (!slash) return 0;
+    for (int st = PS_NINTENDO; st < PS_COUNT; st++) {
+        snprintf(slash + 1, 300, "mods\\%s%s%s", k_style_dir[st], path[0] == '/' ? "" : "/", path);
+        if (GetFileAttributesA(dir) != INVALID_FILE_ATTRIBUTES) return 1;
+    }
+    return 0;
+}
+
+/* a whole file was loaded; lsn: its first sector on the disc (the game's own version) */
+static void prompt_sheet_loaded(const char *path, uint32_t pos, const uint8_t *buf, uint32_t n, uint32_t lsn, int style) {
+    if (pos || n < 128 || memcmp(buf, "TIM2", 4) || !is_prompt_texture(path)) return;
+    int i = 0;
+    while (i < KEPT && g_kept[i].data && strcmp(g_kept[i].path, path)) i++;
+    if (i == KEPT) return;
+    free(g_kept[i].data);
+    g_kept[i].data = (uint8_t *)malloc(n);
+    if (!g_kept[i].data) return;
+    memcpy(g_kept[i].data, buf, n);
+    snprintf(g_kept[i].path, sizeof g_kept[i].path, "%s", path);
+    g_kept[i].size = n; g_kept[i].lsn = lsn; g_kept[i].style = style;
+}
+
+/* every copy of old in EE memory (GS data starts on 16 bytes) becomes now (NULL: only counted); how many */
+static int ee_exchange(const uint8_t *old, const uint8_t *now, uint32_t n) {
+    uint32_t key = 0;                           /* 16 bytes that are not all the same */
+    while (key + 32 <= n && !memcmp(old + key, old + key + 1, 15)) key += 16;
+    int found = 0;
+    for (uint32_t a = 0x100000; a + n <= 0x02000000u; a += 16) {
+        if (memcmp(g_ram + a + key, old + key, 16) || memcmp(g_ram + a, old, n)) continue;
+        for (uint32_t k = 0; now && k < n; k++) st8(a + k, now[k]);
+        found++;
+        a += (n - 1) & ~15u;
+    }
+    return found;
+}
+
+/* once a game frame (hw.c, vblank) */
+void prompt_sheets_follow(void) {
+    static int last = -1;
+    int st = prompt_style();
+    if (st == last) return;
+    last = st;
+    for (int i = 0; i < KEPT && g_kept[i].data; i++) {
+        uint32_t n = g_kept[i].size;
+        uint8_t *was = g_kept[i].data, *now;
+        if (g_kept[i].style == st || !(now = (uint8_t *)malloc(n))) continue;
+        uint32_t h = was[5] == 1 ? 128 : 16;        /* the first picture: header, pixels, palette */
+        uint32_t clut = rd32(was, h + 4), img = rd32(was, h + 8), px = h + (was[h + 12] | (uint32_t)was[h + 13] << 8);
+        if (!(mod_read_ex(g_kept[i].path, 0, n, now, st) || iso_read(g_kept[i].lsn, 0, n, now)) ||
+            memcmp(was, now, 16) || !img || (uint64_t)px + img + clut > n) {
+            free(now);
+            continue;
+        }
+        /* both or neither: pixels with another style's palette would show wrong colours */
+        int a = 0, b = 0;
+        if (clut >= 16 && ee_exchange(was + px + img, NULL, clut) && (a = ee_exchange(was + px, now + px, img)) != 0)
+            b = ee_exchange(was + px + img, now + px + img, clut);
+        if (a) ep_log("mods", "\"%s\" in memory: now the %s prompts (%d / %d copies)", g_kept[i].path, k_style_name[st], a, b);
+        free(was);
+        g_kept[i].data = now;
+        g_kept[i].style = st;
+    }
 }
 
 /* A file at the top of an archive by the game's path ("/status/sbg000.tm2"), read whole,
@@ -349,6 +444,7 @@ void ezmidi_poll(void) {
         case J_EE:
             if (j->got) {
                 for (uint32_t k = 0; k < j->got; k++) st8(j->dest + k, j->buf[k]);
+                prompt_sheet_loaded(j->path, j->pos, j->buf, j->got, j->lsn, j->prompts);
                 if (texmap_on()) texmap_file(j->path, j->pos, j->buf, j->got);
             } else if (j->size)
                 ep_log("ezmidi", "load \"%s\": read failed", j->path);
@@ -448,6 +544,7 @@ static void file_request(SifRpcCall *c) {
         if (n && (mod_read(path, rd32(r, 0x0c), n, buf) ||
                   iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf))) {  /* +0x0c: byte position (chunked loads) */
             for (uint32_t k = 0; k < n; k++) st8(dest + k, buf[k]);
+            prompt_sheet_loaded(path, rd32(r, 0x0c), buf, n, dat.lsn + offset, prompt_style());
             if (texmap_on()) texmap_file(path, rd32(r, 0x0c), buf, n);
         } else if (n)
             ep_log("ezmidi", "load \"%s\": read failed", path);

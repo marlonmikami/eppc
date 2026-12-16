@@ -13,7 +13,8 @@ typedef struct MenuTex {
     uint32_t *rgba;             /* w * h, R G B A bytes (straight alpha, 0-255) */
     int nspr;
     MenuSprite spr[32];
-    unsigned gen;               /* counts reloads (the prompt style's pictures) */
+    unsigned gen;               /* counts changes (the prompt style's pictures) */
+    int prompts;                /* the sharper prompts that belong to it (prompt_hi_match), 0: none */
 } MenuTex;
 
 enum { MENU_BG, MENU_FRAME, MENU_PARTS, MENU_BOX, MENU_TEX_COUNT };   /* sbg000, sys010, sys009, ev_win2 */

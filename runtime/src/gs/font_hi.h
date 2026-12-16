@@ -29,6 +29,10 @@ int font_hi_sprite(uint32_t tbp, uint32_t tbw, uint32_t tpsm, float u0, float v0
  * off */
 const uint8_t *font_hi_atlas(int scale, int *changed, int *w, int *h);
 
+/* one letter (a code of the game's font, 0x20-0xFF) at this scale, 24 scale x 24 scale bytes of
+ * coverage, for the settings menu: 0 when off. One thread (the one that draws the menu) */
+int font_hi_letter(int code, int scale, uint8_t *out);
+
 #define FONT_HI_W 256
 #define FONT_HI_H 288
 

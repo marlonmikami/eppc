@@ -193,7 +193,10 @@ def make_pictures(game):
         if os.path.exists(iset):
             steps.append((f"the {name} button prompts",
                           [os.path.join(TOOLS, "prompt_paste.py"), os.path.join(cfg, "prompt_layout.json"),
-                           iset, data, os.path.join(game, "mods", folder)]))
+                           iset, data, os.path.join(game, "mods", folder),
+                           "--words", os.path.join(cfg, "word_layout.json")]))
+    steps.append(("the sharper words", [os.path.join(TOOLS, "word_paste.py"), os.path.join(cfg, "word_layout.json"),
+                                        data, os.path.join(game, "mods")]))
     steps.append(("the backgrounds", [os.path.join(TOOLS, "bezel_bg.py"), data, os.path.join(game, "shaders"), "--all"]))
     # independent: run together (each spreads its own conversions over the cores)
     procs = [(what, subprocess.Popen([PY, "-I"] + cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))

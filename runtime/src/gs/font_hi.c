@@ -200,8 +200,9 @@ int font_hi_sprite(uint32_t tbp, uint32_t tbw, uint32_t tpsm, float u0, float v0
 }
 
 /* ---- the replacement ----------------------------------------------------------------- */
-static uint8_t *g_atlas;
-static int g_aw, g_ah, g_ascale;
+typedef struct Atlas { uint8_t *px; int w, h; } Atlas;
+static Atlas g_a;
+static int g_ascale;
 static const char *g_abuilt;                 /* the spec it was drawn for */
 static int g_afailed;
 
@@ -296,7 +297,7 @@ static HFONT make_font(const wchar_t *face, int weight, int size) {
 }
 
 /* the game's letter, its bilinear look at S (a code the font lacks) */
-static void put_native(int code, int S, int cx, int cy, int plane) {
+static void put_native(Atlas *at, int code, int S, int cx, int cy, int plane) {
     for (int Y = 0; Y < CELL * S; Y++)
         for (int X = 0; X < CELL * S; X++) {
             float px = ((float)X + 0.5f) / (float)S - 0.5f, py = ((float)Y + 0.5f) / (float)S - 0.5f;
@@ -309,11 +310,11 @@ static void put_native(int code, int S, int cx, int cy, int plane) {
             float a = (float)level(code, x0, y0) * (1 - fxp) + (float)level(code, x1, y0) * fxp;
             float b = (float)level(code, x0, y1) * (1 - fxp) + (float)level(code, x1, y1) * fxp;
             float v = (a * (1 - fyp) + b * fyp) / 3.0f;
-            g_atlas[((size_t)(cy * S + Y) * (size_t)g_aw + (size_t)(cx * S + X)) * 2 + plane] = (uint8_t)lroundf(v * 255.0f);
+            at->px[((size_t)(cy * S + Y) * (size_t)at->w + (size_t)(cx * S + X)) * 2 + plane] = (uint8_t)lroundf(v * 255.0f);
         }
 }
 
-static int build(const char *spec, int S) {
+static int build(Atlas *at, const char *spec, int S) {
     wchar_t face[LF_FACESIZE] = {0}, path[MAX_PATH];
     int weight = FW_NORMAL, file = 0;
     size_t sl = strlen(spec);
@@ -390,10 +391,10 @@ static int build(const char *spec, int S) {
     qsort(r, (size_t)nr, sizeof r[0], cmp_d);
     double xs = nr ? r[nr / 2] : 1.0;
     size_t bytes = (size_t)FONT_HI_W * S * FONT_HI_H * S * 2;
-    free(g_atlas);
-    g_atlas = (uint8_t *)calloc(1, bytes);
-    g_aw = FONT_HI_W * S;
-    g_ah = FONT_HI_H * S;
+    free(at->px);
+    at->px = (uint8_t *)calloc(1, bytes);
+    at->w = FONT_HI_W * S;
+    at->h = FONT_HI_H * S;
     int drawn = 0, native = 0;
     for (int code = 0x20; code <= 0xFF; code++) {
         int k = code - 0x20, plane = k & 1, cell = k >> 1;
@@ -410,7 +411,7 @@ static int build(const char *spec, int S) {
         int have = wc >= 0x20 && !(wc >= 0x7F && wc < 0xA0) &&
                    GetGlyphIndicesW(dc, &wc, 1, &gi, GGI_MARK_NONEXISTING_GLYPHS) != GDI_ERROR && gi != 0xFFFF &&
                    render(dc, wc, xs, 1, &g);
-        if (!have) { put_native(code, S, cx, cy, plane); native++; continue; }
+        if (!have) { put_native(at, code, S, cx, cy, plane); native++; continue; }
         /* wider than the game's letter (+ a texel): narrower; over the cell's top or bottom: as
          * tall as the game's ink, from its top */
         double xs2 = xs, ys2 = 1;
@@ -423,7 +424,7 @@ static int build(const char *spec, int S) {
         }
         if (xs2 != xs || fit) {
             free(g.bits);
-            if (!render(dc, wc, xs2, ys2, &g)) { put_native(code, S, cx, cy, plane); native++; continue; }
+            if (!render(dc, wc, xs2, ys2, &g)) { put_native(at, code, S, cx, cy, plane); native++; continue; }
             top = fit ? gy0 * S - g.y0 : g_base * S - g.gm.gmptGlyphOrigin.y;
         }
         int left = (int)lround((gx0 + gx1 + 1) * 0.5 * S - (g.x0 + g.x1 + 1) * 0.5);
@@ -435,7 +436,7 @@ static int build(const char *spec, int S) {
                 int X = left + x;
                 if (X < 0 || X >= CELL * S) continue;
                 int v = g.bits[y * g.pitch + x];
-                g_atlas[((size_t)(cy * S + Y) * (size_t)g_aw + (size_t)(cx * S + X)) * 2 + plane] =
+                at->px[((size_t)(cy * S + Y) * (size_t)at->w + (size_t)(cx * S + X)) * 2 + plane] =
                     (uint8_t)(v >= 64 ? 255 : v * 4);
             }
         }
@@ -460,12 +461,36 @@ const uint8_t *font_hi_atlas(int scale, int *changed, int *w, int *h) {
         g_abuilt = spec;
         g_ascale = scale;
         double t0 = (double)GetTickCount64();
-        g_afailed = !build(spec, scale);
+        g_afailed = !build(&g_a, spec, scale);
         if (!g_afailed) gs_logf("font] drawn in %.0f ms", (double)GetTickCount64() - t0);
         *changed = 1;
     }
     if (g_afailed) return NULL;
-    *w = g_aw;
-    *h = g_ah;
-    return g_atlas;
+    *w = g_a.w;
+    *h = g_a.h;
+    return g_a.px;
+}
+
+/* the settings menu's letters (overlay.cpp): its text and its titles are two sizes, so the last
+ * two scales are kept. Its own copies: the menu is drawn on another thread than the game */
+int font_hi_letter(int code, int scale, uint8_t *out) {
+    static struct { Atlas a; int scale, ok; const char *spec; } kept[2];
+    static int next;
+    const char *spec = g_spec;
+    if (!spec || !g_ref_ok || scale < 2 || scale > 12 || code < 0x20 || code > 0xFF) return 0;
+    int i = 0;
+    while (i < 2 && !(kept[i].scale == scale && kept[i].spec == spec)) i++;
+    if (i == 2) {
+        i = next;
+        next ^= 1;
+        kept[i].scale = scale;
+        kept[i].spec = spec;
+        kept[i].ok = build(&kept[i].a, spec, scale);
+    }
+    if (!kept[i].ok) return 0;
+    int k = code - 0x20, cell = k >> 1, n = CELL * scale;
+    const uint8_t *p = kept[i].a.px + ((size_t)(cell / PER_ROW * n) * (size_t)kept[i].a.w + (size_t)(cell % PER_ROW * n)) * 2 + (k & 1);
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) out[y * n + x] = p[((size_t)y * (size_t)kept[i].a.w + (size_t)x) * 2];
+    return 1;
 }

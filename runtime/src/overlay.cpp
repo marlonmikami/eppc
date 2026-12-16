@@ -39,6 +39,10 @@ extern "C" {
 #include "game_info.h"
 #include "perf_hud.h"
 #include "menu_art.h"
+extern "C" {
+#include "font_hi.h"
+#include "prompt_hi.h"
+}
 int gs_gpu_hw_on(void);                     /* gs/gs_gpu.h */
 void audio_set_volume(int level);
 void audio_menu_sound(int prog);            /* audio.c: the game's own menu sounds */
@@ -1184,6 +1188,10 @@ static ImFont *g_gfont, *g_gtitle, *g_gyellow;  /* the game's letters: text, tit
 static ImFont *g_gbare;                         /* ... without an outline, tinted when drawn (look_letters) */
 static ID3D11ShaderResourceView *g_art[MENU_TEX_COUNT];
 static unsigned g_art_gen[MENU_TEX_COUNT];
+static ID3D11ShaderResourceView *g_parts_hi;     /* MENU_PARTS, g_parts_hi_s times larger, its prompts sharp */
+static unsigned g_parts_hi_gen;
+static int g_parts_hi_s;
+static float g_look_density = 1;                 /* picture texels per layout pixel (the internal resolution) */
 static bool g_look_ok;
 static int g_pic_nw;                             /* the picture's native width (game pixels) */
 
@@ -1215,6 +1223,19 @@ static float cell_at(const uint8_t c[24][24], float u, float v) {
         }
     return s / 255.0f;
 }
+/* the same letter from the sharper font (gs/font_hi.c), as the game's own text has it at internal
+ * resolution 2x and up: coverage at (u, v) in the cell, the average of a box `side` texels wide */
+static float hi_at(const uint8_t *c, int n, int sc, float u, float v, float side) {
+    float x0 = (u - side / 2) * sc, x1 = (u + side / 2) * sc, y0 = (v - side / 2) * sc, y1 = (v + side / 2) * sc, s = 0;
+    for (int y = (int)floorf(y0); (float)y < y1; y++)
+        for (int x = (int)floorf(x0); (float)x < x1; x++) {
+            if (x < 0 || y < 0 || x >= n || y >= n) continue;
+            float w = ((float)x + 1 < x1 ? (float)x + 1 : x1) - ((float)x > x0 ? (float)x : x0);
+            float h = ((float)y + 1 < y1 ? (float)y + 1 : y1) - ((float)y > y0 ? (float)y : y0);
+            s += c[y * n + x] * w * h;
+        }
+    return s / ((x1 - x0) * (y1 - y0)) / 255.0f;
+}
 static bool gf_load(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *, int gi, ImFontGlyph *out,
                     float *out_adv) {
     uint8_t cell[24][24];
@@ -1233,13 +1254,24 @@ static bool gf_load(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
     if (id == ImFontAtlasRectId_Invalid) return false;
     ImTextureRect *r = ImFontAtlasPackGetRect(atlas, id);
     const GameFontColour *col = (const GameFontColour *)src->FontData;
+    /* a sharper picture (not a title at native): the letters from the sharper font too */
+    std::vector<uint8_t> hi;
+    int hs = (int)ceilf(k - 0.01f);
+    hs = hs < 2 ? 2 : hs > 12 ? 12 : hs;
+    if (D > 1.5f) {
+        hi.resize((size_t)(24 * hs) * (24 * hs));
+        if (!font_hi_letter(gi, hs, hi.data())) hi.clear();
+    }
+    auto at = [&](float u, float v) {        /* cell_at: texel centres at whole numbers */
+        return hi.empty() ? cell_at(cell, u, v) : hi_at(hi.data(), 24 * hs, hs, u + 0.5f, v + 0.5f, 1 / k);
+    };
     std::vector<unsigned char> px((size_t)W * H * 4);
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
             float u = ((float)x + 0.5f) / k - 1.5f, v = ((float)y + 0.5f) / k - 1.5f;
-            float L = cell_at(cell, u, v), Sh = 0;
+            float L = at(u, v), Sh = 0;
             for (int d = 0; d < 4; d++) {
-                float o = cell_at(cell, u + ((d & 1) ? 1.0f : -1.0f), v + ((d & 2) ? 1.0f : -1.0f));
+                float o = at(u + ((d & 1) ? 1.0f : -1.0f), v + ((d & 2) ? 1.0f : -1.0f));
                 if (o > Sh) Sh = o;
             }
             if (col->bare) Sh = 0;
@@ -1288,15 +1320,15 @@ static ImFont *add_game_font(const GameFontColour *col, const char *fallback) {
     return f;
 }
 
-static ID3D11ShaderResourceView *art_srv(const MenuTex *t) {
-    if (!t || !g_dev11) return NULL;
+static ID3D11ShaderResourceView *art_srv_px(const void *rgba, int w, int h) {
+    if (!rgba || !g_dev11) return NULL;
     D3D11_TEXTURE2D_DESC td = {};
-    td.Width = (UINT)t->w; td.Height = (UINT)t->h; td.MipLevels = 1; td.ArraySize = 1;
+    td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
     td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_IMMUTABLE;
     td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    D3D11_SUBRESOURCE_DATA sd = {t->rgba, (UINT)t->w * 4, 0};
+    D3D11_SUBRESOURCE_DATA sd = {rgba, (UINT)w * 4, 0};
     ID3D11Texture2D *tex = NULL;
     ID3D11ShaderResourceView *srv = NULL;
     if (SUCCEEDED(g_dev11->CreateTexture2D(&td, &sd, &tex))) {
@@ -1304,6 +1336,54 @@ static ID3D11ShaderResourceView *art_srv(const MenuTex *t) {
         tex->Release();
     }
     return srv;
+}
+
+static ID3D11ShaderResourceView *art_srv(const MenuTex *t) { return t ? art_srv_px(t->rgba, t->w, t->h) : NULL; }
+
+/* MENU_PARTS for a picture S times the game's size: the texture enlarged as the sampler would,
+ * with the prompt icons from their large pictures (gs/prompt_hi.c). Kept until either changes. */
+static ID3D11ShaderResourceView *parts_hi(void) {
+    const MenuTex *t = menu_art_tex(MENU_PARTS);
+    int S = (int)(g_look_density + 0.5f);
+    if (!t || !t->prompts || S < 2) return NULL;
+    if (S > 6) S = 6;
+    if (g_parts_hi && g_parts_hi_gen == t->gen && g_parts_hi_s == S) return g_parts_hi;
+    if (g_parts_hi) { g_parts_hi->Release(); g_parts_hi = NULL; }
+    int W = t->w * S, H = t->h * S;
+    std::vector<uint8_t> px((size_t)W * H * 4);
+    const uint8_t *src = (const uint8_t *)t->rgba;
+    for (int y = 0; y < H; y++) {
+        float v = ((float)y + 0.5f) / S - 0.5f;
+        int y0 = (int)floorf(v), ya = y0 < 0 ? 0 : y0, yb = y0 + 1 < t->h ? y0 + 1 : t->h - 1;
+        float fy = v - (float)y0;
+        for (int x = 0; x < W; x++) {
+            float u = ((float)x + 0.5f) / S - 0.5f;
+            int x0 = (int)floorf(u), xa = x0 < 0 ? 0 : x0, xb = x0 + 1 < t->w ? x0 + 1 : t->w - 1;
+            float fx = u - (float)x0;
+            const uint8_t *a = src + (ya * t->w + xa) * 4, *b = src + (ya * t->w + xb) * 4;
+            const uint8_t *c = src + (yb * t->w + xa) * 4, *d = src + (yb * t->w + xb) * 4;
+            for (int k = 0; k < 4; k++)
+                px[((size_t)y * W + x) * 4 + k] = (uint8_t)((a[k] * (1 - fx) + b[k] * fx) * (1 - fy) +
+                                                            (c[k] * (1 - fx) + d[k] * fx) * fy + 0.5f);
+        }
+    }
+    int x, y, w, h;
+    for (int i = 0; prompt_hi_place(t->prompts, i, &x, &y, &w, &h); i++) {
+        uint8_t *o = &px[((size_t)(y * S) * W + x * S) * 4];
+        prompt_hi_picture(t->prompts, i, S, o, W);
+        for (int j = 0; j < h * S; j++)              /* the menu blends straight alpha */
+            for (int n = 0; n < w * S; n++) {
+                uint8_t *q = o + ((size_t)j * W + n) * 4;
+                for (int k = 0; k < 3 && q[3]; k++) {
+                    int c = (q[k] * 255 + q[3] / 2) / q[3];
+                    q[k] = (uint8_t)(c > 255 ? 255 : c);
+                }
+            }
+    }
+    g_parts_hi = art_srv_px(px.data(), W, H);
+    g_parts_hi_gen = t->gen;
+    g_parts_hi_s = S;
+    return g_parts_hi;
 }
 
 /* when the menu opens: the art (the prompt bar again: the style may have changed), the fonts */
@@ -1348,10 +1428,14 @@ static void art_part(ImDrawList *dl, int t, float sx, float sy, float sw, float 
     /* three bands each way: the clamped edge, the part, the clamped edge */
     float kx = (x1 - x0) / sw, ky = (y1 - y0) / sh;
     float px[4] = {0, cut * kx, (sw - cut) * kx, sw * kx}, py[4] = {0, cut * ky, (sh - cut) * ky, sh * ky};
-    float ul = (sx + cut) / m->w, ur = (sx + sw - cut) / m->w;
-    float vt = (sy + cut) / m->h, vb = (sy + sh - cut) / m->h;
+    ID3D11ShaderResourceView *hi = t == MENU_PARTS ? parts_hi() : NULL;
+    /* (the enlarged texture: half of its smaller texels further in, or the sampler still takes
+     * a little of what is outside) */
+    const float in = hi ? cut + 0.5f / (float)g_parts_hi_s : cut;
+    float ul = (sx + in) / m->w, ur = (sx + sw - in) / m->w;
+    float vt = (sy + in) / m->h, vb = (sy + sh - in) / m->h;
     float u[4] = {ul, ul, ur, ur}, v[4] = {vt, vt, vb, vb};
-    ImTextureRef tex((ImTextureID)(intptr_t)g_art[t]);
+    ImTextureRef tex((ImTextureID)(intptr_t)(hi ? hi : g_art[t]));
     for (int j = 0; j < 3; j++)
         for (int i = 0; i < 3; i++) {
             if (px[i + 1] <= px[i] || py[j + 1] <= py[j]) continue;
@@ -1387,6 +1471,11 @@ static void art_pair(ImDrawList *dl, int t, float sx, float sy, float sw, float 
  * MENU_PARTS, sys010 = MENU_FRAME; texel rectangles as the game reads them. */
 static void look_backdrop(float W, float H, const char *title) {
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    /* the half pixel the menu is moved by (overlay_draw) leaves a strip at the top and left: at a
+     * higher internal resolution the game showed there */
+    dl->PushClipRect(ImVec2(-1, -1), ImVec2(W, H));
+    dl->AddRectFilled(ImVec2(-1, -1), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+    dl->PopClipRect();
     const MenuSprite *bg = art_spr(MENU_BG, 0);
     if (bg) art_part(dl, MENU_BG, (float)bg->x, (float)bg->y, (float)bg->w, (float)bg->h, 0, 0, W, H);
     float c = floorf(W / 2), dy = H - 448;     /* bottom pieces follow the bottom edge */
@@ -1498,7 +1587,7 @@ static void look_cursor(void) {
  * The picture behind is not darkened. */
 /* letters as the game draws them: the 24 x 24 cells scaled to size, at fractions of a pixel */
 static void look_letters(ImDrawList *dl, const char *text, float x, float y, float size, ImU32 col) {
-    ImFontBaked *b = g_gbare->GetFontBaked(24);
+    ImFontBaked *b = g_gbare->GetFontBaked(24, g_look_density);   /* (never pushed: it has no density of its own) */
     for (const char *p = text; *p; p++) b->FindGlyph((unsigned char)*p);   /* all in the atlas before drawing */
     dl->PushTexture(ImGui::GetIO().Fonts->TexRef);
     float k = size / 24;
@@ -1515,7 +1604,7 @@ static void look_letters(ImDrawList *dl, const char *text, float x, float y, flo
 }
 static float look_letters_width(const char *text, float size) {
     float w = 0;
-    for (const char *p = text; *p; p++) w += g_gbare->GetFontBaked(24)->GetCharAdvance((unsigned char)*p);
+    for (const char *p = text; *p; p++) w += g_gbare->GetFontBaked(24, g_look_density)->GetCharAdvance((unsigned char)*p);
     return w * size / 24;
 }
 /* BACK (B, Backspace) in a question: the same as No. ImGui closes dropdowns by itself on it, but not modals */
@@ -1777,6 +1866,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (g_in_pic) { width = g_pic_lw; height = g_pic_lh; }
     bool look = g_in_pic && g_look_ok;     /* the game's own look (inside the picture only) */
     g_look_frame = look;
+    g_look_density = look ? (float)rh / (float)height : 1;
     ImGui::GetStyle() = look ? g_style_game : g_style_plain;
     capture_update();
     ImGuiIO &io = ImGui::GetIO();
@@ -1798,6 +1888,10 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (fs < 16) fs = 16;
     if (fs > 44) fs = 44;
     if (look) fs = 24;                     /* the game's letters at their own size */
+    /* ImGui gives the picture's density only to the font being pushed; the yellow values, the title
+     * and the questions' letters are drawn with theirs directly */
+    if (look)
+        for (ImFont *f : {g_gfont, g_gtitle, g_gyellow, g_gbare}) f->CurrentRasterizerDensity = g_look_density;
     ImGui::PushFont(look ? g_gfont : NULL, fs);
     if (!side && !look)
         ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2((float)width, (float)height),
@@ -1973,8 +2067,10 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
      * game's (owner, 2026-12-15). ImGui's sampler is linear: the same softening. */
     if (look) {
         ImDrawData *dd = ImGui::GetDrawData();
-        dd->DisplayPos.x -= 0.5f;
-        dd->DisplayPos.y -= 0.5f;
+        /* (a sharper picture: to its nearest whole texel, or the sharp letters would blur) */
+        float n = g_look_density, off = n > 1.5f ? roundf(0.5f * n) / n : 0.5f;
+        dd->DisplayPos.x -= off;
+        dd->DisplayPos.y -= off;
     }
     render_to(rtv, rw, rh);
 }

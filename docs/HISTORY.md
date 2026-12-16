@@ -1610,7 +1610,7 @@ the menu order Auto / Original (PS2) / Nintendo / PlayStation / Xbox.
   mods/ folder each. Auto: Xbox, PlayStation or Nintendo by the controller (host_pad_kind),
   else the game's own. The setting was already live (pictures are chosen as the game loads
   them); the menu wrongly said "after restart". The main icon sheet keeps its style until a
-  restart.
+  restart (until 2026-12-16: exchanged in EE memory since).
 - Nintendo buttons go by position as before. A label mapping (A = Cross by name) was tried and
   undone: on the owner's Switch Pro controller it made B confirm. Owner: A confirms, B goes
   back, as it is.
@@ -1694,3 +1694,6 @@ game-style-menu; step 1, the sounds.
   the menu reopens where it was. Widescreen moved to Upscaling; `iso` and `data` are game.ini only.
 - A new menu sound fades out the one still playing over 5 ms (it popped).
 - Checked: menu tours, simulated keys on every page, and the owner on each build.
+- Owner: the menu's yellow values and gold title were still soft: those fonts did not get the
+  picture's density (only PushFont sets it); set for all four now. Painted words and numbers drawn
+  again with the font, from config/word_layout.json: HIGH_RESOLUTION.md 4.10.

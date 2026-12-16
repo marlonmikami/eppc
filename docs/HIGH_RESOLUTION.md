@@ -186,6 +186,61 @@ no setting). runtime/src/gs/font_hi.c, the shader's `font_texel` (gs_hw.hlsl).
 - **Tests:** gsreplay `GS_FONT=<font or file>` with `GS_FONT_REF=<eng.dat>`; the game
   `EP_TEXT_FONT=<font or file>` (`game`: the game's letters).
 
+### 4.9 The sharper button prompts (2026-12-16)
+
+The Xbox, PlayStation and Nintendo prompts are ~20-texel icons pasted into the player's copies
+of 38 game textures (tools/prompt_paste.py). The same tool writes `sharp.bin` next to each
+style's textures: all 127 places (126 for PlayStation, which has no Select) at 6x, the icon from
+the pack's large picture over the texture's own background, on exactly the spot the small one
+has. Made on the player's machine like the textures, about 10 MB a style.
+
+- **Finding them** (prompt_hi.c): the game uploads each of these textures whole (PSMT8, at
+  changing addresses). An upload of a known size with the pasted palette indices at every place
+  is that sheet; an upload, copy or draw over it forgets it. The Original prompts stay the
+  game's; a player's own mods/ textures match nothing.
+- **Drawing them** (gs_hw.hlsl `prompt_texel`): at 2x and up a primitive reading such a sheet
+  takes the texels inside a place from the large picture (averaged down to the scale), the rest
+  as always; vertex colours, blending and fades stay the game's. With another palette in use
+  (two of the icon's entries are compared) the game's picture is kept.
+- Only in "GPU (fast)" above Native, so not with a shader preset on (those get the native
+  picture).
+- **Checked:** four recordings at 6x with and without sharp.bin: only the icons differ; the
+  three styles; 2x, 3x, 4x; a style switched in play; a tutorial picture (ev161, loaded in place of
+  a shop background, as no recording opens one); native: 60 pictures identical to the build before.
+  The gallery help pictures have not been seen in play.
+- **The settings menu** (overlay.cpp) at 2x and up: its letters from the sharper dialog font
+  (font_hi_letter, the same outline and places), its prompt bar from the large icons (the sheet
+  enlarged to the scale with the icons put in: parts_hi). Its words OK / Back / Select are
+  4.10's.
+- An installation set up before this has no sharp.bin: the prompts stay soft until the setup runs
+  again (game.log says so).
+
+### 4.10 Words and numbers painted into the textures (2026-12-16)
+
+Much of the game's text is not the dialog font but pictures: OK / Back / Select, the Twilight's
+Rest plates, the digits and labels of every status page. tools/word_paste.py draws them again in
+the dialog font's replacement (BIZ UDPGothic Bold) at 6x, as places in a sharp.bin like 4.9's.
+
+- **The layout** (config/word_layout.json): per texture the cell, the text and a look (colours,
+  outline, slant). The tool measures the painted word and fits the new one to the same height
+  and width: narrowed, or spaced out where the game's letters are wide apart; single digits keep
+  the font's proportions, centred on the old ones.
+- **Tried and dropped:** smoothing the game's own letter shapes (enlarged coverage, thresholded):
+  wobbly at these sizes (16 texels or less).
+- **Files:** `mods/words/sharp.bin` for the game's own textures (Original prompts, and sheets
+  without prompts); each style's sharp.bin holds the words of the sheets it changes
+  (`prompt_paste.py --words`). When several match an upload, the one with the most places wins.
+- **4-bit sheets** (sysnum): matched as PSMT4; bit 31 of the sheet's first place in the file, and
+  of its number of places in the shader's table, says so.
+- **Done (157 places):** sys009 and sys027 (Options / settings menu and Save / Load bars, the save
+  list), sys040 (the Twilight's Rest plates), sysnum (digits and labels: Twilight's Rest, Status,
+  Equip, Lexicon, Save / Load, battle).
+- **Still the game's pictures:** the page titles (SAVE, OPTIONS, LEXICON: serif letters on a
+  painted banner), SKILL / EQUIP on the Status page, the Lexicon's own labels, the battle menu and
+  battle labels (HP, EXP, LEADER, ATTACK!), signs in sysnum (/, +, -, x), arrows, frames and icons.
+- **Checked:** ws_rest (49 pictures) with Original 4x, Xbox 2x, PlayStation 6x; two battles at 6x;
+  the settings menu; native: the same 49 pictures identical to the build before.
+
 ## 5. How it is checked
 
 1. **Exactness at every scale (automatic):** gsreplay at scale S writes GS memory

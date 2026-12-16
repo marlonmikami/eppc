@@ -20,6 +20,7 @@
 #include <string.h>
 #include "menu_art.h"
 #include "runtime.h"
+#include "prompt_hi.h"
 
 static MenuTex g_tex[MENU_TEX_COUNT];
 static uint8_t g_font[288][256];            /* eng.dat, a texel (4 bits) per byte */
@@ -74,6 +75,11 @@ static int tim2_decode(const uint8_t *d, uint32_t n, MenuTex *t) {
     } else {
         free(out);
         return 0;
+    }
+    t->prompts = img_type == 5 ? prompt_hi_match(w, ht, pix) : 0;
+    if (t->rgba && t->w == w && t->h == ht && !memcmp(t->rgba, out, (size_t)w * ht * 4)) {
+        free(out);                           /* read again, the same */
+        return 1;
     }
     free(t->rgba);
     t->rgba = out;

@@ -34,6 +34,7 @@
 #include "gs_gpu_mem.h"
 #include "gs_hw.h"
 #include "font_hi.h"
+#include "prompt_hi.h"
 #include "thread_check.h"
 
 extern const char g_gs_hw_hlsl[];           /* gs_hw.hlsl, embedded at build time */
@@ -153,6 +154,11 @@ static ID3D11Texture2D *g_snap;
 static ID3D11Texture2D *g_font_tex;
 static ID3D11ShaderResourceView *g_font_srv;
 static ID3D11SamplerState *g_font_smp;
+/* the sharper button prompts (prompt_hi.c): the pictures (t9) and their table (t10) */
+static ID3D11Texture2D *g_prompt_tex;
+static ID3D11ShaderResourceView *g_prompt_srv, *g_prompt_tab_srv;
+static ID3D11Buffer *g_prompt_tab;
+static uint32_t g_prompt_at;                 /* where the places start in the table */
 static ID3D11ShaderResourceView *g_snap_srv;
 static const Surf *g_snap_of;
 static Rect g_snap_rgb, g_snap_a;
@@ -769,6 +775,11 @@ static void hw_flush(void) {
         ID3D11DeviceContext_PSSetShaderResources(g_ctx, 8, 1, &g_font_srv);
         ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_font_smp);
     }
+    if (g_prompt_srv) {
+        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 9, 1, &g_prompt_srv);
+        ID3D11DeviceContext_PSSetShaderResources(g_ctx, 10, 1, &g_prompt_tab_srv);
+        ID3D11DeviceContext_PSSetSamplers(g_ctx, 0, 1, &g_font_smp);
+    }
     ID3D11DeviceContext_VSSetShader(g_ctx, vs_draw, NULL, 0);
     ID3D11DeviceContext_PSSetShader(g_ctx, ps_draw, NULL, 0);
     gsm_tq_mark(1);
@@ -1140,6 +1151,15 @@ static Surf *direct_surf(const Setup *S, const Vtx *v, int bx0, int by0, int bx1
     return o;
 }
 
+static void linear_sampler(void) {
+    if (g_font_smp) return;
+    D3D11_SAMPLER_DESC s = {0};
+    s.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    s.MaxLOD = D3D11_FLOAT32_MAX;
+    ID3D11Device_CreateSamplerState(g_dev, &s, &g_font_smp);
+}
+
 /* the font replacement as a texture, made again when font_hi.c draws it again (another font or
  * scale): 1 when there is one */
 static int font_ready(void) {
@@ -1158,15 +1178,43 @@ static int font_ready(void) {
             if (SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, &sd, &g_font_tex)))
                 ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_font_tex, NULL, &g_font_srv);
         }
-        if (!g_font_smp) {
-            D3D11_SAMPLER_DESC s = {0};
-            s.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-            s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-            s.MaxLOD = D3D11_FLOAT32_MAX;
-            ID3D11Device_CreateSamplerState(g_dev, &s, &g_font_smp);
-        }
+        linear_sampler();
     }
     return a && g_font_srv && g_font_smp;
+}
+
+/* the sharper prompts as a texture and their table, made again at another scale or with
+ * another style's pictures: 1 when there are some */
+static int prompts_ready(void) {
+    int changed = 0, w = 0, h = 0;
+    const uint32_t *tab = NULL;
+    uint32_t words = 0, at = 0;
+    const uint8_t *a = prompt_hi_atlas(g_scale, &changed, &w, &h, &tab, &words, &at);
+    if (changed) {
+        hw_flush();                          /* queued draws keep the ones they were made with */
+        if (g_prompt_srv) { ID3D11ShaderResourceView_Release(g_prompt_srv); g_prompt_srv = NULL; }
+        if (g_prompt_tex) { ID3D11Texture2D_Release(g_prompt_tex); g_prompt_tex = NULL; }
+        if (g_prompt_tab_srv) { ID3D11ShaderResourceView_Release(g_prompt_tab_srv); g_prompt_tab_srv = NULL; }
+        if (g_prompt_tab) { ID3D11Buffer_Release(g_prompt_tab); g_prompt_tab = NULL; }
+        if (a) {
+            D3D11_TEXTURE2D_DESC d = {0};
+            d.Width = (UINT)w; d.Height = (UINT)h; d.MipLevels = 1; d.ArraySize = 1;
+            d.Format = DXGI_FORMAT_R8G8B8A8_UNORM; d.SampleDesc.Count = 1;
+            d.Usage = D3D11_USAGE_IMMUTABLE; d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            D3D11_SUBRESOURCE_DATA sd = {a, (UINT)w * 4, 0};
+            D3D11_BUFFER_DESC b = {0};
+            b.ByteWidth = words * 4; b.Usage = D3D11_USAGE_IMMUTABLE; b.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            b.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED; b.StructureByteStride = 4;
+            D3D11_SUBRESOURCE_DATA bd = {tab, 0, 0};
+            if (SUCCEEDED(ID3D11Device_CreateBuffer(g_dev, &b, &bd, &g_prompt_tab)))
+                ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_prompt_tab, NULL, &g_prompt_tab_srv);
+            if (g_prompt_tab_srv && SUCCEEDED(ID3D11Device_CreateTexture2D(g_dev, &d, &sd, &g_prompt_tex)))
+                ID3D11Device_CreateShaderResourceView(g_dev, (ID3D11Resource *)g_prompt_tex, NULL, &g_prompt_srv);
+        }
+        linear_sampler();
+    }
+    g_prompt_at = at;
+    return a && g_prompt_srv && g_font_smp;
 }
 
 int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
@@ -1270,6 +1318,12 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         tex_coords(S, v[1].s, v[1].t, v[1].q, v[1].u, v[1].v, &u1, &v1t);
         font = font_hi_sprite(S->tbp, S->tbw, S->tpsm, u0, v0t, u1, v1t) && font_ready();
     }
+    /* a texture with button prompts: those from their larger pictures (prompt_hi.c) */
+    int prompts = 0;
+    if (S->tme && g_scale > 1) {
+        prompts = prompt_hi_sheet(S->tbp, S->tbw, S->tpsm);
+        if (prompts && !prompts_ready()) prompts = 0;
+    }
     size_for(S->fbw * 64, h);                /* before either surface: growing drops them all */
     Surf *rt = get_surf(0, S->fbp, S->fbw, S->fpsm, h);
     Surf *ds = need_z ? get_surf(1, S->zbp, S->fbw, S->zpsm, h) : NULL;
@@ -1327,6 +1381,15 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         if (wa > 255) wa = 255;
         if (wa > rt->amax) { rt->amax = wa; g_agen++; }
     }
+    {                                        /* a picture drawn over a texture with prompts: gone */
+        uint32_t a, b;
+        gs_buf_range(S->fbp, S->fbw, S->fpsm, (uint32_t)bx1 + 1, (uint32_t)by1 + 1, &a, &b);
+        if (wmask) prompt_hi_drawn(a, b);
+        if (zwrite) {
+            gs_buf_range(S->zbp, S->fbw, S->zpsm, (uint32_t)bx1 + 1, (uint32_t)by1 + 1, &a, &b);
+            prompt_hi_drawn(a, b);
+        }
+    }
     rt->vram_valid = 0;
     if (bx0 < rt->dx0) rt->dx0 = bx0;
     if (by0 < rt->dy0) rt->dy0 = by0;
@@ -1359,13 +1422,14 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         rec[0] = S->tbp; rec[1] = S->tbw; rec[2] = S->tpsm; rec[3] = S->tw; rec[4] = S->th;
         rec[5] = (uint32_t)S->tfx | ((uint32_t)S->tcc << 2) | (S->cpsm << 4) | (S->csa << 8) |
                  ((uint32_t)S->bilinear << 13) | ((uint32_t)S->wms << 14) | ((uint32_t)S->wmt << 16) |
-                 ((uint32_t)dmode << 18) | ((uint32_t)font << 20);
+                 ((uint32_t)dmode << 18) | ((uint32_t)font << 20) | ((uint32_t)prompts << 21);
+        if (prompts) rec[13] = g_prompt_at << 24;
         rec[6] = (uint32_t)S->minu; rec[7] = (uint32_t)S->maxu; rec[8] = (uint32_t)S->minv; rec[9] = (uint32_t)S->maxv;
         rec[10] = BITS(S->texa, 0, 8) | (BITS(S->texa, 15, 1) << 8) | (BITS(S->texa, 32, 8) << 16);
         rec[11] = gsm_clut_slot();
     }
     rec[12] = flags;
-    if (S->fge) rec[13] = S->fogr | (S->fogg << 8) | (S->fogb << 16);
+    if (S->fge) rec[13] |= S->fogr | (S->fogg << 8) | (S->fogb << 16);
     if (S->ate && S->atst != 1) rec[14] = 1u | ((uint32_t)S->atst << 1) | ((uint32_t)S->aref << 4);
     /* FIX, and for H_PRE and H_SHB: C (0 As, 1 Ad, 2 FIX), A, B, D, COLCLAMP, PABE */
     uint32_t bc = S->bc == 1 && !c_ad ? 2 : (uint32_t)S->bc, fix = S->bc == 1 && !c_ad ? 128 : (uint32_t)S->fix;
