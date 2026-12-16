@@ -282,10 +282,13 @@ shipped: a pack is its author's work over the game's art; the player gets it the
   drawn. Over 1.5 GB (`EP_PACK_MB`) the ones unused for 5 s are let go. gs_hw.c binds one a draw
   call (t12); gs_hw.hlsl `pack_texel` samples it with the texture's own wrapping, 8x anisotropic.
 - **Order:** the sharp font, the sharp prompts and words, mods/hd (4.11), the pack, the game's own.
+- **On / off:** [Video] hd_pack (default on; the menu's Upscaling group, greyed out without a pack). What
+  the game uploads is followed while it is off too, so it applies at once. Checked: switched either
+  way during the title, the picture is identical to a run that started that way.
 - **Sheets with Xbox, PlayStation or Nintendo prompts** have a few other colours than the disc's:
   the pack's picture is used when it has the sheet in one palette only and the prompts are not faded.
 - Palette textures only (all but 3 of the pack's 5,965 files).
-- **Checks:** `EP_TEXTURE_PACK` = another folder, or 0 for none; `EP_PACK_STUDY=1` logs each texture
+- **Checks:** `EP_HD_PACK_LATER=<s>` switches it at that game second; `EP_TEXTURE_PACK` = another folder, or 0 for none; `EP_PACK_STUDY=1` logs each texture
   the pack does not have and the totals (game.log `pack]`). Coverage of the textures drawn: battle 91 %,
   town 93 %, Traviata 95 %, Uzaporium 98 %, town walk 99 %; what is missing is mostly 24x24 pieces the
   pack does not have. No position shift. Without a pack: 18 town pictures at 6x identical to the build

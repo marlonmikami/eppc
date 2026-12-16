@@ -1672,7 +1672,9 @@ game-style-menu; step 1, the sounds.
   parameters too.
 - Checked: the menu tour with CRT Lottes (present shots): the pages inside the curved
   picture, readable at 448 lines; the Shader page as the side panel. Owner: working.
-- Open: a tab's sound is cut short by the next move (owner: later).
+- A tab's sound was cut short by the next move: every new menu sound faded the ones playing. Fixed
+  2026-12-16 (audio_menu_sound): they ring out over each other, as in the game's menus; only the same
+  sound within 90 ms (a held direction's repeats) fades the one before.
 
 ## A game-style settings menu, step 3: the game's own look (2026-12-15)
 

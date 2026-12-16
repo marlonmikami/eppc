@@ -26,6 +26,11 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Towards 1.0.0 (owner, 2026-12-16): no big new features, fixes only.** The owner plays the game
+through this week and the next and reports problems. Before 1.0: that playthrough (the recordings
+only cover the early game), a beta.7 with what is on main, one install through RecompLauncher
+(issues 1 and 2), an update test over beta.6.
+
 **Released: 1.0.0-beta.6 (2026-12-15)**: controllers through SDL 3, the slow disc read fixes,
 button prompt styles, Press Start with Cross, the settings menu in the game's look. On main
 since then: sharper prompts, words and menu text at 2x and up, larger pictures from mods/hd,
@@ -34,8 +39,8 @@ PCSX2 texture packs, the TV frame around CRT Consumer and CRT Lottes, the Ninten
 **Done (2026-12-15): the settings menu in the game's own look**, merged into main the same day
 (branch game-style-menu): the game's menu sounds; drawn inside the shader picture; the OPTIONS
 screen's art, font, cursor and scrollbar, and its message box for the quit / restart questions.
-Approved by the owner build by build. Open (owner: later): a tab's sound is cut short by the
-next move. HISTORY.md "A game-style settings menu", steps 1-3.
+Approved by the owner build by build. A tab's sound is no longer cut short by the next move
+(2026-12-16). HISTORY.md "A game-style settings menu", steps 1-3.
 
 **Done (2026-12-15): button prompt styles and Press Start with Cross.** Button prompts: Auto /
 Original (PS2) / Nintendo / PlayStation / Xbox, switched live; each style a packed sheet in
@@ -44,8 +49,8 @@ the packages from now on (not in beta.6). HISTORY.md, 2026-12-15 entries.
 
 **Done (2026-12-16, in dist): PCSX2 texture packs** (HIGH_RESOLUTION.md 4.12):
 the community pack's folder, SLUS-21779, next to the program is drawn at 2x and up (over 90 % of the
-textures on the test routes). Open: an on/off setting in the menu, whether pictures visibly arrive
-late on slow disks, a line in the README.
+textures on the test routes). On / off: "HD texture pack" in the menu's
+Upscaling group. Open: whether pictures visibly arrive late on slow disks, a line in the README.
 
 **Done (2026-12-16, waiting for the owner's try): larger pictures from mods/hd** in place of the
 game's, for the owner's upscaling tests (HIGH_RESOLUTION.md 4.11). Open, depending on how they

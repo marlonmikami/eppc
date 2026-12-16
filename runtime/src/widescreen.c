@@ -11,6 +11,7 @@
 #include "gs.h"
 #include "iso.h"
 #include "font_hi.h"
+#include "pack_hi.h"
 
 static int g_wide, g_movie;
 static volatile int g_test = -1;    /* a pad script "toggle" step: overrides the setting */
@@ -93,6 +94,18 @@ void widescreen_vblank(void) {
             if (!code_patch_set("widescreen", on) && on)
                 ep_log("patch", "widescreen: not in this build (generated without config/code_patches.txt)");
             g_wide = on;
+        }
+    }
+    /* [Video] hd_pack: an installed texture pack's pictures drawn or not (gs/pack_hi.c) */
+    if (g_pack_hi_on) {
+        static int pgen = -1, set;
+        static double later = -1;            /* EP_HD_PACK_LATER=<s> (tests): the other way from then on */
+        if (later < 0) { const char *e = getenv("EP_HD_PACK_LATER"); later = e ? atof(e) : 1e300; }
+        if (pgen != config_generation()) { pgen = config_generation(); set = config_bool("Video", "hd_pack"); }
+        int show = set ^ (host_seconds() >= later);
+        if (show != g_pack_hi_show) {
+            g_pack_hi_show = show;
+            ep_log("gfx", "HD texture pack %s", show ? "on" : "off");
         }
     }
     int ipu_movie_playing(void);

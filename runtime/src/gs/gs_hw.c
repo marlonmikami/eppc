@@ -1404,7 +1404,7 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     }
     void *pack = NULL;                       /* a texture pack's picture for it (pack_hi.c) */
     uint32_t pack_r[4] = {0}, pack_w = 0;
-    if (S->tme && g_scale > 1 && g_pack_hi_on && !font && !big) {
+    if (S->tme && g_scale > 1 && g_pack_hi_on && g_pack_hi_show && !font && !big) {
         pack = pack_hi_find(S, g_dev, pack_r, &pack_w);
         if (pack && !pack_samplers()) pack = NULL;
     }

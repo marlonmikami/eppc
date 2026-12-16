@@ -95,7 +95,7 @@ static int g_slot_kind[SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1};             /*
 typedef struct Voice {
     const int16_t *pcm; uint32_t len, loop; double pos, step; float vl, vr, gain, env, rel, fall;
     int active, slot, kind, handle;         /* slot: -1 for SEs and clips from memory; handle: the game's, SEs */
-    int menu;                               /* the settings menu's own sound: plays while the game is paused */
+    int menu;                               /* the settings menu's own sound (its number): plays while the game is paused */
 } Voice;
 static Voice g_voice[SE_VOICES];
 
@@ -556,20 +556,27 @@ void audio_menu_sound(int prog) {
     SeBank *b = &g_bank[0];
     if (b->th && b->bd && se_resolve(b, prog, &vag, &svol, &rel) && (pcm = se_sample(b, vag, &len, &rate, &loop))) {
         int v;
-        /* a menu sound still playing fades out over 5 ms: cut mid-wave by the next one (Down
-         * held, the cursor sound at the key repeat) it clicked (owner, 2026-12-15) */
-        for (v = 0; v < SE_VOICES; v++)
-            if (g_voice[v].active && g_voice[v].menu && g_voice[v].rel == 0) g_voice[v].rel = 1.0f / (0.005f * RATE);
+        /* menu sounds ring out over each other, as in the game's own menus: a tab's sound is not
+         * cut by the next move (owner, 2026-12-16). Only the same sound again within 90 ms (Down
+         * held: the key repeat, 40-50 ms) fades the one before over 5 ms, so they do not pile up;
+         * cut at once it clicked (owner, 2026-12-15) */
+        for (v = 0; v < SE_VOICES; v++) {
+            Voice *o = &g_voice[v];
+            if (o->active && o->menu == prog && o->rel == 0 && o->pos < o->step * 0.09 * RATE) {
+                o->rel = 1.0f / (0.005f * RATE);
+                if (getenv("EP_TRACE_SE")) ep_log("audio", "menu sound %d again: the one before fades out", prog);
+            }
+        }
         for (v = 0; v < SE_VOICES && g_voice[v].active; v++) {}            /* a free voice */
         if (v == SE_VOICES)                                                 /* else a menu one */
             for (v = 0; v < SE_VOICES && !g_voice[v].menu; v++) {}
         if (v < SE_VOICES) {
             Voice *vo = &g_voice[v];
             voice_init(vo, pcm, len, rate, MIX_SE);
-            vo->menu = 1;
+            vo->menu = prog;
             vo->vl = vo->vr = (float)vel[prog] / 127.0f * svol;
             vo->fall = 1.0f / (rel * RATE);
-            if (getenv("EP_TRACE_SE")) ep_log("audio", "menu sound %d (bank 0 program %d, voice %d)", prog, prog, v);
+            if (getenv("EP_TRACE_SE")) ep_log("audio", "menu sound %d (bank 0 program %d, voice %d, %.0f ms)", prog, prog, v, len * 1000.0 / rate);
         }
     } else if (getenv("EP_TRACE_SE")) ep_log("audio", "menu sound %d: bank 0 not loaded", prog);
     LeaveCriticalSection(&g_lock);

@@ -42,6 +42,7 @@ extern "C" {
 extern "C" {
 #include "font_hi.h"
 #include "prompt_hi.h"
+#include "pack_hi.h"
 }
 int gs_gpu_hw_on(void);                     /* gs/gs_gpu.h */
 void audio_set_volume(int level);
@@ -126,6 +127,7 @@ static const Hint k_hints[] = {
     {"Video", "resolution_scale", K_LIST,
      "1=Native (640x448)\0" "2=2x (1280x896)\0" "3=3x (1920x1344)\0" "4=4x (2560x1792)\0"
      "5=5x (3200x2240)\0" "6=6x (3840x2688)\0", 0, 0, true, "Internal resolution"},
+    {"Video", "hd_pack", K_BOOL, NULL, 0, 0, true, "HD texture pack"},
     {"Video", "flicker_filter", K_BOOL, NULL, 0, 0, true, "Original anti-flicker"},
     {"Video", "show_fps", K_LIST, "false=Off\0" "true=FPS\0" "detailed=Detailed\0", 0, 0, true,
      "Performance overlay"},
@@ -627,6 +629,8 @@ static void option_row(int k) {
     if (h && !h->live) { ImGui::SameLine(); ImGui::TextDisabled(g_look_frame ? "*" : "(after restart)"); }
     /* the internal resolution needs the hardware renderer running (GPU (fast)) */
     bool off = !_stricmp(key, "resolution_scale") && !gs_gpu_hw_on();
+    bool is_pack = !_stricmp(key, "hd_pack"), no_pack = is_pack && !g_pack_hi_on;   /* none installed */
+    off |= no_pack;
     ImGui::SameLine(g_look_frame ? ImGui::GetContentRegionAvail().x * 0.56f : ImGui::GetFontSize() * 14);
     ImGui::SetNextItemWidth(-1);
     if (off) ImGui::BeginDisabled();
@@ -718,7 +722,8 @@ static void option_row(int k) {
     }
     if (off) {
         ImGui::EndDisabled();
-        ImGui::TextDisabled("Needs the GPU (fast) renderer (Performance, below; after restart).");
+        ImGui::TextDisabled(no_pack ? "No pack found (its folder goes in mods)."
+                                    : "Needs the GPU (fast) renderer (see above).");
     }
     if (g_look_frame && h && !h->live && (ImGui::IsItemFocused() || ImGui::IsItemHovered()))
         g_help = std::string(help ? help : "") + " (*: after a restart)";
@@ -726,6 +731,9 @@ static void option_row(int k) {
         note_help(help);
     if (!_stricmp(key, "resolution_scale") && !off && atoi(cur.c_str()) > 1 && shaders_enabled())
         ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "A shader preset is on: it gets the native picture (Shader page).");
+    if (is_pack && !off && !_stricmp(cur.c_str(), "true") &&
+        (!gs_gpu_hw_on() || atoi(config_str("Video", "resolution_scale")) < 2))
+        ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Shows at an internal resolution of 2x or more.");
     if (kind == K_SHADER) {     /* a switch compiles in the background; the old shader draws meanwhile */
         if (shaders_compiling()) ImGui::TextColored(ImVec4(1, 0.75f, 0.4f, 1), "Compiling shader...");
         else if (shaders_failed() && !cur.empty())
@@ -797,7 +805,7 @@ static const Group k_video_groups[] = {
     {"Game picture", {"flicker_filter", "button_prompts"}, NULL},
     {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}, NULL},
     {"Performance", {"renderer", "graphics_thread", "frame_skip"}, NULL},
-    {"Upscaling (Work in progress)", {"resolution_scale", "widescreen"}, NULL},   /* owner, 2026-12-12, 12-15 */
+    {"Upscaling (Work in progress)", {"resolution_scale", "hd_pack", "widescreen"}, NULL},   /* owner, 2026-12-12, 12-15 */
 };
 static const Group k_shader_groups[] = {
     {"Shader", {"shader", "shader_cache"},

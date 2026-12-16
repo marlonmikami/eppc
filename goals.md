@@ -22,6 +22,7 @@ partial progress is noted on the item.
 - [x] Supports the undubbed version
 - [x] Detailed fps and performance overlay
 - [x] Testing tools: a thread checker
+- [ ] Suggest graphical settings on first load
 - [ ] Auto updater?
 - [ ] Easy, copy/paste import PCSX2 memory cards
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
@@ -63,15 +64,15 @@ partial progress is noted on the item.
 - [x] Button Prompts:
     - [x] Xbox
     - [x] PlayStation
-    - [x] Nintendo (permission given by the artist, Arks)
+    - [x] Nintendo
 - [x] CRT border around the non Mega Bezel shaders
 - [x] Support the community's HD texture pack
+- [x] Upscaling the button prompts
 - [-] Higher rendering resolution and PCSX2-like graphics options (The game doesn't benefit much from it)
 - [-] Sharper text: work on having smoother text (turn off anti-flicker, lots of baked-in fonts)
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
 - [ ] Depth effects on the 3D maps? (very small gain)
-- [ ] Upscaling the button prompts
 - [ ] Make my own texture pack? (Distributed separately)
 
 ### Fixes from the original game

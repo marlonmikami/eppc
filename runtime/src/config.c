@@ -68,6 +68,10 @@ static const Option k_options[] = {
      "edges and effects; the dialog text is redrawn sharp (BIZ UDPGothic Bold); other 2D art and text "
      "keep their own resolution. Work in progress. Only with renderer = hardware (GPU "
      "(fast)). Shader presets get the native picture (they are made for it). Changes apply at once."},
+    {"Video", "hd_pack", "true", "EP_HD_PACK",
+     "Draw the pictures of an installed HD texture pack (one made for PCSX2) in place of the game's (true/false). "
+     "The pack's SLUS-21779 folder goes in the mods folder, or next to the program; it is found at the next start. "
+     "Only with an internal resolution of 2x or more, and without a shader preset. Changes apply at once."},
     {"Video", "flicker_filter", "false", "EP_FLICKER_FILTER",
      "The original game's anti-flicker filter (true/false), part of its look on a PS2: it blends every line "
      "with the one below, made for interlaced TVs. Off (the default): a sharper picture, and shaders get it "

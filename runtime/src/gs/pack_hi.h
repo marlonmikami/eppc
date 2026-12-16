@@ -12,6 +12,9 @@
  * before the game starts; a missing folder is fine */
 int pack_hi_load(const char *dir);
 extern int g_pack_hi_on;                     /* there is a pack */
+/* 0: its pictures are not drawn ([Video] hd_pack, widescreen.c, any frame). What the game uploads
+ * is followed all the same, so that the switch applies at once */
+extern volatile int g_pack_hi_show;
 
 /* GS memory and the CLUT buffer, followed on the CPU (gs.c, gs_hw.c) */
 void pack_hi_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, uint32_t w, uint32_t n,

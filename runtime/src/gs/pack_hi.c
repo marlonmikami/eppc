@@ -26,6 +26,7 @@
 #define MAX_SIDE 8192
 
 int g_pack_hi_on;
+volatile int g_pack_hi_show = 1;
 
 /* ---- XXH3, 64 bits, no seed ------------------------------------------------------------- */
 #define P32_1 0x9E3779B1u
