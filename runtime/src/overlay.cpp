@@ -882,6 +882,7 @@ static void page_about(void) {
          "(licences in the shaders folder)."),
         ("Xbox and PlayStation button prompts: \"UI Elements\" (Xbox Buttons, PS4 Buttons) by Mikkel 'Arks' "
          "Petersen (CC BY 4.0)."),
+        "Nintendo button prompts: \"UI Elements\" (Switch Buttons) by Mikkel 'Arks' Petersen, with permission.",
         "Movies: MPEG tables partly from pl_mpeg by Dominic Szablewski (MIT licence).",
         "Icon lettering: Pirata One by Rodrigo Fuenzalida and Nicole Fally (SIL Open Font Licence).",
         "Built with LLVM / llvm-mingw (Apache 2.0 with LLVM exception) and the mingw-w64 runtime.",

@@ -1625,8 +1625,8 @@ the menu order Auto / Original (PS2) / Nintendo / PlayStation / Xbox.
   identical, Xbox within 42 levels, PlayStation edge pixels only. The pictures never exist on
   the player's PC as image files: only the final .tm2 textures.
 - A style ships only with config/prompts/<style>-LICENSE.txt. Xbox and PlayStation (Arks,
-  CC BY 4.0) ship; Nintendo (Arks' Switch pack, bought, no free licence) waits for the
-  author's answer.
+  CC BY 4.0) ship; Nintendo (Arks' Switch pack, bought, no free licence) waited for the
+  author's answer: permission given 2026-12-16 (nintendo-LICENSE.txt), it ships from then on.
 - setup.py runs every style's paste and the bezel step at once (~46 s).
 
 Press Start with Cross (owner): the title (f_00264b38) tested the new presses for Start at
@@ -1700,3 +1700,6 @@ game-style-menu; step 1, the sounds.
 - Larger pictures from mods/hd (owner: to try upscaled backgrounds): HIGH_RESOLUTION.md 4.11. For the
   targeted decomp: the picture and sprite functions, and the source files' names left in the
   executable (tools/source_names.py): GAME_NAMES.md.
+- PCSX2 texture packs (owner: a community HD pack): HIGH_RESOLUTION.md 4.12. The names' hashes were
+  checked first with a script on the disc's plain .tm2 files (3,072 of 5,696 matched at once; the rest
+  are compressed on the disc), then done in the renderer, where every texture passes.

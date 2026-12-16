@@ -27,7 +27,7 @@ our own code and third-party tools, never anything from the game:
                                  dat_extract.py (the pictures made from the player's disc)
         config/                  code_patches.txt; word_layout.json and its font; prompt_layout.json and prompts/ (each prompt
                                  style with a <style>-LICENSE.txt: its icon set and sheet;
-                                 Arks' Xbox and PS4 pictures, CC BY 4.0)
+                                 Arks' Xbox and PS4 pictures, CC BY 4.0; Switch, by permission)
         runtime/include, runtime/src/game_info.h, runtime/src/gs/*.h
                                  headers the generated code includes
         lib/                     libep_runtime.a, libep_gs.a, libep_imgui.a (prebuilt runtime),
@@ -185,6 +185,7 @@ def main(argv):
             (os.path.join(REPO, "runtime", "third_party", "imgui", "LICENSE.txt"), "dear-imgui-MIT.txt"),
             (os.path.join(REPO, "config", "prompts", "xbox-LICENSE.txt"), "xbox-buttons-CC-BY-4.0.txt"),
             (os.path.join(REPO, "config", "prompts", "playstation-LICENSE.txt"), "ps4-buttons-CC-BY-4.0.txt"),
+            (os.path.join(REPO, "config", "prompts", "nintendo-LICENSE.txt"), "switch-buttons-LICENSE.txt"),
             (os.path.join(REPO, "assets", "fonts", "PirataOne-OFL.txt"), "pirata-one-OFL.txt"),
             (os.path.join(tc, "LICENSE.TXT"), "llvm-mingw-LICENSE.txt"),
             (os.path.join(pydir, "LICENSE.txt"), "python-LICENSE.txt"),

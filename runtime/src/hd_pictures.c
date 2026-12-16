@@ -14,6 +14,8 @@
 #include "gs_internal.h"
 #include "picture_hi.h"
 #include "hd_pictures.h"
+#include "pack_hi.h"
+#include "game_info.h"
 
 #define MAX_SIDE 8192
 
@@ -73,6 +75,24 @@ static void start_read(const char *file, int slot, uint32_t serial) {
     j->slot = slot; j->serial = serial;
     HANDLE t = CreateThread(NULL, 0, read_thread, j, 0, NULL);
     if (t) CloseHandle(t); else free(j);
+}
+
+void hd_pack_load(void) {
+    const char *e = getenv("EP_TEXTURE_PACK");
+    if (e && *e) {
+        if (strcmp(e, "0") && !pack_hi_load(e)) ep_log("hd", "EP_TEXTURE_PACK: no pictures named as PCSX2's in %s", e);
+        return;
+    }
+    static const char *const k_at[] = {"mods\\" GAME_SERIAL "\\replacements", GAME_SERIAL "\\replacements"};
+    for (int i = 0; i < 2; i++) {
+        char dir[MAX_PATH];
+        DWORD len = GetModuleFileNameA(NULL, dir, MAX_PATH - 40);
+        char *slash = len ? strrchr(dir, '\\') : NULL;
+        strcpy(slash ? slash + 1 : dir, k_at[i]);
+        ULONGLONG t0 = GetTickCount64();
+        int n = pack_hi_load(dir);
+        if (n) { ep_log("hd", "texture pack: %d pictures in %s (%llu ms), drawn at 2x and up", n, dir, GetTickCount64() - t0); return; }
+    }
 }
 
 static uint32_t le32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }

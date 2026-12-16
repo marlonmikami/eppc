@@ -266,6 +266,33 @@ backgrounds; nothing is shipped (an enlarged copy of the game's art is still the
 - HLSL note: `a || !f(x, out y)` and `&&` run both sides; two functions writing the same out
   value need separate ifs (the prompts vanished until then).
 
+### 4.12 PCSX2 texture packs (2026-12-16)
+
+A community pack made for PCSX2 is used as it is: the unzipped folder next to the program (or in
+mods), `SLUS-21779/replacements/**/*.png`. At 2x and up, "GPU (fast)", no shader preset. Nothing is
+shipped: a pack is its author's work over the game's art; the player gets it themselves.
+
+- **The names** are `<texture>-<palette>[-r<region>]-<format>.png`: XXH3-64 of the palette indices,
+  XXH3-64 of the colours, TEX0's format and size (bit 14 always set). A whole texture is hashed as its
+  GS memory blocks, row by row; a part given by CLAMP, or a texture smaller than a block, as its
+  indices, a byte each. Older names hold the region's four corners, newer ones its width x height.
+- **How** (gs/pack_hi.c): the names are read at the start (6,000 in about 20 ms). What the game uploads
+  is also kept in CPU memory and hashed when a primitive uses it, again only after a change. Four
+  threads read the PNGs (WIC), make the smaller levels and the texture; until then the game's own is
+  drawn. Over 1.5 GB (`EP_PACK_MB`) the ones unused for 5 s are let go. gs_hw.c binds one a draw
+  call (t12); gs_hw.hlsl `pack_texel` samples it with the texture's own wrapping, 8x anisotropic.
+- **Order:** the sharp font, the sharp prompts and words, mods/hd (4.11), the pack, the game's own.
+- **Sheets with Xbox, PlayStation or Nintendo prompts** have a few other colours than the disc's:
+  the pack's picture is used when it has the sheet in one palette only and the prompts are not faded.
+- Palette textures only (all but 3 of the pack's 5,965 files).
+- **Checks:** `EP_TEXTURE_PACK` = another folder, or 0 for none; `EP_PACK_STUDY=1` logs each texture
+  the pack does not have and the totals (game.log `pack]`). Coverage of the textures drawn: battle 91 %,
+  town 93 %, Traviata 95 %, Uzaporium 98 %, town walk 99 %; what is missing is mostly 24x24 pieces the
+  pack does not have. No position shift. Without a pack: 18 town pictures at 6x identical to the build
+  before; native with the pack: identical. Battle at normal speed, 4x: 16.9 ms a frame with and
+  without; the upload copy cost 2 ms a frame until whole blocks were copied at once (now 0.25).
+- Memory: 180-590 MB on the routes above.
+
 ## 5. How it is checked
 
 1. **Exactness at every scale (automatic):** gsreplay at scale S writes GS memory

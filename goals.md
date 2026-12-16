@@ -7,7 +7,7 @@ partial progress is noted on the item.
 
 - [x] Single executable: builds the game on first run (iso finder, unless found in the specified folder), just runs the game after that
 - [x] Easy updates: Unzip over the old folder
-- [x] Being fully portable: everything is save on the same folder as the game. Shader cache has an option to save into AppData for better performance
+- [x] Being fully portable: everything is saved in the same folder as the game. Shader cache has an option to save into AppData for better performance
 - [x] Borderless fullscreen: F11 / Alt+Enter, and a setting to start in it
 - [x] Settings interface: remap buttons, choose ini options, shader control and about page. (F1 or esc, select + start)
 - [x] Performance: Run at 60 fps at least
@@ -21,8 +21,9 @@ partial progress is noted on the item.
 
 - [x] Supports the undubbed version
 - [x] Detailed fps and performance overlay
+- [x] Testing tools: a thread checker
 - [ ] Auto updater?
-- [ ] Easy, copy/paste import and export saves from PCSX2 memory cards
+- [ ] Easy, copy/paste import PCSX2 memory cards
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
 - [ ] Discord integration? On hold (owner, 2026-12-07: later, given the grey area). Route when wanted: Rich Presence over the local IPC pipe (no SDK), needs an application the owner registers in the Discord Developer Portal (its ID; name = what "Playing" shows); no-code option: Discord's Registered Games list.
 - [ ] Renderer? (Vulkan? DirectX?)
@@ -30,18 +31,17 @@ partial progress is noted on the item.
 - [ ] Look into running on Mac
 - [ ] Testing tools: savestate-like snapshots
 - [ ] Testing tools: a bug-report mode for players
-- [x] Testing tools: a thread checker.
 - [ ] Testing tools: sound-to-image tool
 - [ ] Can we use select as a hotkey button? Game doesn't use it
-- [ ] Supports the japanese version
+- [ ] Supports the Japanese version
 
 ### Performance
 
-~~- [ ] Performance: Skipping re-uploads of textures that haven't changed~~ (tried, not worth it)
-- [ ] Splitting that graphics thread in two;
-- [ ] Running VU1 programs in parallel;
-- [ ] Reusing VU1 results when the inputs repeat;
-- [ ] VU1 on the GPU.
+- ~~Skipping re-uploads of textures that haven't changed~~ (tried, not worth it)
+- [ ] Splitting that graphics thread in two
+- [ ] Running VU1 programs in parallel
+- [ ] Reusing VU1 results when the inputs repeat
+- [ ] VU1 on the GPU
 
 ### Quality of life / Gameplay
 
@@ -59,23 +59,26 @@ partial progress is noted on the item.
 
 - [x] CRT shaders: CRT Consumer, CRT Lottes, two Mega Bezel presets and FSR are included. Some CRT shaders expect the stretched full-window image and keep the aspect themselves, others scale with the game image; decide per shader.
 - [x] 16:9 widescreen (PCSX2 patch (Arapapa))
-- [x] HDR suport: an SDR-to-HDR expansion with brightness / peak / saturation in the settings menu
-- [-] Button Prompts:
-    - [X] Xbox
-    - [X] Playstation
-    - [-] Nintendo (Waiting confirmation on permission)
+- [x] HDR support: an SDR-to-HDR expansion with brightness / peak / saturation in the settings menu
+- [x] Button Prompts:
+    - [x] Xbox
+    - [x] PlayStation
+    - [x] Nintendo (permission given by the artist, Arks)
+- [x] CRT border around the non Mega Bezel shaders
+- [x] Support the community's HD texture pack
 - [-] Higher rendering resolution and PCSX2-like graphics options (The game doesn't benefit much from it)
-- [-] Sharper text: work on having smoother text (turn off anti-flicker, lot's of baked in fonts)
+- [-] Sharper text: work on having smoother text (turn off anti-flicker, lots of baked-in fonts)
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
 - [ ] Widescreen for the menus the patch leaves stretched (menu windows and text, battle unit bar) (maybe? Game is almost all 2D, doesn't benefit that much from being played in 16:9)
 - [ ] Depth effects on the 3D maps? (very small gain)
 - [ ] Upscaling the button prompts
+- [ ] Make my own texture pack? (Distributed separately)
 
 ### Fixes from the original game
 
-- [x] Readable conversation text: fix a bug on the original game that had the text during conversations almost unreadable
+- [x] Readable conversation text: fix a bug in the original game that had the text during conversations almost unreadable
 - [x] Texture issues
-    - [x] Dialogue lace texture overlaping issue
+    - [x] Dialogue lace texture overlapping issue
     - [x] Uzaporium bottom texture had gaps in it
     - [x] Uzaporium rope texture had a dark shadow in it
     - [x] Some letters had odd visual artifacts beneath them
@@ -84,5 +87,5 @@ partial progress is noted on the item.
 
 - [x] Slight choppiness when walking up and down the stairs
 - [x] Lottes shader black border
-- [x] Mega bezel loads twice?
+- [x] Mega Bezel loads twice?
 - [ ] More than 60 fps: keep the game logic at a fixed 60 per second and draw extra frames that blend positions and the camera between the last two logic frames

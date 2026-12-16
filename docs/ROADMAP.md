@@ -44,7 +44,7 @@ for widescreen, frame rates above 60).
 Higher internal resolution is done; upscaling and font work are parked (owner, 2026-12-12: the
 game is mostly 2D and gains little). Open, low priority: widescreen for the menus the 16:9 patch
 leaves stretched, depth effects on the 3D maps. HD texture packs: the player's own larger pictures
-can be used since 2026-12-16 (mods/hd, HIGH_RESOLUTION.md 4.11); PCSX2's pack format is not read.
+can be used since 2026-12-16 (mods/hd, HIGH_RESOLUTION.md 4.11), and so can PCSX2 packs (4.12).
 
 ## C. CPU-side performance (weak CPUs)
 

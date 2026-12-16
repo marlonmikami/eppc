@@ -64,7 +64,8 @@ mods/
 # icon is assets/ep_icon.ico, our own (tools/make_icon.py)
 /assets/icon.ico
 
-# the prompt styles' packed icon sheets (tools/prompt_sheet.py); Nintendo waits for the
-# artist's permission
+# the prompt styles' packed icon sheets (tools/prompt_sheet.py), shipped as each
+# style's LICENSE.txt allows
 !config/prompts/xbox.bin
 !config/prompts/playstation.bin
+!config/prompts/nintendo.bin

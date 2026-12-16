@@ -27,9 +27,9 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 ## Resume here
 
 **Released: 1.0.0-beta.6 (2026-12-15)**: controllers through SDL 3, the slow disc read fixes,
-button prompt styles, Press Start with Cross, the settings menu in the game's look. Nothing on
-main since then. The Nintendo prompts wait for the author's permission: the package leaves
-them out and the menu does not offer them.
+button prompt styles, Press Start with Cross, the settings menu in the game's look. On main
+since then: sharper prompts, words and menu text at 2x and up, larger pictures from mods/hd,
+PCSX2 texture packs, the TV frame around CRT Consumer and CRT Lottes, the Nintendo prompts.
 
 **Done (2026-12-15): the settings menu in the game's own look**, merged into main the same day
 (branch game-style-menu): the game's menu sounds; drawn inside the shader picture; the OPTIONS
@@ -39,13 +39,17 @@ next move. HISTORY.md "A game-style settings menu", steps 1-3.
 
 **Done (2026-12-15): button prompt styles and Press Start with Cross.** Button prompts: Auto /
 Original (PS2) / Nintendo / PlayStation / Xbox, switched live; each style a packed sheet in
-config/prompts/. Nintendo waits for the pack author's permission (asked; nintendo.json and
-nintendo.bin stay out of git until then). HISTORY.md, 2026-12-15 entries.
+config/prompts/. Nintendo: the pack's author gave permission (2026-12-16), in git and in
+the packages from now on (not in beta.6). HISTORY.md, 2026-12-15 entries.
+
+**Done (2026-12-16, in dist): PCSX2 texture packs** (HIGH_RESOLUTION.md 4.12):
+the community pack's folder, SLUS-21779, next to the program is drawn at 2x and up (over 90 % of the
+textures on the test routes). Open: an on/off setting in the menu, whether pictures visibly arrive
+late on slow disks, a line in the README.
 
 **Done (2026-12-16, waiting for the owner's try): larger pictures from mods/hd** in place of the
 game's, for the owner's upscaling tests (HIGH_RESOLUTION.md 4.11). Open, depending on how they
-look: an upscaler run by the setup on the player's own disc (nothing of the game shipped), or
-reading PCSX2's texture pack names.
+look: an upscaler run by the setup on the player's own disc (nothing of the game shipped).
 
 **Done (2026-12-16, waiting for the owner's look): painted words and numbers sharp at 2x and up**:
 the OK / Back / Select bars, the save list, the Twilight's Rest plates, all digits and stat labels

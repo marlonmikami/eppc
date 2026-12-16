@@ -249,6 +249,7 @@ int main(int argc, char **argv) {
     host_seconds();
     ep_log("boot", GAME_PORT_NAME " " GAME_PORT_VERSION ", %u recompiled functions", g_function_count);
     config_init();
+    { void hd_pack_load(void); hd_pack_load(); }   /* a PCSX2 texture pack (hd_pictures.c) */
     {   /* lockstep (log.c): EP_LOCKSTEP=1; recording from the start (the replay must see
          * what the player saw); a pad script recorded that way (its header) */
         const char *r = getenv("EP_RECORD"), *l = getenv("EP_LOCKSTEP");

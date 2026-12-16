@@ -6,14 +6,15 @@
 // without it for the compute kernels that move a render target between GS
 // memory and its texture (load, resolve). gs_hw.c is the CPU side.
 
-#define REC_WORDS 16
+#define REC_WORDS 20
 // record words (gs_hw.c, rec_of): 0 tbp, 1 tbw, 2 tpsm, 3 tw, 4 th, 5 texmode (bits 18-19:
 // the direct read mode, gs_mem.hlsl Tex.direct; bit 20: a letter of the sharper font, font_texel;
 // bits 21-27: a texture with sharper button prompts, prompt_texel; bit 28: big_texel),
 // 6-9 minu maxu minv maxv, 10 texa, 11 clut slot, 12 flags, 13 fog colour
 // (bits 24-31: where the places start in prompt_tab),
 // 14 alpha test (ate | atst << 1 | aref << 4), 15 blend: FIX | C << 8 | A << 10 | B << 12 |
-// D << 14 | COLCLAMP << 16 | PABE << 17
+// D << 14 | COLCLAMP << 16 | PABE << 17, 16-18 pack_texel (texmode bit 29): the part of the texture
+// its picture stands for (u0 | v0 << 16, width | height << 16), how much larger it is (float)
 #define H_TME 1u
 #define H_FGE 2u
 #define H_GOURAUD 4u
@@ -200,6 +201,34 @@ bool big_texel(Tex T, float tu, float tv, out uint tc) {
     return true;
 }
 
+// a texture pack's picture (pack_hi.c, docs/HIGH_RESOLUTION.md 4.12), one a draw call; its colours
+// as the GS's (alpha 128 opaque, not premultiplied). d: what (tu, tv) changes by across the
+// screen (dx, dy): the picture's smaller levels where it is drawn smaller
+Texture2D<float4> pack_pic : register(t12);
+SamplerState pack_cc : register(s1);
+SamplerState pack_rc : register(s2);
+SamplerState pack_cr : register(s3);
+SamplerState pack_rr : register(s4);
+uint pack_texel(Tex T, uint at, uint size, float tu, float tv, float4 d) {
+    float2 o = float2((float)(at & 0xFFFF), (float)(at >> 16)), n = float2((float)(size & 0xFFFF), (float)(size >> 16));
+    float2 q = (float2(tu, tv) - o) / n;
+    float2 dx = d.xy / n, dy = d.zw / n;
+    uint wms = (T.texmode >> 14) & 3, wmt = (T.texmode >> 16) & 3;
+    bool ru = wms == 0 || wms == 3, rv = wmt == 0 || wmt == 3;
+    if (wms == 3) q.x = tu / n.x;              // the part is a power of two wide: repeated from 0
+    if (wmt == 3) q.y = tv / n.y;
+    float4 c;
+    if (ru) {
+        if (rv) c = pack_pic.SampleGrad(pack_rr, q, dx, dy);
+        else c = pack_pic.SampleGrad(pack_rc, q, dx, dy);
+    } else {
+        if (rv) c = pack_pic.SampleGrad(pack_cr, q, dx, dy);
+        else c = pack_pic.SampleGrad(pack_cc, q, dx, dy);
+    }
+    uint4 v = (uint4)(c * 255.0f + 0.5f);
+    return v.r | (v.g << 8) | (v.b << 16) | (v.a << 24);
+}
+
 // the range a sprite's sub-samples may read on one axis, from its outermost native sample
 // coordinates (4.7): bilinear reads texels floor(c - 0.5) and the next, so the far one's centre
 // is the limit; nearest reads floor(c)
@@ -291,8 +320,11 @@ POut ps_draw(VOut i) {
         }
     }
     int cr = (int)c.r, cg = (int)c.g, cb = (int)c.b, ca = (int)c.a;
+    Tex T = (Tex)0;
+    float tu = 0, tv = 0;
+    float pu = 0, pv = 0;                    // for a prompt: within the texels, as a letter
+    float2 uv = float2(0, 0);                // not held within them (how fast they go by)
     if (flags & H_TME) {
-        Tex T;
         T.tbp = rw(r, 0); T.tbw = rw(r, 1); T.tpsm = rw(r, 2); T.tw = rw(r, 3); T.th = rw(r, 4);
         T.texmode = rw(r, 5);
         T.minu = asint(rw(r, 6)); T.maxu = asint(rw(r, 7)); T.minv = asint(rw(r, 8)); T.maxv = asint(rw(r, 9));
@@ -301,8 +333,7 @@ POut ps_draw(VOut i) {
         // GS pixel's own position (sample 0, 0), as at native, then that texel's sample (si, sj)
         T.direct = (T.texmode >> 18) & 3; T.si = si; T.sj = sj; T.ss = S;
         int ti = T.direct ? 0 : si, tj = T.direct ? 0 : sj;
-        float tu = stq.x, tv = stq.y;
-        float pu = 0, pv = 0;                // for a prompt: within the texels, as a letter
+        tu = stq.x; tv = stq.y;
         if (flags & H_SPRITE) {
             // the exact renderer's formula: hardware interpolation can land a hair
             // below a texel edge and take the neighbour
@@ -313,6 +344,7 @@ POut ps_draw(VOut i) {
             precise float sv = i.su.z + (i.su.w - i.su.z) * fy;
             tu = su; tv = sv;
             pu = su; pv = sv;
+            uv = float2(su, sv);
             if (S > 1) {
                 // sub-samples read no texel the native pixels do not: the coordinate stops at
                 // the centre of the outermost texel the first and last GS pixels read (bilinear)
@@ -341,11 +373,18 @@ POut ps_draw(VOut i) {
             precise float su = stq.x / q * (float)T.tw, sv = stq.y / q * (float)T.th;
             tu = su; tv = sv;
         }
-        if (!(flags & H_SPRITE)) { pu = tu; pv = tv; }
+        if (!(flags & H_SPRITE)) { pu = tu; pv = tv; uv = float2(tu, tv); }
+    }
+    float4 duv = float4(ddx(uv), ddy(uv));   // outside the branches: neighbours must do it too
+    if (flags & H_TME) {
         uint tc = 0;
         bool got = false;                    // one at a time: && calls both sides in HLSL
         if (((T.texmode >> 21) & 127) != 0) got = prompt_texel(T, rw(r, 13) >> 24, pu, pv, tc);
         if (!got && ((T.texmode >> 28) & 1) != 0) got = big_texel(T, pu, pv, tc);
+        if (!got && ((T.texmode >> 29) & 1) != 0) {
+            tc = pack_texel(T, rw(r, 16), rw(r, 17), pu, pv, duv);
+            got = true;
+        }
         if (!got) tc = ((T.texmode >> 20) & 1) ? font_texel(T, tu, tv) : tex_sample(T, tu, tv);
         tex_function(tc, T.texmode, cr, cg, cb, ca);
     }

@@ -1,0 +1,19 @@
+Nintendo Switch button pictures (nintendo.bin)
+
+"Switch Buttons" by ArksDigital - Mikkel Julian 'Arks' Petersen (Arks @ArksDigital)
+https://arks.itch.io/switch-buttons
+UI Elements: Mikkel Julian 'Arks' Petersen (https://arks.itch.io)
+
+Used with the author's permission, given to this project on the pack's page
+(2026-12-16). This is not a free licence: the pack is sold by its author, and the
+permission covers these 9 pictures, packed as they are here, in this project. To use
+them anywhere else, get the pack from its author and ask them.
+
+Changes: nintendo.bin is a packed sheet (tools/prompt_sheet.py: a compressed, scrambled
+PNG) of 9 of the pack's pictures (nintendo.json, "source", lists which), made by
+tools/prompt_sheet.py: the light outer ring removed, cropped and scaled. When the game is
+set up, they are adapted to the game's prompt textures (tools/prompt_paste.py): scaled
+down, the L / R lettering redrawn.
+
+Nintendo Switch is a trademark of Nintendo. This project is not affiliated with or
+endorsed by Nintendo.

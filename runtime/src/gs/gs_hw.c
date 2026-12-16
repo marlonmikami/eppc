@@ -36,6 +36,7 @@
 #include "font_hi.h"
 #include "prompt_hi.h"
 #include "picture_hi.h"
+#include "pack_hi.h"
 #include "thread_check.h"
 
 extern const char g_gs_hw_hlsl[];           /* gs_hw.hlsl, embedded at build time */
@@ -46,7 +47,7 @@ extern const unsigned g_gs_hw_hlsl_size;
 
 #define RT_SIZE 1024
 #define NSURF 12                             /* per kind (frame, depth) */
-#define REC_WORDS 16
+#define REC_WORDS 20
 #define MAX_VERTS 98304                      /* per batch */
 #define MAX_RECS 16384
 #define MAX_RUNS 4096
@@ -103,6 +104,7 @@ static uint64_t g_clock;
 typedef struct Run {
     Surf *rt, *ds;
     int blend, dstate;                       /* g_blend index, g_dss index */
+    void *pack;                              /* a texture pack's picture (t12), NULL: none read */
     D3D11_RECT sc;
     uint32_t first, count;
 } Run;
@@ -156,6 +158,7 @@ static ID3D11Texture2D *g_snap;
 static ID3D11Texture2D *g_font_tex;
 static ID3D11ShaderResourceView *g_font_srv;
 static ID3D11SamplerState *g_font_smp;
+static ID3D11SamplerState *g_pack_smp[4];    /* s1-s4: a pack's pictures, repeated across (1) and down (2) */
 /* the sharper button prompts (prompt_hi.c): the pictures (t9) and their table (t10) */
 static ID3D11Texture2D *g_prompt_tex;
 static ID3D11ShaderResourceView *g_prompt_srv, *g_prompt_tab_srv;
@@ -801,6 +804,7 @@ static void hw_flush(void) {
     gsm_tq_mark(1);
     Surf *rt = NULL, *ds = NULL;
     int blend = -1, dss = -1, first = 1;
+    void *pack = NULL;
     D3D11_RECT sc = {0, 0, 0, 0};
     for (uint32_t i = 0; i < H.nruns; i++) {
         const Run *r = &H.runs[i];
@@ -816,6 +820,11 @@ static void hw_flush(void) {
         if (r->dstate != dss) {
             ID3D11DeviceContext_OMSetDepthStencilState(g_ctx, g_dss[r->dstate], 0);
             dss = r->dstate;
+        }
+        if (r->pack && r->pack != pack) {
+            if (!pack) ID3D11DeviceContext_PSSetSamplers(g_ctx, 1, 4, g_pack_smp);
+            pack = r->pack;
+            ID3D11DeviceContext_PSSetShaderResources(g_ctx, 12, 1, (ID3D11ShaderResourceView **)&r->pack);
         }
         if (first || memcmp(&r->sc, &sc, sizeof sc)) {
             ID3D11DeviceContext_RSSetScissorRects(g_ctx, 1, &r->sc);
@@ -860,14 +869,15 @@ static void add_tread(uint32_t lo, uint32_t hi) {
     H.ntreads++;
 }
 
-static void add_run(Surf *rt, Surf *ds, int blend, int dstate, const D3D11_RECT *sc, uint32_t n) {
+static void add_run(Surf *rt, Surf *ds, int blend, int dstate, const D3D11_RECT *sc, void *pack, uint32_t n) {
     Run *r = H.nruns ? &H.runs[H.nruns - 1] : NULL;
     if (r && r->rt == rt && r->ds == ds && r->blend == blend && r->dstate == dstate && !memcmp(&r->sc, sc, sizeof *sc) &&
-        r->first + r->count == H.nverts) {
+        r->first + r->count == H.nverts && (!pack || !r->pack || pack == r->pack)) {
         r->count += n;
+        if (pack) r->pack = pack;
     } else {
         r = &H.runs[H.nruns++];
-        r->rt = rt; r->ds = ds; r->blend = blend; r->dstate = dstate; r->sc = *sc;
+        r->rt = rt; r->ds = ds; r->blend = blend; r->dstate = dstate; r->sc = *sc; r->pack = pack;
         r->first = H.nverts; r->count = n;
     }
     H.nverts += n;
@@ -907,10 +917,11 @@ static void fallback(const Setup *S, int why) {
     gs_buf_range(S->fbp, S->fbw, S->fpsm, (uint32_t)S->scax1 + 1, (uint32_t)S->scay1 + 1, &lo, &hi);
     gs_hw_sync(lo, hi, 1);
     gs_hw_mark_unknown(lo, hi);
+    pack_hi_drawn(lo, hi);
     if (S->zte) {
         gs_buf_range(S->zbp, S->fbw, S->zpsm, (uint32_t)S->scax1 + 1, (uint32_t)S->scay1 + 1, &lo, &hi);
         gs_hw_sync(lo, hi, !S->zmsk);
-        if (!S->zmsk) gs_hw_mark_unknown(lo, hi);
+        if (!S->zmsk) { gs_hw_mark_unknown(lo, hi); pack_hi_drawn(lo, hi); }
     }
     if (S->tme) {
         gs_buf_range(S->tbp, S->tbw, S->tpsm, S->tw, S->th, &lo, &hi);
@@ -1168,6 +1179,21 @@ static Surf *direct_surf(const Setup *S, const Vtx *v, int bx0, int by0, int bx1
     return o;
 }
 
+static int pack_samplers(void) {
+    for (int k = 0; k < 4; k++) {
+        if (g_pack_smp[k]) continue;
+        D3D11_SAMPLER_DESC s = {0};
+        s.Filter = D3D11_FILTER_ANISOTROPIC;
+        s.MaxAnisotropy = 8;
+        s.AddressU = k & 1 ? D3D11_TEXTURE_ADDRESS_WRAP : D3D11_TEXTURE_ADDRESS_CLAMP;
+        s.AddressV = k & 2 ? D3D11_TEXTURE_ADDRESS_WRAP : D3D11_TEXTURE_ADDRESS_CLAMP;
+        s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        s.MaxLOD = D3D11_FLOAT32_MAX;
+        ID3D11Device_CreateSamplerState(g_dev, &s, &g_pack_smp[k]);
+    }
+    return g_pack_smp[0] && g_pack_smp[1] && g_pack_smp[2] && g_pack_smp[3];
+}
+
 static void linear_sampler(void) {
     if (g_font_smp) return;
     D3D11_SAMPLER_DESC s = {0};
@@ -1376,6 +1402,12 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         big = prompt_hi_picture_at(S->tbp, S->tbw, S->tpsm);
         if (big && !big_ready(big - 1)) big = 0;
     }
+    void *pack = NULL;                       /* a texture pack's picture for it (pack_hi.c) */
+    uint32_t pack_r[4] = {0}, pack_w = 0;
+    if (S->tme && g_scale > 1 && g_pack_hi_on && !font && !big) {
+        pack = pack_hi_find(S, g_dev, pack_r, &pack_w);
+        if (pack && !pack_samplers()) pack = NULL;
+    }
     size_for(S->fbw * 64, h);                /* before either surface: growing drops them all */
     Surf *rt = get_surf(0, S->fbp, S->fbw, S->fpsm, h);
     Surf *ds = need_z ? get_surf(1, S->zbp, S->fbw, S->zpsm, h) : NULL;
@@ -1438,10 +1470,11 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     {                                        /* a picture drawn over a texture with prompts: gone */
         uint32_t a, b;
         gs_buf_range(S->fbp, S->fbw, S->fpsm, (uint32_t)bx1 + 1, (uint32_t)by1 + 1, &a, &b);
-        if (wmask) prompt_hi_drawn(a, b);
+        if (wmask) { prompt_hi_drawn(a, b); pack_hi_drawn(a, b); }
         if (zwrite) {
             gs_buf_range(S->zbp, S->fbw, S->zpsm, (uint32_t)bx1 + 1, (uint32_t)by1 + 1, &a, &b);
             prompt_hi_drawn(a, b);
+            pack_hi_drawn(a, b);
         }
     }
     rt->vram_valid = 0;
@@ -1477,7 +1510,12 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
         rec[5] = (uint32_t)S->tfx | ((uint32_t)S->tcc << 2) | (S->cpsm << 4) | (S->csa << 8) |
                  ((uint32_t)S->bilinear << 13) | ((uint32_t)S->wms << 14) | ((uint32_t)S->wmt << 16) |
                  ((uint32_t)dmode << 18) | ((uint32_t)font << 20) | ((uint32_t)prompts << 21) |
-                 (big ? 1u << 28 : 0);
+                 (big ? 1u << 28 : 0) | (pack ? 1u << 29 : 0);
+        if (pack) {
+            rec[16] = pack_r[0] | pack_r[1] << 16;
+            rec[17] = pack_r[2] | pack_r[3] << 16;
+            rec[18] = fbits((float)pack_w / (float)pack_r[2]);   /* its scale */
+        }
         if (prompts) rec[13] = g_prompt_at << 24;
         rec[6] = (uint32_t)S->minu; rec[7] = (uint32_t)S->maxu; rec[8] = (uint32_t)S->minv; rec[9] = (uint32_t)S->maxv;
         rec[10] = BITS(S->texa, 0, 8) | (BITS(S->texa, 15, 1) << 8) | (BITS(S->texa, 32, 8) << 16);
@@ -1578,7 +1616,7 @@ int gs_hw_prim(const Setup *S, int type, int gouraud, const Vtx *v) {
     }
     D3D11_RECT sc = {SC(S->scax0), SC(S->scay0), SC(S->scax1 + 1), SC(S->scay1 + 1)};
     int dstate = ds ? (zwrite ? 4 : 0) + S->ztst : 0;
-    add_run(rt, ds, bmode * 16 + (int)wmask, dstate, &sc, n);
+    add_run(rt, ds, bmode * 16 + (int)wmask, dstate, &sc, pack, n);
     if (g_snap_of == rt) {                                   /* the snapshot no longer matches here */
         if (wmask & 7) rect_add(&g_snap_rgb, &box);
         if (wmask & 8) rect_add(&g_snap_a, &box);
@@ -1665,8 +1703,10 @@ void gs_hw_vblank(void) {
         gs_logf("hardware renderer: surfaces %dx%d at scale %d (%.0f MB each, %.0f MB a 16-bit one)", g_rt_w, g_rt_h,
                 g_scale, SC(g_rt_w) * (double)SC(g_rt_h) * 4 / 1048576.0, SC(g_rt_w) * (double)SC(g_rt_h) * 16 / 1048576.0);
     }
+    if (g_ok && pack_hi_over()) { hw_flush(); pack_hi_trim(); }
     if (++n % 600 == 0) {                    /* every ten seconds or so */
         gs_hw_log_stats();
+        pack_hi_log();
         memset(&st, 0, sizeof st);
     }
 }

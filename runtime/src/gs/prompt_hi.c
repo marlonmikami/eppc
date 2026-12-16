@@ -167,6 +167,16 @@ static int at(uint32_t tbp, uint32_t tbw, uint32_t tpsm, int picture) {
 
 int prompt_hi_sheet(uint32_t tbp, uint32_t tbw, uint32_t tpsm) { return at(tbp, tbw, tpsm, 0); }
 
+int prompt_hi_own_colours(int sheet, const uint32_t *pal, int n) {
+    if (sheet < 1 || sheet > g_nsheets) return 0;
+    const Sheet *s = &g_sheet[sheet - 1];
+    for (uint32_t i = 0; i < s->n; i++) {
+        const uint32_t *r = g_place[s->first + i].ref;
+        if (r[0] >= (uint32_t)n || r[2] >= (uint32_t)n || pal[r[0]] != r[1] || pal[r[2]] != r[3]) return 0;
+    }
+    return 1;
+}
+
 int prompt_hi_picture_at(uint32_t tbp, uint32_t tbw, uint32_t tpsm) {
     int s = at(tbp, tbw, tpsm, 1);
     return s ? s - PICTURE : 0;

@@ -113,7 +113,7 @@ static int prompt_style(void) {
 }
 
 /* the settings menu: 1 when a [Video] button_prompts value can be chosen, i.e. its
- * pictures are installed (Nintendo's are not in the releases yet) */
+ * pictures are installed */
 int prompt_style_installed(const char *value) {
     for (int st = PS_NINTENDO; st < PS_COUNT; st++) {
         if (_stricmp(value, k_style_name[st])) continue;
