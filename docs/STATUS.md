@@ -182,7 +182,9 @@ trying saves/mc0 as a folder card in PCSX2.
 
 **After the beta:** PCSX2 save import and export (goals.md: copy / paste; tools/mcd.py reads
 .ps2 card images, or a folder card into saves/mc0). Findings and a design that keeps current saves
-safe: docs/HISTORY.md, "Import saves from PCSX2" (2026-12-16; not started).
+safe: docs/HISTORY.md, "Import saves from PCSX2" (2026-12-16; not started). Prompts that follow
+the bindings (after 1.0): design and a CC0 keyboard pack in docs/HISTORY.md, "Prompts that follow
+the bindings" (2026-12-17; not started).
 
 ## Open items
 

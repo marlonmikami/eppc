@@ -649,6 +649,33 @@ history):
       - Extract to a temporary folder, check it (all files there, sizes right), then swap: a
         damaged or unformatted card (all 0xFF) must leave the saves untouched.
       - Do it at start, before the game reads the card (iop_mc.c init_roots). Test on copies only.
+- [ ] (future, after 1.0; owner 2026-12-17; goals.md "Controller prompts that follow remaps")
+      **Prompts that follow the bindings.** Today the prompts follow the controller type only: with
+      Cross moved from A to X the game still shows A. Each prompt place stands for one PS2 button
+      (config/prompt_layout.json: 127 places in 38 textures; cross, circle, triangle, square, L1,
+      R1, start, select, dpad; no L2 / R2), and [Controls] says what each is bound to.
+      Design (owner's idea, refined): one matching sheet per controller, the style setting picks
+      the sheet, and "the picture for <PS2 button>" is looked up from the binding when drawn.
+      - Where: in the renderer, not in the game's code. 94 of the 127 places are painted inside
+        larger pictures (erase fill / none) and the bottom prompt row comes from static data, so
+        there is no game call per icon to replace. The sharp prompts (HIGH_RESOLUTION.md 4.9,
+        prompt_hi.c, gs_hw.hlsl prompt_texel) already know every place in a loaded sheet and draw
+        another picture there: choose that picture from the binding instead of the style alone.
+        Drawn at screen resolution, so upscaling comes with it; nothing baked at setup; a change
+        shows at once. A targeted recomp helps find places not mapped yet, not to draw them.
+      - Open: 1x and the Software renderer (the same swap, or the setup's pasted pictures as a
+        fallback); pictures for LT, RT, LS, RS; the d-pad is one prompt for four bindings (keep the
+        d-pad picture unless all four moved); a wide picture in a place made for a round one
+        needs a rule per place; check every screen.
+      - Keyboard (maybe; few play with one): the same system with key pictures. Owner: Backspace
+        is an arrow; PgUp / PgDn (or P + arrow), Ins and ScrLk are the longest labels; rare keys
+        such as the modifiers could be refused as bindings. The switch between keyboard and
+        controller prompts follows the device used last.
+      - Packs looked at: "Mr. Breakfast's Free Prompts"
+        (https://github.com/mr-breakfast/mrbreakfasts_free_prompts), CC0 1.0 (checked
+        2026-12-17: free for any use, credit not required, trademarks not covered; 461 SVG and
+        PNG pictures, keyboard and mouse, Steam Deck included). Owner: not for controllers (one
+        generic d-pad for every controller); a candidate for keyboard keys.
 - [x] **Memory card screens** (owner asked, 2026-12-07: shorter?). Measured (Load, game time):
       "Checking the memory card" ~1.4 s, "Loading from the memory card" ~1 s for one 40 KB file.
       The card itself answers at once; the time is the game's: the Load menu shows the message

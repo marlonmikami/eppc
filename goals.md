@@ -68,6 +68,7 @@ partial progress is noted on the item.
 - [x] CRT border around the non Mega Bezel shaders
 - [x] Support the community's HD texture pack
 - [x] Upscaling the button prompts
+- [ ] Controller prompts that follow remaps
 - [-] Higher rendering resolution and PCSX2-like graphics options (The game doesn't benefit much from it)
 - [-] Sharper text: work on having smoother text (turn off anti-flicker, lots of baked-in fonts)
 - [ ] More than 60 fps (maybe? Game does not benefit much from that)
