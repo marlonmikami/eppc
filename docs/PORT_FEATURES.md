@@ -76,7 +76,7 @@ controller (or any XInput one without SDL3.dll), Nintendo for a Switch controlle
 PlayStation for a PlayStation one; the game's own for other controllers and with none. Original is used only
 when chosen. Decided per picture the game loads, so a change shows from the next screen; the
 main icon sheet (loaded once, at boot) is exchanged in the game's memory. Nintendo ships with the
-pack author's permission (2026-12-16, config/prompts/nintendo-LICENSE.txt; after beta.6). The
+pack author's permission (2026-12-16, config/prompts/nintendo-LICENSE.txt; since beta.7). The
 package takes only styles with a LICENSE file; the menu offers only those installed.
 
 **The first start's question** (owner, 2026-12-16): with no game.ini yet, the first title screen asks, in the

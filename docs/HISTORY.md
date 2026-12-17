@@ -628,6 +628,27 @@ history):
 - [ ] (future; owner 2026-12-09: after the beta, list it in the README's planned features)
       **Import saves from PCSX2**: copy the game's saves from a PCSX2 .ps2 card image (tools/mcd.py
       reads them) or folder card into saves/mc0, from the settings menu or the launcher.
+      Findings (2026-12-16; not started, the owner may want it later):
+      - The save files are the same as PCSX2's, only the container differs: no conversion, and
+        no change to our saves. The owner's .ps2 card against dist/saves/mc0: the same 13 files,
+        names and sizes; 11 byte-identical, the other two (BASLUS-21779-01 and BASLUS-21779)
+        written by the port since.
+      - Folder card: copying its BASLUS-21779 folder into saves/mc0 should work today (not tried
+        with a real one). .ps2 image (8 MB, all games, ECC): the save must be extracted first;
+        tools/mcd.py does it, the port would need the same reader in C.
+      - BASLUS-21779 (3732 bytes, no number) looks like an index of all slots (not decoded): so
+        replace the whole save folder, never single slots.
+      Proposed design:
+      - The player puts the .ps2 file into the saves folder and starts the game; only the
+        BASLUS-21779 folder is copied out; the .ps2 file is only read. Remember a card already
+        answered for, so the question does not come back at every start.
+      - No saves yet: import directly. Saves present: ask "Replace your current saves with the
+        ones from this card?", default No; nothing changes before the answer.
+      - Before replacing, always make a backup of its own, outside the normal rotation
+        (save_backups can be 0 and keeps the last 10 by default).
+      - Extract to a temporary folder, check it (all files there, sizes right), then swap: a
+        damaged or unformatted card (all 0xFF) must leave the saves untouched.
+      - Do it at start, before the game reads the card (iop_mc.c init_roots). Test on copies only.
 - [x] **Memory card screens** (owner asked, 2026-12-07: shorter?). Measured (Load, game time):
       "Checking the memory card" ~1.4 s, "Loading from the memory card" ~1 s for one 40 KB file.
       The card itself answers at once; the time is the game's: the Load menu shows the message
