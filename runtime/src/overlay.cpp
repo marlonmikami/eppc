@@ -1996,6 +1996,7 @@ static void first_question(bool look, float width, float height) {
  * stand on black; ev107 gets the same. The game's fades to black before and after
  * (jukebox.h), unless [General] fast_menu_transitions. Drawn into the picture in the game's
  * own pixels, half a pixel off as the menu (overlay_draw). */
+#define JB_WIN_ALPHA 0.75f    /* the song list's window: the stage shows through a little (owner, 2026-12-18) */
 static bool jukebox_prepare(void) {
     look_prepare();
     if (!g_look_ok) return false;
@@ -2159,7 +2160,7 @@ static void draw_jukebox(void *rtv, int width, int height) {
             for (int j = 0; j < 3; j++)
                 for (int i = 0; i < 3; i++)
                     art_part(dl, MENU_JB_WIN, us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j], xs[i], ys[j], xs[i + 1],
-                             ys[j + 1], false, false, col(p));
+                             ys[j + 1], false, false, col(p * JB_WIN_ALPHA));
             g_gfont->CurrentRasterizerDensity = g_look_density;
             int n = jukebox_list_count(), top = jukebox_list_top(), cur = jukebox_list_cursor();
             for (int r = 0; r < jukebox_list_rows() && top + r < n; r++) {
