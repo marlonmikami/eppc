@@ -17,15 +17,19 @@ typedef struct MenuTex {
     int prompts;                /* the sharper prompts that belong to it (prompt_hi_match), 0: none */
 } MenuTex;
 
-enum { MENU_BG, MENU_FRAME, MENU_PARTS, MENU_BOX, MENU_TEX_COUNT };   /* sbg000, sys010, sys009, ev_win2 */
+enum { MENU_BG, MENU_FRAME, MENU_PARTS, MENU_BOX, MENU_TEX_COUNT,   /* sbg000, sys010, sys009, ev_win2 */
+       MENU_JB_BG = MENU_TEX_COUNT, MENU_JB_WORD, MENU_ALL_COUNT };    /* the Jukebox screen: ev107, its word */
 
 int menu_art_load(void);                    /* 1: everything there (call when the menu opens) */
 const MenuTex *menu_art_tex(int which);
+/* the Jukebox screen's art too (ev107, the header word drawn from sys010): 1 when there.
+ * Read once; call before the screen opens */
+int menu_art_jukebox(void);
 /* the game's font: code 0x20..0xFF -> the letter's 24 x 24 cell, coverage 0..255 per
  * texel (the game's four levels); its advance in texels. 0 when not loaded. */
 int menu_font_cell(int code, uint8_t out[24][24], int *advance);
 
-/* iop_ezmidi.c: a top-level archive file by the game's path, replacements applied */
+/* iop_ezmidi.c: an archive file by the game's path, replacements applied */
 uint8_t *game_file_read(const char *path, uint32_t *size_out);
 
 #ifdef __cplusplus

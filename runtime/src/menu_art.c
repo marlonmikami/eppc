@@ -21,8 +21,9 @@
 #include "menu_art.h"
 #include "runtime.h"
 #include "prompt_hi.h"
+#include "jukebox.h"
 
-static MenuTex g_tex[MENU_TEX_COUNT];
+static MenuTex g_tex[MENU_ALL_COUNT];
 static uint8_t g_font[288][256];            /* eng.dat, a texel (4 bits) per byte */
 static uint8_t g_adv[224];
 static int g_font_ok;
@@ -145,7 +146,25 @@ int menu_art_load(void) {
 }
 
 const MenuTex *menu_art_tex(int which) {
-    return which >= 0 && which < MENU_TEX_COUNT && g_tex[which].rgba ? &g_tex[which] : NULL;
+    return which >= 0 && which < MENU_ALL_COUNT && g_tex[which].rgba ? &g_tex[which] : NULL;
+}
+
+/* The Jukebox screen: /dmap/ev/ev107.tm2 (the theatre stage, 640 x 448) behind, and the header
+ * word drawn in the style of sys010's OPTIONS (jukebox.c). Read once. */
+int menu_art_jukebox(void) {
+    static int tried, ok;
+    if (tried) return ok;
+    tried = 1;
+    if (!menu_art_load()) { ep_log("menu", "the Jukebox screen: the menu art is not there"); return 0; }
+    uint32_t n = 0;
+    uint8_t *d = game_file_read("/dmap/ev/ev107.tm2", &n);
+    int bg = d && tim2_decode(d, n, &g_tex[MENU_JB_BG]);
+    free(d);
+    if (bg) g_tex[MENU_JB_BG].gen++;
+    int word = jukebox_header_word_rgba(&g_tex[MENU_FRAME], &g_tex[MENU_JB_WORD]);
+    ok = bg && word;
+    ep_log("menu", "the Jukebox screen's art: background %s, word %s", bg ? "read" : "NOT read", word ? "drawn" : "NOT drawn");
+    return ok;
 }
 
 int menu_font_cell(int code, uint8_t out[24][24], int *advance) {

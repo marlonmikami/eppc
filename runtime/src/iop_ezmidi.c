@@ -271,19 +271,20 @@ void prompt_sheets_follow(void) {
     }
 }
 
-/* A file at the top of an archive by the game's path ("/status/sbg000.tm2"), read whole,
- * with the replacement files applied as for the game's own loads (mods/, the prompt style
- * in use): the settings menu's art (menu_art.c). The archive's index X.HED: 44-byte
- * records, each name preceded by three numbers (hash, byte offset, size); the top folder's
- * list starts at record 2 and ends at --DirEnd-- (tools/dat_extract.py read_paths).
- * Returns a malloc'd buffer (caller frees) or NULL. */
+/* A file of an archive by the game's path ("/status/sbg000.tm2", "/dmap/ev/ev107.tm2"), read
+ * whole, with the replacement files applied as for the game's own loads (mods/, the prompt
+ * style in use): the settings menu's art (menu_art.c), the Jukebox screen's. The archive's
+ * index X.HED: 44-byte records, each name preceded by three numbers (hash, byte offset,
+ * size); the top folder's list starts at record 2 and ends at --DirEnd--; a folder's record
+ * holds the record number where its own list starts instead of an offset
+ * (tools/dat_extract.py read_paths). Returns a malloc'd buffer (caller frees) or NULL. */
 uint8_t *game_file_read(const char *path, uint32_t *size_out) {
     IsoFile dat, hed;
     if (!iso_ready() || !archive_for(path, &dat)) return NULL;
     const char *p = path;
     while (*p == '/' || *p == '\\') p++;
     const char *name = strchr(p, '/');
-    if (!name || strchr(name + 1, '/')) return NULL;          /* top-level files only */
+    if (!name) return NULL;
     name++;
     char hp[64];
     int n = (int)(name - 1 - p);
@@ -300,10 +301,20 @@ uint8_t *game_file_read(const char *path, uint32_t *size_out) {
             if (!memcmp(h + k, "--DirEnd--", 10)) { end = k; break; }
         if (end >= 8) {
             uint32_t base = end - 44 * ((end - 8) / 44);
+            const char *part = name;            /* the path below it */
             for (uint32_t i = 2; base + 44 * i + 32 <= hed.size; i++) {
                 const char *nm = (const char *)h + base + 44 * i;
                 if (!strncmp(nm, "--DirEnd--", 10)) break;
-                if (_strnicmp(nm, name, 32) || base + 44 * i < 12) continue;
+                const char *slash = strchr(part, '/');
+                size_t pl = slash ? (size_t)(slash - part) : strlen(part);
+                if (pl == 0 || pl >= 32 || base + 44 * i < 12 || _strnicmp(nm, part, pl) || nm[pl]) continue;
+                if (slash) {                    /* a folder: on in its own list */
+                    uint32_t first = rd32(h, base + 44 * i - 8);
+                    if (first < 2 || first == i || base + 44 * first + 32 > hed.size) break;   /* (each folder takes a part of the path: no loop) */
+                    part = slash + 1;
+                    i = first - 1;
+                    continue;
+                }
                 uint32_t off = rd32(h, base + 44 * i - 8), sz = rd32(h, base + 44 * i - 4);
                 if (off % 0x800 || !sz || sz > (16u << 20) || (uint64_t)off + sz > dat.size) break;
                 out = (uint8_t *)malloc(sz);

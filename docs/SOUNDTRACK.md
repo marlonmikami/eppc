@@ -259,12 +259,24 @@ lit: white letters over an amber glow (134, 74, 24) blurred 1.2 px; dark: white 
 letters are a layer over the bar, so tops and descenders leave it as in the originals. Checked
 in the game through mods/dmap/title/tit_tx01.tm2. The prototype scripts are not in the repo yet.
 
+### The Jukebox screen opens (2026-12-18)
+
+Confirm on Jukebox opens the screen in the Options look (below); Circle or Esc closes it and
+the title menu goes on where it was. The port draws it (overlay.cpp draw_jukebox) into the
+picture over the title screen, which keeps running (its music; the game's sound system for
+the player to come). While it is open the game gets no buttons (iop_pad.c asks
+jukebox_page_pad each vsync), F1 does not open the settings menu, and the title's idle
+countdown (title object +140, 3600 frames: at 0 the demo movie, found with a 70 s test) is
+held at 3600. The art: ev107 from /dmap/ev (game_file_read follows the archive's folders
+now), sys010 / sys009 as the settings menu reads them, the word drawn from the player's
+OPTIONS sprite (jukebox.c, the letter shapes from tools/jukebox_header_word.py; the port's
+word is within 0.6 levels on average of the prototype). Tests: build/title_test/jb_page.txt,
+jb_idle.txt (not in the repository).
+
 ### Still to do
 
-- Where the layout files keep each part's position (to move ribbons and add a slot), or draw
-  the sixth ribbon from the port.
-- The code: one more item in the count, the new result before the caller's table, the player
-  screen itself.
+- The player itself: the track list, playing a track through the game's sound system, its
+  prompts (the prompt bar is the settings menu's for now).
 
 ## Running the match again
 

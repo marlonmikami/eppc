@@ -29,8 +29,17 @@
  *   request 1 (lit ribbon)   cursor + 1, but Jukebox (cursor 4) lights part 7 and Final
  *                            (cursor 5) part 5
  *   the result               Final (cursor 5) returns 4, the game's Final
- *   confirm on Jukebox       the confirm sound, then jukebox_open(); the menu stays
- * The title object is *(gp + 6524): +128 state, +132 the cursor's entry. */
+ *   confirm on Jukebox       the confirm sound, then the Jukebox screen opens; the menu
+ *                            stays under it and goes on when the screen closes
+ * The title object is *(gp + 6524): +128 state, +132 the cursor's entry, +140 the idle
+ * countdown (3600 frames from the last press in the menu loop, state 201; at 0 the title
+ * goes to its demo movie: held at 3600 while the Jukebox screen is open).
+ *
+ * The Jukebox screen (below, "the screen"): drawn by the port (overlay.cpp) over the title
+ * screen, which keeps running (its music, the game's sound system for the player to come);
+ * the game gets no buttons while it is open. The look of the game's OPTIONS screen: ev107
+ * (the theatre stage) behind, the OPTIONS banner and corners sliding in as the game's do,
+ * JUKEBOX in the OPTIONS lettering. Circle (or Esc) closes it. */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -40,6 +49,9 @@
 #include "runtime.h"
 #include "ps2cpu.h"
 #include "jukebox_word.h"
+#include "jukebox_header_word.h"
+#include "jukebox.h"
+#include "pad_script.h"
 
 #define MENU_FLAG     0x00556480u     /* 0: the Prologue / Options menu, 1: the normal one */
 #define FINAL_BITS    0x004dfde8u     /* bits 0-4: the five stories finished; all: Final */
@@ -407,6 +419,9 @@ void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n
     }
 }
 
+static void jukebox_page_open(void);
+static uint32_t g_title_obj;              /* the title object while the Jukebox screen is open */
+
 /* ---- the title code's helpers (config/code_patches.txt, set "jukebox") -------------- */
 static uint32_t lit_of(uint32_t cursor) {
     if (!g_menu) return cursor + 1;
@@ -436,6 +451,157 @@ int jukebox_title_chosen(Cpu *c) {
     if (!g_menu) return 0;
     uint32_t t = ld32(c->r[28].uw[0] + TITLE_GP_OFS);
     if (ld32(t + 132) != 4) return 0;
-    ep_log("jukebox", "Jukebox chosen (the player is not there yet: the menu stays)");
+    if (!menu_art_jukebox()) {
+        ep_log("jukebox", "Jukebox chosen, but its screen's art was not read: the menu stays");
+        return 1;
+    }
+    g_title_obj = t;
+    jukebox_page_open();
     return 1;
 }
+
+/* ---- the screen ---------------------------------------------------------------------- */
+static volatile int g_page;               /* open */
+static volatile unsigned g_page_count;    /* openings */
+static volatile long g_page_v0;           /* g_vblank_count when it opened */
+static int g_hold;                        /* the press that opened / closed it: nothing until released */
+static uint16_t g_prev;                   /* the buttons last time (presses) */
+
+static void jukebox_page_open(void) {
+    extern volatile long g_vblank_count;
+    g_page_v0 = g_vblank_count;
+    g_hold = 1;
+    g_page_count++;
+    g_page = 1;
+    ep_log("jukebox", "the Jukebox screen opened");
+}
+int jukebox_page_is_open(void) { return g_page; }
+unsigned jukebox_page_opened(void) { return g_page_count; }
+long jukebox_page_frames(void) { extern volatile long g_vblank_count; return g_vblank_count - g_page_v0; }
+void jukebox_page_close(int sound) {
+    if (!g_page) return;
+    g_page = 0;
+    g_hold = 1;                           /* the closing press does not reach the title menu */
+    if (sound) { void audio_menu_sound(int prog); audio_menu_sound(3); }
+    ep_log("jukebox", "the Jukebox screen closed");
+}
+
+int jukebox_page_pad(uint16_t buttons) {
+    /* the title's idle countdown held (a minute with no press: its demo movie), also for the
+     * frames until the closing press is released */
+    if ((g_page || g_hold) && g_title_obj && ld32(g_title_obj + 128) == 201) st32(g_title_obj + 140, 3600);
+    if (g_hold) {                         /* (open or just closed) */
+        if (!buttons) g_hold = 0;
+        g_prev = buttons;
+        return 1;
+    }
+    if (!g_page) return 0;
+    uint16_t press = (uint16_t)(buttons & ~g_prev);
+    g_prev = buttons;
+    if (press & (1u << B_CIRCLE)) jukebox_page_close(1);
+    return 1;
+}
+
+/* The header word. The game's OPTIONS sprite (sys010 texels 0,192 248 x 40: cream letters,
+ * an orange outline, a dark smoke around them) taught as a table: for each (signed distance
+ * to the letter outline, height in the letters, side of the letter) the mean transparency
+ * and colour of its pixels, smoothed over neighbouring cells; the new word's pixels take the
+ * cell of their own numbers. The letter shapes (ours, Times New Roman Bold fitted to the
+ * game's letters): jukebox_header_word.h, tools/jukebox_header_word.py. Same as the
+ * prototype (2026-12-18, logs/title/work/options_style_check_x3.png). */
+enum { HB_D = 76, HB_Y = 16 };            /* distance -14 .. 5 by 0.25; height -0.3 .. 1.3 by 0.1 */
+static int hb_d(float d) { int i = (int)floorf((d + 14.0f) / 0.25f); return i < 0 ? 0 : i >= HB_D ? HB_D - 1 : i; }
+static int hb_y(int row) {
+    float y = ((float)row + 0.5f - (JBH_BASE - JBH_CAP)) / JBH_CAP;
+    y = y < -0.3f ? -0.3f : y > 1.3f ? 1.3f : y;
+    int j = (int)floorf((y + 0.3f) / 0.1f + 1e-4f);
+    return j < 0 ? 0 : j >= HB_Y ? HB_Y - 1 : j;
+}
+static void hb_smooth(float v[HB_D][HB_Y]) {      /* Gaussian sigma 0.8 both ways (reflect) */
+    float k[7], s = 0, t[HB_D][HB_Y];
+    for (int i = -3; i <= 3; i++) s += k[i + 3] = expf(-0.5f * (float)(i * i) / 0.64f);
+    for (int i = 0; i < 7; i++) k[i] /= s;
+    for (int i = 0; i < HB_D; i++)
+        for (int j = 0; j < HB_Y; j++) {
+            float a = 0;
+            for (int q = -3; q <= 3; q++) a += k[q + 3] * v[reflect(i + q, HB_D)][j];
+            t[i][j] = a;
+        }
+    for (int i = 0; i < HB_D; i++)
+        for (int j = 0; j < HB_Y; j++) {
+            float a = 0;
+            for (int q = -3; q <= 3; q++) a += k[q + 3] * t[i][reflect(j + q, HB_Y)];
+            v[i][j] = a;
+        }
+}
+int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out) {
+    if (!frame || !frame->rgba || frame->w < JBH_OPT_TX + JBH_OPT_W || frame->h < JBH_OPT_TY + JBH_H) return 0;
+    static float n[2][HB_D][HB_Y], a[2][HB_D][HB_Y], c[2][3][HB_D][HB_Y];
+    memset(n, 0, sizeof n); memset(a, 0, sizeof a); memset(c, 0, sizeof c);
+    for (int y = 0; y < JBH_H; y++)
+        for (int x = 0; x < JBH_OPT_W; x++) {
+            int v = jbh_opt[y][x], sd = v & 1, i = hb_d((float)(v - sd) / 32.0f), j = hb_y(y);
+            uint32_t p = frame->rgba[(JBH_OPT_TY + y) * frame->w + JBH_OPT_TX + x];
+            float al = (float)(p >> 24) / 255.0f;
+            n[sd][i][j] += 1;
+            a[sd][i][j] += al;
+            for (int k = 0; k < 3; k++) c[sd][k][i][j] += (float)((p >> (8 * k)) & 255) * al;
+        }
+    static float raw[2][HB_D][HB_Y], w[2][HB_D][HB_Y];
+    memcpy(raw, n, sizeof n);
+    memcpy(w, n, sizeof n);
+    for (int sd = 0; sd < 2; sd++) {
+        hb_smooth(w[sd]); hb_smooth(a[sd]);
+        for (int k = 0; k < 3; k++) hb_smooth(c[sd][k]);
+        for (int i = 0; i < HB_D; i++)
+            for (int j = 0; j < HB_Y; j++) {
+                int ok = w[sd][i][j] > 1e-3f;
+                float d = ok ? w[sd][i][j] : 1;
+                a[sd][i][j] = ok ? a[sd][i][j] / d : 0;
+                for (int k = 0; k < 3; k++) c[sd][k][i][j] = ok ? c[sd][k][i][j] / d : 0;
+            }
+        /* cells never seen: the nearest seen height at the same distance */
+        for (int i = 0; i < HB_D; i++)
+            for (int j = 0; j < HB_Y; j++) {
+                if (w[sd][i][j] > 1e-3f) continue;
+                int best = -1;
+                for (int q = 0; q < HB_Y; q++)
+                    if (raw[sd][i][q] > 0 && (best < 0 || abs(q - j) < abs(best - j))) best = q;
+                if (best < 0) continue;
+                a[sd][i][j] = a[sd][i][best];
+                for (int k = 0; k < 3; k++) c[sd][k][i][j] = c[sd][k][i][best];
+            }
+        for (int i = 0; i < 4; i++)               /* far outside (< -13 px): nothing */
+            for (int j = 0; j < HB_Y; j++) { a[sd][i][j] = 0; for (int k = 0; k < 3; k++) c[sd][k][i][j] = 0; }
+    }
+    uint32_t *px = (uint32_t *)malloc((size_t)JBH_WORD_W * JBH_H * 4);
+    if (!px) return 0;
+    for (int y = 0; y < JBH_H; y++)
+        for (int x = 0; x < JBH_WORD_W; x++) {
+            int v = jbh_word[y][x], sd = v & 1, i = hb_d((float)(v - sd) / 32.0f), j = hb_y(y);
+            float al = a[sd][i][j];
+            uint32_t q = 0;
+            if (al > 1e-4f) {
+                for (int k = 0; k < 3; k++) {
+                    float f = c[sd][k][i][j] / al;
+                    q |= (uint32_t)(f < 0 ? 0 : f > 255 ? 255 : (int)(f + 0.5f)) << (8 * k);
+                }
+                int A = (int)(al * 255.0f + 0.5f);
+                q |= (uint32_t)(A > 255 ? 255 : A) << 24;
+            }
+            px[y * JBH_WORD_W + x] = q;
+        }
+    free(out->rgba);
+    out->rgba = px;
+    out->w = JBH_WORD_W;
+    out->h = JBH_H;
+    out->nspr = 0;
+    out->gen++;
+    if (getenv("EP_JUKEBOX_DUMP")) {          /* the word, for checks (game data: stays local) */
+        FILE *f = fopen("jukebox_header_word.rgba", "wb");
+        if (f) { fwrite(px, 4, (size_t)JBH_WORD_W * JBH_H, f); fclose(f); }
+    }
+    return 1;
+}
+float jukebox_header_word_x(void) { return JBH_WORD_X; }
+float jukebox_header_word_y(void) { return (float)JBH_WORD_Y; }

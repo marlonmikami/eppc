@@ -38,6 +38,7 @@ extern "C" {
 #include "shaders.h"
 #include "game_info.h"
 #include "perf_hud.h"
+#include "jukebox.h"
 #include "menu_art.h"
 extern "C" {
 #include "font_hi.h"
@@ -269,7 +270,7 @@ extern "C" void overlay_toast(const char *text, double seconds) {
 }
 static bool toast_on(void) { return g_toast_until && GetTickCount64() < g_toast_until; }
 
-extern "C" int overlay_visible(void) { return g_ready && (g_open || fps_wanted() || toast_on()); }
+extern "C" int overlay_visible(void) { return g_ready && (g_open || jukebox_page_is_open() || fps_wanted() || toast_on()); }
 
 /* the frames shown per second (gfx.c fps_counter, the last full second), in the
  * top-left corner: white with a dark outline, readable on any picture; yellow
@@ -541,6 +542,10 @@ extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
     if (!g_ready) return 0;
     if (msg == WM_KEYDOWN && !(l & (1 << 30))) {
         if (g_open && g_cap_row >= 0 && !g_cap_pad) { g_cap_vk = (int)w; return 1; }   /* remapping a key */
+        if (!g_open && jukebox_page_is_open() && (w == VK_F1 || w == VK_ESCAPE)) {   /* the Jukebox screen: */
+            if (w == VK_ESCAPE) jukebox_page_close(1);                              /* Esc closes it, no F1 */
+            return 1;
+        }
         if (w == VK_F1 || (w == VK_ESCAPE && !(g_open && g_cap_row >= 0))) {
             if (getenv("EP_PAD_SCRIPT") && !g_open) return 0;   /* tests: never open on their own */
             overlay_set_open(!g_open);
@@ -573,7 +578,7 @@ extern "C" void overlay_poll_pad(void) {
     int now = 0;
     if (host_pad_read(&x))
         now = (x.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
-    if (now && !was && !(g_open && g_cap_row >= 0)) overlay_set_open(!g_open);
+    if (now && !was && !(g_open && g_cap_row >= 0) && !(!g_open && jukebox_page_is_open())) overlay_set_open(!g_open);
     was = now;
 }
 
@@ -1216,8 +1221,8 @@ static const GameFontColour k_font_cream = {228, 220, 198, false}, k_font_gold =
                             k_font_yellow = {240, 230, 125, false}, k_font_bare = {255, 255, 255, true};
 static ImFont *g_gfont, *g_gtitle, *g_gyellow;  /* the game's letters: text, titles, a chosen value */
 static ImFont *g_gbare;                         /* ... without an outline, tinted when drawn (look_letters) */
-static ID3D11ShaderResourceView *g_art[MENU_TEX_COUNT];
-static unsigned g_art_gen[MENU_TEX_COUNT];
+static ID3D11ShaderResourceView *g_art[MENU_ALL_COUNT];
+static unsigned g_art_gen[MENU_ALL_COUNT];
 static ID3D11ShaderResourceView *g_parts_hi;     /* MENU_PARTS, g_parts_hi_s times larger, its prompts sharp */
 static unsigned g_parts_hi_gen;
 static int g_parts_hi_s;
@@ -1881,6 +1886,7 @@ static void look_style(ImGuiStyle &st) {
 }
 
 extern "C" int overlay_menu_styled(void) {
+    if (g_ready && !g_open && jukebox_page_is_open()) return 1;     /* the Jukebox screen: the game's look */
     return g_ready && g_open && g_look_ok && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
 
@@ -1963,8 +1969,104 @@ static void first_question(bool look, float width, float height) {
     if (yes || closed) overlay_set_open(0);
 }
 
+/* ---- the Jukebox screen (jukebox.c) ---------------------------------------------------
+ * The look of the game's OPTIONS screen (docs/SOUNDTRACK.md "Options look"; a GS dump of
+ * that screen opening, 2026-12-18): ev107 behind, the banner and its end pieces with the word
+ * dropping 96 px, the small corners 120 px with them, the big corners 144 px ten frames
+ * later; each p = sin(90 deg x k / 15) over 15 frames (k: 60 Hz frames), faded in with p.
+ * The bottom border and the prompt bar as the settings menu draws them. Drawn into the
+ * picture in the game's own pixels, half a pixel off as the menu (overlay_draw). */
+static bool jukebox_prepare(void) {
+    look_prepare();
+    if (!g_look_ok) return false;
+    for (int t = MENU_JB_BG; t <= MENU_JB_WORD; t++) {
+        const MenuTex *m = menu_art_tex(t);
+        if (!m) return false;
+        if (!g_art[t] || g_art_gen[t] != m->gen) {
+            if (g_art[t]) g_art[t]->Release();
+            g_art[t] = art_srv(m);
+            g_art_gen[t] = m->gen;
+        }
+        if (!g_art[t]) return false;
+    }
+    return true;
+}
+static float slide(long k) { return k >= 15 ? 1.0f : k <= 0 ? 0.0f : sinf(1.5707964f * (float)k / 15.0f); }
+
+static void draw_jukebox(void *rtv, int width, int height) {
+    static unsigned prepared = 0;
+    unsigned opened = jukebox_page_opened();
+    if (prepared != opened) {
+        prepared = opened;
+        if (!jukebox_prepare()) {
+            ep_log("overlay", "the Jukebox screen's art could not be shown: closed");
+            jukebox_page_close(0);
+            return;
+        }
+    }
+    int rw = width, rh = height;
+    g_in_pic = g_pic_next;
+    g_pic_next = false;
+    if (g_in_pic) { width = g_pic_lw; height = g_pic_lh; }
+    g_look_density = g_in_pic ? (float)rh / (float)height : 1;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGuiIO &io = ImGui::GetIO();
+    io.DisplaySize = ImVec2((float)width, (float)height);
+    io.DisplayFramebufferScale = ImVec2((float)rw / (float)width, (float)rh / (float)height);
+    ImGui::NewFrame();
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    float W = (float)width, H = (float)height, c = floorf(W / 2), dy = H - 448;
+    long k = jukebox_page_frames();
+    float p = slide(k), q = slide(k - 10);
+    auto col = [](float a) { int v = (int)(a * 255.0f + 0.5f); return IM_COL32(255, 255, 255, v < 0 ? 0 : v > 255 ? 255 : v); };
+    auto put = [&](int t, float sx, float sy, float sw, float sh, float x, float y, bool flip, float a) {
+        if (a > 0) art_part(dl, t, sx, sy, sw, sh, x, y, x + sw, y + sh, flip, false, col(a));
+    };
+    auto pair = [&](int t, float sx, float sy, float sw, float sh, float x, float y, float a) {
+        put(t, sx, sy, sw, sh, x, y, true, a);
+        put(t, sx, sy, sw, sh, W - x - sw, y, false, a);
+    };
+    dl->PushClipRect(ImVec2(-1, -1), ImVec2(W, H));
+    dl->AddRectFilled(ImVec2(-1, -1), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+    dl->PopClipRect();
+    /* the stage, and the bottom border with the prompt bar, fading in with the banner */
+    if (const MenuTex *bg = menu_art_tex(MENU_JB_BG))
+        art_part(dl, MENU_JB_BG, 0, 0, (float)bg->w, (float)bg->h, c - 320, 0, c + 320, H, false, false, col(p));
+    put(MENU_PARTS, 0, 208, 256, 48, c - 256, 400 + dy, true, p);
+    put(MENU_PARTS, 0, 208, 256, 48, c, 400 + dy, false, p);
+    pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + dy, p);
+    put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + dy, false, p);
+    put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + dy, false, p);
+    /* the banner (mirrored left of the centre, wider screens: more of it), its end pieces, the word */
+    float yb = -96.0f * (1 - p);
+    put(MENU_FRAME, 0, 0, 256, 96, c - 256, yb, true, p);
+    put(MENU_FRAME, 0, 0, 256, 96, c, yb, false, p);
+    for (float x = c - 256; x > 64; x -= 256) put(MENU_FRAME, 0, 0, 256, 96, x - 256, yb, false, p);
+    for (float x = c + 256; x < W - 64; x += 256) put(MENU_FRAME, 0, 0, 256, 96, x, yb, true, p);
+    pair(MENU_FRAME, 0, 96, 64, 96, 0, yb, p);
+    if (const MenuTex *wd = menu_art_tex(MENU_JB_WORD))
+        put(MENU_JB_WORD, 0, 0, (float)wd->w, (float)wd->h, c - 320 + jukebox_header_word_x(), yb + jukebox_header_word_y(),
+            false, p);
+    /* the corners: the small ones with the banner, the big ones after */
+    pair(MENU_PARTS, 0, 160, 32, 48, 160 + (c - 320), -120.0f * (1 - p), p);
+    float yc = -144.0f * (1 - q);
+    pair(MENU_PARTS, 56, 0, 96, 88, 0, yc, q);
+    pair(MENU_PARTS, 32, 160, 64, 48, 96, yc, q);
+    pair(MENU_PARTS, 104, 88, 48, 32, 0, yc, q);
+    ImGui::Render();
+    if (g_in_pic) {         /* half a game pixel right and down, as the menu */
+        ImDrawData *dd = ImGui::GetDrawData();
+        float n = g_look_density, off = n > 1.5f ? roundf(0.5f * n) / n : 0.5f;
+        dd->DisplayPos.x -= off;
+        dd->DisplayPos.y -= off;
+    }
+    render_to(rtv, rw, rh);
+}
+
 extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
+    if (!g_open && jukebox_page_is_open()) { draw_jukebox(rtv, width, height); return; }
     if (!g_open) {                    /* only the FPS counter and a note */
         int fps = fps_wanted();
         bool toast = toast_on();
@@ -2208,6 +2310,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
 }
 
 extern "C" int overlay_menu_in_picture(void) {
+    if (g_ready && !g_open && jukebox_page_is_open()) return 1;
     /* not the Shader page: a side panel over the picture being tuned, as before */
     return g_ready && g_open && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
@@ -2216,7 +2319,7 @@ extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh,
     if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
     g_pic_next = true;
     g_pic_nw = nw;
-    if (g_look_ok && nw > 0) lw = nw;       /* the game's look: the game's own pixels */
+    if ((g_look_ok || jukebox_page_is_open()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
     g_pic_lw = lw; g_pic_lh = lh;
     g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
     overlay_draw(rtv, w, h);

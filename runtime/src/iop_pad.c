@@ -24,6 +24,7 @@
 #include "pad_script.h"
 #include "controls.h"
 #include "host_pad.h"
+#include "jukebox.h"
 
 enum { CMD_OPEN = 1, CMD_INFO_ACT = 2, CMD_INFO_COMB = 3, CMD_INFO_MODE = 4, CMD_SET_MMODE = 5,
        CMD_SET_ACTDIR = 6, CMD_SET_ACTALIGN = 7, CMD_GET_BTNMASK = 8, CMD_SET_BTNINFO = 9,
@@ -171,6 +172,11 @@ static void pad_read_host(PadState *s) {
                        g_vblank_count - v0[k], g_game_flips - f0[k]);
         }
         prev = sb;
+    }
+    /* the Jukebox screen open (or just closed): its buttons, none for the game */
+    if (jukebox_page_pad(s->buttons)) {
+        s->buttons = 0;
+        s->lx = s->ly = s->rx = s->ry = 0x80;
     }
 }
 
