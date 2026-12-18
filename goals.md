@@ -23,6 +23,7 @@ partial progress is noted on the item.
 - [x] Detailed fps and performance overlay
 - [x] Testing tools: a thread checker
 - [x] Suggest graphical settings on first load
+- [ ] Work with CHD file
 - [ ] Auto updater?
 - [ ] Easy, copy/paste import PCSX2 memory cards
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
@@ -55,6 +56,7 @@ partial progress is noted on the item.
 - [x] Make the menu look like it's a part of the game?
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
+- [ ] A way to listen to the soundtrack?
 
 ### Graphics
 
