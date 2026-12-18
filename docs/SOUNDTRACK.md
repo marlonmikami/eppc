@@ -175,8 +175,60 @@ Lengths measured from the files (intro, then the part that loops).
 - Final: the final chapter, script /dmap/script/ft_99.rtb, music bgm034.
 - Ribbons: /dmap/title/tit_tx01.tm2 holds each entry lit and dark (512x256, alpha stored 0-255,
   not PS2 style); parts tx1_nwg ... tx6_prg, tx7_opt2 in title_std.upl / title_0*.upm. Drawn
-  at about 1:1 with their colours brightened about 1.6x; ribbons 28.5 px apart, x 333; Final's
-  slot is 15 px further left (x 318). The copyright text starts at y 394.
+  at about 1:1 with their colours brightened about 1.6x; ribbons 28.5 px apart, all in one
+  column (Final too). The copyright text starts at y 394.
+
+### The layout files (/dmap/title, 2026-12-18)
+
+- title.ups names the layout and its motions: title_std.upl; title_000.upm, title_001.upm,
+  title_002.upm (title_00.upl and title_0N.upm look unused).
+- title_std.upl ("UPL1"): 13 parts, each a record that starts with its name as a C string,
+  then 8 bytes, the part's index (u32), its bounding box (6 floats: x, y, z min then max),
+  a vertex count and the vertices (x, y, z floats), normals, then per vertex a colour and
+  u, v (v negative: row = (1 + v) * 256 on the 512x256 sheet). Fields are packed, not
+  aligned. Parts 0-4: background, logo, wipe effect and others; 5 tx0_prs (Press START);
+  6-10 tx1_nwg ... tx5_fnl; 11 tx6_prg (Prologue, in New Game's slot); 12 tx7_opt2 (the
+  second Options, in Load Game's slot).
+- Ribbon quads: x 58.6 to 286.1 for all; top edge y -12.48 - 28.5 n (slot n = 0..4), 32.5
+  tall. On screen: 1 unit = 1 pixel at 640x448; the five slots are one column.
+- title_001.upm: the same per-frame curve for every ribbon (the fade-in); title_002.upm one
+  shared value per ribbon (-49.84; Press START -99.76). No per-ribbon positions in motions.
+- title.ups ("UPS1") is a small bytecode script, run each frame, that reads 16 request
+  slots in the layout object (f_0019f208(obj, k, v) sets slot k, at obj + 212 + 2k;
+  f_0019f248 reads one and clears it). Opcodes seen: 71 81 kk 00 98 80 vv 00 + u32 skip
+  (if request[kk] == vv, else skip that many bytes); 71 8b: the same on a frame counter;
+  72 (end), 73 (stop), 10 kk 90 80 vv 00 (set request[kk] = vv), '9' + part name + 13 bytes
+  (fade a part's colour and alpha), '2' (set a colour), 'i' + name + 23 bytes (texture
+  offset: u 0.5 = the dark half of the sheet), 'F' (play a motion), 7f (end of section).
+- What the title code sets: request 5 = 1 for the Prologue / Options menu; request 3 = 1
+  (Gallery), request 4 = 1 (Final); request 0 = 1 after Start; request 6 = 1 when coming
+  back to the title; request 1 = which ribbon is lit (cursor + 1; 6 / 7 for Prologue /
+  Options).
+- The script, first section: after Start, if request 5 == 0 fade in te1, te2, te3, te4 if
+  request 3, te5 if request 4; if request 5 == 1 fade in te6, te7 (the same again for the
+  return to the title). Second section: every ribbon dark (u 0.5), then the one with
+  request 1 == its number lit (u 0). te1..te7 are the materials of parts tx1..tx7.
+- A Jukebox ribbon the game's way: part tx7 / material te7 (only used by the Prologue /
+  Options menu) takes Jukebox's slot and texture row in the normal menu; the script fades it
+  in with the normal menu; the title code lights it with request 1 = 7 when the cursor is on
+  it, and its count and result include it. The 25 px spacing: the y of tx1..tx5 (and tx7) in
+  title_std.upl.
+- Files cannot grow: the game reads each with its size from the archive index (a 46-byte
+  longer title.ups was cut off and crashed the interpreter). Same-size change used instead,
+  in both branches: `if request[5] == 1 { fade te6; fade te7 }` becomes
+  `if request[5] == 1 { fade te6 }` + `fade te7`, so part 7 fades in with either menu
+  (Jukebox in the normal one; Options again in the Prologue one, once the port puts part 7
+  back there for that menu).
+- Test version (2026-12-18, mods/dmap/title: tit_tx01.tm2 with Jukebox in the sheet's empty
+  strip at rows 222-252, title_std.upl, title.ups; built by a prototype script from the
+  player's files): the game draws Jukebox in the fifth slot, and with Final at 25 px between
+  Gallery and Final; with request 1 poked to 7 it lights up. Not yet: the title code (count,
+  cursor to request 7, the result), and part 7 per menu.
+- A switch (owner, 2026-12-18): some players want the port without additions, so Jukebox
+  gets a setting, `[General] jukebox` in game.ini, shown in the General tab of the F1 menu.
+  Off: the port leaves the three title files and the title code alone (the menu is the
+  original). The title files are read when the title screen loads, so a change takes effect
+  the next time it does.
 
 ### Drawing the ribbon
 
