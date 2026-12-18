@@ -268,6 +268,21 @@ def main():
     os.makedirs(batch)
     print('%d runs, %d at once, in %s' % (a.runs, jobs, batch), flush=True)
     results = {}
+    # the game writes settings it does not find yet (a new one) into game.ini next to the
+    # exe: that file is the owner's and stays as it was
+    ini = os.path.join(os.path.dirname(os.path.abspath(a.exe)), 'game.ini')
+    ini_before = open(ini, 'rb').read() if os.path.isfile(ini) else None
+    try:
+        run_all(a, batch, env, jobs, results)
+    finally:
+        if ini_before is not None and open(ini, 'rb').read() != ini_before:
+            with open(ini, 'wb') as f:
+                f.write(ini_before)
+            print('game.ini next to the exe was changed by the runs: put back as it was', flush=True)
+    summarise_batch(a, batch, results)
+
+
+def run_all(a, batch, env, jobs, results):
     with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
         futs = [ex.submit(one_run, i + 1, a, batch, env) for i in range(a.runs)]
         for fu in cf.as_completed(futs):
@@ -283,6 +298,9 @@ def main():
                 f = s['fps'][1:-1] or s['fps']      # the first and last seconds are partial
                 print('       drawn fps: min %d, %d s below 58, mean %.1f over %d s' % (
                     min(f), sum(1 for v in f if v < 58), sum(f) / len(f), len(f)), flush=True)
+
+
+def summarise_batch(a, batch, results):
     counts = {}
     for s in results.values():
         counts[s['verdict']] = counts.get(s['verdict'], 0) + 1

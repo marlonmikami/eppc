@@ -59,6 +59,8 @@ it, here or in the playbook.
   run): each run in its own folder under `logs/runs/`, its own copy of the test
   saves (the saves the recording started from, `<script>_saves/`, else
   `tests/saves`; never `dist/saves`), muted, minimised, keyboard ignored,
+  the settings file next to the exe put back afterwards (a new setting is written
+  into it by the game; the runner restores it),
   the disc named explicitly (`--iso`), the watchdog on (stuck runs end with a
   report). Batches of 6-12 runs in parallel for anything timing-dependent.
   Runs play in fast forward (8x) by default; for anything about timing or

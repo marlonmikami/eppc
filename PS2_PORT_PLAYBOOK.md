@@ -778,3 +778,22 @@ is now handled.
   values and replace only the drawing. Two traps: the GS samples at whole pixel positions, so
   the same corners in Direct3D come out sharper until everything is moved half a pixel; and
   then each part must repeat its own edge texels, or neighbouring art in the texture bleeds in.
+- 2026-12-18 Eternal Poison: **adding an entry to a menu the game builds from data files.**
+  (1) The screen's files come from its loads in game.log; decode the layout with the bytes of
+  the entries you know (positions are floats in screen pixels, texture rows as UVs), and the
+  menu script's bytecode by its conditions on the game's request slots (sections are
+  length-prefixed; "if" carries a skip length). (2) The game reads each file with the size
+  from its archive index: a longer replacement is cut off and crashes the interpreter. Make
+  every change the same size: reorder within a block, and reuse a part only another mode of
+  the menu uses instead of adding one. (3) Prove the idea first with replacement files and a
+  RAM poke from a test script, then move it into the port: change the files as they load
+  (before the copy into guest memory), decided once per load from the game's own flags, and
+  gate the code patches on that same decision so files and code never disagree; check every
+  byte you rely on and fall back to the original. Nothing of the game is shipped. (4) New art
+  in an 8-bit texture: give each new pixel the nearest colour of the existing palette
+  (premultiplied) instead of making a new palette; the rest stays byte-identical. Check the
+  texture's alpha range first (some store 0-255, not the PS2's 0-128). (5) Letters for a new
+  word: fit a system font's size, width, spacing and baseline to the game's own words; ship
+  only your own drawing of the word's coverage, drawn in place (shifting a drawn word cut a
+  letter at the canvas edge). (6) A new player setting: the runs write it into the build's
+  settings file; the test runner now puts that file back after each batch.
