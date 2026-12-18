@@ -1762,3 +1762,23 @@ game-style-menu; step 1, the sounds.
 - CRT Consumer, CRT Lottes and the two Mega Bezel presets compile in 1-2 s instead of 13-28 s: unused
   features cut by tools/make_presets.py; the program's background shows behind the TV. CRT Consumer's
   mask grows with the window, so it shows at 4K. The overlay-picture idea was dropped. SHADERS.md.
+
+## The Jukebox (2026-12-18)
+
+- The owner's goal "a way to listen to the soundtrack": the album's disc 1 matched to the game's
+  files (tools/ost_match.py, 0.98-1.00 for a real match), then a Jukebox entry on the title menu
+  (title-code patches, the layout files changed at load, the ribbon drawn from the player's sheet)
+  and its own screen, drawn by the port over the running title screen. Merged into main and pushed
+  the same day (branch soundtrack-player, 16 commits). Details and numbers: docs/SOUNDTRACK.md.
+- The look: the Options screen's banner and corners with a JUKEBOX word built in the style of its
+  OPTIONS sprite; the stage ev107 behind; the camp menus' dark window (75 %) with the Equip screen's
+  cursor; the shop's scrollbar; the prompt bar Play / Pause / Back / Select (the words in the game's
+  font, the buttons from the game's icon sheet sysicn, without sys009's red ring). The game's fades
+  measured from GS dumps and copied (`fast_menu_transitions` skips them).
+- Playing: stream slot 7, the files by their place on the disc; Cross plays or restarts, Square
+  pauses, a song that plays once is unmarked at its end. No music on the screen; the title music
+  fades with the fade to black and restarts from its start on the way back (as after the Gallery).
+  F1 opens the settings menu over it.
+- Lessons (CLAUDE.md, "Looking like the game"): use what the port already takes from the game first.
+  Two detours: the header studied from new captures while the F1 menu already drew it, and "Play"
+  drawn in an outside font next to rows in the game's font.

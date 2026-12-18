@@ -5,7 +5,7 @@ solved pitfall are in `PS2_PORT_PLAYBOOK.md` (repo root). Keep this file short a
 update "Where things stand" and "Resume here" whenever a piece lands. Finished investigations
 (causes, methods, measurements) go to `docs/HISTORY.md`, dated.
 
-## Where things stand (2026-12-15)
+## Where things stand (2026-12-18)
 
 | Area | State |
 | --- | --- |
@@ -15,7 +15,7 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. A third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md), the default since 1.0.0-beta.3: real GPU draws, within a few levels of the exact one. Internal resolution 2x-6x for "GPU (fast)" (`resolution_scale`, docs/HIGH_RESOLUTION.md; released in beta.4) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. The game's mixer, SE volume / pan and stops, looping SEs (2026-12-11; the owner compared with PCSX2 by ear: fine). Reverb: the game only ever turns it off. Slow disc reads no longer stop it: music read ahead, loads on their own thread (2026-12-15) |
-| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.7 (EP icon, no console, DPI-aware), game.ini, settings menu in the look of the game's own OPTIONS screen, its art, font and sounds, inside the shader picture (menu_art.c, 2026-12-15) (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.7 (EP icon, no console, DPI-aware), game.ini, settings menu in the look of the game's own OPTIONS screen, its art, font and sounds, inside the shader picture (menu_art.c, 2026-12-15) (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), a Jukebox on the title menu (the game's music by album title, in the camp menus' look; 2026-12-18, docs/SOUNDTRACK.md), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
 | Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, short memory card screens, button prompt styles (Original, Nintendo, PlayStation, Xbox), Press Start with Cross, the title's copyright lines drawn smooth, the font's stray marks under z and ~ (data fixes as the disc is read, iso.c), the message box lace seam; list: docs/PORT_FEATURES.md "Fixes to the original game" |
@@ -25,6 +25,22 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Tools | input recording/replay, parallel test runs and the watchdog, the thread checker (Diag), EP_DISC_DELAY (a busy drive on demand), VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, the performance overlay's hitch log, gs_compare `--scale`, Diag tracing (EP_BREAK, EP_WATCH_READS, EP_TEXMAP_WATCH), sprite tools (prims_at, tile_seam, find_placer) (docs/TOOLS.md) |
 
 ## Resume here
+
+**Next (2026-12-18): the repository moves** from `D:\Projects\Decomp test\eppc` to
+`D:\Projects\eppc`, its own root (the owner runs `D:\Projects\move_eppc.bat`: it moves the
+folder, puts the owner's Button Assets into `inbox/`, sets build/Release and build/Diag up for
+the new place). After it: the full rebuild (`cmake --build build/Release`, then build/Diag),
+one Jukebox test (build/title_test/jb_play.txt) to see the build works, then the .bat can go.
+
+**Done (2026-12-18, merged into main and pushed): the Jukebox** on the title menu (`[General]
+jukebox`, on by default): the game's music by album title (disc 1 matched; the rest as
+"BGM NNN"), in the Options screen's frame and the camp menus' list look, the game's fades
+(`fast_menu_transitions` skips them), Cross plays / restarts, Square pauses, the shop's
+scrollbar, the title music restarts on the way back. docs/SOUNDTRACK.md, HISTORY.md "The
+Jukebox".
+
+**Done (2026-12-18): the agent guide is in force** as `CLAUDE.md` (hard rules, check-ins, git
+and dist rules); `inbox/` (git-ignored) is the owner's drop folder for files to look at.
 
 **Done (2026-12-16): the four TV-frame presets trimmed**: 1-2 s to compile instead of 13-28, CRT Consumer's
 mask visible at 4K (SHADERS.md "Trimmed presets"). Approved at 4K; to do: the owner's laptop.
@@ -208,9 +224,10 @@ the bindings" (2026-12-17; not started).
   menus, depth effects. Parked: Discord, sharper text / higher resolution (partly done).
 - F1 menu header (owner, 2026-12-18; later, only if feasible): the Options screen's slide-in
   (docs/SOUNDTRACK.md, "Options look") and maybe the game's glowing header lettering for the
-  page names, instead of the g_gtitle font. Comes after the Jukebox screen, which builds both.
-- Fast menu transitions for the game's own screens (owner, 2026-12-18; on a branch of its own,
-  not soundtrack-player): [General] fast_menu_transitions already skips the Jukebox screen's
+  page names, instead of the g_gtitle font. The Jukebox screen has both (overlay.cpp
+  draw_jukebox, the word from jukebox.c) to start from.
+- Fast menu transitions for the game's own screens (owner, 2026-12-18; on a branch of its
+  own): [General] fast_menu_transitions already skips the Jukebox screen's
   fades (owner: "awesome"). The game's screens fade in their own code: from the OPTIONS screen's
   GS dumps, the title to black over 30 frames after the press, black until frame 33 (the
   screen's files loading), the screen in from frame 34 over 15 frames; back: 16 frames to
