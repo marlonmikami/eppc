@@ -19,7 +19,8 @@ typedef struct MenuTex {
 
 enum { MENU_BG, MENU_FRAME, MENU_PARTS, MENU_BOX, MENU_TEX_COUNT,   /* sbg000, sys010, sys009, ev_win2 */
        MENU_JB_BG = MENU_TEX_COUNT, MENU_JB_WORD,                     /* the Jukebox screen: ev107, its word, */
-       MENU_JB_WIN, MENU_JB_BAR, MENU_ALL_COUNT };                    /* sys024 (window, arrow), sys020 (bar) */
+       MENU_JB_WIN, MENU_JB_BAR, MENU_JB_ICONS, MENU_ALL_COUNT };     /* sys024 (window, arrow), sys020 (bar,
+                                                                     * scrollbar), sysicn (button icons) */
 
 int menu_art_load(void);                    /* 1: everything there (call when the menu opens) */
 const MenuTex *menu_art_tex(int which);

@@ -1999,8 +1999,9 @@ static void first_question(bool look, float width, float height) {
 static bool jukebox_prepare(void) {
     look_prepare();
     if (!g_look_ok) return false;
-    for (int t = MENU_JB_BG; t <= MENU_JB_BAR; t++) {
+    for (int t = MENU_JB_BG; t <= MENU_JB_ICONS; t++) {
         const MenuTex *m = menu_art_tex(t);
+        if (!m && t == MENU_JB_ICONS) continue;   /* the icons: only the Pause prompt needs them */
         if (!m) return false;
         if (!g_art[t] || g_art_gen[t] != m->gen) {
             if (g_art[t]) g_art[t]->Release();
@@ -2105,14 +2106,24 @@ static void draw_jukebox(void *rtv, int width, int height) {
         put(MENU_PARTS, 0, 208, 256, 48, c, 400 + yf, false, p);
         pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + yf, p);
         /* the prompt bar: OK becomes Play (the game's piece cut after its button, the glow
-         * between the words stretched under the new word, the rest moved along) */
+         * between the words stretched under the new word, the rest moved along); then Square
+         * Pause, spaced as the game's Circle Back (34 px of glow, the button, the word 5 px on;
+         * the button from sysicn, the game's icon sheet) */
         if (g_gprompt) {
-            float wp = prompt_word(dl, "Play", 0, 0, 16, 0, false), d = (wp + 6) - 41, x0 = c - (360 + d) / 2;
+            const MenuTex *ic = menu_art_tex(MENU_JB_ICONS);
+            float wp = prompt_word(dl, "Play", 0, 0, 16, 0, false), d = (wp + 6) - 41;
+            float S = ic ? 63 + prompt_word(dl, "Pause", 0, 0, 16, 0, false) : 0;
+            float x0 = c - (360 + d + S) / 2, xs = x0 + 97 + d;
             put(MENU_PARTS, 0, 120, 56, 40, x0, 404 + yf, false, p);
-            if (p > 0) art_part(dl, MENU_PARTS, 100, 120, 6, 40, x0 + 56, 404 + yf, x0 + 97 + d, 444 + yf, false, false, col(p));
+            if (p > 0) art_part(dl, MENU_PARTS, 100, 120, 6, 40, x0 + 56, 404 + yf, xs + S, 444 + yf, false, false, col(p));
             prompt_word(dl, "Play", x0 + 59, 404 + yf + 13, 16, p, p > 0);
-            put(MENU_PARTS, 97, 120, 159, 40, x0 + 97 + d, 404 + yf, false, p);
-            put(MENU_PARTS, 96, 160, 104, 40, x0 + 256 + d, 404 + yf, false, p);
+            if (ic) {
+                if (p > 0)    /* 20 x 20 drawn 22 x 22, as the prompt bar's buttons ("grow" 1) */
+                    art_part(dl, MENU_JB_ICONS, 74, 2, 20, 20, xs + 33, 404 + yf + 10, xs + 55, 404 + yf + 32, false, false, col(p));
+                prompt_word(dl, "Pause", xs + 60, 404 + yf + 13, 16, p, p > 0);
+            }
+            put(MENU_PARTS, 97, 120, 159, 40, xs + S, 404 + yf, false, p);
+            put(MENU_PARTS, 96, 160, 104, 40, xs + S + 159, 404 + yf, false, p);
         } else {
             put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + yf, false, p);
             put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + yf, false, p);
@@ -2143,6 +2154,18 @@ static void draw_jukebox(void *rtv, int width, int height) {
                 /* the title only: the album's track numbers do not map one to one to the
                  * game's songs (jukebox_list_track keeps them) */
                 dl->AddText(f, 24, ImVec2(c - 224, yt), col(p), jukebox_list_title(i));
+            }
+            /* the scrollbar, as the shop's list has it (Buy: sys020 sprite 4 the track stretched
+             * along the rows, sprite 5 the gold handle, its length the share of rows shown) */
+            int rows = jukebox_list_rows();
+            if (n > rows && p > 0) {
+                float t0 = 111, t1 = 116 + 32.0f * rows - 5, len = t1 - t0;
+                float h = len * (float)rows / (float)n;
+                if (h < 16) h = 16;
+                float yh = t0 + (len - h) * (float)top / (float)(n - rows);
+                /* the track's solid rows only (148-249: its ends are clear), so the handle stops at its ends */
+                art_part(dl, MENU_JB_BAR, 248, 148, 8, 102, c + 258, t0, c + 266, t1, false, false, col(p));
+                art_part(dl, MENU_JB_BAR, 248, 0, 8, 80, c + 258, yh, c + 266, yh + h, false, false, col(p));
             }
         }
         /* the banner (mirrored left of the centre, wider screens: more of it), its end pieces, the word */

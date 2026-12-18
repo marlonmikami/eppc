@@ -422,6 +422,7 @@ void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n
 
 static void jukebox_page_open(void);
 static void list_pad(uint16_t buttons, uint16_t press);
+static void play_check_end(void);
 static uint32_t g_title_obj;              /* the title object while the Jukebox screen is open */
 
 /* ---- the title code's helpers (config/code_patches.txt, set "jukebox") -------------- */
@@ -539,6 +540,7 @@ int jukebox_page_pad(uint16_t buttons) {
     uint16_t press = (uint16_t)(buttons & ~g_prev);
     g_prev = buttons;
     if (g_closing) return 1;
+    play_check_end();
     if (press & (1u << B_CIRCLE)) { jukebox_page_close(1); return 1; }
     list_pad(buttons, press);
     return 1;
@@ -741,7 +743,9 @@ static const Song k_songs[] = {
 void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay);
 void audio_stream_stop(int slot);
 void audio_stream_volume(int slot, int volume, int frames);
+void audio_stream_play(int slot, int play);
 static volatile int g_playing = -1;       /* the row playing, -1: none */
+static volatile int g_paused;             /* ... paused (Square; Square again or Cross: on) */
 static volatile LONG g_play_req = -1;     /* the row asked for, -1: none */
 static HANDLE g_play_ev;
 static DWORD WINAPI play_worker(LPVOID arg) {
@@ -759,6 +763,7 @@ static DWORD WINAPI play_worker(LPVOID arg) {
         if (!jukebox_page_is_open()) continue;            /* closed meanwhile */
         audio_stream_volume(JB_SLOT, 255, 0);
         audio_stream_start(JB_SLOT, lsn, size, 1);
+        g_paused = 0;
         g_playing = i;
         ep_log("jukebox", "playing %s %s (%s)", k_songs[i].track, k_songs[i].title, path);
     }
@@ -778,9 +783,25 @@ static void play_stop(int frames) {
     InterlockedExchange(&g_play_req, -1);
     if (frames > 0) audio_stream_volume(JB_SLOT, 0, frames);
     else audio_stream_stop(JB_SLOT);
+    if (!frames) g_paused = 0;
     if (!frames && g_playing >= 0) { g_playing = -1; ep_log("jukebox", "the music stopped"); }
 }
 int jukebox_list_playing(void) { return g_playing; }
+int jukebox_list_paused(void) { return g_paused; }
+/* a song that plays once (bgm061, 087, 088, 090): at its end the row is no longer marked */
+int audio_stream_done(int slot);
+static void play_check_end(void) {
+    if (g_playing < 0 || g_paused || g_play_req >= 0 || !audio_stream_done(JB_SLOT)) return;
+    ep_log("jukebox", "%s ended", k_songs[g_playing].title);
+    g_playing = -1;
+}
+/* Square: the song playing paused, or on again from there */
+static void play_pause(void) {
+    if (g_playing < 0) return;
+    g_paused = !g_paused;
+    audio_stream_play(JB_SLOT, !g_paused);
+    ep_log("jukebox", "%s", g_paused ? "paused" : "playing on");
+}
 #define LIST_ROWS 8                       /* rows shown at once */
 static volatile int g_cur, g_top;         /* the chosen row; the first row shown */
 static int g_rep_btn, g_rep_n;            /* Up / Down held: the game's repeat (after 20 frames, every 5) */
@@ -812,6 +833,7 @@ static void list_pad(uint16_t buttons, uint16_t press) {
         if (++g_rep_n >= 20 && (g_rep_n - 20) % 5 == 0) list_move(dir);
     } else g_rep_btn = 0;
     if (press & (1u << B_CROSS)) play(g_cur);              /* (the chosen one again: from its start) */
+    if (press & (1u << B_SQUARE)) play_pause();
     if (press & (1u << B_L1)) list_move(-LIST_ROWS);
     if (press & (1u << B_R1)) list_move(LIST_ROWS);
 }

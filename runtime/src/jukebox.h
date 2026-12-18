@@ -40,6 +40,7 @@ int jukebox_list_top(void);
 const char *jukebox_list_track(int i);
 const char *jukebox_list_title(int i);
 int jukebox_list_playing(void);             /* the row playing, -1: none */
+int jukebox_list_paused(void);              /* the song playing is paused (Square) */
 float jukebox_header_word_x(void);          /* where the word goes (640 x 448 screen) */
 float jukebox_header_word_y(void);          /* below the banner's top */
 

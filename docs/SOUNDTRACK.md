@@ -307,15 +307,23 @@ stopped; at once with fast_menu_transitions). The port's title-music fade leaves
 Test: build/title_test/jb_play.txt (with EP_AUDIO_DUMP: the music in, near silence after the
 closing press, then the title's music back).
 
+Pause, the prompt bar, the scrollbar (2026-12-18): Square pauses the song playing and plays
+it on from there (audio_stream_play on slot 7; Cross on any row starts that one from its
+start: the owner's "Restart"). The prompt bar reads Play, Pause, Back, Select: the settings
+menu's bar (sys009, in the prompt style in use) with OK drawn as "Play" and a Square "Pause"
+put in, spaced as the game's Circle Back (34 px of glow, the button 22 x 22, the word); the
+words in the game's font as the painted ones (white, a solid red-brown edge: overlay.cpp
+g_gprompt), the Square button from sysicn (the game's icon sheet, 74,2 20 x 20, read on each
+opening for the prompt style). The scrollbar as the shop's Buy list draws it (texmap page
+p014): sys020 sprite 4 the track along the rows, sprite 5 the gold handle, its length the
+share of rows shown (only the track's solid rows 148-249 are stretched: its ends are clear, and
+the handle would pass them). A song that plays once (bgm061, 087, 088, 090) ends and its row is no
+longer marked; nothing follows. Tests: build/title_test/jb_pause.txt (with EP_AUDIO_DUMP:
+silence while paused), jb_once.txt.
+
 ### Still to do
 
-- The prompt bar: the player's own (owner, 2026-12-18: something like Play, Pause, Restart,
-  Back) instead of the settings menu's OK / Back / Select. The prompt pictures follow the
-  prompt style (menu_art.c reads sys009 again on each opening); new words would be drawn as
-  the ribbon's are, or put together from the prompt sheets' icons and the game's font.
 - The game's own menu screens with fast_menu_transitions (their fades are the game's code).
-- Pause / Restart (with the prompt bar above), a scrollbar or arrows for the list, songs that
-  play once (bgm061, 087, 088, 090) end and nothing follows.
 
 ## Running the match again
 

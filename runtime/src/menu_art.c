@@ -153,6 +153,12 @@ const MenuTex *menu_art_tex(int which) {
  * word drawn in the style of sys010's OPTIONS (jukebox.c). Read once. */
 int menu_art_jukebox(void) {
     static int tried, ok;
+    /* the button icons (Square for Pause): sysicn, the game's icon sheet, read again each
+     * time as sys009 for the prompt style in use */
+    if (tried && ok) {
+        if (load_tex(MENU_JB_ICONS, "/status/sysicn")) g_tex[MENU_JB_ICONS].gen++;
+        return ok;
+    }
     if (tried) return ok;
     tried = 1;
     if (!menu_art_load()) { ep_log("menu", "the Jukebox screen: the menu art is not there"); return 0; }
@@ -166,6 +172,9 @@ int menu_art_jukebox(void) {
      * (sprite 0) and the gold arrow (5), sys020 the blue bar under the chosen row (7) */
     int list = load_tex(MENU_JB_WIN, "/status/sys024") & load_tex(MENU_JB_BAR, "/status/sys020");
     if (list) { g_tex[MENU_JB_WIN].gen++; g_tex[MENU_JB_BAR].gen++; }
+    int icons = load_tex(MENU_JB_ICONS, "/status/sysicn");
+    if (icons) g_tex[MENU_JB_ICONS].gen++;
+    else ep_log("menu", "the Jukebox screen: the button icons were not read (no Pause prompt)");
     ok = bg && word && list;
     ep_log("menu", "the Jukebox screen's art: background %s, word %s, list %s", bg ? "read" : "NOT read",
            word ? "drawn" : "NOT drawn", list ? "read" : "NOT read");
