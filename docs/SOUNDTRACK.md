@@ -305,6 +305,13 @@ player's disc. Two looks tried (owner: model it on the Load / Save screens and o
   come with it. Geometry: Georgia for LOAD / SAVE (size ~35, the closest of ten serif faces,
   rms 22 levels; the game's letters are crisper than any fit), Times New Roman for GALLERY
   (size ~40, width x1.10, spacing ~6, rms 11).
+- The banner without its word (both looks): a patch fill. The word, its outline and glow are
+  masked (pixels redder than the clean banner's reddest in the same row, + 12, grown by 6 px)
+  and filled from the edge inwards with 9 x 9 pieces of the same banner, only from the same
+  rows (+-1; further near the band's edges), so dot rows and borders stay in line. A smear along
+  the rows (the first try) left the old letters' tips and blobs around the new word. About 1 s
+  in Python for the Gallery band; the scrollwork has no repeat to tile instead. The Gallery
+  band loses the soft light behind its word (could be put back as a smooth brightening).
 - Mock-ups (logs/title/work/jukebox_two_looks.png, from scratch scripts): both read as the
   game's own; the choice is the owner's.
 
