@@ -1778,6 +1778,15 @@ game-style-menu; step 1, the sounds.
 - Playing: stream slot 7, the files by their place on the disc; Cross plays or restarts, Square
   pauses, a song that plays once is unmarked at its end. No music on the screen; the title music
   fades with the fade to black and restarts from its start on the way back (as after the Gallery).
+- Discs 2 and 3 matched the same day, from the owner's MP3s and booklet scans (inbox/ost,
+  inbox/ost info): 0.88-1.00 for every track the game has. LevelUp (5 s) needed a whole-length
+  window (0.97, bgm090); Uhh The Shop has two files (bgm006, bgm005: same length, different
+  samples); Re-Structure is complete only in the ending movie s14. The booklet's disc 3 tracks
+  13-16 "unused in the game": 3-13 Kouk the Fire!! is on the disc anyway (bgm011, now in the
+  Jukebox), 3-15 Trailer ver.0's middle is 2-06 Hostility, 3-14 and 3-16 are not on the disc.
+  Left on no album track: bgm059, 087, 088, 089 (short jingles). The owner then chose closer
+  titles for three loosely translated names (3-05, 3-08, 3-11) and a number before each row
+  (01-76, its place in the list).
   F1 opens the settings menu over it.
 - Lessons (CLAUDE.md, "Looking like the game"): use what the port already takes from the game first.
   Two detours: the header studied from new captures while the F1 menu already drew it, and "Play"

@@ -26,15 +26,15 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Next (2026-12-18): the repository moves** from `D:\Projects\Decomp test\eppc` to
-`D:\Projects\eppc`, its own root (the owner runs `D:\Projects\move_eppc.bat`: it moves the
-folder, puts the owner's Button Assets into `inbox/`, sets build/Release and build/Diag up for
-the new place). After it: the full rebuild (`cmake --build build/Release`, then build/Diag),
-one Jukebox test (build/title_test/jb_play.txt) to see the build works, then the .bat can go.
+**Done (2026-12-18): the whole soundtrack mapped.** All 78 album tracks checked against the
+game's files: every music file but four short jingles (bgm059, 087-089) is an album track; the
+Jukebox lists them all in album order, numbered 01-76, by title. docs/SOUNDTRACK.md "Map".
+
+**Done (2026-12-18): the repository moved** to `D:\Projects\eppc`; build/Release rebuilt there
+and the Jukebox tested (build/title_test/jb_discs.txt). build/Diag not rebuilt yet.
 
 **Done (2026-12-18, merged into main and pushed): the Jukebox** on the title menu (`[General]
-jukebox`, on by default): the game's music by album title (disc 1 matched; the rest as
-"BGM NNN"), in the Options screen's frame and the camp menus' list look, the game's fades
+jukebox`, on by default): the game's music by album title, in the Options screen's frame and the camp menus' list look, the game's fades
 (`fast_menu_transitions` skips them), Cross plays / restarts, Square pauses, the shop's
 scrollbar, the title music restarts on the way back. docs/SOUNDTRACK.md, HISTORY.md "The
 Jukebox".

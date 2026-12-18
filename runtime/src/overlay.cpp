@@ -2172,9 +2172,13 @@ static void draw_jukebox(void *rtv, int width, int height) {
                 }
                 ImFont *f = i == jukebox_list_playing() ? g_gyellow : g_gfont;   /* the one playing: the game's yellow */
                 f->CurrentRasterizerDensity = g_look_density;
-                /* the title only: the album's track numbers do not map one to one to the
-                 * game's songs (jukebox_list_track keeps them) */
-                dl->AddText(f, 24, ImVec2(c - 224, yt), col(p), jukebox_list_title(i));
+                /* the song's number in this list (owner, 2026-12-18: 01, 02, ... whatever its
+                 * disc), then its title; the album's own numbers stay in jukebox_list_track */
+                char num[8];
+                snprintf(num, sizeof num, "%02d", i + 1);
+                float wn = f->CalcTextSizeA(24, FLT_MAX, 0, "00").x;
+                dl->AddText(f, 24, ImVec2(c - 224, yt), col(p), num);
+                dl->AddText(f, 24, ImVec2(c - 224 + wn + 16, yt), col(p), jukebox_list_title(i));
             }
             /* the scrollbar, as the shop's list has it (Buy: sys020 sprite 4 the track stretched
              * along the rows, sprite 5 the gold handle, its length the share of rows shown) */

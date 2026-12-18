@@ -54,7 +54,7 @@ partial progress is noted on the item.
 - [x] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [x] Pressing [CROSS] starts the game
 - [x] Make the menu look like it's a part of the game?
-- [-] A way to listen to the soundtrack? (Need to finish listing the songs)
+- [x] A way to listen to the soundtrack?
 - [ ] Quicker, consistent menus (as introduced in jukebox change)
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?

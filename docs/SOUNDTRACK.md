@@ -24,7 +24,7 @@ squareenixmusic.com. The owner's MP3s sit in inbox/ost (never committed).
   "BGM%03d"). The hideout's musician band (`azito_musicwin`,
   `SELWIN::MusicSelWin`) plays a few unlockable songs, not a full jukebox.
 
-## Map (disc 1 done 2026-12-18)
+## Map (all three discs done 2026-12-18)
 
 Matched with tools/ost_match.py: a real match scores 0.98-1.00, the
 next-best file never above 0.78.
@@ -65,10 +65,71 @@ next-best file never above 0.78.
 | 1-32 Confession | bgm054 | 0.99 | |
 | 1-33 Pathetic (for Soprano & Piano) | bgm044 | 1.00 | |
 | 1-34 Liber aurora | not found | 0.58 | |
+| 2-01 Besec flow | bgm095 | 1.00 |  |
+| 2-02 Encount | bgm096 | 0.88 | party formation screen (booklet) |
+| 2-03 Confront the hesitation | bgm063 | 1.00 |  |
+| 2-04 To the edge | bgm069 | 0.98 |  |
+| 2-05 Recalling the Confrontation | bgm065 | 0.95 |  |
+| 2-06 Hostility | bgm070 | 1.00 | from the middle of 3-15 |
+| 2-07 Door | bgm078 | 0.98 |  |
+| 2-08 Liber | bgm084 | 0.99 |  |
+| 2-09 Regeena | bgm064 | 0.99 |  |
+| 2-10 Phosa | bgm068 | 1.00 |  |
+| 2-11 Gergus | bgm066 | 1.00 |  |
+| 2-12 OverKill | bgm083 | 0.98 |  |
+| 2-13 LevelUp | bgm090 | 0.97 | 5 s: whole-length window |
+| 2-14 Lumen | bgm067 | 1.00 |  |
+| 2-15 Defeat | bgm061 | 0.99 | plays once |
+| 2-16 Tenebrae | bgm079 | 1.00 |  |
+| 2-17 Victory | bgm060 | 0.99 |  |
+| 2-18 The Trial Past the Door | bgm085 | 0.99 |  |
+| 2-19 Earth Fall | bgm080 | 0.99 |  |
+| 2-20 Shapeshifter | bgm071 | 1.00 |  |
+| 2-21 Super Spreader | bgm077 | 0.98 |  |
+| 2-22 sister of Troy | bgm074 | 0.98 |  |
+| 2-23 Ignis | bgm072 | 0.96 |  |
+| 2-24 Breakers | bgm073 | 0.97 |  |
+| 2-25 HardHit | bgm075 | 0.99 |  |
+| 2-26 Liberation | bgm076 | 0.98 |  |
+| 2-27 Reproduction | bgm081 | 0.99 |  |
+| 2-28 Izat | bgm082 | 0.99 |  |
+| 3-01 Re-Structure | movie s14 | 0.97 | ending theme; full length only in s14 (s12, s13: a 116 s cut) |
+| 3-02 Equal-to-apostles | bgm007 | 0.98 |  |
+| 3-03 La traviata | bgm015 | 0.99 |  |
+| 3-04 Camelia | bgm094 | 0.99 |  |
+| 3-05 Residence of Ikuyonezametei | bgm009 | 0.99 |  |
+| 3-06 Uhh The Shop | bgm006, bgm005 | 0.98 | two versions (same length, samples differ) |
+| 3-07 Corna | bgm010 | 0.90 |  |
+| 3-08 Good Seaweed Song! | bgm016 | 0.96 |  |
+| 3-09 A Tearful Song | bgm017 | 0.99 |  |
+| 3-10 Funky!! | bgm018 | 0.99 |  |
+| 3-11 Decide in a Cool Way | bgm019 | 0.99 |  |
+| 3-12 Little Lisbon | bgm013 | 0.96 |  |
+| 3-13 Kouk the Fire!! | bgm011 | 0.97 | booklet: unused in the game; the file is on the disc |
+| 3-14 Perfect Perfume | not found | 0.42 | booklet: unused (a promotion video's guitar piece) |
+| 3-15 Trailer ver.0 | not found | 0.83 | booklet: unused; its middle became 2-06 Hostility (bgm070) |
+| 3-16 Re-Structure Remix | not found | 0.44 | booklet: unused |
 
-The three not found have no stream anywhere on the disc (BGM, movies, ETC and
-VOICE were all searched): probably album-only or cut. Discs 2 and 3 (44
-tracks) are still to do; 45 music files are left for them.
+The four disc 1 tracks not found have no stream anywhere on the disc (BGM,
+movies, ETC and VOICE were all searched): probably album-only or cut. Disc 3
+tracks 13-16 are, by the booklet, not used in the game; three of them are not
+on the disc, but 3-13 is (bgm011). The booklet (inbox/ost info, the owner's
+scans) says which scenes some tracks were written for: 1-04 Thazi and Raki's
+entrance, 1-05 Besec's entrance, 1-07 character select, 2-02 party formation,
+2-04 the allies' attacks, 2-06 the enemies' attacks, 2-05 / 2-09 / 2-10 / 2-11 /
+2-14 / 2-16 the floors' battle areas, 2-08 demon capture, 2-12 double attacks
+and special moves, 2-28 the last battle, 3-06 the shop.
+
+**Titles** (owner, 2026-12-18): three MP3 names are loose translations of the Japanese; the
+Jukebox shows closer ones. 3-05 幾夜寝覚邸 "Residence of Ikuyonezametei" (邸 already means
+residence) shows as "Ikuyo Nezame Manor"; 3-08 「ノリのいい曲!」 "Good Seaweed Song!" (ノリ
+here is "groove", not nori seaweed) as "An Upbeat Song!"; 3-11 「クールにキメてくれ」 "Decide
+in a Cool Way" as "Make It Cool". The tables keep the MP3 names.
+
+Four game files are on no album track: bgm059 (6.9 s + 5.0 s loop), bgm087,
+bgm088 and bgm089 (jingles of a few seconds). Every other music file is
+matched. LevelUp is 5 s long, shorter than ost_match's 20 s window; it was
+matched with a window as long as the shorter of the two.
 
 ## Every music file
 
@@ -77,18 +138,18 @@ Lengths measured from the files (intro, then the part that loops).
 | File | Length | Album track | Note |
 |---|---|---|---|
 | bgm003 | 104.2 s loop | 1-03 Theme of POISON PINK | also in movie s15 |
-| bgm005 | 56.0 s + 0.7 s loop |  |  |
-| bgm006 | 56.0 s loop |  |  |
-| bgm007 | 12.6 s + 69.5 s loop |  |  |
-| bgm009 | 13.5 s + 134.8 s loop |  |  |
-| bgm010 | 10.9 s + 117.3 s loop |  |  |
-| bgm011 | 12.1 s + 66.0 s loop |  |  |
-| bgm013 | 9.2 s + 182.9 s loop |  |  |
-| bgm015 | 11.3 s + 11.3 s loop |  |  |
-| bgm016 | 16.3 s + 64.0 s loop |  |  |
-| bgm017 | 99.2 s loop |  |  |
-| bgm018 | 11.8 s + 94.4 s loop |  |  |
-| bgm019 | 16.3 s + 97.6 s loop |  |  |
+| bgm005 | 56.0 s + 0.7 s loop | 3-06 Uhh The Shop (second version) |  |
+| bgm006 | 56.0 s loop | 3-06 Uhh The Shop |  |
+| bgm007 | 12.6 s + 69.5 s loop | 3-02 Equal-to-apostles |  |
+| bgm009 | 13.5 s + 134.8 s loop | 3-05 Residence of Ikuyonezametei |  |
+| bgm010 | 10.9 s + 117.3 s loop | 3-07 Corna |  |
+| bgm011 | 12.1 s + 66.0 s loop | 3-13 Kouk the Fire!! |  |
+| bgm013 | 9.2 s + 182.9 s loop | 3-12 Little Lisbon |  |
+| bgm015 | 11.3 s + 11.3 s loop | 3-03 La traviata |  |
+| bgm016 | 16.3 s + 64.0 s loop | 3-08 Good Seaweed Song! |  |
+| bgm017 | 99.2 s loop | 3-09 A Tearful Song |  |
+| bgm018 | 11.8 s + 94.4 s loop | 3-10 Funky!! |  |
+| bgm019 | 16.3 s + 97.6 s loop | 3-11 Decide in a Cool Way |  |
 | bgm020 | 13.4 s + 10.7 s loop | 1-08 Theme of Thazi | also in movie s05 |
 | bgm021 | 12.0 s + 66.0 s loop | 1-11 Does Silence Float on Water |  |
 | bgm022 | 10.3 s + 54.0 s loop | 1-15 Knights of St.Baldamian |  |
@@ -115,38 +176,38 @@ Lengths measured from the files (intro, then the part that loops).
 | bgm049 | 56.5 s loop | 1-23 Theme of St.Balde adagio |  |
 | bgm054 | 17.5 s + 80.3 s loop | 1-32 Confession |  |
 | bgm059 | 6.9 s + 5.0 s loop |  |  |
-| bgm060 | 23.2 s + 20.6 s loop |  |  |
-| bgm061 | 36.2 s, plays once |  |  |
-| bgm063 | 13.8 s + 79.4 s loop |  |  |
-| bgm064 | 13.7 s + 109.7 s loop |  |  |
-| bgm065 | 10.8 s + 92.7 s loop |  |  |
-| bgm066 | 10.7 s + 101.3 s loop |  |  |
-| bgm067 | 6.0 s + 87.0 s loop |  |  |
-| bgm068 | 85.5 s loop |  |  |
-| bgm069 | 10.9 s + 44.2 s loop |  |  |
-| bgm070 | 10.9 s + 64.0 s loop |  |  |
-| bgm071 | 9.4 s + 58.9 s loop |  |  |
-| bgm072 | 35.6 s + 106.7 s loop |  |  |
-| bgm073 | 29.4 s + 107.1 s loop |  |  |
-| bgm074 | 65.8 s + 159.5 s loop |  |  |
-| bgm075 | 10.2 s + 96.6 s loop |  |  |
-| bgm076 | 10.2 s + 109.7 s loop |  |  |
-| bgm077 | 19.8 s + 226.8 s loop |  |  |
-| bgm078 | 24.4 s + 104.5 s loop |  |  |
-| bgm079 | 15.0 s + 127.5 s loop |  |  |
-| bgm080 | 115.8 s loop |  |  |
-| bgm081 | 13.2 s + 160.4 s loop |  |  |
-| bgm082 | 39.7 s + 252.4 s loop |  |  |
-| bgm083 | 13.7 s + 27.3 s loop |  |  |
-| bgm084 | 9.3 s + 7.4 s loop |  |  |
-| bgm085 | 11.5 s + 7.7 s loop |  |  |
+| bgm060 | 23.2 s + 20.6 s loop | 2-17 Victory |  |
+| bgm061 | 36.2 s, plays once | 2-15 Defeat |  |
+| bgm063 | 13.8 s + 79.4 s loop | 2-03 Confront the hesitation |  |
+| bgm064 | 13.7 s + 109.7 s loop | 2-09 Regeena |  |
+| bgm065 | 10.8 s + 92.7 s loop | 2-05 Recalling the Confrontation |  |
+| bgm066 | 10.7 s + 101.3 s loop | 2-11 Gergus |  |
+| bgm067 | 6.0 s + 87.0 s loop | 2-14 Lumen |  |
+| bgm068 | 85.5 s loop | 2-10 Phosa |  |
+| bgm069 | 10.9 s + 44.2 s loop | 2-04 To the edge |  |
+| bgm070 | 10.9 s + 64.0 s loop | 2-06 Hostility |  |
+| bgm071 | 9.4 s + 58.9 s loop | 2-20 Shapeshifter |  |
+| bgm072 | 35.6 s + 106.7 s loop | 2-23 Ignis |  |
+| bgm073 | 29.4 s + 107.1 s loop | 2-24 Breakers |  |
+| bgm074 | 65.8 s + 159.5 s loop | 2-22 sister of Troy |  |
+| bgm075 | 10.2 s + 96.6 s loop | 2-25 HardHit |  |
+| bgm076 | 10.2 s + 109.7 s loop | 2-26 Liberation |  |
+| bgm077 | 19.8 s + 226.8 s loop | 2-21 Super Spreader |  |
+| bgm078 | 24.4 s + 104.5 s loop | 2-07 Door |  |
+| bgm079 | 15.0 s + 127.5 s loop | 2-16 Tenebrae |  |
+| bgm080 | 115.8 s loop | 2-19 Earth Fall |  |
+| bgm081 | 13.2 s + 160.4 s loop | 2-27 Reproduction |  |
+| bgm082 | 39.7 s + 252.4 s loop | 2-28 Izat |  |
+| bgm083 | 13.7 s + 27.3 s loop | 2-12 OverKill |  |
+| bgm084 | 9.3 s + 7.4 s loop | 2-08 Liber |  |
+| bgm085 | 11.5 s + 7.7 s loop | 2-18 The Trial Past the Door |  |
 | bgm087 | 4.8 s, plays once |  |  |
 | bgm088 | 2.9 s, plays once |  |  |
 | bgm089 | 9.5 s + 0.7 s loop |  |  |
-| bgm090 | 3.9 s, plays once |  |  |
-| bgm094 | 16.0 s + 16.0 s loop |  |  |
-| bgm095 | 25.8 s + 21.3 s loop |  |  |
-| bgm096 | 18.2 s + 14.8 s loop |  |  |
+| bgm090 | 3.9 s, plays once | 2-13 LevelUp |  |
+| bgm094 | 16.0 s + 16.0 s loop | 3-04 Camelia |  |
+| bgm095 | 25.8 s + 21.3 s loop | 2-01 Besec flow |  |
+| bgm096 | 18.2 s + 14.8 s loop | 2-02 Encount |  |
 | bgm100 | 12.0 s + 12.0 s loop | 1-07 Interplay |  |
 | bgm101 | 24.0 s + 0.7 s loop | 1-07 Interplay |  |
 
@@ -289,11 +350,17 @@ music streams; the title's stream goes on silently underneath, so it comes back 
 would be, not from its start as after the game's own screens). Checked with EP_AUDIO_DUMP
 (silent from the end of the fade to black until the closing press).
 
-The song list (2026-12-18): the album's tracks the game has (disc 1, album order; 1-07 twice,
-bgm100 and bgm101; the two movie-only ones from their movies' soundtracks), then the 45 files not
-matched yet as "BGM NNN" (jukebox.c k_songs). Eight rows in the camp menus' dark window (sys024
-sprite 0, its frame kept at the corners), the game's letters, titles only (owner, 2026-12-18:
-the album's numbers do not map one to one to the game's songs; k_songs keeps them); the Equip screen's cursor on the
+The song list (2026-12-18): the album's tracks the game has (album order, all three discs; 1-07
+twice, bgm100 and bgm101; 3-06 twice, bgm006 and bgm005; the three movie-only ones from their
+movies' soundtracks), then the four files on no album track as "BGM NNN" (jukebox.c k_songs; 76
+rows). Titles are the owner's MP3 names, except three whose names were loose translations
+(owner, 2026-12-18, see "Titles" below). Test: build/title_test/jb_discs.txt (Kouk the Fire!!
+and Re-Structure played). Eight rows in the camp menus' dark window (sys024
+sprite 0, its frame kept at the corners), the game's letters: each row the song's number in the
+list (01-76, whatever its disc: owner, 2026-12-18; the album's own numbers do not map one to one
+to the game's songs, k_songs keeps them), then its title 16 px after the width of "00" (test:
+build/title_test/jb_numbers.txt; the longest title, 30 Pathetic (for Soprano & Piano), fits);
+the Equip screen's cursor on the
 chosen row (from the GS dump ws_rest_05: the blue bar sys020 sprite 7, the gold arrow sys024
 sprite 5; normal alpha blending). Up / Down a row (round the ends; held: after 20 frames every
 5), L1 / R1 a page, the game's cursor sound. Test: build/title_test/jb_list.txt.
@@ -335,7 +402,7 @@ Put the album MP3s in inbox/ost, then:
     python tools/ost_match.py                    # BGM + movies
     python tools/ost_match.py --folders BGM,ETC,VOICE
 
-It prints the three best game files per album track (about 25 s for disc 1
+It prints the three best game files per album track (about 60 s for all 78
 on 12 threads). Decoding: tools/towav.c (Windows Media Foundation for the
 MP3s, a PS2 ADPCM decoder for the game files), built on first use into
 build/ost_match. The temporary WAVs are deleted at the end.
