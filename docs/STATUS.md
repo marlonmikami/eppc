@@ -206,6 +206,9 @@ the bindings" (2026-12-17; not started).
   the targeted decomp, Linux and Mac, the testing tools, Select as a hotkey, the Japanese
   version, the performance items, icon tooltips, more than 60 fps, more save slots, widescreen
   menus, depth effects. Parked: Discord, sharper text / higher resolution (partly done).
+- F1 menu header (owner, 2026-12-18; later, only if feasible): the Options screen's slide-in
+  (docs/SOUNDTRACK.md, "Options look") and maybe the game's glowing header lettering for the
+  page names, instead of the g_gtitle font. Comes after the Jukebox screen, which builds both.
 - Longer-term ideas (2026-12-10): save states, depth-buffer post effects (AO, depth of field on
   the 3D maps). HD texture packs: dropped 2026-12-12 (the existing AI-upscaled pack
   looks bad); since 2026-12-16 the player's own larger pictures load from mods/hd (below "Done").

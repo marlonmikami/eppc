@@ -312,6 +312,20 @@ player's disc. Two looks tried (owner: model it on the Load / Save screens and o
   the rows (the first try) left the old letters' tips and blobs around the new word. About 1 s
   in Python for the Gallery band; the scrollwork has no repeat to tile instead. The Gallery
   band loses the soft light behind its word (could be put back as a smooth brightening).
+- **Options look** (built from pieces, animated; the F1 menu already draws these pieces still,
+  runtime/src/overlay.cpp look_backdrop). The banner has no word: /status/sys010.tm2 sprite 0
+  (texels 0,0 256 x 96) at x 320, mirrored at x 64, end pieces sprite 1 (0,96 64 x 96) at x 576
+  and mirrored at x 0, all at y 0. The word OPTIONS is its own sprite (sys010 sprite 7, texels
+  0,192 248 x 40, transparent around it) at x 193, y 26. The corners come from /status/sys009.tm2
+  (56,0 96 x 88 at x 544; 32,160 64 x 48 at x 480; 104,88 48 x 32 at x 592; 0,160 32 x 48 at
+  x 448; mirrored on the left). From the GS dump of the screen opening (60 Hz frames; the
+  screen is black for 33 frames after the press): every sliding piece follows
+  p = sin(90 deg x k / 15), k = 1..15 (matches the dump within 1/16 px), y = -d x (1 - p),
+  alpha = 128 x p. The banner, its end pieces and the word: d = 96, frames 34-48. The small
+  corner (0,160): d = 120, with the banner. The big corners (56,0 / 32,160 / 104,88): d = 144,
+  10 frames later (frames 44-58). The line under the header (sys010 64,96 / 0,232 / 64,144)
+  fades in over frames 44-58, linear; the rest of the screen fades in with the banner.
+  Frames: logs/title/work/options_opening_frames.png.
 - Mock-ups (logs/title/work/jukebox_two_looks.png, from scratch scripts): both read as the
   game's own; the choice is the owner's.
 
