@@ -277,3 +277,34 @@ It prints the three best game files per album track (about 25 s for disc 1
 on 12 threads). Decoding: tools/towav.c (Windows Media Foundation for the
 MP3s, a PS2 ADPCM decoder for the game files), built on first use into
 build/ost_match. The temporary WAVs are deleted at the end.
+
+## The Jukebox screen (study, 2026-12-18)
+
+Background: ev107 (/dmap/ev/ev107.tm2, 640 x 448, 8-bit; the theatre stage), read from the
+player's disc. Two looks tried (owner: model it on the Load / Save screens and on the Gallery):
+
+- **Load / Save look** (built from pieces, animated). The banner: /status/sys026.tm2 (256 x 256:
+  rows 0-80 the left half, 80-160 the right half, 160-240 the plates LOAD x 0-128 and SAVE
+  x 128-256), drawn at y 14: left half x 0-256, the plate x 256-384, right half x 384-640. The
+  corner ornaments: /status/sys025.tm2 (texels 128,96 40x144 / 168,144 64x80 / 168,96 80x48 at
+  x 0 / 40 / 104, the same mirrored at x 600 / 536 / 456; a line 232,144 25x48 stretched to
+  204 px at x 184), at y 0. The slide in, per vsync (60 Hz), from the GS dump of the Load
+  screen opening: the banner from y -70.19 to 14 over 15 frames (-70.19 -60.50 -51.00 -41.81
+  -33.00 -24.75 -17.12 -10.19 -4.00 1.38 5.81 9.38 11.94 13.44 14.00), then the ornaments from
+  y -132.75 to 0 over 20 frames (-132.75 -121.50 -110.44 -99.56 -88.94 -78.69 -68.81 -59.38
+  -50.50 -42.19 -34.56 -27.56 -21.25 -15.75 -11.00 -7.06 -4.00 -1.81 -0.50 0.00), all pieces
+  together. Footer: the game's prompt bar (as the settings menu draws it).
+- **Gallery look** (one picture, still). Each Gallery page is a whole 640 x 448 picture
+  (/dmap/gallery/gathum01-09.tm2) with the header (the same banner art as sys026 at y 14,
+  within ~9 levels; the word GALLERY brighter and softer than LOAD / SAVE, no corner
+  ornaments) and the prompt footer baked in (the port's prompt styles replace these files).
+  The band: rows 0-87 of a page (thumbnails start at row 88).
+- The word: no header word has J, U, K or B. Each style is drawn from a table learned from
+  the game's own words: for each (signed distance to the letter outline, height in the
+  letters) the share of background kept and the colour added; outline, glow and gradient
+  come with it. Geometry: Georgia for LOAD / SAVE (size ~35, the closest of ten serif faces,
+  rms 22 levels; the game's letters are crisper than any fit), Times New Roman for GALLERY
+  (size ~40, width x1.10, spacing ~6, rms 11).
+- Mock-ups (logs/title/work/jukebox_two_looks.png, from scratch scripts): both read as the
+  game's own; the choice is the owner's.
+

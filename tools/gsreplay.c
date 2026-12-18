@@ -193,6 +193,9 @@ int main(int argc, char **argv) {
                        g_gs_cyc[1] / 1e6, g_gs_cyc[2] / 1e6, g_gs_cyc[3] / 1e6);
                 for (int k = 0; k < 4; k++) g_gs_cyc[k] = 0;
             }
+            /* GS_DEBUG: the end of each frame in the primitive listing (stderr), which stdout's
+             * buffered "frame N" lines cannot mark */
+            if (g_gs_debug) fprintf(stderr, "end of frame %d\n", frame);
             frame++;
             g_gs_prims = g_gs_pixels = 0;
             transfers = 0;
