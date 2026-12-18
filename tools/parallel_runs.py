@@ -33,7 +33,7 @@ running on. --timeout / --exit-after can only lower the cap. A script without th
 line is capped at 600 s and prints a warning: time it first with --retime (one run
 at normal speed, no cap but 600 s; writes the header line).
 
-Cleanup (docs/AGENT_GUIDE_DRAFT.md): run folders of ok runs are deleted, failed
+Cleanup (CLAUDE.md): run folders of ok runs are deleted, failed
 runs keep only game.log (their saves copy is deleted); --keep keeps everything.
 Game-neutral: the exe, script, goal text and environment are parameters.
 """

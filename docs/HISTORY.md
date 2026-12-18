@@ -439,7 +439,7 @@ history):
         next change to that header);
   - [ ] later, when a second game starts: the `EP_` prefix of the debug switches (e.g. `PORT_`);
   - keep game-named: the exe (now `Eternal Poison Recomp.exe`, owner 2026-12-07), repository, README (what players see).
-- [ ] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; becomes CLAUDE.md when agreed.
+- [x] Agent guide (docs/AGENT_GUIDE_DRAFT.md): grows with lessons; became CLAUDE.md on 2026-12-18.
 - [ ] Fonts (2026-12-02, for sharper text): the English font is `/system/eng.dat` in DATA/SYSTEM.DAT
       (sector 0x1e8, 36864 bytes): a 256x288 4-bit image holding two 2-bit fonts (low 2 bits =
       even codes, high 2 bits = odd codes), 24x24 cells, 10 per row; widths in `eng_pro.dat`

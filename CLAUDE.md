@@ -1,8 +1,9 @@
-# Agent guide (DRAFT - not in force yet)
+# Agent guide
 
 How the AI agent (Claude, in Claude Code) works on this project: its role, how it
-works, what it checks. A draft to grow; when agreed, copy it to `CLAUDE.md` in the
-repository root, which Claude Code loads at the start of every session.
+works, what it checks. Claude Code loads this file (`CLAUDE.md`, the repository root)
+at the start of every session. The hard rules below hold always; the rest is guidance,
+followed with judgment.
 
 ## Role
 
@@ -20,6 +21,34 @@ belong in `docs/STATUS.md`.
 (a wrong assumption followed for too long, a test that disturbed the owner, a
 slow detour a tool would have avoided), add the rule that would have prevented
 it, here or in the playbook.
+
+## Hard rules
+
+No judgment calls on these (owner, 2026-12-18):
+- The owner's email and personal details stay private; game content (ISO, extracted
+  data, builds, dumps, saves, captures, art made from it) is never committed or published.
+- Never stop the owner's processes (only the ones the agent started), never capture
+  the owner's screen.
+- Tests use copies of test saves, never the owner's (`dist/saves`).
+- Ask before anything destructive or outward-facing: deleting outside build output,
+  rewriting history, pushing, publishing.
+- No run longer than its script's normal-speed time plus 10 s (the runner enforces it).
+
+## Working with the owner: check-ins, git, dist
+
+- **Autonomy:** carry a task to a tested result on your own (investigate, build,
+  test, copy to `dist/`), then report and stop. Stop for the owner's yes on a commit,
+  a push, anything published, and any change of direction.
+- **Commits** only after the owner's yes; **pushes** only when the owner asks.
+- **dist:** a tested build goes into `dist/` without asking when the game is not
+  running (check the process list): the old exe kept beside it (`<name>.previous.exe`),
+  the copy checked by hash. If the game is running, say so.
+- **Branches:** new work goes on its own branch; it is merged into main when the
+  owner says.
+
+**The owner's drop folder:** `inbox/` in the repository root (git-ignored) holds files the
+owner puts there for the agent to look at (reference images, asset packs). Read them, never
+commit them, and copy nothing from them into the repository without the owner's word.
 
 ## Sources of truth (read at the start of a session)
 
@@ -42,7 +71,7 @@ it, here or in the playbook.
 - Never commit game content: ISO, extracted data, generated code, builds,
   captures, saves, logs, dumps (`.gitignore` covers them). Stage files by name,
   never `git add -A`. Commit messages end with the Co-Authored-By line.
-- The owner pushes to GitHub; the agent commits locally.
+- Commit after the owner's yes; push only when asked (see "Working with the owner").
 - Never capture the owner's screen; verify visual results with the game's own
   screenshots (script `shot` steps).
 
@@ -319,6 +348,10 @@ it, here or in the playbook.
   quoted paths.
 - An approval question goes in its own last paragraph and names each action and its
   target.
+- A draft of a document is a new file with the whole text beside the original
+  (`README.draft.md`), never only the changed lines in chat; name the changed lines and
+  give a `code --diff` command. Never commit a draft: once approved, its text goes into
+  the original and the draft is deleted.
 - Faults of the original game (seen on the console or the emulator too) get fixed
   when found, narrowly, and are listed as deviations in the port's features doc; the
   owner wants the best picture, not the console's faults kept.
@@ -339,7 +372,7 @@ it, here or in the playbook.
 - Test builds for the owner keep the form the owner already uses (the same launch scripts and
   log names); ask before changing it.
 - Verified the way the change claims (screenshots, checks, measurements).
-- `dist/` updated when the owner should test it.
+- `dist/` updated with the tested build (without asking, when the game is not running).
 - STATUS (and playbook / topic doc, if something was learned) updated; committed.
 
 ## After each completed task
@@ -352,8 +385,10 @@ it, here or in the playbook.
 2. Update "Where things stand" if the state of an area changed, and the README /
    dist readme if players would notice.
 3. Check the next queued item still makes sense; say which one comes next.
-4. Commit; tell the owner what changed, what was verified, what they can test.
-5. Clean up test output that has served its purpose: recordings, RAM/GS dumps,
+4. Tell the owner what changed, what was verified, what they can test; commit after
+   their yes.
+5. Test folders (a staged package, a setup run) go under the repository's `build/`,
+   never at a drive root. Clean up test output that has served its purpose: recordings, RAM/GS dumps,
    screenshots, profiles, copies of saves, logs of finished investigations.
    Large files (recordings run to gigabytes) go as soon as they are analysed,
    not at the end of the task; keep only what a document or open task points
@@ -361,8 +396,3 @@ it, here or in the playbook.
 6. Test runs write into their own folder under `logs/runs/` (the project's test
    runner does that, also for a single run), never into the build folder; test
    inputs (scripts, test saves) live in `tests/`.
-
-## Open questions for this guide
-
-- Which rules should become hard rules in CLAUDE.md, which stay guidance?
-- How much autonomy between check-ins (e.g. per investigation step or per result)?

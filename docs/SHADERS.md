@@ -466,7 +466,7 @@ Decisions:
 | bands across CRT scanlines (moire) | the 448-line picture scaled by a fraction (stretch: 2160/448 = 4.82 on a 4K TV): scanlines of uneven thickness | `[Video] scale = integer` (width and height whole multiples); Mega Bezel presets (drawn over the whole window) have their own integer-scale parameters |
 | Mega Bezel oversaturated with HDR on | librashader reports float final passes as HDR (scRGB); Mega Bezel's output is SDR | HDR preset only with HDR10 output or a pass reading `HDRMode` (docs/HDR.md) |
 | screenshots do not show the shader | they come from the GS picture, before presenting | `present_shot_N.png` reads the swap chain |
-| `"\\"` in C strings broken by a patch script | heredoc + Python raw string | edit C sources with the Edit tool (docs/AGENT_GUIDE_DRAFT.md) |
+| `"\\"` in C strings broken by a patch script | heredoc + Python raw string | edit C sources with the Edit tool (CLAUDE.md) |
 
 Open (not needed for the goal): presets tuned for 240-line sources may treat
 448 lines as interlaced. HDR presets (shaders/hdr): on an HDR display they write

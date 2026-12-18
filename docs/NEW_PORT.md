@@ -4,12 +4,12 @@ What a new port can take from this repository: file by file for another PS2 game
 and as ideas for a different console. Written 2026-12-13, after Eternal Poison
 reached 1.0 beta. The method itself is in `PS2_PORT_PLAYBOOK.md` (section 0: the
 questions to answer before starting; section 10: the component map). The agent's
-working rules are in `docs/AGENT_GUIDE_DRAFT.md`.
+working rules are in `CLAUDE.md` (the repository root; Claude Code loads it each session).
 
 ## Setting up the new project
 
 - **A new folder and its own git repository**, next to this one
-  (`d:\Projects\Decomp test\<game>`). Copy the files; don't share code between the
+  (`D:\Projects\<game>`, beside `D:\Projects\eppc`). Copy the files; don't share code between the
   repositories yet. After the second game it will be clear what is really common;
   then pull that out into a shared core.
 - **A new Claude Code session opened in the new folder.** A session's memory belongs

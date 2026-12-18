@@ -197,8 +197,8 @@ the bindings" (2026-12-17; not started).
 - Testing tools not built yet: snapshots (savestate-like), bug-report mode for players (the
   watchdog without exiting), a sound-to-image tool. (The thread checker is done: docs/THREADS.md.)
 - Game independence: the `EP_` prefix of the debug switches (when a second game starts); a
-  `ps2-recomp-template` repository (HISTORY, end of the task list); the agent guide
-  (docs/AGENT_GUIDE_DRAFT.md) becomes CLAUDE.md when agreed.
+  `ps2-recomp-template` repository (HISTORY, end of the task list). The agent guide is
+  CLAUDE.md (in force since 2026-12-18).
 - Fonts (sharper text): the English font is `/system/eng.dat` in DATA/SYSTEM.DAT, a 256x288
   4-bit image holding two 2-bit fonts, 24x24 cells; widths in `eng_pro.dat`; extracted in
   `logs/fonts/`. `kanji.dat` / `kantable.dat` not decoded.
