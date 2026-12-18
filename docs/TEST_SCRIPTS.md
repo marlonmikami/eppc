@@ -11,6 +11,7 @@ Steps run one after the other, each pressing a button for 0.2 s:
 | `+1:shot` | a screenshot (`shot_N.png`, plus both frame buffers) instead of a button |
 | `+1:playershot` | what F12 does: the picture as shown into `screenshots\` (compressed PNG) |
 | `+1:away/3` | as if another window had the focus for 3 s (real time): [General] in_background pause / mute |
+| `@BASLUS-21779"+0.2:poke=4dfde8;1f` | writes one byte of game RAM (address and value in hex): a flag or unlock the saves do not have. Time it after the game reads its saves, before the code that reads the byte (here: the title menu's Final, read as the title loads) |
 | `+1:crash` | crash on purpose: tests the crash dump (`crash_*.dmp`) and the crash log lines |
 | `+1:menu` | the settings menu tour: each page captured (`present_shot_100..107.png`), cross remapped to RB and put back |
 | `+1:down/0.85` | hold the button 0.85 s (default 0.2); presses may overlap |

@@ -26,6 +26,8 @@
  *                         widescreen on/off, for 4:3 / 16:9 shots of the same moment)
  *   "+0:ff"               fast forward on/off (pad_script_on_ff; e.g. run a replay at 8x
  *                         with EP_FAST_FORWARD=8 and drop to normal speed where it matters)
+ *   "+0:poke=4dfde8;1f"   write one byte of game RAM: address and value in hex (pad_script_on_poke;
+ *                         for tests that need a flag or unlock the saves do not have)
  * EP_PAD_SCRIPT is the script itself or the name of a file holding it
  * (line breaks are ignored).
  *
@@ -36,7 +38,7 @@
  * differences do not break the replay. F12 during a
  * recording adds a "shot" step. Steps are written as soon as the buttons are
  * released, so closing the window keeps everything recorded so far. */
-typedef struct ScriptStep { int kind; double t, hold; int ps2; char pat[64]; uint8_t sx, sy; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
+typedef struct ScriptStep { int kind; double t, hold; int ps2; char pat[64]; uint8_t sx, sy; uint32_t addr; uint8_t val; } ScriptStep;  /* kind: 0 at, 1 after, 2 event */
 static ScriptStep *g_script;
 static int g_nscript;
 static volatile int g_script_cur;
@@ -144,7 +146,7 @@ static const struct { const char *n; int b; } k_names[] = {
     {"lup", S_LUP}, {"ldown", S_LDOWN}, {"lleft", S_LLEFT}, {"lright", S_LRIGHT},
     {"rup", S_RUP}, {"rdown", S_RDOWN}, {"rleft", S_RLEFT}, {"rright", S_RRIGHT},
     {"shot", 100}, {"exit", 101}, {"ram", 102}, {"ff", 103}, {"gsdump", 104}, {"menu", 105}, {"toggle", 106},
-    {"lstick=", 107}, {"rstick=", 108}, {"playershot", 109}, {"away", 110}, {"crash", 111}};
+    {"lstick=", 107}, {"rstick=", 108}, {"playershot", 109}, {"away", 110}, {"crash", 111}, {"poke=", 112}};
 
 static int key(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
@@ -217,6 +219,11 @@ static void script_parse(void) {
             if (*sc == ';') sc++;
             st->sy = (uint8_t)strtol(sc, (char **)&sc, 10);
         }
+        if (st->ps2 == 112) {                     /* poke=addr;value (hex): one byte of game RAM */
+            st->addr = (uint32_t)strtoul(sc, (char **)&sc, 16);
+            if (*sc == ';') sc++;
+            st->val = (uint8_t)strtoul(sc, (char **)&sc, 16);
+        }
         if (*sc == '/') { sc++; st->hold = strtod(sc, (char **)&sc); }
         if (st->ps2 >= 0) g_nscript++;
         while (*sc && *sc != ',') sc++;
@@ -279,6 +286,9 @@ uint32_t pad_script_buttons(double now) {
         } else if (st->ps2 == 111) {
             ep_log("pad", "script step %d: crash on purpose at %.1f s", cur + 1, now);
             g_crash_request = 1;
+        } else if (st->ps2 == 112) {
+            ep_log("pad", "script step %d: poke %08x = %02x at %.1f s", cur + 1, st->addr, st->val, now);
+            if (pad_script_on_poke) pad_script_on_poke(st->addr, st->val);
         } else if (st->ps2 == 104) {
             ep_log("pad", "script step %d: GS dump at %.1f s", cur + 1, now);
             g_gsdump_request = 1;
@@ -484,6 +494,7 @@ int pad_script_header_int(const char *key, int def) {
 }
 void (*pad_script_on_ff)(void);
 void (*pad_script_on_toggle)(void);
+void (*pad_script_on_poke)(uint32_t addr, uint8_t value);
 double (*pad_script_clock)(void) = host_seconds;
 
 void pad_script_init(void) {

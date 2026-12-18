@@ -44,6 +44,7 @@ int pad_script_header_int(const char *key, int def);
 extern void (*pad_script_on_exit)(void);            /* runs before an "exit" step ends the program */
 extern void (*pad_script_on_ff)(void);              /* an "ff" step: toggle fast forward */
 extern void (*pad_script_on_toggle)(void);          /* a "toggle" step: the port's test switch */
+extern void (*pad_script_on_poke)(uint32_t addr, uint8_t value);   /* a "poke=addr;value" step: write game RAM */
 /* the script clock in seconds (default: host_seconds, the game clock). Best:
  * emulated frames / 60, so stalls, fast forward and loading speed do not shift
  * presses against the game's own frame-counted menus and animations. Pass the

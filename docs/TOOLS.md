@@ -13,7 +13,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | F9 recording | records the player's buttons into `recordings\recording_N.txt`, and copies the saves it starts from to `recordings\recording_N_saves\`; `--record` / tools/record.bat records from the start | docs/INPUT_RECORDING.md |
 | `EP_PAD_SCRIPT=file` | replays a recording or script (frame-timed, anchored on file events) | docs/INPUT_RECORDING.md, docs/TEST_SCRIPTS.md |
 | script steps `shot`, `ram`, `gsdump`, `ff`, `exit` | screenshot; EE RAM + VU1 memory dump; GS dump; fast forward on/off; quit | src/pad_script.c header |
-| script steps `playershot`, `away/<s>`, `crash`, `menu` | what F12 does; as if another window had the focus for s seconds ([General] in_background); a crash on purpose (crash dump + message); the settings menu tour | docs/TEST_SCRIPTS.md |
+| script steps `playershot`, `away/<s>`, `crash`, `menu`, `poke=<addr>;<byte>` | what F12 does; as if another window had the focus for s seconds ([General] in_background); a crash on purpose (crash dump + message); the settings menu tour; one byte of game RAM written (force a flag or unlock) | docs/TEST_SCRIPTS.md |
 | `EP_FAST_FORWARD=N` | run at N x (replays: 2x at most for now) | docs/TEST_SCRIPTS.md |
 | `EP_EXIT_AFTER=s`, `EP_SHOT=t1,t2`, `EP_DUMP_RAM=t1,...` | quit / screenshots / RAM dumps at game times | docs/TEST_SCRIPTS.md |
 | Shift+F12 | screenshot and RAM dump into `debug\` (shot_F12_N.png, ram_F12_N.bin), all thread states into game.log (F12 alone: the player's screenshot) | docs/TEST_SCRIPTS.md |

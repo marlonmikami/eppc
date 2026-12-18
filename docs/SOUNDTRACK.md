@@ -150,6 +150,50 @@ Lengths measured from the files (intro, then the part that loops).
 | bgm100 | 12.0 s + 12.0 s loop | 1-07 Interplay |  |
 | bgm101 | 24.0 s + 0.7 s loop | 1-07 Interplay |  |
 
+## The Jukebox entry on the title menu (owner's decisions, 2026-12-18)
+
+- **Name:** "Jukebox" first (about the width of the ribbons above it); "Soundtrack" and
+  "Audio" kept as alternatives.
+- **When:** like Gallery, only once the prologue is done; never in the Prologue / Options menu.
+- **Where:** after Gallery. With Final unlocked (six ribbons): New Game, Load Game, Options,
+  Gallery, Jukebox, Final, 25 px apart instead of 28.5 (640x448), so Final stays clear of the
+  copyright line.
+
+### How the title menu works (f_00264b38, found 2026-12-18)
+
+- Three layouts, seen in the game (build/title_test scripts; Final forced with a `poke` step):
+  | When | Menu | Cursor starts on |
+  |---|---|---|
+  | word 0x556480 = 0 (no progress) | Prologue, Options | Prologue |
+  | word 0x556480 = 1 (set by event script command 0x21c, the prologue's end) | New Game, Load Game, Options, Gallery | Load Game |
+  | also bits 0-4 of byte 0x4dfde8 all set (one per story finished; set at 0x25a90c) | the four plus Final | Load Game |
+- The menu is counted and built in the title's first state, as the title loads (before Press
+  Start): f_0019f208(layout, part, value) shows each part; the count (4, or 5 with Final) goes
+  to a generic cursor f_00269c48. Confirm returns the cursor position; the caller
+  (0x00264394) jumps through a table at 0x5324dc: -1 (idle) scene 100, New Game 3000, Load
+  2000, Options 4000, Gallery 5000, Final 3600, Prologue 3500.
+- Final: the final chapter, script /dmap/script/ft_99.rtb, music bgm034.
+- Ribbons: /dmap/title/tit_tx01.tm2 holds each entry lit and dark (512x256, alpha stored 0-255,
+  not PS2 style); parts tx1_nwg ... tx6_prg, tx7_opt2 in title_std.upl / title_0*.upm. Drawn
+  at about 1:1 with their colours brightened about 1.6x; ribbons 28.5 px apart, x 333; Final's
+  slot is 15 px further left (x 318). The copyright text starts at y 394.
+
+### Drawing the ribbon
+
+From the player's own disc, never shipped: the empty bar is rebuilt from the four ribbons that
+share it (per pixel, the value the letter-free ones agree on; the rest filled from the smooth
+gradient); the word in Times New Roman (fitted: 22 px, 4.1 px extra spacing, no stretch);
+lit: white letters over an amber glow (134, 74, 24) blurred 1.2 px; dark: white letters; the
+letters are a layer over the bar, so tops and descenders leave it as in the originals. Checked
+in the game through mods/dmap/title/tit_tx01.tm2. The prototype scripts are not in the repo yet.
+
+### Still to do
+
+- Where the layout files keep each part's position (to move ribbons and add a slot), or draw
+  the sixth ribbon from the port.
+- The code: one more item in the count, the new result before the caller's table, the player
+  screen itself.
+
 ## Running the match again
 
 Put the album MP3s in dist/ost, then:

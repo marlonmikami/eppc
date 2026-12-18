@@ -16,7 +16,8 @@ original texture as the template (size, pixel format, header).
   colours are merged until up to 1/8 of the entries are free for the edits;
   the tool reports how much the unedited pixels moved (a few levels, at most
   ~14 on Eternal Poison's full-screen pictures: invisible).
-- Alpha is written PS2 style (0x80 = opaque); 256-colour palettes in the GS's
+- Alpha is written PS2 style (0x80 = opaque), or 0-255 when the original's palette
+  already is (values above 0x80, e.g. the title menu's ribbons); 256-colour palettes in the GS's
   CSM1 order like the original.
 
 Game data: the input and output derive from the game; keep them out of git
@@ -112,11 +113,12 @@ def main():
         i = y * w + x
         return opix[i] if img_type == 5 else (opix[i >> 1] >> (4 * (i & 1))) & 15
 
+    full = max(oclut[3::4], default=0) > 0x80      # the original stores alpha 0-255, not PS2 style
     opal = []
     for n in range(colours):                       # the original palette, linear order, RGBA 0-255
         s = csm1(n) if swz else n
         r, g, b, al = oclut[s * 4:s * 4 + 4]
-        opal.append((r, g, b, min(255, al * 2)))
+        opal.append((r, g, b, al if full else min(255, al * 2)))
     edited_at = [[px[x, y] != op[x, y] or not all(
         max(abs(ep[x * k + i, y * k + j][c] - (op[x, y][c] if not bg else
             int(round(op[x, y][c] * op[x, y][3] / 255.0 + bg[c] * (1 - op[x, y][3] / 255.0))) if c < 3 else
@@ -205,12 +207,12 @@ def main():
                 pix[i] = v
             else:
                 pix[i >> 1] |= (v & 15) << (4 * (i & 1))
-    # palette: PS2 alpha, CSM1 order for 256 colours
+    # palette: PS2 alpha (or 0-255, as the original), CSM1 order for 256 colours
     clut = bytearray(clut_size)
     for n in range(colours):
         r, g, b, al = pal[n * 4:n * 4 + 4]
         slot = csm1(n) if (img_type == 5 and not (clut_type & 0x80) and colours == 256) else n
-        clut[slot * 4:slot * 4 + 4] = bytes((r, g, b, (al + 1) // 2))
+        clut[slot * 4:slot * 4 + 4] = bytes((r, g, b, al if full else (al + 1) // 2))
     start = pos + hdr_size
     data[start:start + img_size] = pix
     data[start + img_size:start + img_size + clut_size] = clut

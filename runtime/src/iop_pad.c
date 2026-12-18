@@ -66,6 +66,11 @@ static void pad_exit_dump(void) {
     kernel_dump_threads("script exit");
 }
 
+/* a script's poke step: one byte of EE RAM (tests: force a flag or an unlock) */
+static void script_poke(uint32_t addr, uint8_t value) {
+    *(uint8_t *)gptr(addr) = value;
+}
+
 static void pad_read_host(PadState *s) {
     int ff = 0;           /* the fast forward button or key ([Controls] fast_forward: L3 / Tab) */
     int fps = 0;          /* the FPS counter button or key ([Controls] fps_counter: none / F3) */
@@ -125,6 +130,7 @@ static void pad_read_host(PadState *s) {
         { const char *record_header(void); pad_script_record_header = record_header; }
         pad_script_on_ff = fast_forward_toggle;
         { void widescreen_toggle(void); pad_script_on_toggle = widescreen_toggle; }
+        pad_script_on_poke = script_poke;
         pad_script_clock = frame_clock;
     }
     double now = pad_script_clock();
