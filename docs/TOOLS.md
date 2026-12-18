@@ -63,6 +63,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_DISC_DELAY=<ms>` (`<ms>,all`) | makes reads of the sound archive (or of the whole disc) that long, to reproduce a briefly busy drive: only reads of 4 KB or more, and only the first read of each 32 KB (later ones would come from Windows' file cache). With `--ff 0 -e EP_LOCKSTEP=0`; compare sound gaps and hitch lines with a run without it | runtime/src/iso.c |
 | `EP_SYNC_LOADS=1` | the sound driver's loads at once on the game thread, as before 2026-12-15 (lockstep runs always do) | runtime/src/iop_ezmidi.c |
 | slow disc reads (always on) | `iso] slow disc read: ... took N ms (thread T, M Mcycles on the CPU)` for reads over 4 ms; the mixer's thread id is in `audio] mixer on thread` | runtime/src/iso.c |
+| `tools/ost_match.py [--folders BGM,ETC,VOICE]` | which game music file (SOUND /sound/BGM, movie soundtracks) each album MP3 in dist/ost is: decodes both (tools/towav.c: Media Foundation, PS2 ADPCM), compares pitch-class profiles, prints the three best per track (~1.00 = match). ~25 s per 34 tracks | docs/SOUNDTRACK.md |
 
 ## VU1
 
