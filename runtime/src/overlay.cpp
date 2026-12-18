@@ -115,6 +115,7 @@ static const Hint k_hints[] = {
     {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
     {"General", "jukebox", K_BOOL, NULL, 0, 0, true, "Jukebox on the title menu"},
+    {"General", "fast_menu_transitions", K_BOOL, NULL, 0, 0, true, "Fast menu transitions"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"General", "in_background", K_LIST, "pause=Pause\0mute=Mute\0run=Run\0", 0, 0, true, "When not in focus",
      nullptr, 0, true},
@@ -1974,8 +1975,11 @@ static void first_question(bool look, float width, float height) {
  * that screen opening, 2026-12-18): ev107 behind, the banner and its end pieces with the word
  * dropping 96 px, the small corners 120 px with them, the big corners 144 px ten frames
  * later; each p = sin(90 deg x k / 15) over 15 frames (k: 60 Hz frames), faded in with p.
- * The bottom border and the prompt bar as the settings menu draws them. Drawn into the
- * picture in the game's own pixels, half a pixel off as the menu (overlay_draw). */
+ * The bottom border and the prompt bar rise 120 px with the banner, over black: the game's
+ * background (sbg000) goes from its picture to black between rows 392 and 408, so the prompts
+ * stand on black; ev107 gets the same. The game's fades to black before and after
+ * (jukebox.h), unless [General] fast_menu_transitions. Drawn into the picture in the game's
+ * own pixels, half a pixel off as the menu (overlay_draw). */
 static bool jukebox_prepare(void) {
     look_prepare();
     if (!g_look_ok) return false;
@@ -2017,7 +2021,22 @@ static void draw_jukebox(void *rtv, int width, int height) {
     ImGui::NewFrame();
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     float W = (float)width, H = (float)height, c = floorf(W / 2), dy = H - 448;
-    long k = jukebox_page_frames();
+    long k = jukebox_page_frames(), cl = jukebox_page_closing();
+    bool fast = jukebox_page_fast() != 0;
+    float black = -1;                   /* a fade to / from black over everything; -1: none */
+    bool page = true;
+    if (!fast && cl >= JB_CLOSE_BLACK) {                /* back: the title from black */
+        float t = (float)(cl - JB_CLOSE_BLACK) / JB_CLOSE_REVEAL;
+        t = t > 1 ? 1 : t;
+        black = 1 - t * t * (3 - 2 * t);
+        page = false;
+    } else if (!fast && k < JB_OPEN_BLACK) {            /* the title to black */
+        black = (float)k / JB_OPEN_BLACK;
+        page = false;
+    } else if (!fast && cl >= 0) {                      /* the screen to black */
+        black = (float)cl / JB_CLOSE_BLACK;
+    }
+    if (!fast) k -= JB_OPEN_START;
     float p = slide(k), q = slide(k - 10);
     auto col = [](float a) { int v = (int)(a * 255.0f + 0.5f); return IM_COL32(255, 255, 255, v < 0 ? 0 : v > 255 ? 255 : v); };
     auto put = [&](int t, float sx, float sy, float sw, float sh, float x, float y, bool flip, float a) {
@@ -2027,33 +2046,49 @@ static void draw_jukebox(void *rtv, int width, int height) {
         put(t, sx, sy, sw, sh, x, y, true, a);
         put(t, sx, sy, sw, sh, W - x - sw, y, false, a);
     };
-    dl->PushClipRect(ImVec2(-1, -1), ImVec2(W, H));
-    dl->AddRectFilled(ImVec2(-1, -1), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
-    dl->PopClipRect();
-    /* the stage, and the bottom border with the prompt bar, fading in with the banner */
-    if (const MenuTex *bg = menu_art_tex(MENU_JB_BG))
-        art_part(dl, MENU_JB_BG, 0, 0, (float)bg->w, (float)bg->h, c - 320, 0, c + 320, H, false, false, col(p));
-    put(MENU_PARTS, 0, 208, 256, 48, c - 256, 400 + dy, true, p);
-    put(MENU_PARTS, 0, 208, 256, 48, c, 400 + dy, false, p);
-    pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + dy, p);
-    put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + dy, false, p);
-    put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + dy, false, p);
-    /* the banner (mirrored left of the centre, wider screens: more of it), its end pieces, the word */
-    float yb = -96.0f * (1 - p);
-    put(MENU_FRAME, 0, 0, 256, 96, c - 256, yb, true, p);
-    put(MENU_FRAME, 0, 0, 256, 96, c, yb, false, p);
-    for (float x = c - 256; x > 64; x -= 256) put(MENU_FRAME, 0, 0, 256, 96, x - 256, yb, false, p);
-    for (float x = c + 256; x < W - 64; x += 256) put(MENU_FRAME, 0, 0, 256, 96, x, yb, true, p);
-    pair(MENU_FRAME, 0, 96, 64, 96, 0, yb, p);
-    if (const MenuTex *wd = menu_art_tex(MENU_JB_WORD))
-        put(MENU_JB_WORD, 0, 0, (float)wd->w, (float)wd->h, c - 320 + jukebox_header_word_x(), yb + jukebox_header_word_y(),
-            false, p);
-    /* the corners: the small ones with the banner, the big ones after */
-    pair(MENU_PARTS, 0, 160, 32, 48, 160 + (c - 320), -120.0f * (1 - p), p);
-    float yc = -144.0f * (1 - q);
-    pair(MENU_PARTS, 56, 0, 96, 88, 0, yc, q);
-    pair(MENU_PARTS, 32, 160, 64, 48, 96, yc, q);
-    pair(MENU_PARTS, 104, 88, 48, 32, 0, yc, q);
+    if (page) {
+        dl->PushClipRect(ImVec2(-1, -1), ImVec2(W, H));
+        dl->AddRectFilled(ImVec2(-1, -1), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+        dl->PopClipRect();
+        /* the stage fading in with the banner, black below it as the game's background */
+        if (const MenuTex *bg = menu_art_tex(MENU_JB_BG))
+            art_part(dl, MENU_JB_BG, 0, 0, (float)bg->w, (float)bg->h, c - 320, 0, c + 320, H, false, false, col(p));
+        {
+            const ImU32 b0 = IM_COL32(0, 0, 0, 0), b1 = IM_COL32(0, 0, 0, 97), b2 = IM_COL32(0, 0, 0, 255);
+            dl->AddRectFilledMultiColor(ImVec2(-1, 392 + dy), ImVec2(W, 400 + dy), b0, b0, b1, b1);
+            dl->AddRectFilledMultiColor(ImVec2(-1, 400 + dy), ImVec2(W, 408 + dy), b1, b1, b2, b2);
+            dl->AddRectFilled(ImVec2(-1, 408 + dy), ImVec2(W, H), b2);
+        }
+        /* the bottom border, its corner shades and the prompt bar, rising with the banner */
+        float yf = dy + 120.0f * (1 - p);
+        put(MENU_PARTS, 0, 208, 256, 48, c - 256, 400 + yf, true, p);
+        put(MENU_PARTS, 0, 208, 256, 48, c, 400 + yf, false, p);
+        pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + yf, p);
+        put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + yf, false, p);
+        put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + yf, false, p);
+        /* the banner (mirrored left of the centre, wider screens: more of it), its end pieces, the word */
+        float yb = -96.0f * (1 - p);
+        put(MENU_FRAME, 0, 0, 256, 96, c - 256, yb, true, p);
+        put(MENU_FRAME, 0, 0, 256, 96, c, yb, false, p);
+        for (float x = c - 256; x > 64; x -= 256) put(MENU_FRAME, 0, 0, 256, 96, x - 256, yb, false, p);
+        for (float x = c + 256; x < W - 64; x += 256) put(MENU_FRAME, 0, 0, 256, 96, x, yb, true, p);
+        pair(MENU_FRAME, 0, 96, 64, 96, 0, yb, p);
+        if (const MenuTex *wd = menu_art_tex(MENU_JB_WORD))
+            put(MENU_JB_WORD, 0, 0, (float)wd->w, (float)wd->h, c - 320 + jukebox_header_word_x(), yb + jukebox_header_word_y(),
+                false, p);
+        /* the corners: the small ones with the banner, the big ones after */
+        pair(MENU_PARTS, 0, 160, 32, 48, 160 + (c - 320), -120.0f * (1 - p), p);
+        float yc = -144.0f * (1 - q);
+        pair(MENU_PARTS, 56, 0, 96, 88, 0, yc, q);
+        pair(MENU_PARTS, 32, 160, 64, 48, 96, yc, q);
+        pair(MENU_PARTS, 104, 88, 48, 32, 0, yc, q);
+    }
+    if (black >= 0) {
+        int a = (int)(black * 255.0f + 0.5f);
+        dl->PushClipRect(ImVec2(-1, -1), ImVec2(W, H));
+        dl->AddRectFilled(ImVec2(-1, -1), ImVec2(W, H), IM_COL32(0, 0, 0, a < 0 ? 0 : a > 255 ? 255 : a));
+        dl->PopClipRect();
+    }
     ImGui::Render();
     if (g_in_pic) {         /* half a game pixel right and down, as the menu */
         ImDrawData *dd = ImGui::GetDrawData();

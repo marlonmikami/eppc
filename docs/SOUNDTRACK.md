@@ -273,8 +273,23 @@ OPTIONS sprite (jukebox.c, the letter shapes from tools/jukebox_header_word.py; 
 word is within 0.6 levels on average of the prototype). Tests: build/title_test/jb_page.txt,
 jb_idle.txt (not in the repository).
 
+Fades and footer (owner, 2026-12-18): the game's screens fade to black before they open and
+after they close (GS dumps: the title to black over 30 frames, black until frame 33, the
+screen in from 34; back: the screen to black in 16 frames, the title rebuilding itself from
+black over ~100 frames, here a 64-frame fade from black); the Jukebox screen does the same.
+[General] fast_menu_transitions (off by default): no fades, the screen at once (meant for the
+game's own menu screens too, later). The footer rises 120 px with the banner's curve over
+black, as on the OPTIONS screen, whose background goes to black between rows 392 and 408
+(the prompts stand on black; ev107 is bright there). Test: build/title_test/jb_fades.txt.
+No music on the screen (owner, 2026-12-18): the title music fades out with the fade to black
+and back in as the title returns (audio.c audio_port_music, the port's own fade over the
+music streams; the title's stream goes on silently underneath, so it comes back where it
+would be, not from its start as after the game's own screens). Checked with EP_AUDIO_DUMP
+(silent from the end of the fade to black until the closing press).
+
 ### Still to do
 
+- The game's own menu screens with fast_menu_transitions (their fades are the game's code).
 - The player itself: the track list, playing a track through the game's sound system, its
   prompts (the prompt bar is the settings menu's for now).
 

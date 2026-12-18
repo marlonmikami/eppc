@@ -9,10 +9,21 @@
 extern "C" {
 #endif
 
+/* the game's fades (GS dumps of the OPTIONS screen opening and closing, 2026-12-18): to black
+ * over 30 frames after the press, black until frame 33, the screen in from frame 34; back:
+ * the screen to black in 16 frames, then the title rebuilds itself from black (here: a fade
+ * from black over 64 frames). [General] fast_menu_transitions: none of them */
+#define JB_OPEN_BLACK   30
+#define JB_OPEN_START   33
+#define JB_CLOSE_BLACK  16
+#define JB_CLOSE_REVEAL 64
+
 int jukebox_page_is_open(void);
 unsigned jukebox_page_opened(void);         /* counts openings (the overlay prepares once each) */
 long jukebox_page_frames(void);             /* 60 Hz frames since it opened */
-void jukebox_page_close(int sound);         /* sound: the game's cancel sound */
+void jukebox_page_close(int sound);         /* sound: the game's cancel sound (and its fades) */
+long jukebox_page_closing(void);            /* 60 Hz frames since it began to close, -1: not closing */
+int jukebox_page_fast(void);                /* [General] fast_menu_transitions (no fades) */
 /* the PS2 buttons read for the game (iop_pad.c): 1 = the page has them (the game gets none) */
 int jukebox_page_pad(uint16_t buttons);
 /* the header word in the style of the player's OPTIONS sprite (frame: sys010), JBH_WORD_W x

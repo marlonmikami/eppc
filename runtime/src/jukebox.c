@@ -461,7 +461,11 @@ int jukebox_title_chosen(Cpu *c) {
 }
 
 /* ---- the screen ---------------------------------------------------------------------- */
-static volatile int g_page;               /* open */
+static volatile int g_page;               /* open (closing included) */
+static volatile int g_closing;            /* closing: since g_close_v0 */
+static volatile long g_close_v0;
+static int g_fast;                        /* [General] fast_menu_transitions, when it opened */
+
 static volatile unsigned g_page_count;    /* openings */
 static volatile long g_page_v0;           /* g_vblank_count when it opened */
 static int g_hold;                        /* the press that opened / closed it: nothing until released */
@@ -471,6 +475,9 @@ static void jukebox_page_open(void) {
     extern volatile long g_vblank_count;
     g_page_v0 = g_vblank_count;
     g_hold = 1;
+    g_closing = 0;
+    g_fast = config_bool("General", "fast_menu_transitions");
+    { void audio_port_music(float target, int frames); audio_port_music(0, g_fast ? 15 : JB_OPEN_BLACK); }   /* no music here */
     g_page_count++;
     g_page = 1;
     ep_log("jukebox", "the Jukebox screen opened");
@@ -478,18 +485,30 @@ static void jukebox_page_open(void) {
 int jukebox_page_is_open(void) { return g_page; }
 unsigned jukebox_page_opened(void) { return g_page_count; }
 long jukebox_page_frames(void) { extern volatile long g_vblank_count; return g_vblank_count - g_page_v0; }
-void jukebox_page_close(int sound) {
-    if (!g_page) return;
+long jukebox_page_closing(void) { extern volatile long g_vblank_count; return g_closing ? g_vblank_count - g_close_v0 : -1; }
+int jukebox_page_fast(void) { return g_fast; }
+static void page_done(void) {
+    if (!g_closing) { void audio_port_music(float target, int frames); audio_port_music(1, 15); }   /* (fast) */
     g_page = 0;
+    g_closing = 0;
+    ep_log("jukebox", "the Jukebox screen closed");
+}
+void jukebox_page_close(int sound) {
+    extern volatile long g_vblank_count;
+    if (!g_page || g_closing) return;
     g_hold = 1;                           /* the closing press does not reach the title menu */
     if (sound) { void audio_menu_sound(int prog); audio_menu_sound(3); }
-    ep_log("jukebox", "the Jukebox screen closed");
+    if (g_fast || !sound) { page_done(); return; }
+    g_close_v0 = g_vblank_count;          /* the fades first (the game gets no buttons meanwhile) */
+    g_closing = 1;
+    { void audio_port_music(float target, int frames); audio_port_music(1, JB_CLOSE_BLACK + JB_CLOSE_REVEAL); }   /* the title's music back */
 }
 
 int jukebox_page_pad(uint16_t buttons) {
     /* the title's idle countdown held (a minute with no press: its demo movie), also for the
      * frames until the closing press is released */
     if ((g_page || g_hold) && g_title_obj && ld32(g_title_obj + 128) == 201) st32(g_title_obj + 140, 3600);
+    if (g_closing && jukebox_page_closing() >= JB_CLOSE_BLACK + JB_CLOSE_REVEAL) page_done();
     if (g_hold) {                         /* (open or just closed) */
         if (!buttons) g_hold = 0;
         g_prev = buttons;
@@ -498,6 +517,7 @@ int jukebox_page_pad(uint16_t buttons) {
     if (!g_page) return 0;
     uint16_t press = (uint16_t)(buttons & ~g_prev);
     g_prev = buttons;
+    if (g_closing) return 1;
     if (press & (1u << B_CIRCLE)) jukebox_page_close(1);
     return 1;
 }

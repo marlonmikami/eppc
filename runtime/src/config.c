@@ -43,6 +43,9 @@ static const Option k_options[] = {
     {"General", "jukebox", "true", "EP_JUKEBOX",
      "A Jukebox entry on the title menu, after the prologue (true/false). false: the title menu is the game's "
      "own. Takes effect the next time the title screen shows."},
+    {"General", "fast_menu_transitions", "false", "EP_FAST_MENU_TRANSITIONS",
+     "Menu screens open and close at once, without the game's fade to black (true/false). For now the "
+     "Jukebox screen; false: its fades are the game's (half a second to black, then the screen)."},
     {"General", "fast_forward_speed", "1.5", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"General", "in_background", "pause", "EP_IN_BACKGROUND",

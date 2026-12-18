@@ -187,9 +187,10 @@ Mostly from finished investigations; read the code named before relying on one.
 | --- | --- | --- |
 | `EP_DATA=<folder>`, `EP_FAST_DIALOG=0/1` | [General] data / fast_dialog for one run | config.c |
 | `EP_JUKEBOX=0/1` | [General] jukebox (the Jukebox title entry) for one run | runtime/src/jukebox.c |
+| `EP_FAST_MENU_TRANSITIONS=0/1` | [General] fast_menu_transitions (menu screens without the fades to black) for one run | runtime/src/config.c |
 | `EP_JUKEBOX_DUMP=<file>` | writes the ribbon sheet (tit_tx01.tm2) as the port drew it, and the Jukebox screen's header word (jukebox_header_word.rgba, 300 x 40 RGBA, in the working folder), for checks (game data: under logs/) | runtime/src/jukebox.c |
 | `EP_NO_AUDIO=1` | no sound output or mixing at all (muted runs use EP_VOLUME=0) | audio.c |
-| `EP_AUDIO_DUMP=<file>` | the mixed sound as raw samples into a file | audio.c |
+| `EP_AUDIO_DUMP=<file>` | the mixed sound as raw samples into a file (16-bit stereo 44.1 kHz, as at full volume: muted test runs dump it too) | audio.c |
 | `EP_VOICE_RATE=<Hz>` | sample rate for voice clips (44100) | iop_ezmidi.c |
 | `EP_DUMP_205=1` | the sound driver's 0x205 status requests, logged when they change | iop_ezmidi.c |
 | `EP_VU1_INTERP=1` | VU1 through the interpreter only (EP_VU1_CHECK: both, compared) | gs/vu1.c |

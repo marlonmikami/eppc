@@ -335,6 +335,18 @@ static float audio_level_gain(int level) {
 }
 void audio_set_volume(int level) { g_master = audio_level_gain(level); }
 
+/* The port's own music fade, over the game's: the Jukebox screen has no music (owner,
+ * 2026-12-18), so the title music fades out as the screen opens and back in as it closes.
+ * The streams go on underneath (the title's music where it would be). frames: 60 Hz */
+static float g_pm_target = 1, g_pm_now = 1, g_pm_step;
+void audio_port_music(float target, int frames) {
+    if (!g_ready) { g_pm_target = g_pm_now = target; return; }
+    EnterCriticalSection(&g_lock);
+    g_pm_target = target;
+    g_pm_step = frames > 0 ? fabsf(target - g_pm_now) / ((float)frames * RATE / 60.0f) : 1.0f;
+    LeaveCriticalSection(&g_lock);
+}
+
 static void mix(int16_t *out, int frames) {
     int paused = g_audio_paused;     /* the menu open: only its own sounds (audio_menu_sound) */
     float acc[BUF_FRAMES * 2];
@@ -347,6 +359,12 @@ static void mix(int16_t *out, int frames) {
         m0[k] = g_mix_now[k];
         md[k] = (g_mix[k] - m0[k]) / (float)frames;
         g_mix_now[k] = g_mix[k];
+    }
+    float pm[BUF_FRAMES];                /* the port's music fade, per sample */
+    for (int i = 0; i < frames; i++) {
+        if (g_pm_now < g_pm_target) { g_pm_now += g_pm_step; if (g_pm_now > g_pm_target) g_pm_now = g_pm_target; }
+        else if (g_pm_now > g_pm_target) { g_pm_now -= g_pm_step; if (g_pm_now < g_pm_target) g_pm_now = g_pm_target; }
+        pm[i] = g_pm_now;
     }
     for (int k = 0; k < SLOTS && !paused; k++) {
         Stream *s = &g_slot[k];
@@ -361,7 +379,7 @@ static void mix(int16_t *out, int frames) {
                     s->step = 0;
                 }
             }
-            float g = s->vol * (m0[mk] + md[mk] * (float)i);
+            float g = s->vol * (m0[mk] + md[mk] * (float)i) * (mk == MIX_MUSIC ? pm[i] : 1.0f);
             acc[2 * i] += s->pcm[0][s->cursor] * g;
             acc[2 * i + 1] += s->pcm[1][s->cursor] * g;
             s->cursor++;
@@ -396,11 +414,20 @@ static void mix(int16_t *out, int frames) {
         float v = acc[i] * master;
         out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     }
-    /* EP_AUDIO_DUMP=file: raw 16-bit stereo 44.1 kHz copy of the output */
+    /* EP_AUDIO_DUMP=file: raw 16-bit stereo 44.1 kHz copy of the mix as at full volume (before
+     * [Audio] volume and the background mute: muted test runs dump it too) */
     static FILE *dump;
     static int dump_init;
     if (!dump_init) { dump_init = 1; if (getenv("EP_AUDIO_DUMP")) dump = fopen(getenv("EP_AUDIO_DUMP"), "wb"); }
-    if (dump) fwrite(out, 4, (size_t)frames, dump);
+    if (dump) {
+        int16_t full[BUF_FRAMES * 2];
+        float g = audio_level_gain(10);
+        for (int i = 0; i < frames * 2; i++) {
+            float v = acc[i] * g;
+            full[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        }
+        fwrite(full, 4, (size_t)frames, dump);
+    }
 }
 
 static DWORD WINAPI audio_thread(LPVOID arg) {
