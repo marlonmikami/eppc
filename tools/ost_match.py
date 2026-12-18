@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Match soundtrack album tracks (MP3s) to the game's music files.
 
-    python tools/ost_match.py [--ost dist/ost] [--folders BGM] [--jobs 12]
+    python tools/ost_match.py [--ost inbox/ost] [--folders BGM] [--jobs 12]
 
 Each MP3 in --ost is compared against every .ag stream in the SOUND archive
 folders named by --folders (default BGM; e.g. "BGM,ETC" to look further) and
@@ -90,7 +90,7 @@ def score(g, o):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ost", default=os.path.join(ROOT, "dist", "ost"))
+    ap.add_argument("--ost", default=os.path.join(ROOT, "inbox", "ost"))
     ap.add_argument("--data", default=os.path.join(ROOT, "dist", "data", "DATA"))
     ap.add_argument("--folders", default="BGM", help="SOUND folders to search, comma-separated (BGM, ETC, VOICE)")
     ap.add_argument("--jobs", type=int, default=12)

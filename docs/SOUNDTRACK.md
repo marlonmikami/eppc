@@ -6,7 +6,7 @@ from the album.
 
 **Album:** Poison Pink Complete Soundtrack (FCCT-0071, Frontier Works,
 2008-03-26), 3 discs, 78 tracks (34 + 28 + 16). Track list:
-squareenixmusic.com. The owner's MP3s sit in dist/ost (never committed).
+squareenixmusic.com. The owner's MP3s sit in inbox/ost (never committed).
 
 ## Where the music is
 
@@ -330,7 +330,7 @@ silence while paused), jb_once.txt.
 
 ## Running the match again
 
-Put the album MP3s in dist/ost, then:
+Put the album MP3s in inbox/ost, then:
 
     python tools/ost_match.py                    # BGM + movies
     python tools/ost_match.py --folders BGM,ETC,VOICE
