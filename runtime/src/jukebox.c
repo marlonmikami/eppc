@@ -466,6 +466,7 @@ int jukebox_title_chosen(Cpu *c) {
 static volatile int g_page;               /* open (closing included) */
 static volatile int g_closing;            /* closing: since g_close_v0 */
 static volatile long g_close_v0;
+static int g_restarted;                   /* closing: the title's music started again */
 static int g_fast;                        /* [General] fast_menu_transitions, when it opened */
 
 static volatile unsigned g_page_count;    /* openings */
@@ -490,9 +491,15 @@ long jukebox_page_frames(void) { extern volatile long g_vblank_count; return g_v
 long jukebox_page_closing(void) { extern volatile long g_vblank_count; return g_closing ? g_vblank_count - g_close_v0 : -1; }
 int jukebox_page_fast(void) { return g_fast; }
 static void play_stop(int frames);
+static void title_music_back(int frames) {   /* from its start, as after the game's own screens */
+    void audio_music_restart(void);
+    void audio_port_music(float target, int frames);
+    audio_music_restart();
+    audio_port_music(1, frames);
+}
 static void page_done(void) {
     play_stop(0);                         /* never anything playing after the screen */
-    if (!g_closing) { void audio_port_music(float target, int frames); audio_port_music(1, 15); }   /* (fast) */
+    if (!g_closing) title_music_back(15);   /* (fast) */
     g_page = 0;
     g_closing = 0;
     ep_log("jukebox", "the Jukebox screen closed");
@@ -505,14 +512,19 @@ void jukebox_page_close(int sound) {
     if (g_fast || !sound) { page_done(); return; }
     g_close_v0 = g_vblank_count;          /* the fades first (the game gets no buttons meanwhile) */
     g_closing = 1;
+    g_restarted = 0;
     play_stop(JB_CLOSE_BLACK);            /* out with the fade to black, then stopped */
-    { void audio_port_music(float target, int frames); audio_port_music(1, JB_CLOSE_BLACK + JB_CLOSE_REVEAL); }   /* the title's music back */
 }
 
 int jukebox_page_pad(uint16_t buttons) {
     /* the title's idle countdown held (a minute with no press: its demo movie), also for the
      * frames until the closing press is released */
     if ((g_page || g_hold) && g_title_obj && ld32(g_title_obj + 128) == 201) st32(g_title_obj + 140, 3600);
+    if (g_closing && !g_restarted && jukebox_page_closing() >= JB_CLOSE_BLACK) {   /* all black: the title's music */
+        g_restarted = 1;
+        play_stop(0);
+        title_music_back(JB_CLOSE_REVEAL);
+    }
     if (g_closing && jukebox_page_closing() >= JB_CLOSE_BLACK + JB_CLOSE_REVEAL) page_done();
     if (g_hold) {                         /* (open or just closed) */
         if (!buttons) g_hold = 0;

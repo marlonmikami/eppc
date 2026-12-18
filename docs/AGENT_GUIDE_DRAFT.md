@@ -46,6 +46,16 @@ it, here or in the playbook.
 - Never capture the owner's screen; verify visual results with the game's own
   screenshots (script `shot` steps).
 
+**Looking like the game**
+- Anything drawn in the game's look (banners, cursors, words, prompts, letters) uses
+  what the port already takes from the game's own files first: the art its menus
+  already load and the game's own font. Before any new study or outside font, list
+  what the port already maps (grep its loaders and draw code) and pick from that.
+  An outside font or a fresh reverse-engineering study is a last resort, proposed to
+  the owner first. (Two detours on one screen showed it: a header studied from new
+  captures that the settings menu already drew, and a prompt word drawn in another
+  font next to rows already in the game's font.)
+
 **Testing**
 - Before any investigation, not only tests, open docs/TOOLS.md and the playbook's
   techniques (section 12): a task that feels like hand work (finding who writes a

@@ -1217,10 +1217,14 @@ static void menu_sounds(bool capturing) {
  * is scaled with the picture like the game's own screens. ImGui still does the work (rows,
  * navigation, values); its boxes become transparent or dark, and the gold cursor of the
  * game marks the highlighted row. Without the art (or EP_MENU_LOOK=0) the plain look. */
-struct GameFontColour { unsigned char r, g, b; bool bare; };
+struct GameFontColour { unsigned char r, g, b; bool bare; unsigned char er, eg, eb; float edge; };
 static const GameFontColour k_font_cream = {228, 220, 198, false}, k_font_gold = {255, 214, 140, false},
-                            k_font_yellow = {240, 230, 125, false}, k_font_bare = {255, 255, 255, true};
+                            k_font_yellow = {240, 230, 125, false}, k_font_bare = {255, 255, 255, true},
+                            /* the prompt bar's words (OK, Back, Select in sys009): white, a red-brown
+                             * edge all round (measured: 80, 16, 12) */
+                            k_font_prompt = {255, 255, 255, false, 80, 16, 12, 2.2f};
 static ImFont *g_gfont, *g_gtitle, *g_gyellow;  /* the game's letters: text, titles, a chosen value */
+static ImFont *g_gprompt;                       /* ... as the prompt bar's words */
 static ImFont *g_gbare;                         /* ... without an outline, tinted when drawn (look_letters) */
 static ID3D11ShaderResourceView *g_art[MENU_ALL_COUNT];
 static unsigned g_art_gen[MENU_ALL_COUNT];
@@ -1285,11 +1289,12 @@ static bool gf_load(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
     for (int y = 0; y < 24 && !ink; y++)
         for (int x = 0; x < 24; x++) if (cell[y][x]) { ink = true; break; }
     if (!ink) return true;                       /* a space */
-    int W = (int)ceilf(26.0f * k), H = W;   /* the cell and a texel of outline on each side */
+    const GameFontColour *col = (const GameFontColour *)src->FontData;
+    float m = col->edge > 0 ? col->edge : 1;     /* the outline's reach in cell texels */
+    int W = (int)ceilf((24 + 2 * m) * k), H = W; /* the cell and the outline on each side */
     ImFontAtlasRectId id = ImFontAtlasPackAddRect(atlas, W, H);
     if (id == ImFontAtlasRectId_Invalid) return false;
     ImTextureRect *r = ImFontAtlasPackGetRect(atlas, id);
-    const GameFontColour *col = (const GameFontColour *)src->FontData;
     /* a sharper picture (not a title at native): the letters from the sharper font too */
     std::vector<uint8_t> hi;
     int hs = (int)ceilf(k - 0.01f);
@@ -1304,22 +1309,31 @@ static bool gf_load(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
     std::vector<unsigned char> px((size_t)W * H * 4);
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
-            float u = ((float)x + 0.5f) / k - 1.5f, v = ((float)y + 0.5f) / k - 1.5f;
+            float u = ((float)x + 0.5f) / k - 0.5f - m, v = ((float)y + 0.5f) / k - 0.5f - m;
             float L = at(u, v), Sh = 0;
-            for (int d = 0; d < 4; d++) {
-                float o = at(u + ((d & 1) ? 1.0f : -1.0f), v + ((d & 2) ? 1.0f : -1.0f));
-                if (o > Sh) Sh = o;
-            }
+            if (col->edge > 0) {                 /* a thick edge all round: rings out to `edge` */
+                for (int ring = 1; ring <= 3; ring++)
+                    for (int d = 0; d < 16; d++) {
+                        float rr = col->edge * (float)ring / 3, an = (float)d * 0.3926991f;
+                        float o = at(u + rr * cosf(an), v + rr * sinf(an));
+                        if (o > Sh) Sh = o;
+                    }
+                Sh = Sh * 3 > 1 ? 1 : Sh * 3;   /* solid, as the painted words' edge */
+            } else
+                for (int d = 0; d < 4; d++) {    /* the game's: the four diagonals */
+                    float o = at(u + ((d & 1) ? 1.0f : -1.0f), v + ((d & 2) ? 1.0f : -1.0f));
+                    if (o > Sh) Sh = o;
+                }
             if (col->bare) Sh = 0;
             float a = L + Sh * (1 - L);
             unsigned char *p = &px[((size_t)y * W + x) * 4];
-            float f = col->bare ? 1 : a > 0 ? L / a : 0;
-            p[0] = (unsigned char)(col->r * f + 0.5f);
-            p[1] = (unsigned char)(col->g * f + 0.5f);
-            p[2] = (unsigned char)(col->b * f + 0.5f);
+            float f = col->bare ? 1 : a > 0 ? L / a : 0;     /* the letter's share; the rest is edge */
+            p[0] = (unsigned char)(col->r * f + col->er * (1 - f) + 0.5f);
+            p[1] = (unsigned char)(col->g * f + col->eg * (1 - f) + 0.5f);
+            p[2] = (unsigned char)(col->b * f + col->eb * (1 - f) + 0.5f);
             p[3] = (unsigned char)(a * 255 + 0.5f);
         }
-    out->X0 = -S / 24.0f; out->Y0 = -S / 24.0f;   /* the outline's texel left of and above the cell */
+    out->X0 = -m * S / 24.0f; out->Y0 = out->X0;   /* the outline's reach left of and above the cell */
     out->X1 = out->X0 + (float)W / D; out->Y1 = out->Y0 + (float)H / D;
     out->Visible = true;
     out->Colored = !col->bare;
@@ -1445,8 +1459,9 @@ static void look_prepare(void) {
         g_gtitle = add_game_font(&k_font_gold, fb);
         g_gyellow = add_game_font(&k_font_yellow, fb);
         g_gbare = add_game_font(&k_font_bare, NULL);
+        g_gprompt = add_game_font(&k_font_prompt, NULL);
     }
-    g_look_ok = ok && g_gfont && g_gtitle && g_gyellow && g_gbare;
+    g_look_ok = ok && g_gfont && g_gtitle && g_gyellow && g_gbare && g_gprompt;
 }
 
 /* a sprite of a texture (its .uad record), or a part of it (texels sx, sy, sw, sh of the
@@ -1995,6 +2010,30 @@ static bool jukebox_prepare(void) {
     }
     return true;
 }
+/* a prompt word in the game's letters (eng.dat), its capitals `cap` pixels tall with their top
+ * at y, white with the prompt words' edge (g_gprompt); returns its width */
+static float prompt_word(ImDrawList *dl, const char *text, float x, float y, float cap, float a, bool draw) {
+    static float cap24 = 0, top24 = 0;            /* the font's P in its 24-texel cell */
+    if (cap24 <= 0) {
+        uint8_t cell[24][24];
+        int adv, y0 = -1, y1 = -1;
+        if (menu_font_cell('P', cell, &adv))
+            for (int r = 0; r < 24; r++)
+                for (int c = 0; c < 24; c++)
+                    if (cell[r][c] > 64) { if (y0 < 0) y0 = r; y1 = r; }
+        if (y0 < 0) { y0 = 4; y1 = 19; }
+        cap24 = (float)(y1 - y0 + 1);
+        top24 = (float)y0;
+    }
+    float size = 24 * cap / cap24;
+    g_gprompt->CurrentRasterizerDensity = g_look_density;
+    if (draw) {
+        int ai = (int)(a * 255.0f + 0.5f);
+        dl->AddText(g_gprompt, size, ImVec2(x, y - top24 * size / 24), IM_COL32(255, 255, 255, ai < 0 ? 0 : ai > 255 ? 255 : ai), text);
+    }
+    return g_gprompt->CalcTextSizeA(size, FLT_MAX, 0, text).x;
+}
+
 static float slide(long k) { return k >= 15 ? 1.0f : k <= 0 ? 0.0f : sinf(1.5707964f * (float)k / 15.0f); }
 
 static void draw_jukebox(void *rtv, int width, int height) {
@@ -2064,8 +2103,19 @@ static void draw_jukebox(void *rtv, int width, int height) {
         put(MENU_PARTS, 0, 208, 256, 48, c - 256, 400 + yf, true, p);
         put(MENU_PARTS, 0, 208, 256, 48, c, 400 + yf, false, p);
         pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + yf, p);
-        put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + yf, false, p);
-        put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + yf, false, p);
+        /* the prompt bar: OK becomes Play (the game's piece cut after its button, the glow
+         * between the words stretched under the new word, the rest moved along) */
+        if (g_gprompt) {
+            float wp = prompt_word(dl, "Play", 0, 0, 16, 0, false), d = (wp + 6) - 41, x0 = c - (360 + d) / 2;
+            put(MENU_PARTS, 0, 120, 56, 40, x0, 404 + yf, false, p);
+            if (p > 0) art_part(dl, MENU_PARTS, 100, 120, 6, 40, x0 + 56, 404 + yf, x0 + 97 + d, 444 + yf, false, false, col(p));
+            prompt_word(dl, "Play", x0 + 59, 404 + yf + 13, 16, p, p > 0);
+            put(MENU_PARTS, 97, 120, 159, 40, x0 + 97 + d, 404 + yf, false, p);
+            put(MENU_PARTS, 96, 160, 104, 40, x0 + 256 + d, 404 + yf, false, p);
+        } else {
+            put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + yf, false, p);
+            put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + yf, false, p);
+        }
         /* the song list: the camp menus' dark window (sys024 sprite 0, its frame kept at the
          * corners), rows in the game's letters, the Equip screen's cursor on the chosen one (the
          * blue bar, sys020 sprite 7, 5 px above the letters; the gold arrow, sys024 sprite 5,

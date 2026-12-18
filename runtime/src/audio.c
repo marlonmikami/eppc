@@ -847,6 +847,28 @@ static void stream_begin(int slot, uint32_t lsn, uint32_t size, const uint16_t *
     SetEvent(g_reader_ev);          /* the reader fetches its first chunks */
 }
 
+/* The game's music streams from their start (the Jukebox screen closing: the title's music
+ * starts again as after the game's own screens, which rebuild the title). Each music slot
+ * playing (not the port's own) begins again with its sections as they were: no disc reads. */
+void audio_music_restart(void) {
+    if (!g_ready) return;
+    static uint16_t len[1024];
+    for (int k = 0; k < SLOTS; k++) {
+        if (k == OWN_SLOT) continue;
+        EnterCriticalSection(&g_lock);
+        Stream *s = &g_slot[k];
+        int music = s->active && !s->held && (g_slot_kind[k] < 0 || g_slot_kind[k] == MIX_MUSIC) && !g_slot_voice[k];
+        uint32_t lsn = s->lsn, size = s->size, loop = s->loop, end = s->end;
+        int autoplay = !s->paused;
+        if (music) memcpy(len, s->len, sizeof len);
+        LeaveCriticalSection(&g_lock);
+        if (!music) continue;
+        if (clock_lockstep()) vs_start(k, 1, stream_seconds(len, end), autoplay);
+        stream_begin(k, lsn, size, len, loop, end, autoplay);
+        ep_log("audio", "music on slot %d from its start", k);
+    }
+}
+
 /* EZMIDI 0x202: stop the stream or voice clip in a slot */
 void audio_stream_stop(int slot) {
     if (slot >= 0 && slot < SLOTS) g_vs[slot].on = 0;
