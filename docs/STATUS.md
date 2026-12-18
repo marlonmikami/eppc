@@ -27,8 +27,8 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 ## Resume here
 
 **Done (2026-12-18): the whole soundtrack mapped.** All 78 album tracks checked against the
-game's files: every music file but four short jingles (bgm059, 087-089) is an album track; the
-Jukebox lists them all in album order, numbered 01-76, by title. docs/SOUNDTRACK.md "Map".
+game's files: every music file but four sound effects (bgm059, 087-089) is an album track; the
+Jukebox lists them all in album order, numbered 01-72, by title (the four sound effects left out). docs/SOUNDTRACK.md "Map".
 
 **Done (2026-12-18): the repository moved** to `D:\Projects\eppc`; build/Release rebuilt there
 and the Jukebox tested (build/title_test/jb_discs.txt). build/Diag not rebuilt yet.

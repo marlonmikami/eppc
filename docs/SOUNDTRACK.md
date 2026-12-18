@@ -127,7 +127,7 @@ here is "groove", not nori seaweed) as "An Upbeat Song!"; 3-11 「クールに�
 in a Cool Way" as "Make It Cool". The tables keep the MP3 names.
 
 Four game files are on no album track: bgm059 (6.9 s + 5.0 s loop), bgm087,
-bgm088 and bgm089 (jingles of a few seconds). Every other music file is
+bgm088 and bgm089: sound effects (fire and the like, owner 2026-12-18), not music. Every other music file is
 matched. LevelUp is 5 s long, shorter than ost_match's 20 s window; it was
 matched with a window as long as the shorter of the two.
 
@@ -175,7 +175,7 @@ Lengths measured from the files (intro, then the part that loops).
 | bgm048 | 6.9 s + 82.3 s loop | 1-27 Snow of Lament |  |
 | bgm049 | 56.5 s loop | 1-23 Theme of St.Balde adagio |  |
 | bgm054 | 17.5 s + 80.3 s loop | 1-32 Confession |  |
-| bgm059 | 6.9 s + 5.0 s loop |  |  |
+| bgm059 | 6.9 s + 5.0 s loop |  | sound effect |
 | bgm060 | 23.2 s + 20.6 s loop | 2-17 Victory |  |
 | bgm061 | 36.2 s, plays once | 2-15 Defeat |  |
 | bgm063 | 13.8 s + 79.4 s loop | 2-03 Confront the hesitation |  |
@@ -201,9 +201,9 @@ Lengths measured from the files (intro, then the part that loops).
 | bgm083 | 13.7 s + 27.3 s loop | 2-12 OverKill |  |
 | bgm084 | 9.3 s + 7.4 s loop | 2-08 Liber |  |
 | bgm085 | 11.5 s + 7.7 s loop | 2-18 The Trial Past the Door |  |
-| bgm087 | 4.8 s, plays once |  |  |
-| bgm088 | 2.9 s, plays once |  |  |
-| bgm089 | 9.5 s + 0.7 s loop |  |  |
+| bgm087 | 4.8 s, plays once |  | sound effect |
+| bgm088 | 2.9 s, plays once |  | sound effect |
+| bgm089 | 9.5 s + 0.7 s loop |  | sound effect |
 | bgm090 | 3.9 s, plays once | 2-13 LevelUp |  |
 | bgm094 | 16.0 s + 16.0 s loop | 3-04 Camelia |  |
 | bgm095 | 25.8 s + 21.3 s loop | 2-01 Besec flow |  |
@@ -352,12 +352,12 @@ would be, not from its start as after the game's own screens). Checked with EP_A
 
 The song list (2026-12-18): the album's tracks the game has (album order, all three discs; 1-07
 twice, bgm100 and bgm101; 3-06 twice, bgm006 and bgm005; the three movie-only ones from their
-movies' soundtracks), then the four files on no album track as "BGM NNN" (jukebox.c k_songs; 76
-rows). Titles are the owner's MP3 names, except three whose names were loose translations
+movies' soundtracks) (jukebox.c k_songs; 72 rows). The four files on no album track are
+sound effects (fire and the like; owner, 2026-12-18) and are not listed. Titles are the owner's MP3 names, except three whose names were loose translations
 (owner, 2026-12-18, see "Titles" below). Test: build/title_test/jb_discs.txt (Kouk the Fire!!
 and Re-Structure played). Eight rows in the camp menus' dark window (sys024
 sprite 0, its frame kept at the corners), the game's letters: each row the song's number in the
-list (01-76, whatever its disc: owner, 2026-12-18; the album's own numbers do not map one to one
+list (01-72, whatever its disc: owner, 2026-12-18; the album's own numbers do not map one to one
 to the game's songs, k_songs keeps them), then its title 16 px after the width of "00" (test:
 build/title_test/jb_numbers.txt; the longest title, 30 Pathetic (for Soprano & Piano), fits);
 the Equip screen's cursor on the
@@ -387,7 +387,7 @@ sysicn's Cross 26,2 / Square 74,2 / Circle 2,2 (20 x 20) / d-pad 2,50 over it, d
 Test with the original style: EP_PROMPTS=0. The scrollbar as the shop's Buy list draws it (texmap page
 p014): sys020 sprite 4 the track along the rows, sprite 5 the gold handle, its length the
 share of rows shown (only the track's solid rows 148-249 are stretched: its ends are clear, and
-the handle would pass them). A song that plays once (bgm061, 087, 088, 090) ends and its row is no
+the handle would pass them). A song that plays once (bgm061, 090) ends and its row is no
 longer marked; nothing follows. Tests: build/title_test/jb_pause.txt (with EP_AUDIO_DUMP:
 silence while paused), jb_once.txt.
 

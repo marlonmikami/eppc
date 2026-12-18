@@ -649,8 +649,9 @@ int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out) {
 }
 
 /* ---- the song list ---------------------------------------------------------------------
- * The album's tracks the game has (docs/SOUNDTRACK.md, matched 2026-12-18) in album order,
- * then the four short files the album does not have, by their names. The file is what the
+ * The album's tracks the game has (docs/SOUNDTRACK.md, matched 2026-12-18) in album order.
+ * The four files the album does not have (bgm059, 087-089) are sound effects, not songs, and
+ * are left out (owner, 2026-12-18). The file is what the
  * player will play: "bgmNNN" (/sound/BGM/bgmNNN.ag) or "sNN" (a movie's soundtrack,
  * /movie/sNN/sNN.ag). Left out: 1-06 Declaration (only under the New Game movie's dialogue),
  * 3-15 Trailer ver.0 (only its middle is in the game, as 2-06 Hostility) and the six tracks
@@ -730,10 +731,6 @@ static const Song k_songs[] = {
     {"3-11", "Make It Cool", "bgm019"},
     {"3-12", "Little Lisbon", "bgm013"},
     {"3-13", "Kouk the Fire!!", "bgm011"},
-    {"", "BGM 059", "bgm059"},
-    {"", "BGM 087", "bgm087"},
-    {"", "BGM 088", "bgm088"},
-    {"", "BGM 089", "bgm089"},
 };
 #define SONGS ((int)(sizeof k_songs / sizeof k_songs[0]))
 

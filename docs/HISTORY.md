@@ -1784,9 +1784,9 @@ game-style-menu; step 1, the sounds.
   samples); Re-Structure is complete only in the ending movie s14. The booklet's disc 3 tracks
   13-16 "unused in the game": 3-13 Kouk the Fire!! is on the disc anyway (bgm011, now in the
   Jukebox), 3-15 Trailer ver.0's middle is 2-06 Hostility, 3-14 and 3-16 are not on the disc.
-  Left on no album track: bgm059, 087, 088, 089 (short jingles). The owner then chose closer
+  Left on no album track: bgm059, 087, 088, 089: sound effects (fire and the like), taken out of the list. The owner then chose closer
   titles for three loosely translated names (3-05, 3-08, 3-11) and a number before each row
-  (01-76, its place in the list).
+  (01-72, its place in the list).
   F1 opens the settings menu over it.
 - Lessons (CLAUDE.md, "Looking like the game"): use what the port already takes from the game first.
   Two detours: the header studied from new captures while the F1 menu already drew it, and "Play"
