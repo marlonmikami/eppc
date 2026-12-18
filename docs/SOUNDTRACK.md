@@ -229,6 +229,17 @@ Lengths measured from the files (intro, then the part that loops).
   Off: the port leaves the three title files and the title code alone (the menu is the
   original). The title files are read when the title screen loads, so a change takes effect
   the next time it does.
+- In the port (2026-12-18, runtime/src/jukebox.c; code patch set `jukebox`): the script and
+  layout changes are made as the game loads title.ups and title_std.upl, decided at
+  title.ups (the first of the three): setting on and the normal menu (the menu flag is
+  already set then). The title code: the count +1; request 1 = 7 on Jukebox and 5 on Final
+  after it; the result for Final after Jukebox is still the game's 4; confirm on Jukebox
+  plays the confirm sound and the menu stays (the player screen is not there yet); a saved
+  cursor entry beyond the count (the setting or Final changed) is brought within it.
+  Checked in game: Jukebox reached and lit, confirm stays, up to Gallery; with Final:
+  Jukebox, Final, and Final still starts the final chapter; setting off: the game's menu;
+  no saves: the Prologue / Options menu untouched. Still from mods/ for now: the sheet
+  (tit_tx01.tm2) with the Jukebox ribbon; next, drawing it as the sheet loads.
 
 ### Drawing the ribbon
 

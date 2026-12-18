@@ -184,6 +184,7 @@ Mostly from finished investigations; read the code named before relying on one.
 | Switch | What it does | Where |
 | --- | --- | --- |
 | `EP_DATA=<folder>`, `EP_FAST_DIALOG=0/1` | [General] data / fast_dialog for one run | config.c |
+| `EP_JUKEBOX=0/1` | [General] jukebox (the Jukebox title entry) for one run | runtime/src/jukebox.c |
 | `EP_NO_AUDIO=1` | no sound output or mixing at all (muted runs use EP_VOLUME=0) | audio.c |
 | `EP_AUDIO_DUMP=<file>` | the mixed sound as raw samples into a file | audio.c |
 | `EP_VOICE_RATE=<Hz>` | sample rate for voice clips (44100) | iop_ezmidi.c |

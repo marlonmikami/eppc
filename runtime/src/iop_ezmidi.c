@@ -73,6 +73,7 @@ static int archive_for(const char *path, IsoFile *out) {
  * (prompt_sheets_follow).
  * Returns 1 when it filled buf. */
 static int mod_read_from(const char *dir, const char *path, uint32_t pos, uint32_t n, uint8_t *buf);
+void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n);   /* jukebox.c */
 
 /* the prompt styles: their folders under mods/ and names for the log */
 enum { PS_ORIGINAL, PS_NINTENDO, PS_PLAYSTATION, PS_XBOX, PS_COUNT };
@@ -444,6 +445,7 @@ void ezmidi_poll(void) {
         switch (j->type) {
         case J_EE:
             if (j->got) {
+                jukebox_title_file(j->path, j->pos, j->buf, j->got);
                 for (uint32_t k = 0; k < j->got; k++) st8(j->dest + k, j->buf[k]);
                 prompt_sheet_loaded(j->path, j->pos, j->buf, j->got, j->lsn, j->prompts);
                 hd_picture_loaded(j->path, j->pos, j->buf, j->got);
@@ -545,6 +547,7 @@ static void file_request(SifRpcCall *c) {
         uint8_t *buf = (uint8_t *)malloc(n ? n : 1);
         if (n && (mod_read(path, rd32(r, 0x0c), n, buf) ||
                   iso_read(dat.lsn + offset, rd32(r, 0x0c), n, buf))) {  /* +0x0c: byte position (chunked loads) */
+            jukebox_title_file(path, rd32(r, 0x0c), buf, n);
             for (uint32_t k = 0; k < n; k++) st8(dest + k, buf[k]);
             prompt_sheet_loaded(path, rd32(r, 0x0c), buf, n, dat.lsn + offset, prompt_style());
             hd_picture_loaded(path, rd32(r, 0x0c), buf, n);

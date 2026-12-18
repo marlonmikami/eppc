@@ -129,3 +129,14 @@ uzaporium_rope | data | 005358dc 42da0000 | 42dc0000 | end piece above the gem: 
 # the game's pad state) for Start (0x0800); here Start or Cross (0x0040). Always on
 # (widescreen.c). Found with EP_WATCH_READS on the pad state (Diag).
 title_cross | code | 00264db0 31ef0800 | c->r[15].ud[0] = c->r[15].ud[0] & 0x840ull; | Press Start: Start or Cross
+
+# jukebox: a Jukebox entry on the title menu (owner, 2026-12-18; runtime/src/jukebox.c,
+# docs/SOUNDTRACK.md). The title (f_00264b38) object is *(gp + 6524): +132 the cursor's
+# entry. Each helper does the game's own thing when this title load has no Jukebox
+# ([General] jukebox off, the Prologue menu). Always on (widescreen.c).
+jukebox | code | 00264cec 0220282d | c->r[5].ud[0] = jukebox_title_count(c->r[17].uw[0]); | the cursor's count: +1 for Jukebox
+jukebox | code | 00264d40 24c60001 | jukebox_title_cursor(c); | menu built: request 1 (lit ribbon) for the entry, kept within the count
+jukebox | code | 00264f48 24c60001 | c->r[6].ud[0] = jukebox_title_lit(c->r[6].uw[0]); | menu shown: request 1 (delay slot)
+jukebox | code | 00264f00 24c60001 | c->r[6].ud[0] = jukebox_title_lit(c->r[6].uw[0]); | cursor moved: request 1 (delay slot)
+jukebox | code | 00264ea4 af8ecf24 | st32((uint32_t)(c->r[28].uw[0] - 12508u), jukebox_title_result(c->r[14].uw[0])); | the result: Final after Jukebox is still the game's 4
+jukebox | code | 00264e90 0c06590e | c->r[31].ud[0] = 0x00264e98u; c->r[4].sd[0] = 1; f_00196438(c); if (jukebox_title_chosen(c)) { c->r[13].sd[0] = (int32_t)ld32(c->r[28].uw[0] + 6524u); goto L_00264b88; } | confirm: its sound; on Jukebox the menu stays

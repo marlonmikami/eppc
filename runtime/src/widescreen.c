@@ -45,6 +45,8 @@ void widescreen_vblank(void) {
             code_patch_set("target_info", 1);
             /* Cross starts the game at the title, as Start does (config/code_patches.txt) */
             code_patch_set("title_cross", 1);
+            /* the Jukebox entry's title code (runtime/src/jukebox.c; [General] jukebox decides per title load) */
+            code_patch_set("jukebox", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {

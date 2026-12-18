@@ -110,6 +110,11 @@ void target_info_combo_buttons(Cpu *c);
 void target_info_input(Cpu *c);
 void target_info_tree(Cpu *c);
 void target_info_popped(Cpu *c);
+uint32_t jukebox_title_count(uint32_t game_count);   /* jukebox.c */
+uint32_t jukebox_title_lit(uint32_t cursor);
+void jukebox_title_cursor(Cpu *c);
+uint32_t jukebox_title_result(uint32_t cursor);
+int jukebox_title_chosen(Cpu *c);
 
 uint8_t mem_read8_slow(uint32_t a);
 uint16_t mem_read16_slow(uint32_t a);

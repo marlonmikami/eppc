@@ -113,6 +113,7 @@ static const Hint k_hints[] = {
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
     {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
+    {"General", "jukebox", K_BOOL, NULL, 0, 0, true, "Jukebox on the title menu"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"General", "in_background", K_LIST, "pause=Pause\0mute=Mute\0run=Run\0", 0, 0, true, "When not in focus",
      nullptr, 0, true},

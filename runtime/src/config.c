@@ -40,6 +40,9 @@ static const Option k_options[] = {
      "Faster conversations (true/false): a conversation line takes X after 5 frames instead of the "
      "game's 20, so mashing X moves through the lines faster. The pauses the scene "
      "itself makes (a character walking, a portrait moving) stay."},
+    {"General", "jukebox", "true", "EP_JUKEBOX",
+     "A Jukebox entry on the title menu, after the prologue (true/false). false: the title menu is the game's "
+     "own. Takes effect the next time the title screen shows."},
     {"General", "fast_forward_speed", "1.5", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"General", "in_background", "pause", "EP_IN_BACKGROUND",
