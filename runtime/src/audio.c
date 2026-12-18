@@ -339,6 +339,7 @@ void audio_set_volume(int level) { g_master = audio_level_gain(level); }
  * 2026-12-18), so the title music fades out as the screen opens and back in as it closes.
  * The streams go on underneath (the title's music where it would be). frames: 60 Hz */
 static float g_pm_target = 1, g_pm_now = 1, g_pm_step;
+#define OWN_SLOT 7                        /* the port's own music (the Jukebox): not faded with the game's */
 void audio_port_music(float target, int frames) {
     if (!g_ready) { g_pm_target = g_pm_now = target; return; }
     EnterCriticalSection(&g_lock);
@@ -379,7 +380,7 @@ static void mix(int16_t *out, int frames) {
                     s->step = 0;
                 }
             }
-            float g = s->vol * (m0[mk] + md[mk] * (float)i) * (mk == MIX_MUSIC ? pm[i] : 1.0f);
+            float g = s->vol * (m0[mk] + md[mk] * (float)i) * (mk == MIX_MUSIC && k != OWN_SLOT ? pm[i] : 1.0f);
             acc[2 * i] += s->pcm[0][s->cursor] * g;
             acc[2 * i + 1] += s->pcm[1][s->cursor] * g;
             s->cursor++;

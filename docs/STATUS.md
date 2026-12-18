@@ -209,6 +209,17 @@ the bindings" (2026-12-17; not started).
 - F1 menu header (owner, 2026-12-18; later, only if feasible): the Options screen's slide-in
   (docs/SOUNDTRACK.md, "Options look") and maybe the game's glowing header lettering for the
   page names, instead of the g_gtitle font. Comes after the Jukebox screen, which builds both.
+- Fast menu transitions for the game's own screens (owner, 2026-12-18; on a branch of its own,
+  not soundtrack-player): [General] fast_menu_transitions already skips the Jukebox screen's
+  fades (owner: "awesome"). The game's screens fade in their own code: from the OPTIONS screen's
+  GS dumps, the title to black over 30 frames after the press, black until frame 33 (the
+  screen's files loading), the screen in from frame 34 over 15 frames; back: 16 frames to
+  black, the title rebuilding itself over ~100 frames. To do: find the fade (a full-screen
+  black sprite whose alpha steps, or the display's brightness; a trace of the title's state 9000
+  and the screen's own state machine), then shorten or skip it per screen when the setting is
+  on (code patches, as the title's). The camp menus (Status, Items, Equip, Lexicon, Save /
+  Load, Options) and the title's Load / Options / Gallery. Measured numbers: docs/SOUNDTRACK.md
+  "Fades and footer".
 - Longer-term ideas (2026-12-10): save states, depth-buffer post effects (AO, depth of field on
   the 3D maps). HD texture packs: dropped 2026-12-12 (the existing AI-upscaled pack
   looks bad); since 2026-12-16 the player's own larger pictures load from mods/hd (below "Done").

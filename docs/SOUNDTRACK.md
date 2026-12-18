@@ -287,11 +287,32 @@ music streams; the title's stream goes on silently underneath, so it comes back 
 would be, not from its start as after the game's own screens). Checked with EP_AUDIO_DUMP
 (silent from the end of the fade to black until the closing press).
 
+The song list (2026-12-18): the album's tracks the game has (disc 1, album order; 1-07 twice,
+bgm100 and bgm101; the two movie-only ones from their movies' soundtracks), then the 45 files not
+matched yet as "BGM NNN" (jukebox.c k_songs). Eight rows in the camp menus' dark window (sys024
+sprite 0, its frame kept at the corners), the game's letters; the Equip screen's cursor on the
+chosen row (from the GS dump ws_rest_05: the blue bar sys020 sprite 7, the gold arrow sys024
+sprite 5; normal alpha blending). Up / Down a row (round the ends; held: after 20 frames every
+5), L1 / R1 a page, the game's cursor sound. Test: build/title_test/jb_list.txt.
+
+Playing (2026-12-18): Cross plays the chosen row (again: from its start) on stream slot 7, the
+port's stream player at the game's music volume, looping as the game loops it; the files by
+their place on the disc (game_file_place: /sound/BGM/bgmNNN.ag, /movie/sNN/sNN.ag), started on
+a thread of its own (the player reads the file's sections first). The row playing is in the
+game's yellow. Closing the screen always stops it (faded out with the fade to black, then
+stopped; at once with fast_menu_transitions). The port's title-music fade leaves slot 7 alone.
+Test: build/title_test/jb_play.txt (with EP_AUDIO_DUMP: the music in, near silence after the
+closing press, then the title's music back).
+
 ### Still to do
 
+- The prompt bar: the player's own (owner, 2026-12-18: something like Play, Pause, Restart,
+  Back) instead of the settings menu's OK / Back / Select. The prompt pictures follow the
+  prompt style (menu_art.c reads sys009 again on each opening); new words would be drawn as
+  the ribbon's are, or put together from the prompt sheets' icons and the game's font.
 - The game's own menu screens with fast_menu_transitions (their fades are the game's code).
-- The player itself: the track list, playing a track through the game's sound system, its
-  prompts (the prompt bar is the settings menu's for now).
+- Pause / Restart (with the prompt bar above), a scrollbar or arrows for the list, songs that
+  play once (bgm061, 087, 088, 090) end and nothing follows.
 
 ## Running the match again
 

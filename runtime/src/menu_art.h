@@ -18,7 +18,8 @@ typedef struct MenuTex {
 } MenuTex;
 
 enum { MENU_BG, MENU_FRAME, MENU_PARTS, MENU_BOX, MENU_TEX_COUNT,   /* sbg000, sys010, sys009, ev_win2 */
-       MENU_JB_BG = MENU_TEX_COUNT, MENU_JB_WORD, MENU_ALL_COUNT };    /* the Jukebox screen: ev107, its word */
+       MENU_JB_BG = MENU_TEX_COUNT, MENU_JB_WORD,                     /* the Jukebox screen: ev107, its word, */
+       MENU_JB_WIN, MENU_JB_BAR, MENU_ALL_COUNT };                    /* sys024 (window, arrow), sys020 (bar) */
 
 int menu_art_load(void);                    /* 1: everything there (call when the menu opens) */
 const MenuTex *menu_art_tex(int which);
@@ -31,6 +32,7 @@ int menu_font_cell(int code, uint8_t out[24][24], int *advance);
 
 /* iop_ezmidi.c: an archive file by the game's path, replacements applied */
 uint8_t *game_file_read(const char *path, uint32_t *size_out);
+int game_file_place(const char *path, uint32_t *lsn, uint32_t *size);   /* its first sector, size */
 
 #ifdef __cplusplus
 }

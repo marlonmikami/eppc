@@ -46,6 +46,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <windows.h>
 #include "runtime.h"
 #include "ps2cpu.h"
 #include "jukebox_word.h"
@@ -420,6 +421,7 @@ void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n
 }
 
 static void jukebox_page_open(void);
+static void list_pad(uint16_t buttons, uint16_t press);
 static uint32_t g_title_obj;              /* the title object while the Jukebox screen is open */
 
 /* ---- the title code's helpers (config/code_patches.txt, set "jukebox") -------------- */
@@ -487,7 +489,9 @@ unsigned jukebox_page_opened(void) { return g_page_count; }
 long jukebox_page_frames(void) { extern volatile long g_vblank_count; return g_vblank_count - g_page_v0; }
 long jukebox_page_closing(void) { extern volatile long g_vblank_count; return g_closing ? g_vblank_count - g_close_v0 : -1; }
 int jukebox_page_fast(void) { return g_fast; }
+static void play_stop(int frames);
 static void page_done(void) {
+    play_stop(0);                         /* never anything playing after the screen */
     if (!g_closing) { void audio_port_music(float target, int frames); audio_port_music(1, 15); }   /* (fast) */
     g_page = 0;
     g_closing = 0;
@@ -501,6 +505,7 @@ void jukebox_page_close(int sound) {
     if (g_fast || !sound) { page_done(); return; }
     g_close_v0 = g_vblank_count;          /* the fades first (the game gets no buttons meanwhile) */
     g_closing = 1;
+    play_stop(JB_CLOSE_BLACK);            /* out with the fade to black, then stopped */
     { void audio_port_music(float target, int frames); audio_port_music(1, JB_CLOSE_BLACK + JB_CLOSE_REVEAL); }   /* the title's music back */
 }
 
@@ -518,7 +523,8 @@ int jukebox_page_pad(uint16_t buttons) {
     uint16_t press = (uint16_t)(buttons & ~g_prev);
     g_prev = buttons;
     if (g_closing) return 1;
-    if (press & (1u << B_CIRCLE)) jukebox_page_close(1);
+    if (press & (1u << B_CIRCLE)) { jukebox_page_close(1); return 1; }
+    list_pad(buttons, press);
     return 1;
 }
 
@@ -623,5 +629,176 @@ int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out) {
     }
     return 1;
 }
+
+/* ---- the song list ---------------------------------------------------------------------
+ * The album's tracks the game has (docs/SOUNDTRACK.md, disc 1 matched 2026-12-18) in album
+ * order, then the music files not matched yet (discs 2 and 3 to come) by their names. The
+ * file is what the player will play: "bgmNNN" (/sound/BGM/bgmNNN.ag) or "sNN" (a movie's
+ * soundtrack, /movie/sNN/sNN.ag). 1-06 Declaration (only under the New Game movie's
+ * dialogue) and the three tracks not on the disc are left out. */
+typedef struct Song { const char *track, *title, *file; } Song;
+static const Song k_songs[] = {
+    {"1-01", "Trailer", "s01"},
+    {"1-02", "Theme of Renarshe", "bgm031"},
+    {"1-03", "Theme of POISON PINK", "bgm003"},
+    {"1-07", "Interplay", "bgm100"},
+    {"1-07", "Interplay (second version)", "bgm101"},
+    {"1-08", "Theme of Thazi", "bgm020"},
+    {"1-10", "Theme of St.Balde", "bgm043"},
+    {"1-11", "Does Silence Float on Water", "bgm021"},
+    {"1-12", "Dark in the Light", "bgm035"},
+    {"1-13", "Threat", "bgm038"},
+    {"1-14", "Decay", "bgm042"},
+    {"1-15", "Knights of St.Baldamian", "bgm022"},
+    {"1-16", "Rain of Doubt", "bgm029"},
+    {"1-17", "Area", "bgm041"},
+    {"1-18", "King of Balde", "bgm032"},
+    {"1-19", "Pathetic (for Violin & Piano)", "bgm045"},
+    {"1-20", "Theme of Harshu", "bgm024"},
+    {"1-21", "Another......", "bgm025"},
+    {"1-22", "Armor", "bgm028"},
+    {"1-23", "Theme of St.Balde adagio", "bgm049"},
+    {"1-24", "7", "bgm036"},
+    {"1-25", "Pathetic (for Chamber)", "bgm046"},
+    {"1-26", "The One Who Knows the Truth", "bgm039"},
+    {"1-27", "Snow of Lament", "bgm048"},
+    {"1-28", "Friends", "bgm023"},
+    {"1-29", "Squad Leader's Evidence", "bgm034"},
+    {"1-30", "Mercenary", "s08"},
+    {"1-31", "Theme of Rondemion", "bgm026"},
+    {"1-32", "Confession", "bgm054"},
+    {"1-33", "Pathetic (for Soprano & Piano)", "bgm044"},
+    {"", "BGM 005", "bgm005"},
+    {"", "BGM 006", "bgm006"},
+    {"", "BGM 007", "bgm007"},
+    {"", "BGM 009", "bgm009"},
+    {"", "BGM 010", "bgm010"},
+    {"", "BGM 011", "bgm011"},
+    {"", "BGM 013", "bgm013"},
+    {"", "BGM 015", "bgm015"},
+    {"", "BGM 016", "bgm016"},
+    {"", "BGM 017", "bgm017"},
+    {"", "BGM 018", "bgm018"},
+    {"", "BGM 019", "bgm019"},
+    {"", "BGM 059", "bgm059"},
+    {"", "BGM 060", "bgm060"},
+    {"", "BGM 061", "bgm061"},
+    {"", "BGM 063", "bgm063"},
+    {"", "BGM 064", "bgm064"},
+    {"", "BGM 065", "bgm065"},
+    {"", "BGM 066", "bgm066"},
+    {"", "BGM 067", "bgm067"},
+    {"", "BGM 068", "bgm068"},
+    {"", "BGM 069", "bgm069"},
+    {"", "BGM 070", "bgm070"},
+    {"", "BGM 071", "bgm071"},
+    {"", "BGM 072", "bgm072"},
+    {"", "BGM 073", "bgm073"},
+    {"", "BGM 074", "bgm074"},
+    {"", "BGM 075", "bgm075"},
+    {"", "BGM 076", "bgm076"},
+    {"", "BGM 077", "bgm077"},
+    {"", "BGM 078", "bgm078"},
+    {"", "BGM 079", "bgm079"},
+    {"", "BGM 080", "bgm080"},
+    {"", "BGM 081", "bgm081"},
+    {"", "BGM 082", "bgm082"},
+    {"", "BGM 083", "bgm083"},
+    {"", "BGM 084", "bgm084"},
+    {"", "BGM 085", "bgm085"},
+    {"", "BGM 087", "bgm087"},
+    {"", "BGM 088", "bgm088"},
+    {"", "BGM 089", "bgm089"},
+    {"", "BGM 090", "bgm090"},
+    {"", "BGM 094", "bgm094"},
+    {"", "BGM 095", "bgm095"},
+    {"", "BGM 096", "bgm096"},
+};
+#define SONGS ((int)(sizeof k_songs / sizeof k_songs[0]))
+
+/* ---- playing --------------------------------------------------------------------------
+ * The chosen song on stream slot 7 (the game's music uses 3 and 4, its voices 1 and 2): the
+ * port's stream player (audio.c), at the game's music volume, looping as the game loops it.
+ * Started on a thread of its own (the player first reads the file's sections from the disc;
+ * the buttons are read in the vsync). Closing the screen always stops it. */
+#define JB_SLOT 7
+void audio_stream_start(int slot, uint32_t lsn, uint32_t size, int autoplay);
+void audio_stream_stop(int slot);
+void audio_stream_volume(int slot, int volume, int frames);
+static volatile int g_playing = -1;       /* the row playing, -1: none */
+static volatile LONG g_play_req = -1;     /* the row asked for, -1: none */
+static HANDLE g_play_ev;
+static DWORD WINAPI play_worker(LPVOID arg) {
+    (void)arg;
+    for (;;) {
+        WaitForSingleObject(g_play_ev, INFINITE);
+        int i = (int)InterlockedExchange(&g_play_req, -1);
+        if (i < 0 || i >= (int)(sizeof k_songs / sizeof k_songs[0])) continue;
+        const char *f = k_songs[i].file;
+        char path[64];
+        if (f[0] == 's') snprintf(path, sizeof path, "/movie/%s/%s.ag", f, f);
+        else snprintf(path, sizeof path, "/sound/BGM/%s.ag", f);
+        uint32_t lsn, size;
+        if (!game_file_place(path, &lsn, &size)) { ep_log("jukebox", "\"%s\" not found on the disc", path); continue; }
+        if (!jukebox_page_is_open()) continue;            /* closed meanwhile */
+        audio_stream_volume(JB_SLOT, 255, 0);
+        audio_stream_start(JB_SLOT, lsn, size, 1);
+        g_playing = i;
+        ep_log("jukebox", "playing %s %s (%s)", k_songs[i].track, k_songs[i].title, path);
+    }
+    return 0;
+}
+static void play(int i) {
+    if (!g_play_ev) {
+        g_play_ev = CreateEventA(NULL, FALSE, FALSE, NULL);
+        HANDLE t = g_play_ev ? CreateThread(NULL, 0, play_worker, NULL, 0, NULL) : NULL;
+        if (!t) { ep_log("jukebox", "no player thread: nothing plays"); return; }
+        CloseHandle(t);
+    }
+    InterlockedExchange(&g_play_req, i);
+    SetEvent(g_play_ev);
+}
+static void play_stop(int frames) {
+    InterlockedExchange(&g_play_req, -1);
+    if (frames > 0) audio_stream_volume(JB_SLOT, 0, frames);
+    else audio_stream_stop(JB_SLOT);
+    if (!frames && g_playing >= 0) { g_playing = -1; ep_log("jukebox", "the music stopped"); }
+}
+int jukebox_list_playing(void) { return g_playing; }
+#define LIST_ROWS 8                       /* rows shown at once */
+static volatile int g_cur, g_top;         /* the chosen row; the first row shown */
+static int g_rep_btn, g_rep_n;            /* Up / Down held: the game's repeat (after 20 frames, every 5) */
+
+int jukebox_list_count(void) { return SONGS; }
+int jukebox_list_rows(void) { return LIST_ROWS; }
+int jukebox_list_cursor(void) { return g_cur; }
+int jukebox_list_top(void) { return g_top; }
+const char *jukebox_list_track(int i) { return i >= 0 && i < SONGS ? k_songs[i].track : ""; }
+const char *jukebox_list_title(int i) { return i >= 0 && i < SONGS ? k_songs[i].title : ""; }
+
+static void list_move(int by) {
+    int c = g_cur + by;
+    if (by == 1 || by == -1) c = (c + SONGS) % SONGS;           /* a row: round the ends */
+    else c = c < 0 ? 0 : c >= SONGS ? SONGS - 1 : c;            /* a page: stops at the ends */
+    if (c == g_cur) return;
+    g_cur = c;
+    if (g_cur < g_top) g_top = g_cur;
+    if (g_cur >= g_top + LIST_ROWS) g_top = g_cur - LIST_ROWS + 1;
+    void audio_menu_sound(int prog);
+    audio_menu_sound(2);
+}
+/* the list's buttons, each vsync while the screen is open */
+static void list_pad(uint16_t buttons, uint16_t press) {
+    int dir = (buttons & (1u << B_UP)) ? -1 : (buttons & (1u << B_DOWN)) ? 1 : 0;
+    if (press & (1u << B_UP)) { list_move(-1); g_rep_btn = -1; g_rep_n = 0; }
+    else if (press & (1u << B_DOWN)) { list_move(1); g_rep_btn = 1; g_rep_n = 0; }
+    else if (dir && dir == g_rep_btn) {
+        if (++g_rep_n >= 20 && (g_rep_n - 20) % 5 == 0) list_move(dir);
+    } else g_rep_btn = 0;
+    if (press & (1u << B_CROSS)) play(g_cur);              /* (the chosen one again: from its start) */
+    if (press & (1u << B_L1)) list_move(-LIST_ROWS);
+    if (press & (1u << B_R1)) list_move(LIST_ROWS);
+}
+
 float jukebox_header_word_x(void) { return JBH_WORD_X; }
 float jukebox_header_word_y(void) { return (float)JBH_WORD_Y; }

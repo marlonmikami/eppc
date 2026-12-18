@@ -162,8 +162,13 @@ int menu_art_jukebox(void) {
     free(d);
     if (bg) g_tex[MENU_JB_BG].gen++;
     int word = jukebox_header_word_rgba(&g_tex[MENU_FRAME], &g_tex[MENU_JB_WORD]);
-    ok = bg && word;
-    ep_log("menu", "the Jukebox screen's art: background %s, word %s", bg ? "read" : "NOT read", word ? "drawn" : "NOT drawn");
+    /* the camp menus' list pieces (the Equip screen, GS dump ws_rest_05): sys024 the dark window
+     * (sprite 0) and the gold arrow (5), sys020 the blue bar under the chosen row (7) */
+    int list = load_tex(MENU_JB_WIN, "/status/sys024") & load_tex(MENU_JB_BAR, "/status/sys020");
+    if (list) { g_tex[MENU_JB_WIN].gen++; g_tex[MENU_JB_BAR].gen++; }
+    ok = bg && word && list;
+    ep_log("menu", "the Jukebox screen's art: background %s, word %s, list %s", bg ? "read" : "NOT read",
+           word ? "drawn" : "NOT drawn", list ? "read" : "NOT read");
     return ok;
 }
 

@@ -1983,7 +1983,7 @@ static void first_question(bool look, float width, float height) {
 static bool jukebox_prepare(void) {
     look_prepare();
     if (!g_look_ok) return false;
-    for (int t = MENU_JB_BG; t <= MENU_JB_WORD; t++) {
+    for (int t = MENU_JB_BG; t <= MENU_JB_BAR; t++) {
         const MenuTex *m = menu_art_tex(t);
         if (!m) return false;
         if (!g_art[t] || g_art_gen[t] != m->gen) {
@@ -2066,6 +2066,34 @@ static void draw_jukebox(void *rtv, int width, int height) {
         pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + yf, p);
         put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + yf, false, p);
         put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + yf, false, p);
+        /* the song list: the camp menus' dark window (sys024 sprite 0, its frame kept at the
+         * corners), rows in the game's letters, the Equip screen's cursor on the chosen one (the
+         * blue bar, sys020 sprite 7, 5 px above the letters; the gold arrow, sys024 sprite 5,
+         * 8 px left of the bar and 3 px above the letters) */
+        {
+            float x0 = c - 280, x1 = c + 280, y0 = 100, y1 = 384, m = 20;
+            float xs[4] = {x0, x0 + m, x1 - m, x1}, ys[4] = {y0, y0 + m, y1 - m, y1};
+            float us[4] = {0, m, 256 - m, 256}, vs[4] = {0, m, 120 - m, 120};
+            for (int j = 0; j < 3; j++)
+                for (int i = 0; i < 3; i++)
+                    art_part(dl, MENU_JB_WIN, us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j], xs[i], ys[j], xs[i + 1],
+                             ys[j + 1], false, false, col(p));
+            g_gfont->CurrentRasterizerDensity = g_look_density;
+            int n = jukebox_list_count(), top = jukebox_list_top(), cur = jukebox_list_cursor();
+            for (int r = 0; r < jukebox_list_rows() && top + r < n; r++) {
+                int i = top + r;
+                float yt = 116 + 32.0f * r;
+                if (i == cur) {
+                    art_part(dl, MENU_JB_BAR, 0, 152, 152, 32, c - 248, yt - 5, c + 248, yt + 27, false, false, col(p));
+                    put(MENU_JB_WIN, 240, 176, 16, 32, c - 256, yt - 3, false, p);
+                }
+                const char *tr = jukebox_list_track(i);
+                ImFont *f = i == jukebox_list_playing() ? g_gyellow : g_gfont;   /* the one playing: the game's yellow */
+                f->CurrentRasterizerDensity = g_look_density;
+                if (*tr) dl->AddText(f, 24, ImVec2(c - 224, yt), col(p), tr);
+                dl->AddText(f, 24, ImVec2(c - 160, yt), col(p), jukebox_list_title(i));
+            }
+        }
         /* the banner (mirrored left of the centre, wider screens: more of it), its end pieces, the word */
         float yb = -96.0f * (1 - p);
         put(MENU_FRAME, 0, 0, 256, 96, c - 256, yb, true, p);
