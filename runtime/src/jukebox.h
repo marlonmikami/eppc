@@ -19,6 +19,8 @@ extern "C" {
 #define JB_CLOSE_REVEAL 64
 
 int jukebox_page_is_open(void);
+/* the buttons held now are not the screen's until released (the settings menu just closed) */
+void jukebox_page_hold(void);
 unsigned jukebox_page_opened(void);         /* counts openings (the overlay prepares once each) */
 long jukebox_page_frames(void);             /* 60 Hz frames since it opened */
 void jukebox_page_close(int sound);         /* sound: the game's cancel sound (and its fades) */

@@ -420,6 +420,7 @@ static bool g_first, g_first_yes;
 
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
+    if (!on) jukebox_page_hold();        /* the press that closes the menu: not the Jukebox's */
     if (!on && g_first) {                /* answered (F1 and Back + Start: the same as No) */
         g_first = false;
         if (GImGui->OpenPopupStack.Size) ImGui::ClosePopupToLevel(0, false);
@@ -543,8 +544,8 @@ extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
     if (!g_ready) return 0;
     if (msg == WM_KEYDOWN && !(l & (1 << 30))) {
         if (g_open && g_cap_row >= 0 && !g_cap_pad) { g_cap_vk = (int)w; return 1; }   /* remapping a key */
-        if (!g_open && jukebox_page_is_open() && (w == VK_F1 || w == VK_ESCAPE)) {   /* the Jukebox screen: */
-            if (w == VK_ESCAPE) jukebox_page_close(1);                              /* Esc closes it, no F1 */
+        if (!g_open && jukebox_page_is_open() && w == VK_ESCAPE) {   /* the Jukebox screen: Esc closes it */
+            jukebox_page_close(1);
             return 1;
         }
         if (w == VK_F1 || (w == VK_ESCAPE && !(g_open && g_cap_row >= 0))) {
@@ -579,7 +580,7 @@ extern "C" void overlay_poll_pad(void) {
     int now = 0;
     if (host_pad_read(&x))
         now = (x.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
-    if (now && !was && !(g_open && g_cap_row >= 0) && !(!g_open && jukebox_page_is_open())) overlay_set_open(!g_open);
+    if (now && !was && !(g_open && g_cap_row >= 0)) overlay_set_open(!g_open);
     was = now;
 }
 
@@ -2137,11 +2138,11 @@ static void draw_jukebox(void *rtv, int width, int height) {
                     art_part(dl, MENU_JB_BAR, 0, 152, 152, 32, c - 248, yt - 5, c + 248, yt + 27, false, false, col(p));
                     put(MENU_JB_WIN, 240, 176, 16, 32, c - 256, yt - 3, false, p);
                 }
-                const char *tr = jukebox_list_track(i);
                 ImFont *f = i == jukebox_list_playing() ? g_gyellow : g_gfont;   /* the one playing: the game's yellow */
                 f->CurrentRasterizerDensity = g_look_density;
-                if (*tr) dl->AddText(f, 24, ImVec2(c - 224, yt), col(p), tr);
-                dl->AddText(f, 24, ImVec2(c - 160, yt), col(p), jukebox_list_title(i));
+                /* the title only: the album's track numbers do not map one to one to the
+                 * game's songs (jukebox_list_track keeps them) */
+                dl->AddText(f, 24, ImVec2(c - 224, yt), col(p), jukebox_list_title(i));
             }
         }
         /* the banner (mirrored left of the centre, wider screens: more of it), its end pieces, the word */

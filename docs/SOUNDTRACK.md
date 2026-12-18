@@ -265,7 +265,9 @@ Confirm on Jukebox opens the screen in the Options look (below); Circle or Esc c
 the title menu goes on where it was. The port draws it (overlay.cpp draw_jukebox) into the
 picture over the title screen, which keeps running (its music; the game's sound system for
 the player to come). While it is open the game gets no buttons (iop_pad.c asks
-jukebox_page_pad each vsync), F1 does not open the settings menu, and the title's idle
+jukebox_page_pad each vsync), F1 and Back + Start open the settings menu over it (Esc
+closes the screen; the press that closes the menu is not the screen's: jukebox_page_hold),
+and the title's idle
 countdown (title object +140, 3600 frames: at 0 the demo movie, found with a 70 s test) is
 held at 3600. The art: ev107 from /dmap/ev (game_file_read follows the archive's folders
 now), sys010 / sys009 as the settings menu reads them, the word drawn from the player's
@@ -290,7 +292,8 @@ would be, not from its start as after the game's own screens). Checked with EP_A
 The song list (2026-12-18): the album's tracks the game has (disc 1, album order; 1-07 twice,
 bgm100 and bgm101; the two movie-only ones from their movies' soundtracks), then the 45 files not
 matched yet as "BGM NNN" (jukebox.c k_songs). Eight rows in the camp menus' dark window (sys024
-sprite 0, its frame kept at the corners), the game's letters; the Equip screen's cursor on the
+sprite 0, its frame kept at the corners), the game's letters, titles only (owner, 2026-12-18:
+the album's numbers do not map one to one to the game's songs; k_songs keeps them); the Equip screen's cursor on the
 chosen row (from the GS dump ws_rest_05: the blue bar sys020 sprite 7, the gold arrow sys024
 sprite 5; normal alpha blending). Up / Down a row (round the ends; held: after 20 frames every
 5), L1 / R1 a page, the game's cursor sound. Test: build/title_test/jb_list.txt.

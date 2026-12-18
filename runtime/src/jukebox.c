@@ -516,6 +516,10 @@ void jukebox_page_close(int sound) {
     play_stop(JB_CLOSE_BLACK);            /* out with the fade to black, then stopped */
 }
 
+void jukebox_page_hold(void) {
+    if (g_page) g_hold = 1;
+}
+
 int jukebox_page_pad(uint16_t buttons) {
     /* the title's idle countdown held (a minute with no press: its demo movie), also for the
      * frames until the closing press is released */
