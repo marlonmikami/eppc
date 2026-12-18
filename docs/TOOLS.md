@@ -140,6 +140,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/texmap.py collect / pages / page / uses / layout / free / name` | the texture map (config/texture_map.json): sprites per page, pages per sheet area, room for new sprites; reports known / new pages and sprites | docs/TEXTURE_MAP.md |
 | `tools/png2tim2.py <png> <orig.tm2> <out.tm2>` | edited PNG back to TIM2 (template: the original) | docstring |
 | `tools/tim2png.py <tm2 / folder>` | TIM2 textures to PNG, contact sheets | docstring |
+| `tools/jukebox_word.py` | draws the Jukebox ribbon's word (Times New Roman, fitted to the game's words) into runtime/src/jukebox_word.h | docstring, docs/SOUNDTRACK.md |
 | `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |
 | `present_shot_N.png` (with every screenshot) | what the window shows, post-processing shaders included (the swap chain's picture), next to shot_N.png (the GS picture) | runtime/src/d3d.c |
 | pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104, a dropdown opened by keyboard navigation 105, the quit question 106 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
@@ -185,6 +186,7 @@ Mostly from finished investigations; read the code named before relying on one.
 | --- | --- | --- |
 | `EP_DATA=<folder>`, `EP_FAST_DIALOG=0/1` | [General] data / fast_dialog for one run | config.c |
 | `EP_JUKEBOX=0/1` | [General] jukebox (the Jukebox title entry) for one run | runtime/src/jukebox.c |
+| `EP_JUKEBOX_DUMP=<file>` | writes the ribbon sheet (tit_tx01.tm2) as the port drew it, for checks (game data: under logs/) | runtime/src/jukebox.c |
 | `EP_NO_AUDIO=1` | no sound output or mixing at all (muted runs use EP_VOLUME=0) | audio.c |
 | `EP_AUDIO_DUMP=<file>` | the mixed sound as raw samples into a file | audio.c |
 | `EP_VOICE_RATE=<Hz>` | sample rate for voice clips (44100) | iop_ezmidi.c |

@@ -238,8 +238,17 @@ Lengths measured from the files (intro, then the part that loops).
   cursor entry beyond the count (the setting or Final changed) is brought within it.
   Checked in game: Jukebox reached and lit, confirm stays, up to Gallery; with Final:
   Jukebox, Final, and Final still starts the final chapter; setting off: the game's menu;
-  no saves: the Prologue / Options menu untouched. Still from mods/ for now: the sheet
-  (tit_tx01.tm2) with the Jukebox ribbon; next, drawing it as the sheet loads.
+  no saves: the Prologue / Options menu untouched.
+- The ribbon drawn by the port (2026-12-18) as tit_tx01.tm2 loads, from the player's own
+  sheet: the bar, letter traces and the word's layer as in the prototype (below), each pixel
+  then the nearest colour of the sheet's own palette (premultiplied; mean error under 1
+  level of 255, so the palette and the other ribbons stay exactly the disc's: only the
+  strip's bytes change). The word is the only shipped part: runtime/src/jukebox_word.h, its
+  letters' coverage drawn by tools/jukebox_word.py in Times New Roman with the fit (our own
+  drawing, no game data); drawn in place, not shifted (the prototype's shift cut the J's
+  first column). About 30 ms at each title load. A sheet whose strip is not empty (a
+  player's own in mods/) is left as it is. Checked against the prototype and in game
+  (normal menu, with Final).
 
 ### Drawing the ribbon
 

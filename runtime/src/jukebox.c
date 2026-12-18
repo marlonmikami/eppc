@@ -17,8 +17,9 @@
  *   /dmap/title/title_std.upl  the layout: the ribbons' y (25 px with Final), part 7
  *                              (Options again, used only by the Prologue menu) moved to
  *                              Jukebox's slot and to the sheet's empty strip (rows 222-252)
- *   /dmap/title/tit_tx01.tm2   the ribbon sheet: Jukebox lit and dark in that strip
- *                              (not yet: for now from mods/, the test version)
+ *   /dmap/title/tit_tx01.tm2   the ribbon sheet: Jukebox lit and dark drawn in that strip
+ *                              (below, "the ribbon"; a sheet whose strip is not empty, e.g.
+ *                              one of the player's own in mods/, is left as it is)
  * Which menu it is: the word 0x556480 (0 Prologue menu, 1 normal); Final: bits 0-4 of
  * the byte 0x4dfde8 all set.
  *
@@ -30,10 +31,15 @@
  *   the result               Final (cursor 5) returns 4, the game's Final
  *   confirm on Jukebox       the confirm sound, then jukebox_open(); the menu stays
  * The title object is *(gp + 6524): +128 state, +132 the cursor's entry. */
+#include <math.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "runtime.h"
 #include "ps2cpu.h"
+#include "jukebox_word.h"
 
 #define MENU_FLAG     0x00556480u     /* 0: the Prologue / Options menu, 1: the normal one */
 #define FINAL_BITS    0x004dfde8u     /* bits 0-4: the five stories finished; all: Final */
@@ -111,6 +117,272 @@ static int patch_upl(uint8_t *b, uint32_t n, int final) {
     return 1;
 }
 
+/* ---- the ribbon -------------------------------------------------------------------
+ * tit_tx01.tm2: 512 x 256, 8-bit, a 256-colour palette (32-bit, alpha 0-255, CSM1
+ * order); lit ribbons in columns 0-255, dark ones in 256-511, each band 30 rows from 3
+ * rows above its top (New Game 33, Load Game 65, Options 96, Gallery 128, Final 161,
+ * Prologue 192); rows 222-255 empty. From the prototype (2026-12-18, docs/SOUNDTRACK.md
+ * "Drawing the ribbon"):
+ * 1. the empty bar: the five ribbons with their own words (Load Game left out: its "Game"
+ *    sits where New Game's does) lined up on their ends, and per pixel the largest group
+ *    that agrees (all channels within 4) averaged; pixels where none agree, from the row
+ * 2. what is left of letters inside the opaque bar (columns 45-179) found against a smooth
+ *    of the bar and filled in from around
+ * 3. the word (jukebox_word.h) over it as its own layer: white over an amber glow on the
+ *    lit side, near-white on the dark one
+ * 4. each pixel the nearest palette colour (premultiplied): the palette and the other
+ *    ribbons stay as they are */
+#define RW 250                        /* the band */
+#define RH 30
+#define SHEET_W 512
+#define SHEET_H 256
+
+typedef struct { float c[RH][RW][4]; } Band;
+
+static int g_pal_lin[256];            /* pixel value -> palette entry (CSM1) */
+
+static int reflect(int i, int n) {    /* scipy's "reflect": d c b a | a b c d | d c b a */
+    while (i < 0 || i >= n) i = i < 0 ? -i - 1 : 2 * n - i - 1;
+    return i;
+}
+
+/* separable Gaussian (scipy gaussian_filter: radius 4 sigma, reflect) of a RH x RW plane */
+static void gauss(const float *in, float *out, float sy, float sx) {
+    float tmp[RH * RW], ky[64], kx[64];
+    int ry = (int)(4.0f * sy + 0.5f), rx = (int)(4.0f * sx + 0.5f);
+    float s = 0;
+    for (int k = -ry; k <= ry; k++) s += ky[k + ry] = expf(-0.5f * (float)(k * k) / (sy * sy));
+    for (int k = -ry; k <= ry; k++) ky[k + ry] /= s;
+    s = 0;
+    for (int k = -rx; k <= rx; k++) s += kx[k + rx] = expf(-0.5f * (float)(k * k) / (sx * sx));
+    for (int k = -rx; k <= rx; k++) kx[k + rx] /= s;
+    for (int y = 0; y < RH; y++)
+        for (int x = 0; x < RW; x++) {
+            float a = 0;
+            for (int k = -ry; k <= ry; k++) a += ky[k + ry] * in[reflect(y + k, RH) * RW + x];
+            tmp[y * RW + x] = a;
+        }
+    for (int y = 0; y < RH; y++)
+        for (int x = 0; x < RW; x++) {
+            float a = 0;
+            for (int k = -rx; k <= rx; k++) a += kx[k + rx] * tmp[y * RW + reflect(x + k, RW)];
+            out[y * RW + x] = a;
+        }
+}
+
+/* 3 x 3 mean (scipy uniform_filter size 3, reflect) */
+static void box3(const float *in, float *out) {
+    for (int y = 0; y < RH; y++)
+        for (int x = 0; x < RW; x++) {
+            float a = 0;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++) a += in[reflect(y + dy, RH) * RW + reflect(x + dx, RW)];
+            out[y * RW + x] = a / 9.0f;
+        }
+}
+
+static void sheet_rgba(const uint8_t *pix, const uint8_t *pal, int x, int y, float out[4]) {
+    const uint8_t *e = pal + 4 * g_pal_lin[pix[y * SHEET_W + x]];
+    for (int k = 0; k < 4; k++) out[k] = e[k];
+}
+
+/* 1. the empty bar of one side (x0: 0 lit, 256 dark) */
+static void bar_clean(const uint8_t *pix, const uint8_t *pal, int x0, Band *out) {
+    static const int tops[5] = {33, 96, 128, 161, 192};
+    static float S[5][RH][RW][4];
+    for (int t = 0; t < 5; t++) {
+        float best = 1e30f; int by = 0, bx = 0;
+        for (int dy = -6; dy <= 6; dy++)
+            for (int dx = -4; dx <= 4; dx++) {
+                int y = tops[t] - 3 + dy, x = x0 + dx;
+                if (y < 0 || y + RH > SHEET_H || x < 0 || x + RW > SHEET_W) continue;
+                double e = 0;
+                for (int r = 0; r < RH; r++)
+                    for (int c = 0; c < RW; c++) {
+                        if (c >= 40 && c < 212) continue;          /* the ends only */
+                        float a[4], b[4];
+                        sheet_rgba(pix, pal, x + c, y + r, a);
+                        sheet_rgba(pix, pal, x0 + c, 30 + r, b);   /* New Game's band */
+                        for (int k = 0; k < 4; k++) e += fabsf(a[k] - b[k]);
+                    }
+                if (e < best) { best = (float)e; by = dy; bx = dx; }
+            }
+        for (int r = 0; r < RH; r++)
+            for (int c = 0; c < RW; c++) sheet_rgba(pix, pal, x0 + bx + c, tops[t] - 3 + by + r, S[t][r][c]);
+    }
+    static uint8_t hole[RH][RW];
+    for (int r = 0; r < RH; r++)
+        for (int c = 0; c < RW; c++) {
+            int agree[5] = {0}, bi = 0;
+            for (int i = 0; i < 5; i++) {
+                for (int j = 0; j < 5; j++) {
+                    float d = 0;
+                    for (int k = 0; k < 4; k++) d = fmaxf(d, fabsf(S[i][r][c][k] - S[j][r][c][k]));
+                    agree[i] += d <= 4.0f;
+                }
+                if (agree[i] > agree[bi]) bi = i;
+            }
+            float sum[4] = {0}; int n = 0;
+            for (int j = 0; j < 5; j++) {
+                float d = 0;
+                for (int k = 0; k < 4; k++) d = fmaxf(d, fabsf(S[bi][r][c][k] - S[j][r][c][k]));
+                if (d <= 4.0f) { for (int k = 0; k < 4; k++) sum[k] += S[j][r][c][k]; n++; }
+            }
+            for (int k = 0; k < 4; k++) out->c[r][c][k] = sum[k] / (float)n;
+            hole[r][c] = agree[bi] < 2;
+        }
+    for (int r = 0; r < RH; r++)
+        for (int c = 0; c < RW; c++) {
+            if (!hole[r][c]) continue;
+            int l = c - 1, h = c + 1;
+            while (l >= 0 && hole[r][l]) l--;
+            while (h < RW && hole[r][h]) h++;
+            if (l < 0 || h >= RW) continue;
+            float wl = (float)(h - c) / (float)(h - l);
+            for (int k = 0; k < 4; k++) out->c[r][c][k] = wl * out->c[r][l][k] + (1 - wl) * out->c[r][h][k];
+        }
+}
+
+/* 2. letter traces inside the opaque bar filled in from around */
+static void bar_heal(Band *b, float thr) {
+    static float rgb[3][RH * RW], num[RH * RW], den[RH * RW], sm[3][RH * RW], tmp[RH * RW];
+    static uint8_t opaque[RH * RW], inside[RH * RW], zone[RH * RW], bad[RH * RW], bad2[RH * RW], good[RH * RW];
+    for (int i = 0; i < RH * RW; i++) {
+        for (int k = 0; k < 3; k++) rgb[k][i] = b->c[i / RW][i % RW][k];
+        opaque[i] = b->c[i / RW][i % RW][3] >= 250.0f;
+    }
+    for (int y = 0; y < RH; y++)                       /* erosion (a cross; outside: not) */
+        for (int x = 0; x < RW; x++) {
+            int i = y * RW + x;
+            inside[i] = opaque[i] && y > 0 && y < RH - 1 && x > 0 && x < RW - 1 &&
+                        opaque[i - RW] && opaque[i + RW] && opaque[i - 1] && opaque[i + 1];
+            zone[i] = inside[i] && x >= 45 && x < 180;
+        }
+    memset(bad, 0, sizeof bad);
+    for (int it = 0; it < 4; it++) {
+        for (int i = 0; i < RH * RW; i++) tmp[i] = inside[i] && !bad[i];
+        gauss(tmp, den, 1.5f, 4.0f);
+        for (int k = 0; k < 3; k++) {
+            float m[RH * RW];
+            for (int i = 0; i < RH * RW; i++) m[i] = rgb[k][i] * tmp[i];
+            gauss(m, num, 1.5f, 4.0f);
+            for (int i = 0; i < RH * RW; i++) sm[k][i] = num[i] / fmaxf(den[i], 1e-6f);
+        }
+        for (int i = 0; i < RH * RW; i++) {
+            float dev = 0;
+            for (int k = 0; k < 3; k++) dev = fmaxf(dev, fabsf(rgb[k][i] - sm[k][i]));
+            bad[i] = zone[i] && dev > thr;
+        }
+    }
+    for (int y = 0; y < RH; y++)                       /* dilation (a cross), within the zone */
+        for (int x = 0; x < RW; x++) {
+            int i = y * RW + x;
+            bad2[i] = zone[i] && (bad[i] || (y > 0 && bad[i - RW]) || (y < RH - 1 && bad[i + RW]) ||
+                                  (x > 0 && bad[i - 1]) || (x < RW - 1 && bad[i + 1]));
+        }
+    int nbad = 0;
+    for (int i = 0; i < RH * RW; i++) { bad[i] = bad2[i]; good[i] = opaque[i] && !bad[i]; nbad += bad[i]; }
+    for (int it = 0; it < 60; it++) {
+        static float out[3][RH * RW];
+        for (int i = 0; i < RH * RW; i++) tmp[i] = good[i];
+        box3(tmp, den);
+        for (int k = 0; k < 3; k++) {
+            float m[RH * RW];
+            for (int i = 0; i < RH * RW; i++) m[i] = rgb[k][i] * good[i];
+            box3(m, out[k]);
+        }
+        int left = 0;
+        static uint8_t fill[RH * RW];
+        for (int i = 0; i < RH * RW; i++) fill[i] = den[i] > 0.1f && !good[i] && bad[i];
+        for (int i = 0; i < RH * RW; i++)
+            if (fill[i]) { for (int k = 0; k < 3; k++) rgb[k][i] = out[k][i] / fmaxf(den[i], 1e-6f); good[i] = 1; }
+        for (int i = 0; i < RH * RW; i++) left += bad[i] && !good[i];
+        if (!left) break;
+    }
+    for (int k = 0; k < 3; k++) {
+        gauss(rgb[k], tmp, 0.7f, 0.7f);
+        for (int i = 0; i < RH * RW; i++) if (bad[i]) rgb[k][i] = tmp[i];
+    }
+    for (int i = 0; i < RH * RW; i++)
+        for (int k = 0; k < 3; k++) b->c[i / RW][i % RW][k] = rgb[k][i];
+    (void)nbad;
+}
+
+/* 3. the word over the bar */
+static void lay_word(Band *b, int lit) {
+    static const float fill_lit[3] = {254.20f, 253.72f, 254.40f}, glow[3] = {133.47f, 73.40f, 23.04f};
+    static const float strength = 3.1532f, sigma = 1.1668f, gam = 1.01986f;
+    static float cov[RH * RW], g[RH * RW];
+    for (int i = 0; i < RH * RW; i++) cov[i] = k_jukebox_word[i / RW][i % RW] / 255.0f;
+    if (lit) {
+        gauss(cov, g, sigma, sigma);
+        for (int i = 0; i < RH * RW; i++) g[i] = fminf(fmaxf(strength * g[i], 0.0f), 1.0f);
+    } else memset(g, 0, sizeof g);
+    for (int i = 0; i < RH * RW; i++) {
+        float *px = b->c[i / RW][i % RW];
+        float cc = lit ? powf(cov[i], gam) : cov[i];
+        float at = cc + g[i] * (1 - cc), ab = px[3] / 255.0f, a = at + ab * (1 - at);
+        for (int k = 0; k < 3; k++) {
+            float f = lit ? fill_lit[k] : 250.0f;
+            float ct = (f * cc + glow[k] * g[i] * (1 - cc)) / fmaxf(at, 1e-6f);
+            px[k] = (ct * at + px[k] * ab * (1 - at)) / fmaxf(a, 1e-6f);
+        }
+        px[3] = a * 255.0f;
+    }
+}
+
+/* 4. the nearest palette colour (premultiplied rgb and alpha) */
+static int nearest(const uint8_t *pal, const float c[4]) {
+    float a = fminf(fmaxf(c[3], 0.0f), 255.0f), best = 1e30f;
+    float p[4] = {c[0] * a / 255.0f, c[1] * a / 255.0f, c[2] * a / 255.0f, a};
+    int bi = 0;
+    for (int v = 0; v < 256; v++) {
+        const uint8_t *e = pal + 4 * g_pal_lin[v];
+        float ea = e[3], d = 0;
+        for (int k = 0; k < 3; k++) { float q = e[k] * ea / 255.0f - p[k]; d += q * q; }
+        d += (ea - p[3]) * (ea - p[3]);
+        if (d < best) { best = d; bi = v; }
+    }
+    return bi;
+}
+
+static int draw_ribbon(uint8_t *b, uint32_t n) {
+    if (n < 16 + 48 || memcmp(b, "TIM2", 4)) return 0;
+    uint32_t pos = b[5] == 1 ? 128 : 16;
+    if (pos + 48 > n) return 0;
+    const uint8_t *h = b + pos;
+    uint32_t isz = rd32le(h + 8), hsz = (uint32_t)(h[12] | h[13] << 8), colors = (uint32_t)(h[14] | h[15] << 8);
+    int ctype = h[18], itype = h[19], w = h[20] | h[21] << 8, hh = h[22] | h[23] << 8;
+    if (itype != 5 || (ctype & 0x3f) != 3 || colors != 256 || w != SHEET_W || hh != SHEET_H ||
+        isz != SHEET_W * SHEET_H || (uint64_t)pos + hsz + isz + 1024 > n) return 0;
+    uint8_t *pix = b + pos + hsz;
+    const uint8_t *pal = pix + isz;
+    for (int k = 0; k < 256; k++)
+        g_pal_lin[k] = (ctype & 0x80) ? k : (k & ~0x18) | ((k & 0x08) << 1) | ((k & 0x10) >> 1);
+    for (int y = SHEET_STRIP - 3; y < SHEET_H; y++)       /* the strip: empty in the game's sheet */
+        for (int x = 0; x < SHEET_W; x++)
+            if (pal[4 * g_pal_lin[pix[y * SHEET_W + x]] + 3]) {
+                ep_log("jukebox", "tit_tx01.tm2: the strip at row %d is not empty: the sheet is left as it is", y);
+                return 1;
+            }
+    static Band band;
+    for (int side = 0; side < 2; side++) {
+        int x0 = side ? 256 : 0;
+        bar_clean(pix, pal, x0, &band);
+        bar_heal(&band, side ? 5.0f : 9.0f);
+        lay_word(&band, !side);
+        for (int r = 0; r < RH; r++)
+            for (int c = 0; c < RW; c++)
+                pix[(SHEET_STRIP - 3 + r) * SHEET_W + x0 + c] = (uint8_t)nearest(pal, band.c[r][c]);
+    }
+    const char *dump = getenv("EP_JUKEBOX_DUMP");      /* the sheet as drawn, for checks */
+    if (dump && *dump) {
+        FILE *f = fopen(dump, "wb");
+        if (f) { fwrite(b, 1, n, f); fclose(f); ep_log("jukebox", "sheet written to %s", dump); }
+    }
+    return 1;
+}
+
 /* ---- the files, as the game loads them (iop_ezmidi.c, before they reach EE memory) --- */
 void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n) {
     if (pos || _strnicmp(path, "/dmap/title/", 12)) return;
@@ -128,6 +400,10 @@ void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n
             g_menu = 0;
             ep_log("jukebox", "title_std.upl is not the one expected: no Jukebox entry (part 7 shows at its place)");
         }
+    } else if (!_stricmp(f, "tit_tx01.tm2") && g_menu) {
+        clock_t t0 = clock();
+        if (!draw_ribbon(buf, n)) ep_log("jukebox", "tit_tx01.tm2 is not the one expected: the Jukebox ribbon is empty");
+        else ep_log("jukebox", "the Jukebox ribbon drawn (%.1f ms)", (double)(clock() - t0) * 1000.0 / CLOCKS_PER_SEC);
     }
 }
 
