@@ -313,8 +313,11 @@ start: the owner's "Restart"). The prompt bar reads Play, Pause, Back, Select: t
 menu's bar (sys009, in the prompt style in use) with OK drawn as "Play" and a Square "Pause"
 put in, spaced as the game's Circle Back (34 px of glow, the button 22 x 22, the word); the
 words in the game's font as the painted ones (white, a solid red-brown edge: overlay.cpp
-g_gprompt), the Square button from sysicn (the game's icon sheet, 74,2 20 x 20, read on each
-opening for the prompt style). The scrollbar as the shop's Buy list draws it (texmap page
+g_gprompt). All four buttons from sysicn (the game's icon sheet, as the Gallery and most
+screens show them; read on each opening for the prompt style), not sys009's, which have a red
+ring (owner, 2026-12-18): the strip's button columns (30-53, 129-152, 226-250) get its glow and
+sysicn's Cross 26,2 / Square 74,2 / Circle 2,2 (20 x 20) / d-pad 2,50 over it, drawn 22 x 22.
+Test with the original style: EP_PROMPTS=0. The scrollbar as the shop's Buy list draws it (texmap page
 p014): sys020 sprite 4 the track along the rows, sprite 5 the gold handle, its length the
 share of rows shown (only the track's solid rows 148-249 are stretched: its ends are clear, and
 the handle would pass them). A song that plays once (bgm061, 087, 088, 090) ends and its row is no

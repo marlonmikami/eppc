@@ -2107,23 +2107,43 @@ static void draw_jukebox(void *rtv, int width, int height) {
         pair(MENU_PARTS, 152, 0, 64, 120, 0, 328 + yf, p);
         /* the prompt bar: OK becomes Play (the game's piece cut after its button, the glow
          * between the words stretched under the new word, the rest moved along); then Square
-         * Pause, spaced as the game's Circle Back (34 px of glow, the button, the word 5 px on;
-         * the button from sysicn, the game's icon sheet) */
+         * Pause, spaced as the game's Circle Back (34 px of glow, the button, the word 5 px on).
+         * The buttons: sysicn's, the game's icon sheet (as the Gallery and most screens show
+         * them), not sys009's with their red ring (owner, 2026-12-18): the strip's button
+         * columns (30-53, 129-152, 226-250) get its glow and sysicn's button over it, 20 x 20
+         * drawn 22 x 22 as the bar's ("grow" 1); read for the prompt style in use. */
         if (g_gprompt) {
             const MenuTex *ic = menu_art_tex(MENU_JB_ICONS);
             float wp = prompt_word(dl, "Play", 0, 0, 16, 0, false), d = (wp + 6) - 41;
             float S = ic ? 63 + prompt_word(dl, "Pause", 0, 0, 16, 0, false) : 0;
-            float x0 = c - (360 + d + S) / 2, xs = x0 + 97 + d;
-            put(MENU_PARTS, 0, 120, 56, 40, x0, 404 + yf, false, p);
-            if (p > 0) art_part(dl, MENU_PARTS, 100, 120, 6, 40, x0 + 56, 404 + yf, xs + S, 444 + yf, false, false, col(p));
-            prompt_word(dl, "Play", x0 + 59, 404 + yf + 13, 16, p, p > 0);
+            float x0 = c - (360 + d + S) / 2, xs = x0 + 97 + d, B = xs + S, y = 404 + yf;
+            auto strip = [&](float a, float b, float x) { put(MENU_PARTS, a, 120, b - a, 40, x, y, false, p); };
+            auto glow = [&](float x, float w) {
+                if (p > 0) art_part(dl, MENU_PARTS, 100, 120, 6, 40, x, y, x + w, y + 40, false, false, col(p));
+            };
+            auto button = [&](float u, float v, float x) {
+                if (p > 0) art_part(dl, MENU_JB_ICONS, u, v, 20, 20, x, y + 10, x + 22, y + 32, false, false, col(p));
+            };
             if (ic) {
-                if (p > 0)    /* 20 x 20 drawn 22 x 22, as the prompt bar's buttons ("grow" 1) */
-                    art_part(dl, MENU_JB_ICONS, 74, 2, 20, 20, xs + 33, 404 + yf + 10, xs + 55, 404 + yf + 32, false, false, col(p));
-                prompt_word(dl, "Pause", xs + 60, 404 + yf + 13, 16, p, p > 0);
+                strip(0, 30, x0);
+                glow(x0 + 30, B - (x0 + 30));
+                strip(97, 129, B);
+                glow(B + 32, 24);
+                strip(153, 226, B + 56);
+                glow(B + 129, 25);
+                strip(251, 256, B + 154);
+                button(26, 2, x0 + 31);         /* Cross */
+                button(74, 2, xs + 33);         /* Square */
+                button(2, 2, B + 33);           /* Circle */
+                button(2, 50, B + 131);         /* the d-pad (its 24 x 24 cell, 2 in) */
+                prompt_word(dl, "Pause", xs + 60, y + 13, 16, p, p > 0);
+            } else {                            /* (no icon sheet: the bar's own buttons) */
+                strip(0, 56, x0);
+                glow(x0 + 56, B - (x0 + 56));
+                strip(97, 256, B);
             }
-            put(MENU_PARTS, 97, 120, 159, 40, xs + S, 404 + yf, false, p);
-            put(MENU_PARTS, 96, 160, 104, 40, xs + S + 159, 404 + yf, false, p);
+            prompt_word(dl, "Play", x0 + 59, y + 13, 16, p, p > 0);
+            put(MENU_PARTS, 96, 160, 104, 40, B + 159, y, false, p);
         } else {
             put(MENU_PARTS, 0, 120, 256, 40, c - 180, 404 + yf, false, p);
             put(MENU_PARTS, 96, 160, 104, 40, c + 76, 404 + yf, false, p);
