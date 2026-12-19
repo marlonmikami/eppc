@@ -130,8 +130,18 @@ The title's pages, opening and closing (measured at normal speed, 2026-12-18; fr
   and load too) shows its messages with f_0020b0f8(ctx, message): the text handed to the
   screen's box callback (*0x4cabb8 = 0x002f0360), 1 once shown. Message 2 is "Checking the
   memory card" (state 1 at 0x0020a0b4, then each frame while the saves are listed from
-  0x0020a140); errors are other messages ("There is no memory card", ...). The start-up check
-  before the title has its own ("... is corrupt ... Start the game anyway?").
+  0x0020a140); errors are other messages ("There is no memory card", ...). The messages by
+  number (the table at 0x004caac8: the Japanese texts, Shift-JIS; the English from a lookup
+  after): 2 checking the card, 33 "choose where to load", 36 "Loading from the memory card"
+  (a save read), 20 (empty, after a load), 28 "choose where to save", 30 "Creating save data
+  on memory card ... Please do not remove" (a save written), 32 "Save successful.". The start-up check
+  before the title has its own (f_0020a788; object at *(gp - 16068): +28 state, +36 the message
+  number, -1 none, 4 "Checking the memory card"; its errors are questions such as "... is
+  corrupt ... Start the game anyway?" and "No memory card ... continue without saving?"). Its
+  box callbacks, a table at 0x004cabc8 (the Load / save screen's box, *(gp - 1744)): +4
+  0x002f0610 destroy, +8 0x002f0648 make and show (each frame from state 3, and at state 2;
+  answers 1), +12 0x002f0738 close, +16 0x002f07e8 a question (Yes / No; needs the box), +20
+  0x002f08b0 the text. All but the question do nothing without a box.
 - The status screens' animations (the layout library; logged 2026-12-18 with a hook on each):
   f_003136d0(part, ptr, mode, f12 delay, f13 frames) slides a part (mode 2 in, 1 out), and
   f_00312eb0(part, 12, ..., f12 frame) sets the event at its end (called 12 bytes after the

@@ -986,6 +986,31 @@ title's Load (LOAD), the camp's Save (SAVE) through a save; improved menuing off
 header; the Gallery's edges and page turns, the Jukebox (identical), the recordings to their
 ends. Test scripts: build/menu_test/card_load.txt, card_save.txt (rec4 saves), card_edges.txt.
 
+The memory card's reading and writing boxes hidden (2026-12-19; owner's goal "hide all reading
+memory card messages"). Each message of the card menu logged once with its table entry (the
+Japanese texts, decoded as Shift-JIS) along the title's load and the camp's save, improved
+menuing on and off: besides 2 (checking, already hidden) the boxes that stand while the card
+is used are 36 "Loading from the memory card" (about a second with improved menuing off, 10
+frames on) and 30 "Creating save data" (the same); both now reported shown without the box, as
+2 (menu_fade.c menu_card_message_skip). Kept: the prompts (33, 28), questions, errors, and 32
+"Save successful." (it stays until a button, owner). The start-up check also showed "Checking
+the memory card (PS2) in MEMORY CARD slot 1" for a few frames (owner: "right as the game is
+starting"; a first boot test with a shot every 0.5 s missed it, one every 0.1 s caught it). That
+check, f_0020a788, has its own path: the message number at its object's +36 (read at 0x0020a828
+and, on the first frame, in the delay slot at 0x0020aa68: the second found with EP_WATCH_READS
+after patching only the first left the text), and a box made and shown by a callback
+(0x002f0648) whether or not there is text: holding the text back left an empty box opening and
+closing. Now with improved menuing the box is not made until an error is to be shown; an error
+comes as a question (Yes / No through 0x002f07e8, which needs the box: made just before it, patch
+at 0x0020acf8) or as another message number (its text a frame later). Checked at normal speed,
+a shot per frame: a normal boot black until the title (which comes about 0.5 s sooner); no card
+(EP_TEST_MC_NOCARD=0) and a damaged system file (bytes flipped in a copy): the question shows as
+before, without the checking box, and Yes reaches the title; improved menuing off unchanged.
+Checked
+frame by frame at normal speed (build/menu_test/load_frames.txt, save_frames.txt and their
+_off copies, rec4 saves): no box, no empty frame; the new save listed after it; the recordings
+to their ends.
+
 One prompt bar (2026-12-19; owner: "the prompts without any red outline around the buttons",
 two text styles tried, the red-brown edge of the game's bar and the plain white of the New Game
 screen's, then "go with the plain style"). With improved menuing the Options, Load / save,

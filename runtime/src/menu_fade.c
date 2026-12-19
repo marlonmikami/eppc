@@ -134,9 +134,12 @@ uint32_t menu_page_slides_busy(uint32_t busy) {
 
 /* The card menu (f_00209fa0, the Load / save screens) shows its messages through
  * f_0020b0f8(ctx, message), which hands the text to the screen's box and returns 1 once the
- * box has shown it (at least 60 frames; 10 with improved menuing). Message 2, "Checking the
- * memory card", stays up while the saves are read, which the port does at once. With improved
- * menuing it is reported shown without the box. Its errors are other messages and still show. */
+ * box has shown it (at least 60 frames; 10 with improved menuing). The messages that stand
+ * while the card is used: 2 "Checking the memory card" (the saves listed), 36 "Loading from the
+ * memory card" (a save read), 30 "Creating save data" (a save written); the port does each at
+ * once. With improved menuing they are reported shown without the box (owner, 2026-12-19: hide
+ * every reading-the-card message). Still shown: the prompts (33 choose where to load, 28 where
+ * to save), the result (32 "Save successful."), questions and errors. */
 /* the message box's minimum time (f_002f0cd0): 60 frames, 10 with improved menuing (the
  * message still shows) */
 uint32_t menu_card_box_frames(uint32_t frames) {
@@ -144,10 +147,51 @@ uint32_t menu_card_box_frames(uint32_t frames) {
 }
 
 int menu_card_message_skip(uint32_t message) {
-    static int logged;
-    if (message != 2 || !config_bool("General", "improved_menus")) return 0;
-    if (!logged) { logged = 1; ep_log("menu", "\"Checking the memory card\" not shown (improved menuing)"); }
+    static uint64_t logged;
+    /* 2 checking the card, 36 reading a save (loading), 30 writing one (saving) */
+    if ((message != 2 && message != 36 && message != 30) || !config_bool("General", "improved_menus")) return 0;
+    if (!(logged >> message & 1)) {
+        logged |= 1ull << message;
+        ep_log("menu", "\"%s the memory card\" not shown (improved menuing)",
+               message == 2 ? "Checking" : message == 36 ? "Reading" : "Writing to");
+    }
     return 1;
+}
+
+/* The start-up card check (f_0020a788, before the title) shows its own messages: each frame the
+ * number at its object's +36 (-1 none), its text handed to a box callback (read at 0x0020a828,
+ * and on the first frame at 0x0020aa68: both patched; found with EP_WATCH_READS). 4 is
+ * "Checking the memory card (PS2) in MEMORY CARD slot 1", up a few frames while the port reads
+ * the card at once. The box itself is made and shown by another callback (0x002f0648, called
+ * each frame from state 3 on, and at state 2; it always answers 1), so it opened empty when only
+ * the text was held back. With improved menuing (owner, 2026-12-19) neither is shown until an
+ * error is to be. Errors come two ways: a question ("No memory card ... continue without
+ * saving?", the callback at 0x4cabd8, 0x002f07e8, which needs the box: it is made just before,
+ * patch at 0x0020acf8), or another message number at +36 (its text waits a frame, so that the
+ * box is made first). The box's close and destroy callbacks (0x002f0738, 0x002f0610) and the
+ * text callback do nothing without a box. */
+static int g_boot_card_error;      /* the start-up check has an error to show */
+int menu_boot_box_skip(void) {
+    return !g_boot_card_error && config_bool("General", "improved_menus");
+}
+/* before the check's question: 1 when the box was held back (the caller makes it now) */
+int menu_boot_box_need(void) {
+    if (!menu_boot_box_skip()) return 0;
+    g_boot_card_error = 1;
+    return 1;
+}
+int32_t menu_boot_card_message(int32_t m) {
+    static int logged;
+    if (!config_bool("General", "improved_menus")) return m;
+    if (m == 4) {
+        if (!logged) { logged = 1; ep_log("menu", "start-up \"Checking the memory card\" not shown (improved menuing)"); }
+        return -1;
+    }
+    if (m >= 0 && !g_boot_card_error) {       /* an error: the box from the next frame, its text then */
+        g_boot_card_error = 1;
+        return -1;
+    }
+    return m;
 }
 
 /* ---- when a page takes buttons -------------------------------------------------------
