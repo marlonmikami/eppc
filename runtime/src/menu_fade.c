@@ -150,6 +150,51 @@ int menu_card_message_skip(uint32_t message) {
     return 1;
 }
 
+/* ---- when a page takes buttons -------------------------------------------------------
+ * The game's pages start reading buttons at their own moments (measured 2026-12-19, frames
+ * after the Cross that chose them, improved menuing): Options 34 (after its opening), Load
+ * Game 47 (its cursor's pop-in done: f_002f4118, asked only in its list state, after the
+ * card reading), the Gallery 19, the Jukebox (runtime/src/jukebox.c) 10. Owner: all at
+ * Options' moment. A press before it is lost, as on Options: the pad reports the buttons
+ * released, and one held over the moment stays released until let go. */
+#define TITLE_TO_PAGE 0x00264fc0u     /* the title's ScreenFade_ToBlack(30): a page chosen */
+#define PAGE_INPUT_FRAMES 34
+static volatile long g_page_opened = -1000000;
+static volatile int g_page_direct;   /* the page reads the pad block itself (Load Game) */
+
+/* frames: 1 when the page was chosen a frame before (the title's fade comes the frame after
+ * the press; the Jukebox is chosen on the press's frame). direct: the page reads the pad
+ * block itself, a frame sooner than pages that read through their input objects */
+void menu_page_opened(int frames_ago, int direct) {
+    extern volatile long g_vblank_count;
+    g_page_opened = g_vblank_count - frames_ago;
+    g_page_direct = direct;
+}
+
+int menu_page_input_ready(void) {
+    extern volatile long g_vblank_count;
+    return !config_bool("General", "improved_menus") || g_vblank_count - g_page_opened >= PAGE_INPUT_FRAMES;
+}
+
+/* the pad driver's buttons (runtime/src/iop_pad.c): none before the page listens */
+uint16_t menu_page_buttons(uint16_t buttons) {
+    static uint16_t held;     /* down while the page did not listen: released until let go */
+    extern volatile long g_vblank_count;
+    int ready = !config_bool("General", "improved_menus")
+             || g_vblank_count - g_page_opened >= PAGE_INPUT_FRAMES + g_page_direct;
+    if (!ready) { held |= buttons; return 0; }
+    held &= buttons;
+    return buttons & (uint16_t)~held;
+}
+
+/* Load Game in its list state: f_002f4118 says its cursor is still popping in; meanwhile the
+ * page only queues presses (acted on when the cursor is in). Improved menuing: not busy from
+ * Options' moment (the list state comes only after the card reading) */
+uint32_t menu_load_busy(uint32_t busy) {
+    if (!config_bool("General", "improved_menus")) return busy;
+    return busy && !menu_page_input_ready();
+}
+
 uint32_t menu_fade_frames(uint32_t ra, uint32_t frames) {
     uint32_t n = frames;
     /* the title starting again after a page: the title object's +144 is 0 (set for its
@@ -165,6 +210,12 @@ uint32_t menu_fade_frames(uint32_t ra, uint32_t frames) {
      * copy is patched at the next menu fade (opening a page) */
     if (title_shows) title_script_set(config_bool("General", "improved_menus"));
     if (ra - 8 == TITLE_FROM_BLACK) title_shows = 1;
+    if (ra - 8 == TITLE_TO_PAGE) {      /* Load Game, Options, Gallery (title cursor +132: 1-3) */
+        uint32_t t, entry;
+        memcpy(&t, g_ram + 0x55a3f0u + 6524u, 4);
+        memcpy(&entry, g_ram + (t & 0x1ffffffu) + 132, 4);
+        if (t && entry >= 1 && entry <= 3) menu_page_opened(1, entry == 1);  /* 1: Load Game */
+    }
     if (!(ra >= COPYRIGHT_FIRST && ra < COPYRIGHT_END) && config_bool("General", "improved_menus")) n = 1;
     ep_log("menu", "screen fade from %08x: %u frames%s", ra - 8, frames, n != frames ? " -> 1 (improved menuing)" : "");
     return n;
@@ -177,24 +228,38 @@ uint32_t menu_fade_frames(uint32_t ra, uint32_t frames) {
  * fades itself in with a colour fade of its own, and holds its cursor back with a delay of
  * its own (f_002f3d78). Each call site that improved menuing
  * changes is listed here: one table for the menus' timings. */
-enum { KEEP, INSTANT };
+/* KEEP: the game's timing; INSTANT: at once; QUICK: delay and length times QUICK_SCALE
+ * (the animation kept, sooner and shorter) */
+enum { KEEP, INSTANT, QUICK };
+#define QUICK_SCALE (1.0f / 4.0f)
 static const struct { uint32_t site; int what; const char *what_it_is; } k_sites[] = {
     {0x002f17f0, INSTANT, "Load: its fade in (30 frames)"},
     {0x002f1c60, INSTANT, "Load: its fade out (30 frames)"},
-    {0x002f31b8, INSTANT, "Load: the save slots slide in, one after another"},
+    {0x002f31b8, QUICK, "Load: the save slots slide in, one after another (each 15 after the last, 20 frames)"},
     {0x002f3154, INSTANT, "Load: the save slots slide out"},
     {0x002f2908, INSTANT, "Load: the corners slide out"},
     {0x002f2768, INSTANT, "Load: the prompt bar slides out"},
     {0x002f25c0, INSTANT, "Load: the banner slides out"},
     {0x002f1ab4, INSTANT, "Load: the card check waits for the opening slides (state 5)"},
     {0x002f1ad0, INSTANT, "Load: the same wait again (state 6)"},
-    {0x002f135c, INSTANT, "Load: the cursor held back 50 frames, the slots' slide in"},
+    {0x002f135c, QUICK, "Load: the cursor held back 50 frames, the slots' slide in (quick with it)"},
 };
 
-static int site_instant(uint32_t site) {
+static int site_kind(uint32_t site) {
     for (unsigned k = 0; k < sizeof k_sites / sizeof k_sites[0]; k++)
-        if (k_sites[k].site == site) return k_sites[k].what == INSTANT && config_bool("General", "improved_menus");
-    return 0;
+        if (k_sites[k].site == site) return config_bool("General", "improved_menus") ? k_sites[k].what : KEEP;
+    return KEEP;
+}
+
+static int site_instant(uint32_t site) { return site_kind(site) == INSTANT; }
+
+/* a float frame count scaled for a QUICK site (at least 1 frame for a length) */
+static void scale_frames(uint32_t *v, float min) {
+    float f;
+    memcpy(&f, v, 4);
+    f = (float)(int)(f * QUICK_SCALE + 0.5f);
+    if (f < min) f = min;
+    memcpy(v, &f, 4);
 }
 
 /* a frame count set by the game's code at a listed site (an li of the count) */
@@ -204,7 +269,9 @@ uint32_t menu_site_frames(uint32_t site, uint32_t frames) {
 
 void menu_slide_time(uint32_t ra, uint32_t mode, uint32_t *delay, uint32_t *frames) {
     (void)mode;
-    if (!site_instant(ra - 8)) return;
+    int kind = site_kind(ra - 8);
+    if (kind == QUICK) { scale_frames(delay, 0); scale_frames(frames, 1); return; }
+    if (kind != INSTANT) return;
     float d = 0, f = 1;
     memcpy(delay, &d, 4); memcpy(frames, &f, 4);
 }
@@ -256,7 +323,9 @@ int mc_task_again(int k) {
 
 /* a delay (float frames) passed by a listed call site */
 void menu_site_delay(uint32_t ra, uint32_t *delay) {
-    if (!site_instant(ra - 8)) return;
+    int kind = site_kind(ra - 8);
+    if (kind == QUICK) { scale_frames(delay, 0); return; }
+    if (kind != INSTANT) return;
     float d = 0;
     memcpy(delay, &d, 4);
 }

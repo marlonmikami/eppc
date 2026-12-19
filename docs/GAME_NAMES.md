@@ -150,6 +150,15 @@ The title's pages, opening and closing (measured at normal speed, 2026-12-18; fr
   With improved menuing the check starts during the slides: the slots at ~60 frames. The
   in-game Save screen is the same code (tested: saves with improved menuing on and off).
   Improved menuing: runtime/src/menu_fade.c's table of call sites.
+- When a page takes Back (frames after the Cross that chose it, 2026-12-19, improved menuing,
+  before the change below): the Jukebox 10, the Gallery 19, Options 34 (its opening done),
+  Load Game 47. Load's list function f_002f0f78 (list state, +4 == 1, only after the card
+  reading) asks f_002f4118 at 0x002f0ff4, the cursor's pop-in still running (vt+8); while it
+  is, presses are only queued (+16) and acted on after. Load reads the pad block itself
+  (0x004cabe2), a frame sooner than pages that read through their input objects (f_0037ea28).
+  Improved menuing: every page from frame 34 (menu_fade.c menu_page_input_ready; the pad
+  reports no buttons before, menu_page_buttons in iop_pad.c; Load's busy answer cleared at
+  0x002f0ff4; the Jukebox's own gate, jukebox.c page_ready). Measured: 34 on all four.
 - Options, Gallery: the shared screen fade in; Options' banner slides, the Gallery is one
   picture. Out: the screen fade, then (Options) its parts' close slides waited for.
 

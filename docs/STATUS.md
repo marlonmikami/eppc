@@ -30,8 +30,9 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 improved_menus`, on by default; the owner's goal "quicker, consistent menus"). Done: the title's
 pages open and close without the fades, the title comes back at once, no input lock after a
 page, Cross starts the game; Load Game / the save screen without the card check box, fade and
-slot slides, slots and cursor while the banner slides in (runtime/src/menu_fade.c, its table
-of call sites); the Jukebox closes like Options. The memory card is read at the PC's speed,
+a quick slot slide (a quarter of the game's timing) while the banner slides in
+(runtime/src/menu_fade.c, its table of call sites); the Jukebox closes like Options; every
+title page takes Back at Options' moment (frame 34; GAME_NAMES "When a page takes Back"). The memory card is read at the PC's speed,
 always (the setting fast_memory_card removed). Next: the Gallery drawn like the other pages
 (banner slide, corners), then consistent OK / BACK prompts. docs/GAME_NAMES.md "The title's
 pages", HISTORY.md "Memory card read at the PC's speed".

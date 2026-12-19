@@ -459,6 +459,7 @@ int jukebox_title_chosen(Cpu *c) {
         return 1;
     }
     g_title_obj = t;
+    { void menu_page_opened(int, int); menu_page_opened(0, 0); }
     jukebox_page_open();
     return 1;
 }
@@ -494,7 +495,11 @@ long jukebox_page_frames(void) { extern volatile long g_vblank_count; return g_v
 long jukebox_page_closing(void) { extern volatile long g_vblank_count; return g_closing ? g_vblank_count - g_close_v0 : -1; }
 int jukebox_page_fast(void) { return g_fast; }
 /* the screen takes buttons (Esc too): with improved menuing at once, else once it is in */
-static int page_ready(void) { return g_fast || jukebox_page_frames() >= JB_OPEN_DONE; }
+/* buttons: with improved menuing at Options' moment (menu_fade.c), else once the opening is done */
+static int page_ready(void) {
+    int menu_page_input_ready(void);
+    return g_fast ? menu_page_input_ready() : jukebox_page_frames() >= JB_OPEN_DONE;
+}
 static void play_stop(int frames);
 /* Back to the title the way the game's own screens come back: the title object to state 0,
  * as their end does. State 0 (f_00264b38) runs the title's script again from its start (the

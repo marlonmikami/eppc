@@ -903,6 +903,22 @@ it past its time cap. 13 is the owner's recording from before Monster info while
 The setting fast_memory_card is gone (owner): the
 reading is always fast, the short message boxes are part of improved_menus.
 
+## Title pages: quick slot slide, Back at one moment (2026-12-19)
+
+Owner: Load's slots appearing at once felt jarring; slide them, faster (a third, then "slightly
+faster": a quarter of the game's timing, the cursor's 50-frame wait scaled with it; menu_fade.c
+QUICK). Then: why can the Jukebox be left at once and Load only late? Measured with one Circle
+per frame (scripts, lockstep, frames after the Cross): Jukebox 10, Gallery 19, Options 34, Load
+47 (its cursor's pop-in, f_002f4118, docs/GAME_NAMES.md "When a page takes Back"). Leaving Load
+early is safe once its card reading is done (the list state comes only after it). Owner: all at
+Options' moment. menu_page_opened (the title's page fade, the Jukebox's choice) starts the
+count; the pad driver reports no buttons before frame 34 (a button held over it stays released
+until let go); Load's busy answer is cleared from then. Load reads the pad block itself, a frame
+sooner than the others, so its mask lasts one frame more. Result: 34 on all four (13 frames
+around it, each page); improved menuing off: the game's own moments. Checked: Back on frame 34
+on Load, Load again, a save loaded and saved to a new slot; the no-card message; recordings
+and Jukebox scripts as before (2 alone, 13 the known divergence).
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

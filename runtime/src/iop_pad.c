@@ -179,6 +179,8 @@ static void pad_read_host(PadState *s) {
         s->buttons = 0;
         s->lx = s->ly = s->rx = s->ry = 0x80;
     }
+    /* a title page that does not listen yet (improved menuing): its buttons held back */
+    { uint16_t menu_page_buttons(uint16_t); s->buttons = menu_page_buttons(s->buttons); }
 }
 
 /* ---- the pad area -------------------------------------------------------------- */
