@@ -797,3 +797,14 @@ is now handled.
   only your own drawing of the word's coverage, drawn in place (shifting a drawn word cut a
   letter at the canvas edge). (6) A new player setting: the runs write it into the build's
   settings file; the test runner now puts that file back after each batch.
+- 2026-12-19 Eternal Poison: **drawing the port's own piece in step with a game screen.** (1) A
+  screen moves several parts with one routine (here a layout library's slide, called from
+  four sites at once): to learn which call moves which part, make each call instant in turn
+  (a temporary env switch at the hook) and take shots mid-opening; one run per site. (2) Then
+  measure, don't eyeball: one run with only the game's piece drawn and one with only the
+  port's, the top row of a distinctive feature (a coloured icon) per shot, frame by frame,
+  opening and closing. Both errors found were one frame. (3) Small icons are never stretched
+  by a fraction (20 to 22 px doubles a row and a column: a dent in a round button); make
+  them at the target size from a larger source, or draw them texel for texel. A sheet's
+  pasted buttons may carry the background they were pasted over: take them from where they
+  sit on a clear background.
