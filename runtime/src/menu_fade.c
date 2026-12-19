@@ -269,6 +269,12 @@ uint32_t menu_site_frames(uint32_t site, uint32_t frames) {
 
 void menu_slide_time(uint32_t ra, uint32_t mode, uint32_t *delay, uint32_t *frames) {
     (void)mode;
+    {   /* the Load / save screen's banner: its header follows it (gallery.c) */
+        void card_header_slide(uint32_t site, float delay);
+        float d;
+        memcpy(&d, delay, 4);
+        card_header_slide(ra - 8, d);
+    }
     int kind = site_kind(ra - 8);
     if (kind == QUICK) { scale_frames(delay, 0); scale_frames(frames, 1); return; }
     if (kind != INSTANT) return;

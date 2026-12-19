@@ -17,7 +17,14 @@
  * The picture on screen is a few vblanks older than the game's state (the graphics thread runs
  * behind: 4 vblanks in a lockstep test). Each update's answer is kept per vblank, and the frame
  * drawn over a picture follows the answer of that picture's vblank (gfx_shown_vblank), so it
- * darkens with the page it lies on. */
+ * darkens with the page it lies on.
+ *
+ * The Load / save screen (the title's Load Game, the camp's Save and Load) gets the same header
+ * (owner, 2026-12-19): its update f_002f0a20 (a0 its object, each frame from its opening to its
+ * close) calls card_screen_tick (improved_menus patch at 0x002f0a20); the banner's slides
+ * (f_003136d0 from 0x002f2624 in, 0x002f25c0 out: menu_fade.c menu_slide_time) say when it is
+ * up. The game's own banner, word and corners are not drawn then (jukebox.c: their texels made
+ * clear as the sheets load). */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,11 +34,47 @@
 #define GALLERY_FADE_PTR 0x552f70u
 #define HIST 64
 
-typedef struct { long vblank; int shown; long frames; float dark; } Answer;
-static Answer g_hist[HIST];                 /* by vblank & (HIST - 1) */
-static volatile uint32_t g_obj;             /* the Gallery screen object */
-static volatile long g_seen = -1000000;     /* the vblank of its last update */
-static volatile long g_opened = -1;        /* the vblank its page first showed, -1: not yet */
+typedef struct { long vblank; int shown; long frames; float dark; int word; } Answer;
+/* a screen followed per update: its answers by vblank & (HIST - 1) */
+typedef struct { Answer hist[HIST]; volatile uint32_t obj; volatile long seen; } Track;
+static Track g_gal = {.seen = -1000000};    /* the Gallery screen */
+static Track g_card = {.seen = -1000000};   /* the Load / save screen */
+static volatile long g_opened = -1;        /* the vblank the Gallery's page first showed, -1: not yet */
+
+/* an update at vblank v: a new visit when the object changed or updates stopped for a while */
+static int track_new_visit(const Track *t, uint32_t obj, long v) { return v - t->seen > 2 || obj != t->obj; }
+static void track_put(Track *t, uint32_t obj, long v, int shown, long frames, float dark, int word) {
+    t->obj = obj;
+    t->seen = v;
+    Answer *a = &t->hist[v & (HIST - 1)];
+    a->shown = shown;
+    a->frames = frames;
+    a->dark = dark;
+    a->word = word;
+    a->vblank = v;                          /* (last: the entry is whole once this is set) */
+}
+/* the answer for the picture on screen, NULL: nothing to draw */
+static const Answer *track_get(const Track *t) {
+    extern volatile long g_vblank_count;
+    long gfx_shown_vblank(void);
+    /* the picture shown at a vblank is the one the game drew two updates before its latest:
+     * measured 2026-12-19 (the page's brightness per frame through the fades against the fade's
+     * value per update; the frame's matches the page's in both directions at -3) */
+    static int offset = -1000;
+    if (offset == -1000) { const char *e = getenv("EP_GALLERY_SYNC"); offset = e ? atoi(e) : -3; }
+    if (!config_bool("General", "improved_menus")) return NULL;
+    long now = g_vblank_count, seen = t->seen;
+    if (!t->obj || now - seen > 2 + HIST / 2) return NULL;
+    long v = gfx_shown_vblank() + offset;
+    if (v > seen + 1) return NULL;          /* past the screen's last update: it has closed */
+    if (v > seen || v < now - HIST / 2) v = seen;           /* no answer for it: the newest */
+    const Answer *a = &t->hist[v & (HIST - 1)];
+    if (a->vblank != v) {                                   /* no update that vblank: the one before */
+        a = &t->hist[(v - 1) & (HIST - 1)];
+        if (a->vblank != v - 1) return NULL;
+    }
+    return a->shown ? a : NULL;
+}
 
 static float fade_alpha(uint32_t obj) {
     uint32_t f = ld32(GALLERY_FADE_PTR);
@@ -59,40 +102,56 @@ void gallery_tick(uint32_t obj) {
      * for 4 frames, owner 2026-12-19); a page turn (200) as well */
     int page = (st == 0 && step >= 3) || st == 100 || st == 200 || (st == 9000 && step <= 4) ||
                (st == 300 && (step <= 2 || step == 9001));
-    if (v - g_seen > 2 || obj != g_obj) g_opened = -1;      /* a new visit */
+    if (track_new_visit(&g_gal, obj, v)) g_opened = -1;
     if (page && g_opened < 0) g_opened = v;
-    g_obj = obj;
-    g_seen = v;
-    Answer *a = &g_hist[v & (HIST - 1)];
-    a->shown = page && g_opened >= 0;
-    a->frames = v - g_opened;
-    a->dark = fade_alpha(obj);
-    a->vblank = v;                          /* (last: the entry is whole once this is set) */
+    track_put(&g_gal, obj, v, page && g_opened >= 0, v - g_opened, fade_alpha(obj), 0);
 }
 
 /* The frame to draw over the picture on screen: 0 none; else *frames since the page first
  * showed (this visit) and *dark, how far the game's black fade covers it (0..1: the frame darkens too). */
 int gallery_frame(long *frames, float *dark) {
-    extern volatile long g_vblank_count;
-    long gfx_shown_vblank(void);
-    /* the picture shown at a vblank is the one the game drew two updates before its latest:
-     * measured 2026-12-19 (the page's brightness per frame through the fades against the fade's
-     * value per update; the frame's matches the page's in both directions at -3) */
-    static int offset = -1000;
-    if (offset == -1000) { const char *e = getenv("EP_GALLERY_SYNC"); offset = e ? atoi(e) : -3; }
-    if (!config_bool("General", "improved_menus")) return 0;
-    long now = g_vblank_count;
-    if (!g_obj || now - g_seen > 2 + HIST / 2) return 0;
-    long v = gfx_shown_vblank() + offset;
-    if (v > g_seen + 1) return 0;           /* past the Gallery's last update: it has closed */
-    if (v > g_seen || v < now - HIST / 2) v = g_seen;       /* no answer for it: the newest */
-    const Answer *a = &g_hist[v & (HIST - 1)];
-    if (a->vblank != v) {                                   /* no update that vblank: the one before */
-        a = &g_hist[(v - 1) & (HIST - 1)];
-        if (a->vblank != v - 1) return 0;
-    }
-    if (!a->shown) return 0;
+    const Answer *a = track_get(&g_gal);
+    if (!a) return 0;
     *frames = a->frames;
     *dark = a->dark;
+    return 1;
+}
+
+/* ---- the Load / save screen's header ---------------------------------------------------- */
+static volatile long g_card_in = -1;        /* the vblank its banner began sliding in, -1: not yet */
+static volatile int g_card_out;             /* its banner has slid out */
+static volatile int g_card_save;            /* SAVE (else LOAD) */
+
+void card_screen_tick(uint32_t obj) {
+    extern volatile long g_vblank_count;
+    long v = g_vblank_count;
+    if (track_new_visit(&g_card, obj, v)) { g_card_in = -1; g_card_out = 0; }
+    long in = g_card_in;
+    track_put(&g_card, obj, v, in >= 0 && !g_card_out, v - in, 0, g_card_save);
+}
+
+/* the banner's slides (menu_fade.c, from f_003136d0's hook): site the call's address, delay
+ * its delay in frames */
+void card_header_slide(uint32_t site, float delay) {
+    extern volatile long g_vblank_count;
+    if (site == 0x002f2624u) {                  /* in */
+        /* the word as the banner's maker f_002f2428 picks it (0x002f2448): the object at
+         * 0x55652c there with +24 clear: 1, LOAD (the title, the camp's Load); else 2, SAVE
+         * (checked 2026-12-19: the title's Load Game, the camp's Save) */
+        uint32_t p = ld32(0x0055652cu);
+        g_card_save = !(p != 0 && ld32(p + 24) == 0);
+        g_card_in = g_vblank_count + (long)(delay + 0.5f);
+        g_card_out = 0;
+        ep_log("menu", "Load / save screen: banner in (%s)", g_card_save ? "SAVE" : "LOAD");
+    } else if (site == 0x002f25c0u)             /* out */
+        g_card_out = 1;
+}
+
+/* the header to draw now: 0 none; else *frames since its banner began sliding in, *save SAVE */
+int card_header_frame(long *frames, int *save) {
+    const Answer *a = track_get(&g_card);
+    if (!a) return 0;
+    *frames = a->frames;
+    *save = a->word;
     return 1;
 }

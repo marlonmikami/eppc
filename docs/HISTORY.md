@@ -967,6 +967,25 @@ same glow fade, and writes it over 0,192 248 x 40, each texel the palette's near
 Off: the file untouched; the Jukebox still learns from the original (it reads sys010 itself),
 its shots identical.
 
+The Load / save header (owner: "do the same to the save and load pages", then "draw the header
+the port's way, like the Gallery"). The OPTIONS route did not fit: the screen's word is not a
+sprite of its own but a 128 x 80 slice of banner with LOAD or SAVE painted on (sys026 sprites 2
+and 3, drawn at the banner's centre with nothing under it: a test with the slices cleared
+showed a hole), and in the OPTIONS lettering LOAD is 132 px of ink before its glow. So the port
+draws the whole header, as for the Gallery: gallery.c follows the screen (its update f_002f0a20
+each frame from opening to close; the banner's slides from 0x002f2624 in, 0x002f25c0 out, via
+menu_fade.c's slide hook) with the same per-vblank history (the code shared, Track); overlay.cpp
+draw_card_header draws the OPTIONS banner, corners and the word (load_header_word.h,
+save_header_word.h from tools/jukebox_header_word.py). The game's banner, word slices and
+corner ornaments (sys025 sprites 4-7) are made clear as the sheets load (jukebox.c clear_rects);
+in all 14 recordings the two sheets are loaded only at a Load / save visit. LOAD or SAVE as the
+game's banner maker f_002f2428 picks it (0x002f2448: the object at 0x55652c with +24 clear:
+LOAD). The slide: the game's banner and the port's measured per frame against the settled
+banner, the same curve (96 px, a quarter sine over 15 frames) within a frame. Checked: the
+title's Load (LOAD), the camp's Save (SAVE) through a save; improved menuing off: the game's
+header; the Gallery's edges and page turns, the Jukebox (identical), the recordings to their
+ends. Test scripts: build/menu_test/card_load.txt, card_save.txt (rec4 saves), card_edges.txt.
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

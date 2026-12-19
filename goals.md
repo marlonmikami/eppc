@@ -55,7 +55,12 @@ partial progress is noted on the item.
 - [x] Pressing [CROSS] starts the game
 - [x] Make the menu look like it's a part of the game?
 - [x] A way to listen to the soundtrack?
-- [ ] Quicker, consistent menus (as introduced in jukebox change)
+- [-] Quicker, consistent menus, improved menuing in general
+    - [x] Consistent menu headers
+    - [x] Faster menu transitions
+    - [x] Gallery drawn in the same way as other pages
+    - [ ] Consistent prompts
+    - [ ] Pressing start selects menu on main menu
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
 

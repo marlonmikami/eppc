@@ -52,6 +52,8 @@
 #include "jukebox_word.h"
 #include "jukebox_header_word.h"
 #include "gallery_header_word.h"
+#include "load_header_word.h"
+#include "save_header_word.h"
 #include "jukebox.h"
 #include "pad_script.h"
 
@@ -399,7 +401,14 @@ static int draw_ribbon(uint8_t *b, uint32_t n) {
 
 /* ---- the files, as the game loads them (iop_ezmidi.c, before they reach EE memory) --- */
 static void options_word_file(uint8_t *b, uint32_t n);    /* the Options screen's word, below */
+static void clear_rects(uint8_t *b, uint32_t n, const char *name, const int (*r)[4], int nr);
 void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n) {
+    if (!pos && !_strnicmp(path, "/status/sys02", 13) && config_bool("General", "improved_menus")) {
+        static const int banner[][4] = {{0, 0, 256, 240}};
+        static const int corners[][4] = {{128, 96, 40, 144}, {168, 96, 80, 48}, {168, 144, 64, 80}, {232, 144, 24, 48}};
+        if (!_stricmp(path, "/status/sys026.tm2")) clear_rects(buf, n, "sys026.tm2", banner, 1);
+        if (!_stricmp(path, "/status/sys025.tm2")) clear_rects(buf, n, "sys025.tm2", corners, 4);
+    }
     if (!pos && !_stricmp(path, "/status/sys010.tm2") && config_bool("General", "improved_menus")) {
         clock_t t0 = clock();
         options_word_file(buf, n);
@@ -693,6 +702,42 @@ int gallery_header_word_rgba(const MenuTex *frame, MenuTex *out) {
 }
 float gallery_header_word_x(void) { return GALH_WORD_X; }
 float gallery_header_word_y(void) { return (float)GALH_WORD_Y; }
+/* the Load / save screen's header (gallery.c): LOAD or SAVE in the same lettering */
+int card_header_word_rgba(int save, const MenuTex *frame, MenuTex *out) {
+    return save ? header_word_rgba(frame, out, &svh_word[0][0], SVH_WORD_W, "save_header_word.rgba")
+                : header_word_rgba(frame, out, &ldh_word[0][0], LDH_WORD_W, "load_header_word.rgba");
+}
+float card_header_word_x(int save) { return save ? SVH_WORD_X : LDH_WORD_X; }
+float card_header_word_y(int save) { return (float)(save ? SVH_WORD_Y : LDH_WORD_Y); }
+
+/* Improved menuing: the Load / save screen's own header not drawn (the port draws the OPTIONS
+ * one over it, gallery.c): the texels of its banner and word pieces (sys026, all four sprites:
+ * rows 0-239) and of its corner ornaments (sys025 sprites 4-7) made clear as the sheets load.
+ * Only that screen loads them (2026-12-19). */
+static void clear_rects(uint8_t *b, uint32_t n, const char *name, const int (*r)[4], int nr) {
+    if (n < 16 + 48 || memcmp(b, "TIM2", 4)) return;
+    uint32_t pos = b[5] == 1 ? 128 : 16;
+    if (pos + 48 > n) return;
+    const uint8_t *h = b + pos;
+    uint32_t isz = rd32le(h + 8), hsz = (uint32_t)(h[12] | h[13] << 8), colors = (uint32_t)(h[14] | h[15] << 8);
+    int ctype = h[18], itype = h[19], w = h[20] | h[21] << 8, hh = h[22] | h[23] << 8;
+    if (itype != 5 || (ctype & 0x3f) != 3 || colors != 256 || w != 256 || hh != 256 ||
+        isz != (uint32_t)(w * hh) || (uint64_t)pos + hsz + isz + 1024 > n) {
+        ep_log("menu", "%s is not the one expected: the game's header", name);
+        return;
+    }
+    uint8_t *pix = b + pos + hsz;
+    const uint8_t *raw = pix + isz;
+    int clear = -1;                             /* a palette entry with alpha 0 */
+    for (int k = 0; k < 256 && clear < 0; k++) {
+        int e = (ctype & 0x80) ? k : (k & ~0x18) | ((k & 0x08) << 1) | ((k & 0x10) >> 1);
+        if (raw[4 * e + 3] == 0) clear = k;
+    }
+    if (clear < 0) { ep_log("menu", "%s: no clear colour: the game's header", name); return; }
+    for (int i = 0; i < nr; i++)
+        for (int y = r[i][1]; y < r[i][1] + r[i][3]; y++)
+            memset(pix + y * w + r[i][0], clear, (size_t)r[i][2]);
+}
 
 /* Improved menuing: the OPTIONS of the game's own Options screen drawn as JUKEBOX and GALLERY
  * are (owner, 2026-12-19: theirs looked better: no smoke blotches at the word's ends, no edge

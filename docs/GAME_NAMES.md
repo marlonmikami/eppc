@@ -136,6 +136,11 @@ The title's pages, opening and closing (measured at normal speed, 2026-12-18; fr
   done +56): f_00124ca8 steps it, f_00124da8 draws a full-screen rectangle in its colour; some
   20 screens use one. The Load / save screen's is at 0x55ec30: in over 30 frames (0x002f17f0,
   f_002f15d0), out over 30 (0x002f1c60, f_002f1af0, its exit).
+- The Load / save screen's header (2026-12-19): the update f_002f0a20 (a0 the object, *0x559d1c;
+  each frame from opening to close, from f_002f0290); the banner from /status/sys026.tm2 (sprites
+  0, 1 the banner, 2 LOAD and 3 SAVE: 128 x 80 slices of banner with the word painted on, drawn at
+  the centre); its corner ornaments sys025 sprites 4-7. The word: f_002f2428 at 0x002f2448, the
+  object at 0x55652c there with +24 clear: LOAD (the title, the camp's Load), else SAVE.
 - Load Game's parts (callers of f_003136d0): in, the banner 0x002f2624 and the prompt bar
   0x002f27cc (15 frames), the corners 0x002f2964 (15 later, over 20), the save slots
   0x002f31b8 (over 20, each 15 after the last); out, the slots 0x002f3154 (delays 0-15),

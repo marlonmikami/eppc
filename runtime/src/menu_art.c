@@ -191,6 +191,17 @@ int menu_art_gallery(void) {
     return ok;
 }
 
+int menu_art_card(void) {
+    static int tried, ok;
+    int jb = menu_art_jukebox();
+    if (tried) return ok && jb;
+    tried = 1;
+    ok = jb && card_header_word_rgba(0, &g_tex[MENU_FRAME], &g_tex[MENU_LOAD_WORD]) &&
+         card_header_word_rgba(1, &g_tex[MENU_FRAME], &g_tex[MENU_SAVE_WORD]);
+    ep_log("menu", "the Load / save screen's header: %s", ok ? "ready" : "NOT ready");
+    return ok;
+}
+
 int menu_font_cell(int code, uint8_t out[24][24], int *advance) {
     static const uint8_t level[4] = {0, 64, 128, 255};     /* the CLUT's alpha 0, 0x20, 0x40, 0x80 */
     if (!g_font_ok || code < 0x20 || code > 0xFF) return 0;

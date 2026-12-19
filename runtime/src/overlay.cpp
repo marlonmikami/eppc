@@ -65,6 +65,7 @@ static ImGuiStyle g_style_plain, g_style_game;
 static ID3D11Device *g_dev11;
 static void look_prepare(void);
 static bool gallery_frame_shown(void);
+static bool card_header_shown(void);
 extern "C" int prompt_style_installed(const char *value);   /* iop_ezmidi.c */
 static void look_style(ImGuiStyle &st);
 static bool g_pic_next, g_in_pic;
@@ -272,7 +273,7 @@ extern "C" void overlay_toast(const char *text, double seconds) {
 }
 static bool toast_on(void) { return g_toast_until && GetTickCount64() < g_toast_until; }
 
-extern "C" int overlay_visible(void) { return g_ready && (g_open || jukebox_page_is_open() || gallery_frame_shown() || fps_wanted() || toast_on()); }
+extern "C" int overlay_visible(void) { return g_ready && (g_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || fps_wanted() || toast_on()); }
 
 /* the frames shown per second (gfx.c fps_counter, the last full second), in the
  * top-left corner: white with a dark outline, readable on any picture; yellow
@@ -1904,7 +1905,7 @@ static void look_style(ImGuiStyle &st) {
 }
 
 extern "C" int overlay_menu_styled(void) {
-    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown())) return 1;   /* the Jukebox screen, the Gallery's frame: the game's look */
+    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown())) return 1;   /* the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
     return g_ready && g_open && g_look_ok && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
 
@@ -2196,6 +2197,61 @@ static void draw_gallery(void *rtv, int width, int height) {
     render_to(rtv, rw, rh);
 }
 
+/* ---- the Load / save screen's header (improved menuing) -------------------------------------
+ * The title's Load Game and the camp's Save and Load (owner, 2026-12-19: as the Gallery): the
+ * OPTIONS banner, its corners and LOAD or SAVE in the OPTIONS lettering, sliding in with the
+ * screen's own banner (gallery.c follows it); the game's banner, word and corners are not drawn
+ * (jukebox.c). The rest of the screen is the game's. */
+static long g_card_frames;          /* frames since its banner began sliding in */
+static int g_card_save;             /* SAVE, else LOAD */
+static bool card_header_shown(void) { return g_ready && card_header_frame(&g_card_frames, &g_card_save) != 0; }
+static bool card_prepare(void) {
+    look_prepare();
+    if (!g_look_ok || !menu_art_card()) return false;
+    for (int t = MENU_LOAD_WORD; t <= MENU_SAVE_WORD; t++) {
+        const MenuTex *m = menu_art_tex(t);
+        if (!m) return false;
+        if (!g_art[t] || g_art_gen[t] != m->gen) {
+            if (g_art[t]) g_art[t]->Release();
+            g_art[t] = art_srv(m);
+            g_art_gen[t] = m->gen;
+        }
+        if (!g_art[t]) return false;
+    }
+    return true;
+}
+static void draw_card_header(void *rtv, int width, int height) {
+    static int prepared;                /* the art read at each visit, as the Gallery's */
+    static long last = 0x7fffffff;
+    if (g_card_frames < last) prepared = card_prepare();
+    last = g_card_frames;
+    if (!prepared) return;
+    int rw = width, rh = height;
+    g_in_pic = g_pic_next;
+    g_pic_next = false;
+    if (g_in_pic) { width = g_pic_lw; height = g_pic_lh; }
+    g_look_density = g_in_pic ? (float)rh / (float)height : 1;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGuiIO &io = ImGui::GetIO();
+    io.DisplaySize = ImVec2((float)width, (float)height);
+    io.DisplayFramebufferScale = ImVec2((float)rw / (float)width, (float)rh / (float)height);
+    ImGui::NewFrame();
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    float W = (float)width, c = floorf(W / 2);
+    float p = slide(g_card_frames), q = slide(g_card_frames - 10);
+    int sv = g_card_save;
+    look_frame_top(dl, W, c, p, q, sv ? MENU_SAVE_WORD : MENU_LOAD_WORD, card_header_word_x(sv), card_header_word_y(sv), 1);
+    ImGui::Render();
+    if (g_in_pic) {         /* half a game pixel right and down, as the menu */
+        ImDrawData *dd = ImGui::GetDrawData();
+        float n = g_look_density, off = n > 1.5f ? roundf(0.5f * n) / n : 0.5f;
+        dd->DisplayPos.x -= off;
+        dd->DisplayPos.y -= off;
+    }
+    render_to(rtv, rw, rh);
+}
+
 static void draw_jukebox(void *rtv, int width, int height) {
     static unsigned prepared = 0;
     unsigned opened = jukebox_page_opened();
@@ -2361,6 +2417,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
     if (!g_open && jukebox_page_is_open()) { draw_jukebox(rtv, width, height); return; }
     if (!g_open && gallery_frame_shown()) { draw_gallery(rtv, width, height); return; }
+    if (!g_open && card_header_shown()) { draw_card_header(rtv, width, height); return; }
     if (!g_open) {                    /* only the FPS counter and a note */
         int fps = fps_wanted();
         bool toast = toast_on();
@@ -2604,7 +2661,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
 }
 
 extern "C" int overlay_menu_in_picture(void) {
-    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown())) return 1;
+    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown())) return 1;
     /* not the Shader page: a side panel over the picture being tuned, as before */
     return g_ready && g_open && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
@@ -2613,7 +2670,7 @@ extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh,
     if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
     g_pic_next = true;
     g_pic_nw = nw;
-    if ((g_look_ok || jukebox_page_is_open() || gallery_frame_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
+    if ((g_look_ok || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
     g_pic_lw = lw; g_pic_lh = lh;
     g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
     overlay_draw(rtv, w, h);
