@@ -986,6 +986,17 @@ title's Load (LOAD), the camp's Save (SAVE) through a save; improved menuing off
 header; the Gallery's edges and page turns, the Jukebox (identical), the recordings to their
 ends. Test scripts: build/menu_test/card_load.txt, card_save.txt (rec4 saves), card_edges.txt.
 
+Start chooses on the title's menu (2026-12-19; owner's goal "pressing Start selects on the main
+menu"). The menu tests the new presses against the confirm entry of the button table
+(0x004df5c8, Cross), read at 0x00264e80 (the menu, state 200) and 0x00265060 (the menu after
+the prologue, 300; same code, not reached with the test saves); both now add Start, in the
+title_cross patch set, which widescreen.c switches with improved menuing, live (Cross at Press
+Start was already there; the patch file's "always on" note was stale). Start at Press Start does
+not choose too: the menu holds its cursor 40 frames after it shows. Checked: improved menuing
+on, Start on Options opens it; off, Start does nothing on the menu and Cross nothing at Press
+Start; rec0, rec1, rec4 with improved menuing to their ends (build/menu_test/start_menu_on.txt,
+start_menu_off.txt, cross_off.txt).
+
 The memory card's reading and writing boxes hidden (2026-12-19; owner's goal "hide all reading
 memory card messages"). Each message of the card menu logged once with its table entry (the
 Japanese texts, decoded as Shift-JIS) along the title's load and the camp's save, improved
@@ -1021,7 +1032,10 @@ pictures (bar_icons, prompt_hi_picture_size); first they were the sheet's 20 px 
 stretched 1.1x, which doubled a row and a column: a bump at the top of the ring (owner: "a bit
 of a bump at the top"). sys009's own 22 px buttons were tried and dropped: they are pasted over
 the bar's dark band, which came along as a square. The Original style has no large pictures:
-sysicn texel for texel (20 px). The words
+first sysicn texel for texel (20 px), where its ring's flat top row (6 texels, then 10) read as
+a bump too (owner); now the bar's buttons are made from the sheet's texels resampled bicubic to
+the same 1.1x (k_bar_rects, a texel of margin: the d-pad's ink is 22 px), chosen offline against
+bilinear, Lanczos and nearest. The words
 in the game's font, white with its own dark edge (k_font_prompt_plain). The game's bars are made
 clear as their sheets load (jukebox.c: sys027 sprites 0 and 2 for Load / save, sys009 sprites 8
 and 9 for Options; sys009 is loaded by the Options screen only, the port's menus read their own

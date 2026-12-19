@@ -2104,39 +2104,89 @@ static float prompt_word(ImDrawList *dl, const char *text, float x, float y, flo
  * use, made from its large picture at 1.1x the place (as the game's bar has them: 22 px for a 20 px
  * button) and S times that for a picture S times the game's size, side by side with a clear texel
  * between. Stretching the sheet's own 20 px buttons doubled a row and a column (a bump in the
- * ring; owner, 2026-12-19). Kept until the sheet or S changes. */
+ * ring; owner, 2026-12-19). The Original style has no large pictures: the bar's buttons are made
+ * from the sheet's own texels (each rectangle and a texel round it: the d-pad's ink is 22 px),
+ * resampled bicubic to the same 1.1x; texel for texel their flat top row (6 texels, then 10) read
+ * as a bump too (owner, 2026-12-19). Kept until the sheet or S changes. */
 static ID3D11ShaderResourceView *g_bar_icons;
 static unsigned g_bar_icons_gen;
 static int g_bar_icons_s, g_bar_icons_w, g_bar_icons_h;
 struct BarIcon { int sx, sy, sw, sh;        /* the place in the sheet */
-                 int ax, w, h; };           /* in the texture: x, and the size in game pixels */
-static BarIcon g_bar_icon[24];
+                 int ax, w, h;              /* in the texture: x, and the size in game pixels */
+                 bool own; };               /* made from the sheet's texels (no large picture) */
+static BarIcon g_bar_icon[32];
 static int g_bar_nicons;
+/* the bar's buttons in the sheet (look_prompt_bar's items) */
+static const int k_bar_rects[][4] = {{2, 2, 20, 20}, {26, 2, 20, 20}, {50, 2, 20, 20}, {74, 2, 20, 20},
+                                     {1, 28, 22, 16}, {25, 28, 22, 16}, {2, 50, 20, 20}};
+/* Catmull-Rom weight */
+static float cubic_w(float x) {
+    x = fabsf(x);
+    return x < 1 ? 1.5f * x * x * x - 2.5f * x * x + 1 : x < 2 ? -0.5f * x * x * x + 2.5f * x * x - 4 * x + 2 : 0;
+}
+/* the sheet's rectangle (x, y, w, h) resampled bicubic to dw x dh, premultiplied (texels outside
+ * the sheet clear) */
+static void texel_picture(const MenuTex *t, int x, int y, int w, int h, int dw, int dh, uint8_t *out, int pitch) {
+    const uint8_t *src = (const uint8_t *)t->rgba;
+    auto texel = [&](int tx, int ty, float *c) {
+        if (tx < 0 || ty < 0 || tx >= t->w || ty >= t->h) { c[0] = c[1] = c[2] = c[3] = 0; return; }
+        const uint8_t *q = src + ((size_t)ty * t->w + tx) * 4;
+        float a = q[3] / 255.0f;
+        c[0] = q[0] * a; c[1] = q[1] * a; c[2] = q[2] * a; c[3] = (float)q[3];
+    };
+    for (int j = 0; j < dh; j++) {
+        float v = y + ((float)j + 0.5f) * h / dh - 0.5f;
+        int v0 = (int)floorf(v);
+        for (int i = 0; i < dw; i++) {
+            float u = x + ((float)i + 0.5f) * w / dw - 0.5f;
+            int u0 = (int)floorf(u);
+            float sum[4] = {0, 0, 0, 0}, c[4];
+            for (int m = -1; m <= 2; m++) {
+                float wy = cubic_w(v - (float)(v0 + m));
+                for (int k = -1; k <= 2; k++) {
+                    float wt = wy * cubic_w(u - (float)(u0 + k));
+                    if (wt == 0) continue;
+                    texel(u0 + k, v0 + m, c);
+                    for (int n = 0; n < 4; n++) sum[n] += c[n] * wt;
+                }
+            }
+            uint8_t *o = out + ((size_t)j * pitch + i) * 4;
+            float al = sum[3] < 0 ? 0 : sum[3] > 255 ? 255 : sum[3];
+            for (int n = 0; n < 3; n++) {
+                float cv = sum[n] < 0 ? 0 : sum[n] > al ? al : sum[n];      /* premultiplied: at most alpha */
+                o[n] = (uint8_t)(cv + 0.5f);
+            }
+            o[3] = (uint8_t)(al + 0.5f);
+        }
+    }
+}
 static bool bar_icons(int *S_out) {
     const MenuTex *t = menu_art_tex(MENU_JB_ICONS);
     int S = (int)(g_look_density + 0.5f);
     if (S < 1) S = 1;
     if (S > 6) S = 6;
     *S_out = S;
-    if (!t || !t->prompts) return false;
+    if (!t) return false;
     if (g_bar_icons && g_bar_icons_gen == t->gen && g_bar_icons_s == S) return true;
     if (g_bar_icons) { g_bar_icons->Release(); g_bar_icons = NULL; }
     int n = 0, W = 1, H = 0, x, y, w, h;
-    for (int i = 0; n < 24 && prompt_hi_place(t->prompts, i, &x, &y, &w, &h); i++, n++) {
-        BarIcon &b = g_bar_icon[n];
-        b.sx = x; b.sy = y; b.sw = w; b.sh = h;
-        b.w = (int)(w * 1.1f + 0.5f); b.h = (int)(h * 1.1f + 0.5f);
+    auto add = [&](int px, int py, int pw, int ph, bool own) {
+        BarIcon &b = g_bar_icon[n++];
+        b.sx = px; b.sy = py; b.sw = pw; b.sh = ph; b.own = own;
+        b.w = (int)(pw * 1.1f + 0.5f); b.h = (int)(ph * 1.1f + 0.5f);
         b.ax = W;
         W += b.w * S + 1;
         if (b.h * S + 2 > H) H = b.h * S + 2;
-    }
+    };
+    for (int i = 0; n < 24 && t->prompts && prompt_hi_place(t->prompts, i, &x, &y, &w, &h); i++) add(x, y, w, h, false);
+    for (const auto &r : k_bar_rects) add(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, true);
     g_bar_nicons = n;
-    if (!n) return false;
     std::vector<uint8_t> px((size_t)W * H * 4, 0);
     for (int i = 0; i < n; i++) {
         BarIcon &b = g_bar_icon[i];
         uint8_t *o = &px[((size_t)W + b.ax) * 4];
-        prompt_hi_picture_size(t->prompts, i, b.w * S, b.h * S, o, W);
+        if (b.own) texel_picture(t, b.sx, b.sy, b.sw, b.sh, b.w * S, b.h * S, o, W);
+        else prompt_hi_picture_size(t->prompts, i, b.w * S, b.h * S, o, W);
         for (int j = 0; j < b.h * S; j++)            /* the menu blends straight alpha */
             for (int k = 0; k < b.w * S; k++) {
                 uint8_t *q = o + ((size_t)j * W + k) * 4;
@@ -2153,19 +2203,23 @@ static bool bar_icons(int *S_out) {
     g_bar_icons_h = H;
     return g_bar_icons != NULL;
 }
-/* the button for the sheet's rectangle (u, v, w, h): the place holding its centre */
+/* the button for the sheet's rectangle (u, v, w, h): the large picture's place holding its centre,
+ * else the one made from the texels */
 static const BarIcon *bar_icon(float u, float v, float w, float h) {
     float cx = u + w / 2, cy = v + h / 2;
-    for (int i = 0; i < g_bar_nicons; i++) {
-        const BarIcon &b = g_bar_icon[i];
-        if (cx >= b.sx && cx < b.sx + b.sw && cy >= b.sy && cy < b.sy + b.sh) return &b;
-    }
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < g_bar_nicons; i++) {
+            const BarIcon &b = g_bar_icon[i];
+            if (b.own != (pass == 1)) continue;
+            if (pass == 1 && (b.sx != (int)u - 1 || b.sy != (int)v - 1)) continue;
+            if (cx >= b.sx && cx < b.sx + b.sw && cy >= b.sy && cy < b.sy + b.sh) return &b;
+        }
     return NULL;
 }
 
 /* A prompt bar of the port's pages (owner, 2026-12-19: consistent prompts): each button the icon
- * sheet's (sysicn, in the prompt style in use, no red ring: made at its size, bar_icons; in the
- * Original style, which has no large pictures, the sheet's own texel for texel) and its word
+ * sheet's (sysicn, in the prompt style in use, no red ring: made at 1.1x its size, bar_icons) and
+ * its word
  * (none: the next button follows closely, L1 R1), in a row centred on cx; y the bar's top (the
  * game's: 404), a its opacity, m the darkening (the Gallery's fades). Nothing of the game's strip
  * (its ring and the dark ovals). */
