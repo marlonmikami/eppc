@@ -15,12 +15,12 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 | Graphics | VIF1, VU1 recompiled from the programs on the disc (~10 host cycles per pair, exact), GS on the GPU (D3D11 compute, bit-exact with the software GS; docs/GPU_RENDERER.md), graphics on its own core: locked 60 fps on desktop PCs, the 3D attack included. A third, "hardware" renderer, "GPU (fast)" (docs/HARDWARE_RENDERER.md), the default since 1.0.0-beta.3: real GPU draws, within a few levels of the exact one. Internal resolution 2x-6x for "GPU (fast)" (`resolution_scale`, docs/HIGH_RESOLUTION.md; released in beta.4) |
 | Movies | IPU IDEC, movies with sound |
 | Sound | music (seamless loops, one-shot jingles), sound effects (including each 3D attack's own bank, fixed 2026-12-11), voices, battle voice lines from EE memory (EZMIDI 0x600, 2026-12-11), movie sound. The driver's full command list and the sound health check: docs/EZMIDI.md. The game's mixer, SE volume / pan and stops, looping SEs (2026-12-11; the owner compared with PCSX2 by ear: fine). Reverb: the game only ever turns it off. Slow disc reads no longer stop it: music read ahead, loads on their own thread (2026-12-15) |
-| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.7 (EP icon, no console, DPI-aware), game.ini, settings menu in the look of the game's own OPTIONS screen, its art, font and sounds, inside the shader picture (menu_art.c, 2026-12-15; page headers, prompt bar, opening and closing as the game's Options, 2026-12-19) (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), a Jukebox on the title menu (the game's music by album title, in the camp menus' look; 2026-12-18, docs/SOUNDTRACK.md), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
+| Front end | "Eternal Poison Recomp.exe" 1.0.0-beta.8 (EP icon, no console, DPI-aware), game.ini, settings menu in the look of the game's own OPTIONS screen, its art, font and sounds, inside the shader picture (menu_art.c, 2026-12-15; page headers, prompt bar, opening and closing as the game's Options, 2026-12-19) (F1 / Esc / Back+Start: remapping, every option, shader on/off and parameters, restart, quit, About), a Jukebox on the title menu (the game's music by album title, in the camp menus' look; 2026-12-18, docs/SOUNDTRACK.md), logo skip, fast forward (L3 / Tab), picture size modes, borderless fullscreen, vsync, performance overlay (F3: off / FPS / detailed with frame-time graph and a hitch log, 2026-12-12), F12 screenshots, pause or mute in the background, save backups at start, crash dump, data folder (no ISO needed) |
 | Post-processing | RetroArch slang presets through librashader (five curated presets; docs/SHADERS.md), a background picture around the game's, HDR10 output (docs/HDR.md) |
 | Widescreen | [Video] widescreen: the PCSX2 16:9 patch as switchable code patches (docs/WIDESCREEN.md); menus stay stretched |
 | Game fixes / extras | dialog text over its box (the game's own bug), anti-flicker filter on/off, Improved menuing (quick menu transitions, no memory card boxes, one header and prompt look; 2026-12-19), the memory card read at the PC's speed, button prompt styles (Original, Nintendo, PlayStation, Xbox), Press Start with Cross, the title's copyright lines drawn smooth, the font's stray marks under z and ~ (data fixes as the disc is read, iso.c), the message box lace seam; list: docs/PORT_FEATURES.md "Fixes to the original game" |
 | Gameplay | first battle to the end, the next scenes, the town (Twilight's Rest, Uzaporium, Traviata house, the pub's Stones of Fate), saving, battle animations ON (3D attack view); the owner's recordings rec0-14 (docs/TEST_SCRIPTS.md). Port addition: monster info while targeting (docs/TARGET_INFO.md) |
-| Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); published on GitHub with tools/release.py (up to 1.0.0-beta.7); RecompLauncher support (docs/RECOMPLAUNCHER.md) |
+| Packaging | tools/make_package.py + tools/setup.py + the launcher (runtime/launcher): the player's PC builds the game from their own disc image on first run (~50 s); published on GitHub with tools/release.py (up to 1.0.0-beta.8); RecompLauncher support (docs/RECOMPLAUNCHER.md) |
 | Low-end PCs | Ryzen 7 5700U / Vega 8 laptop (owner): title and field fine since the column-table fix (2026-12-10); battles GPU-bound at ~30 fps with 3D attacks on with the exact renderer; the hardware renderer ("GPU (fast)", the default since beta.3) holds 60 fps there, the 3D attack included (test.3, 2026-12-11: 6.6-8.5 ms GS busy, no frame over 24 ms) |
 | Tools | input recording/replay, parallel test runs and the watchdog, the thread checker (Diag), EP_DISC_DELAY (a busy drive on demand), VU1 run capture + vu1replay, graphics stream replay, GS dump writer + gsreplay, EP_GS_STUDY (GS memory use, GPU time), frame profiler, the performance overlay's hitch log, gs_compare `--scale`, Diag tracing (EP_BREAK, EP_WATCH_READS, EP_TEXMAP_WATCH), sprite tools (prims_at, tile_seam, find_placer) (docs/TOOLS.md) |
 
@@ -75,6 +75,10 @@ through this week and the next and reports problems. Before 1.0: that playthroug
 only cover the early game) and one install through RecompLauncher (issues 1 and 2). Done: beta.7,
 and an update test over beta.6 (2026-12-16, with a beta.7 test package: saves, settings and
 shader values kept, no disc image needed).
+
+**Released: 1.0.0-beta.8 (2026-12-19)**: the Jukebox and Improved menuing (the menu work
+above), the F1 menu in the game's look, the Nintendo prompts' one-piece d-pad. 1.0 after the
+owner's playthrough and one RecompLauncher install, fixes only until then.
 
 **Released: 1.0.0-beta.7 (2026-12-16)**: the trimmed shader presets (1-2 s to prepare), the TV
 frame around CRT Consumer and CRT Lottes, the first start's question, the Nintendo prompts,
@@ -179,7 +183,7 @@ game-of-skill crash, the sound mix, the reset combo off, precompiled shaders); b
 conversations, the detailed overlay, the uneven-motion and Uzaporium fixes); beta.5 12-12
 (RecompLauncher support); beta.6 12-15 (controllers through SDL 3, the slow
 disc read fixes, button prompt styles, Press Start with Cross, the settings menu in the game's
-look); beta.7 12-16 (above). Notes since beta.4: docs/releases/.
+look); beta.7 12-16; beta.8 12-19 (above). Notes since beta.4: docs/releases/.
 **Making a release:** draft docs/releases/<version>.md (first line "# vX - summary", then what's
 new, updating, install, beta note, the `{sha256}` line); the owner confirms it; bump
 GAME_PORT_VERSION (runtime/src/game_info.h), commit both; then
