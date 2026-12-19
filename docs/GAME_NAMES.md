@@ -85,7 +85,7 @@ the PS2 pad's second button byte, high byte = its first). Input objects copy it 
   EP_WATCH_READS_SKIP=f_0037ea28 and tools/host_pc.py, title to first menu, 2026-12-15):
   f_00264b38 the title screen (0x00264dac `lhu t7,2(t4)`: Press Start, 0x800, now Start or
   Cross via the title_cross patch; 0x00264e7c and 0x0026505c test the confirm entry of the
-  table), f_00265208 at 0x00265350 and 0x00264a1c (other Start tests, not the title's),
+  table, 0x004df5c8, read at 0x00264e80 and 0x00265060: with improved menuing that or Start), f_00265208 at 0x00265350 and 0x00264a1c (other Start tests, not the title's),
   f_002d5330.
 
 ## The title screen's states (found 2026-12-18)

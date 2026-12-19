@@ -38,8 +38,8 @@ Gallery in the Jukebox's OPTIONS look (runtime/src/gallery.c, overlay.cpp draw_g
 header (LOAD, SAVE: the port's, draw_card_header) in the same lettering; one plain prompt bar
 on all four screens (look_prompt_bar; HISTORY "One prompt bar"). The memory card is read at the PC's speed, always (the
 setting fast_memory_card removed). The card's reading and writing boxes are hidden too, the start-up check's included
-(HISTORY "The memory card's reading and writing boxes hidden"). Next (goals.md order): Start
-selects on the main menu; the F1 menu
+(HISTORY "The memory card's reading and writing boxes hidden"). Start chooses on the title's
+menu (HISTORY "Start chooses on the title's menu"). Next (goals.md order): the F1 menu
 up to standard (its headers: letter maps made at run time with stb_truetype instead of
 tools/jukebox_header_word.py per word). docs/GAME_NAMES.md "The
 title's pages", HISTORY.md "Memory card read at the PC's speed".

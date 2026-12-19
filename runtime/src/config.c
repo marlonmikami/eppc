@@ -42,9 +42,11 @@ static const Option k_options[] = {
      "own. Takes effect the next time the title screen shows."},
     {"General", "improved_menus", "true", "EP_IMPROVED_MENUS",
      "Improved menuing (true/false): menu screens open and close at once, without the game's fade to "
-     "black, and the title comes back from a page at once, without rebuilding itself; the memory card "
-     "screens skip \"Checking the memory card\" and show their other messages briefly; Cross starts "
-     "the game at the title, as Start does. false: the game's own menus and transitions."},
+     "black, and the title comes back from a page at once, without rebuilding itself; no memory card "
+     "boxes while the card is checked, read or written (its questions and errors still show); the "
+     "Options, Load / save, Gallery and Jukebox screens share one header and prompt look; Cross "
+     "starts the game at the title, as Start does, and Start chooses on the title's menu. false: the "
+     "game's own menus and transitions."},
     {"General", "fast_forward_speed", "1.5", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"General", "in_background", "pause", "EP_IN_BACKGROUND",

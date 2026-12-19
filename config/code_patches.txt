@@ -125,9 +125,13 @@ uzaporium_rope | data | 005358dc 42da0000 | 42dc0000 | end piece above the gem: 
 
 # title_cross: on the title screen ("Press Start button") Cross starts the game too, not only
 # Start (owner, 2026-12-15). The title (f_00264b38) tests the new presses (0x4cabe0 + 2,
-# the game's pad state) for Start (0x0800); here Start or Cross (0x0040). Always on
-# (widescreen.c). Found with EP_WATCH_READS on the pad state (Diag).
+# the game's pad state) for Start (0x0800); here Start or Cross (0x0040). And on the title's
+# menu Start chooses as the confirm button does (owner, 2026-12-19): the menu tests the presses
+# against the confirm entry of the button table (0x004df5c8, Cross); here that or Start. On with
+# [General] improved_menus, live (widescreen.c). Found with EP_WATCH_READS on the pad state (Diag).
 title_cross | code | 00264db0 31ef0800 | c->r[15].ud[0] = c->r[15].ud[0] & 0x840ull; | Press Start: Start or Cross
+title_cross | code | 00264e80 95cff5c8 | c->r[15].ud[0] = (ld16((uint32_t)(c->r[14].uw[0] - 2616u)) & ~0x800u) + 0x800u; | the title's menu: confirm or Start chooses
+title_cross | code | 00265060 95cff5c8 | c->r[15].ud[0] = (ld16((uint32_t)(c->r[14].uw[0] - 2616u)) & ~0x800u) + 0x800u; | the same on the menu after the prologue (state 300)
 
 # jukebox: a Jukebox entry on the title menu (owner, 2026-12-18; runtime/src/jukebox.c,
 # docs/SOUNDTRACK.md). The title (f_00264b38) object is *(gp + 6524): +132 the cursor's

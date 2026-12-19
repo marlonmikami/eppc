@@ -89,8 +89,8 @@ void widescreen_vblank(void) {
         }
         static int fdl = -1; int fd = config_bool("General", "fast_dialog");
         if (fd != fdl) { code_patch_set("fast_dialog", fd); fdl = fd; }
-        /* [General] improved_menus: Cross starts the game at the title, as Start does
-         * (config/code_patches.txt title_cross) */
+        /* [General] improved_menus: Cross starts the game at the title, as Start does, and Start
+         * chooses on the title's menu (config/code_patches.txt title_cross) */
         static int imp = -1; int im = config_bool("General", "improved_menus");
         if (im != imp) { code_patch_set("title_cross", im); imp = im; }
         static int at_start = -1;
