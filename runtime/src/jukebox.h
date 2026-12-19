@@ -39,6 +39,7 @@ int jukebox_page_pad(uint16_t buttons);
 /* the header word in the style of the player's OPTIONS sprite (frame: sys010), JBH_WORD_W x
  * JBH_H R G B A (straight alpha); 0 when the sprite is not there */
 int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out);
+int gallery_header_word_rgba(const MenuTex *frame, MenuTex *out);   /* GALLERY, the same way */
 /* the song list (jukebox.c): count, rows shown, the chosen row, the first row shown, a row's
  * album track ("1-02", "" for files not matched yet) and title */
 int jukebox_list_count(void);
@@ -51,6 +52,8 @@ int jukebox_list_playing(void);             /* the row playing, -1: none */
 int jukebox_list_paused(void);              /* the song playing is paused (Square) */
 float jukebox_header_word_x(void);          /* where the word goes (640 x 448 screen) */
 float jukebox_header_word_y(void);          /* below the banner's top */
+float gallery_header_word_x(void);
+float gallery_header_word_y(void);
 
 #ifdef __cplusplus
 }

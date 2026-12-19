@@ -433,12 +433,17 @@ volatile long g_game_flips;
  * vblank early (found by the thread checker in fast forward, 2026-12-12;
  * docs/THREADS.md). */
 static GsPriv g_ee_priv;
-typedef struct { uint64_t pmode, dispfb1, display1, dispfb2, display2; } DispRegs;
+typedef struct { uint64_t pmode, dispfb1, display1, dispfb2, display2; long vblank; } DispRegs;
+/* the game vblank whose display call the graphics thread ran last: the picture on screen is
+ * that vblank's (what the port draws over it can follow the game's state of then: gallery.c) */
+static volatile long g_shown_vblank;
+long gfx_shown_vblank(void) { return g_shown_vblank; }
 static void display_cb(void *arg) {
     const DispRegs *d = (const DispRegs *)arg;
     GsPriv *p = &g_gs_priv_regs;
     p->pmode = d->pmode; p->dispfb1 = d->dispfb1; p->display1 = d->display1;
     p->dispfb2 = d->dispfb2; p->display2 = d->display2;
+    g_shown_vblank = d->vblank;
     free(arg);
     gs_display_request();
 }
@@ -447,6 +452,7 @@ static void *display_arg(void) {
     const GsPriv *p = &g_ee_priv;
     d->pmode = p->pmode; d->dispfb1 = p->dispfb1; d->display1 = p->display1;
     d->dispfb2 = p->dispfb2; d->display2 = p->display2;
+    { extern volatile long g_vblank_count; d->vblank = g_vblank_count; }
     return d;
 }
 

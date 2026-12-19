@@ -51,6 +51,7 @@
 #include "ps2cpu.h"
 #include "jukebox_word.h"
 #include "jukebox_header_word.h"
+#include "gallery_header_word.h"
 #include "jukebox.h"
 #include "pad_script.h"
 
@@ -597,7 +598,8 @@ static void hb_smooth(float v[HB_D][HB_Y]) {      /* Gaussian sigma 0.8 both way
             v[i][j] = a;
         }
 }
-int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out) {
+/* word: the new word's letter shapes (ww columns, JBH_H rows); dump: a file name for EP_JUKEBOX_DUMP */
+static int header_word_rgba(const MenuTex *frame, MenuTex *out, const int16_t *word, int ww, const char *dump) {
     if (!frame || !frame->rgba || frame->w < JBH_OPT_TX + JBH_OPT_W || frame->h < JBH_OPT_TY + JBH_H) return 0;
     static float n[2][HB_D][HB_Y], a[2][HB_D][HB_Y], c[2][3][HB_D][HB_Y];
     memset(n, 0, sizeof n); memset(a, 0, sizeof a); memset(c, 0, sizeof c);
@@ -637,35 +639,52 @@ int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out) {
         for (int i = 0; i < 4; i++)               /* far outside (< -13 px): nothing */
             for (int j = 0; j < HB_Y; j++) { a[sd][i][j] = 0; for (int k = 0; k < 3; k++) c[sd][k][i][j] = 0; }
     }
-    uint32_t *px = (uint32_t *)malloc((size_t)JBH_WORD_W * JBH_H * 4);
+    uint32_t *px = (uint32_t *)malloc((size_t)ww * JBH_H * 4);
     if (!px) return 0;
     for (int y = 0; y < JBH_H; y++)
-        for (int x = 0; x < JBH_WORD_W; x++) {
-            int v = jbh_word[y][x], sd = v & 1, i = hb_d((float)(v - sd) / 32.0f), j = hb_y(y);
-            float al = a[sd][i][j];
+        for (int x = 0; x < ww; x++) {
+            int v = word[y * ww + x], sd = v & 1, i = hb_d((float)(v - sd) / 32.0f), j = hb_y(y);
+            float a0 = a[sd][i][j], al = a0;   /* a0: the learned one (its colour is per a0) */
+            /* the glow's outer edge faded out (7 to 13 px from the letters): learned from a sprite
+             * that ends there, it stopped with a visible edge on the banner (owner, 2026-12-19) */
+            float dist = (float)(v - sd) / 32.0f;
+            if (dist < -7.0f) {
+                float t = (dist + 13.0f) / 6.0f;
+                t = t < 0 ? 0 : t > 1 ? 1 : t;
+                al *= t * t * (3 - 2 * t);
+            }
             uint32_t q = 0;
             if (al > 1e-4f) {
                 for (int k = 0; k < 3; k++) {
-                    float f = c[sd][k][i][j] / al;
+                    float f = c[sd][k][i][j] / a0;
                     q |= (uint32_t)(f < 0 ? 0 : f > 255 ? 255 : (int)(f + 0.5f)) << (8 * k);
                 }
                 int A = (int)(al * 255.0f + 0.5f);
                 q |= (uint32_t)(A > 255 ? 255 : A) << 24;
             }
-            px[y * JBH_WORD_W + x] = q;
+            px[y * ww + x] = q;
         }
     free(out->rgba);
     out->rgba = px;
-    out->w = JBH_WORD_W;
+    out->w = ww;
     out->h = JBH_H;
     out->nspr = 0;
     out->gen++;
     if (getenv("EP_JUKEBOX_DUMP")) {          /* the word, for checks (game data: stays local) */
-        FILE *f = fopen("jukebox_header_word.rgba", "wb");
-        if (f) { fwrite(px, 4, (size_t)JBH_WORD_W * JBH_H, f); fclose(f); }
+        FILE *f = fopen(dump, "wb");
+        if (f) { fwrite(px, 4, (size_t)ww * JBH_H, f); fclose(f); }
     }
     return 1;
 }
+int jukebox_header_word_rgba(const MenuTex *frame, MenuTex *out) {
+    return header_word_rgba(frame, out, &jbh_word[0][0], JBH_WORD_W, "jukebox_header_word.rgba");
+}
+/* the Gallery's header (gallery.c): GALLERY in the same lettering */
+int gallery_header_word_rgba(const MenuTex *frame, MenuTex *out) {
+    return header_word_rgba(frame, out, &galh_word[0][0], GALH_WORD_W, "gallery_header_word.rgba");
+}
+float gallery_header_word_x(void) { return GALH_WORD_X; }
+float gallery_header_word_y(void) { return (float)GALH_WORD_Y; }
 
 /* ---- the song list ---------------------------------------------------------------------
  * The album's tracks the game has (docs/SOUNDTRACK.md, matched 2026-12-18) in album order.

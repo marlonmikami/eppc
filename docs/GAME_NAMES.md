@@ -161,6 +161,19 @@ The title's pages, opening and closing (measured at normal speed, 2026-12-18; fr
   0x002f0ff4; the Jukebox's own gate, jukebox.c page_ready). Measured: 34 on all four.
 - Options, Gallery: the shared screen fade in; Options' banner slides, the Gallery is one
   picture. Out: the screen fade, then (Options) its parts' close slides waited for.
+- The Gallery (2026-12-19): each page is one 640 x 448 picture, /dmap/gallery/gathum01-09.tm2
+  (sbg000's stone, the GALLERY header in the Load / Save banner's style, 12 thumbnails, the page
+  number, the prompt bar); a picture is /dmap/gallery/ga001-108.tm2 (loaded into the same
+  buffer), the cursor gacursor.tm2. The screen object (classes N9ARGALLERY13GalleryScreenE,
+  GalleryCur, GalleryPage; its update f_002cd6b0, a0 the object): +4 state, +8 step: 0
+  opening (steps 0-6; the page drawn from step 3), 100 the page (L1 / R1 too), 300 a picture
+  (steps 0-2 the page to black, 3 the picture in, 100 shown, 9000 the picture to black, 9001
+  the page in), 9000 leaving; +20 a byte: its black fade drawn. The fade: the colour blend
+  object at 0x55ec30 (pointer 0x552f70, the Load screen's too), 30 frames each way; its alpha
+  is the colour's x 255 in GS terms, so the screen is black from 0.5 on. Fades in and out:
+  0x002cd994 / 0x002cd7e0 (ScreenFade). Unlocked pictures: one bit per picture 1-108 in the
+  bytes from 0x4E0286 (event script command GalleryAdd, f_00253af8 -> f_002cd1a8; GalleryDel
+  next to it); a test unlocks them all with `poke` steps (4e0286-4e0293 = ff).
 
 +132 the cursor's entry, +144 set for the first showing (Press Start), 0 after it. A page's
 return is state 0 with +144 = 0: the script starts again with request 6 = 1, and that is the

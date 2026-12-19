@@ -919,6 +919,32 @@ around it, each page); improved menuing off: the game's own moments. Checked: Ba
 on Load, Load again, a save loaded and saved to a new slot; the no-card message; recordings
 and Jukebox scripts as before (2 alone, 13 the known divergence).
 
+## The Gallery in the OPTIONS look (2026-12-19)
+
+Owner: the Gallery should look like the other pages, with the animations and the corners; then
+"keep it consistent": everything as the Jukebox (the OPTIONS look), on the Gallery's stone. The
+Gallery's pages are whole pictures (header, thumbnails, prompts painted in; GALLERY exists only
+there), so the port draws over them (overlay.cpp draw_gallery): the stone (sbg000) again over the
+painted header, black under the prompts as OPTIONS has it, the banner and corners shared with
+the Jukebox, GALLERY made as JUKEBOX is (tools/jukebox_header_word.py --word GALLERY --name galh),
+the prompt bar with L1 R1 Turn Page from sysicn. A still mock-up first (EP_GALLERY_MOCK, gone
+now); the owner's eye found an edge left of the word, on the Jukebox too: the small shadow piece
+drawn over the banner (SOUNDTRACK.md "Header fix"). When: the Gallery object's update is hooked
+(0x002cd6b0, gallery.c gallery_tick; states in GAME_NAMES.md "The Gallery"). The frame shows
+from the opening's step 3 (the first page on screen: at step 6 the frame came 3 frames late and
+the painted header showed; at step 0 the stone stood on black), slides in as OPTIONS does with
+the page fading in under it, and is hidden while a picture is up. The game's fades to and from a
+picture: measured the page's brightness on the game's own shots every 2 frames against the
+fade's value per update: the page is black from alpha 0.5 (2 x alpha), and the picture on
+screen is the state of two updates before the newest. The frame is tinted by that (an opacity
+let the darkened stone show through: too bright part-way), and follows the update of the
+picture on screen (gfx.c gfx_shown_vblank, a history of 64 updates, EP_GALLERY_SYNC = -3);
+the prompt words' glyphs carry their colours, so they fade by opacity. Checked: page against
+header and prompt bar through both fades (0.46-0.47 / 0.47 / 0.48); every frame of the opening
+and leaving at 1x; improved menuing off: the game's own Gallery; the Jukebox's shots identical;
+recordings and Jukebox scripts as before. Test scripts: build/menu_test/gallery_frames.txt,
+gallery_edges.txt, gallery_sync.txt (not in the repository).
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

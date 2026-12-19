@@ -347,6 +347,14 @@ OPTIONS sprite (jukebox.c, the letter shapes from tools/jukebox_header_word.py; 
 word is within 0.6 levels on average of the prototype). Tests: build/title_test/jb_page.txt,
 jb_idle.txt (not in the repository).
 
+Header fix (2026-12-19, found on the Gallery's mock-up): the small shadow piece beside the word
+(sys009 0,160, black fading downwards, at x 160-192 and mirrored) is drawn under the banner, as
+the game's OPTIONS screen has it; drawn over it, it darkened the banner up to a visible edge left
+of the word. The word's glow also fades out over its last 6 px (7-13 px from the letters)
+instead of ending at once. The banner, corners and bottom border are one function for the
+Jukebox and the Gallery now (overlay.cpp look_frame_top / look_frame_bottom; the Jukebox's
+pictures identical before and after).
+
 Fades and footer (owner, 2026-12-18): the game's screens fade to black before they open and
 after they close (GS dumps: the title to black over 30 frames, black until frame 33, the
 screen in from 34; back: the screen to black in 16 frames, the title rebuilding itself from

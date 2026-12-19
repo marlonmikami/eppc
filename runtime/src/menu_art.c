@@ -181,6 +181,16 @@ int menu_art_jukebox(void) {
     return ok;
 }
 
+int menu_art_gallery(void) {
+    static int tried, ok;
+    int jb = menu_art_jukebox();
+    if (tried) return ok && jb;
+    tried = 1;
+    ok = jb && gallery_header_word_rgba(&g_tex[MENU_FRAME], &g_tex[MENU_GAL_WORD]);
+    ep_log("menu", "the Gallery's frame: %s", ok ? "ready" : "NOT ready");
+    return ok;
+}
+
 int menu_font_cell(int code, uint8_t out[24][24], int *advance) {
     static const uint8_t level[4] = {0, 64, 128, 255};     /* the CLUT's alpha 0, 0x20, 0x40, 0x80 */
     if (!g_font_ok || code < 0x20 || code > 0xFF) return 0;

@@ -2,6 +2,10 @@
 """Draw the letter shapes of the Jukebox screen's header word: runtime/src/jukebox_header_word.h.
 
     python tools/jukebox_header_word.py [--word JUKEBOX] [--out runtime/src/jukebox_header_word.h]
+    python tools/jukebox_header_word.py --word GALLERY --name galh --out runtime/src/gallery_header_word.h
+
+--name: the prefix of the word's array and macros (galh_word, GALH_WORD_X ...); with a name
+other than jbh only the word is written (the OPTIONS table is in jukebox_header_word.h).
 
 The Jukebox screen copies the game's OPTIONS screen header (docs/SOUNDTRACK.md "Options
 look"). The word OPTIONS is its own sprite there (/status/sys010.tm2, texels 0,192 248 x 40):
@@ -87,6 +91,7 @@ def c_array(name, v):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--word", default="JUKEBOX")
+    ap.add_argument("--name", default="jbh")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "runtime", "src",
                                                   "jukebox_header_word.h"))
     a = ap.parse_args()
@@ -94,18 +99,22 @@ def main():
     word = features(mask(a.word, WORD_W), WORD_W)
     # the new word centred where the game's word is centred
     word_x = OPT_X + (OPT_INK[0] + OPT_INK[1] + 1) / 2 - WORD_W / 2
+    N, n = a.name.upper(), a.name
     with open(a.out, "w", newline="\n") as f:
-        f.write("/* Made by tools/jukebox_header_word.py (word %s): the letter shapes of the Jukebox\n"
-                " * screen's header, our own drawing (Times New Roman Bold), no game data. Each value:\n"
-                " * (signed distance to the letter outline x 16, positive inside) x 2 + side (0: left of\n"
-                " * / above the nearest letter, 1: right / below). */\n" % a.word)
-        f.write("#define JBH_H %d\n#define JBH_OPT_W %d\n#define JBH_WORD_W %d\n" % (H, OPT_W, WORD_W))
-        f.write("#define JBH_CAP %.2ff\n#define JBH_BASE %.2ff\n" % (CAP, BASE))
-        f.write("#define JBH_WORD_X %.2ff   /* where the word is drawn (640 x 448 screen) */\n" % word_x)
-        f.write("#define JBH_WORD_Y %d\n" % OPT_Y)
-        f.write("#define JBH_OPT_TX 0\n#define JBH_OPT_TY 192   /* the OPTIONS sprite in sys010 */\n")
-        f.write(c_array("jbh_opt", opt))
-        f.write(c_array("jbh_word", word))
+        f.write("/* Made by tools/jukebox_header_word.py (word %s): the letter shapes of a header word\n"
+                " * in the OPTIONS lettering, our own drawing (Times New Roman Bold), no game data. Each\n"
+                " * value: (signed distance to the letter outline x 16, positive inside) x 2 + side (0:\n"
+                " * left of / above the nearest letter, 1: right / below). */\n" % a.word)
+        if n == "jbh":
+            f.write("#define JBH_H %d\n#define JBH_OPT_W %d\n" % (H, OPT_W))
+            f.write("#define JBH_CAP %.2ff\n#define JBH_BASE %.2ff\n" % (CAP, BASE))
+            f.write("#define JBH_OPT_TX 0\n#define JBH_OPT_TY 192   /* the OPTIONS sprite in sys010 */\n")
+        f.write("#define %s_WORD_W %d\n" % (N, WORD_W))
+        f.write("#define %s_WORD_X %.2ff   /* where the word is drawn (640 x 448 screen) */\n" % (N, word_x))
+        f.write("#define %s_WORD_Y %d\n" % (N, OPT_Y))
+        if n == "jbh":
+            f.write(c_array("jbh_opt", opt))
+        f.write(c_array("%s_word" % n, word))
     print("wrote", os.path.normpath(a.out), "word x", word_x)
 
 
