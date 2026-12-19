@@ -41,7 +41,8 @@ setting fast_memory_card removed). The card's reading and writing boxes are hidd
 (HISTORY "The memory card's reading and writing boxes hidden"). Start chooses on the title's
 menu (HISTORY "Start chooses on the title's menu"). The F1 menu in the same look: page headers
 in the OPTIONS lettering, the port's prompt bar, opening and closing as the Options screen's
-(HISTORY "The settings menu (F1) like the game's pages"). Later, perhaps: header letter maps
+(HISTORY "The settings menu (F1) like the game's pages"). The Nintendo prompts' d-pad is the
+Xbox set's one-piece cross (HISTORY "The Nintendo prompts' d-pad"). Later, perhaps: header letter maps
 made at run time (stb_truetype) instead of tools/jukebox_header_word.py per word. docs/GAME_NAMES.md "The
 title's pages", HISTORY.md "Memory card read at the PC's speed".
 

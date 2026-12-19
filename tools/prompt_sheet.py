@@ -91,7 +91,7 @@ def build(set_path, pack_dir):
     src = iset["source"]
     cell = src.get("cell", 240)
     strip = bool(src.get("remove_outline"))
-    names = list(src["icons"])
+    names = [k for k in src["icons"] if "sheet" not in iset["icons"].get(k, {})]
     pics = {}
     for k in names:
         im = prepare(pack_dir, src["icons"][k], strip)
@@ -112,7 +112,7 @@ def build(set_path, pack_dir):
         entry = iset["icons"].setdefault(k, {})
         entry["cell"] = [x, y, pics[k].width, pics[k].height]
     for k in list(iset["icons"]):
-        if k not in pics:
+        if k not in pics and "sheet" not in iset["icons"][k]:   # (an icon from another set's sheet)
             sys.exit(f"{set_path}: icon {k} has no source")
     out = os.path.join(os.path.dirname(os.path.abspath(set_path)), iset["sheet"])
     buf = io.BytesIO()

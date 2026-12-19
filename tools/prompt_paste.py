@@ -53,6 +53,8 @@ icon set.json (per prompt style, config/prompts/<style>.json):
   sheet: the style's sprite sheet next to the set (a PNG, or a packed .bin), made by
          tools/prompt_sheet.py from the pack's pictures as "source" says (outer ring
          removed, cropped, the Xbox neutral d-pad built); cell: each icon's rectangle in it.
+         An icon may name its own "sheet" (another set's, next to this one): its cell is
+         in that sheet, and it has no "source" here (Nintendo's d-pad: the Xbox one).
   An entry's options, applied at the size the place needs:
     stretch: fill the place's rectangle exactly instead of keeping the proportions
              (a wide button taking the size of the game's own)
@@ -428,11 +430,14 @@ def load_icons(iset, base):
     """the set's icons, cut from its sheet (prompt_sheet.py); a labelled one also gets
     its face's box (its own lettering erased)"""
     from prompt_sheet import load_sheet
-    sheet = load_sheet(os.path.join(base, iset["sheet"]))
+    sheets = {}
     icons = {}
     for k, v in iset["icons"].items():
+        name = v.get("sheet", iset["sheet"])          # an icon from another set's sheet
+        if name not in sheets:
+            sheets[name] = load_sheet(os.path.join(base, name))
         x, y, w, h = v["cell"]
-        im = sheet.crop((x, y, x + w, y + h))
+        im = sheets[name].crop((x, y, x + w, y + h))
         if v.get("label"):
             im.info["face"] = unlabel(im)
         icons[k] = im

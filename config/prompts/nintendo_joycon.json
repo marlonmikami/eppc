@@ -1,0 +1,101 @@
+{
+ "name": "Nintendo (Joy-Con d-pad)",
+ "sheet": "nintendo.bin",
+ "icons": {
+  "L1": {
+   "stretch": true,
+   "label": "L",
+   "label_fit": "R1",
+   "cell": [
+    244,
+    244,
+    180,
+    132
+   ]
+  },
+  "R1": {
+   "stretch": true,
+   "label": "R",
+   "label_fit": "R1",
+   "cell": [
+    488,
+    244,
+    180,
+    132
+   ]
+  },
+  "cross": {
+   "cell": [
+    0,
+    0,
+    184,
+    184
+   ]
+  },
+  "circle": {
+   "cell": [
+    244,
+    0,
+    184,
+    184
+   ]
+  },
+  "square": {
+   "cell": [
+    488,
+    0,
+    184,
+    184
+   ]
+  },
+  "triangle": {
+   "cell": [
+    732,
+    0,
+    184,
+    184
+   ]
+  },
+  "dpad": {
+   "cell": [
+    0,
+    244,
+    212,
+    212
+   ]
+  },
+  "start": {
+   "cell": [
+    732,
+    244,
+    140,
+    140
+   ]
+  },
+  "select": {
+   "cell": [
+    0,
+    488,
+    140,
+    140
+   ]
+  }
+ },
+ "source": {
+  "pack": "Arks' \"Switch Buttons\" (https://arks.itch.io/switch-buttons), paths inside the unzipped \"Switch Buttons Package\" folder",
+  "remove_outline": true,
+  "icons": {
+   "cross": "PNG/2x/button_switch_digital_a.png",
+   "circle": "PNG/2x/button_switch_digital_b.png",
+   "square": "PNG/2x/button_switch_digital_x.png",
+   "triangle": "PNG/2x/button_switch_digital_y.png",
+   "dpad": "PNG/2x/button_switch_digital_directional 1 \u2013 1.png",
+   "L1": "PNG/2x/button_switch_digital_l.png",
+   "R1": "PNG/2x/button_switch_digital_r.png",
+   "start": "PNG/2x/button_switch_digital_+.png",
+   "select": "PNG/2x/button_switch_digital_-.png"
+  }
+ },
+ "credit": "UI Elements: Mikkel Julian 'Arks' Petersen (Arks @ArksDigital), https://arks.itch.io/switch-buttons",
+ "_comment": "Backup (owner, 2026-12-19): the Nintendo set as it was, its d-pad the Joy-Con's four separate buttons. Not used by the setup (tools/setup.py PROMPT_STYLES) nor shipped (no nintendo_joycon-LICENSE.txt); to use it again, copy it over nintendo.json. nintendo.bin: 9 pictures of Arks' \"Switch Buttons\" pack in a packed sheet (tools/prompt_sheet.py: not a PNG, the author asks that players get no direct access to the files). Cross = A: the button that confirms (by position, host_pad.c) is the one labelled A on the owner's controller in Switch mode (2026-12-15)"
+}

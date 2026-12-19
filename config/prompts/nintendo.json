@@ -57,11 +57,12 @@
    ]
   },
   "dpad": {
+   "sheet": "xbox.bin",
    "cell": [
     0,
     244,
-    212,
-    212
+    240,
+    240
    ]
   },
   "start": {
@@ -89,13 +90,12 @@
    "circle": "PNG/2x/button_switch_digital_b.png",
    "square": "PNG/2x/button_switch_digital_x.png",
    "triangle": "PNG/2x/button_switch_digital_y.png",
-   "dpad": "PNG/2x/button_switch_digital_directional 1 \u2013 1.png",
    "L1": "PNG/2x/button_switch_digital_l.png",
    "R1": "PNG/2x/button_switch_digital_r.png",
    "start": "PNG/2x/button_switch_digital_+.png",
    "select": "PNG/2x/button_switch_digital_-.png"
   }
  },
- "credit": "UI Elements: Mikkel Julian 'Arks' Petersen (Arks @ArksDigital), https://arks.itch.io/switch-buttons",
- "_comment": "nintendo.bin: 9 pictures of Arks' \"Switch Buttons\" pack in a packed sheet (tools/prompt_sheet.py: not a PNG, the author asks that players get no direct access to the files). Cross = A: the button that confirms (by position, host_pad.c) is the one labelled A on the owner's controller in Switch mode (2026-12-15)"
+ "credit": "UI Elements: Mikkel Julian 'Arks' Petersen (Arks @ArksDigital), https://arks.itch.io/switch-buttons; d-pad: Arks' \"Xbox Buttons\", https://arks.itch.io/xbox-buttons (CC BY 4.0)",
+ "_comment": "nintendo.bin: 9 pictures of Arks' \"Switch Buttons\" pack in a packed sheet (tools/prompt_sheet.py: not a PNG, the author asks that players get no direct access to the files). Cross = A: the button that confirms (by position, host_pad.c) is the one labelled A on the owner's controller in Switch mode (2026-12-15). The d-pad is the Xbox set's (xbox.bin, an icon's own \"sheet\"; owner, 2026-12-19): a Switch Pro controller's one-piece d-pad, not the Joy-Con's four buttons (the old set: nintendo_joycon.json)"
 }

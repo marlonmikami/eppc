@@ -1070,6 +1070,15 @@ out. Checked with shots: the tour (build/menu_test/f1_tour.txt), every frame of 
 closing (EP_TOUR_ANIM=1, improved menuing on and off: the look does not depend on it), the first
 start's question (EP_FIRST_START=no, a placeholder shader file in build/Release for one run).
 
+The Nintendo prompts' d-pad (2026-12-19; owner: the Nintendo style will mostly mean a Switch Pro
+controller, while the pack's d-pad is the Joy-Con's four separate buttons). The d-pad is now the
+Xbox set's one-piece cross: an icon in a set may name its own "sheet" (another set's, here
+xbox.bin; prompt_paste.py load_icons, prompt_sheet.py skips it when building, make_package.py
+ships every sheet a set names). The old set is kept as config/prompts/nintendo_joycon.json (not
+used by the setup, not shipped). Checked: sysicn old against new (only the d-pad differs), the
+F1 bar at 1x and 4x and the title's Options with EP_PROMPTS=nintendo; dist's mods/prompts_nintendo
+made again (the setup does the same for players).
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

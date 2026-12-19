@@ -132,7 +132,8 @@ def main(argv):
         if f.endswith("-LICENSE.txt"):
             style = f[:-len("-LICENSE.txt")]
             iset = json.load(open(os.path.join(prompts, style + ".json"), encoding="utf-8"))
-            for g in (style + ".json", iset["sheet"], f):
+            sheets = {iset["sheet"]} | {v["sheet"] for v in iset["icons"].values() if "sheet" in v}
+            for g in [style + ".json", f] + sorted(sheets):
                 copy(os.path.join(prompts, g), os.path.join(setup, "config", "prompts", g))
     copy_tree(os.path.join(REPO, "runtime", "include"), os.path.join(setup, "runtime", "include"))
     copy(os.path.join(REPO, "runtime", "src", "game_info.h"), os.path.join(setup, "runtime", "src", "game_info.h"))
