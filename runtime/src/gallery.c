@@ -24,7 +24,13 @@
  * close) calls card_screen_tick (improved_menus patch at 0x002f0a20); the banner's slides
  * (f_003136d0 from 0x002f2624 in, 0x002f25c0 out: menu_fade.c menu_slide_time) say when it is
  * up. The game's own banner, word and corners are not drawn then (jukebox.c: their texels made
- * clear as the sheets load). */
+ * clear as the sheets load).
+ *
+ * The Options screen (the title's and the camp's) gets the port's prompt bar the same way: its
+ * update f_0028a998 (each frame from opening to close) calls options_screen_tick (patch at
+ * 0x0028a998); its bar slides in from f_0028c180 (the call at 0x0028c288, mode 2; found by making
+ * each of the screen's slides instant in turn, 2026-12-19) and is drawn until the close's step 5,
+ * when the game's page goes. */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +45,7 @@ typedef struct { long vblank; int shown; long frames; float dark; int word; } An
 typedef struct { Answer hist[HIST]; volatile uint32_t obj; volatile long seen; } Track;
 static Track g_gal = {.seen = -1000000};    /* the Gallery screen */
 static Track g_card = {.seen = -1000000};   /* the Load / save screen */
+static Track g_opt = {.seen = -1000000};    /* the Options screen */
 static volatile long g_opened = -1;        /* the vblank the Gallery's page first showed, -1: not yet */
 
 /* an update at vblank v: a new visit when the object changed or updates stopped for a while */
@@ -153,5 +160,34 @@ int card_header_frame(long *frames, int *save) {
     if (!a) return 0;
     *frames = a->frames;
     *save = a->word;
+    return 1;
+}
+
+/* ---- the Options screen's prompt bar ------------------------------------------------------ */
+static volatile long g_opt_in = -1;         /* the vblank its bar began sliding in, -1: not yet */
+
+void options_screen_tick(uint32_t obj) {
+    extern volatile long g_vblank_count;
+    long v = g_vblank_count;
+    if (track_new_visit(&g_opt, obj, v)) g_opt_in = -1;
+    long in = g_opt_in;
+    /* the object: +4 its state (0x40 open, 9000 closing), +8 the step; the page is gone from
+     * the close's step 5 (measured per frame against the game's own bar, 2026-12-19) */
+    uint32_t st = ld32(obj + 4), step = ld32(obj + 8);
+    int shown = in >= 0 && !(st == 9000 && step >= 5);
+    track_put(&g_opt, obj, v, shown, v - in, 0, 0);
+}
+
+void options_bar_slide(uint32_t site, uint32_t mode, float delay) {
+    extern volatile long g_vblank_count;
+    /* (one vblank earlier than the call: the game's bar shows a frame before the count says) */
+    if (site == 0x0028c288u && mode == 2) g_opt_in = g_vblank_count - 1 + (long)(delay + 0.5f);
+}
+
+/* the Options bar to draw now: 0 none; else *frames since it began sliding in */
+int options_bar_frame(long *frames) {
+    const Answer *a = track_get(&g_opt);
+    if (!a) return 0;
+    *frames = a->frames;
     return 1;
 }

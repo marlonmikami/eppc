@@ -40,4 +40,6 @@ const uint8_t *prompt_hi_atlas(int scale, int *changed, int *w, int *h, const ui
 int prompt_hi_match(int w, int h, const uint8_t *idx);
 int prompt_hi_place(int sheet, int i, int *x, int *y, int *w, int *h);
 void prompt_hi_picture(int sheet, int i, int S, uint8_t *out, int pitch);
+/* ... or at any size dw x dh (each pixel the average of the large picture's area under it) */
+void prompt_hi_picture_size(int sheet, int i, int dw, int dh, uint8_t *out, int pitch);
 #endif

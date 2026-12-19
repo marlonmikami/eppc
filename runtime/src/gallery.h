@@ -12,6 +12,8 @@ int gallery_frame(long *frames, float *dark);
 /* the Load / save header to draw now: 0 none; else *frames since its banner began sliding in,
  * *save 1 for SAVE, 0 for LOAD */
 int card_header_frame(long *frames, int *save);
+/* the Options screen's prompt bar to draw now: 0 none; else *frames since it began sliding in */
+int options_bar_frame(long *frames);
 
 #ifdef __cplusplus
 }

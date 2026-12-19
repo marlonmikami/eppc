@@ -112,6 +112,12 @@ like: f_00314208, the layout library's move, its length from the float at 0x557b
 frame it waits for the fade (f_001b3260) and for f_00313508 (the layout still moving) to be
 0: 20 frames in all before the title starts.
 
+The Options screen's opening: f_0028a998 (a0: its object, e.g. 0x0084b330) runs each frame
+from the opening (state 0, steps 1-3) through open (state 0x40) to the close (state 9000, steps
+0, 2-5). At step 2 its parts get their slides in (mode 2): 0x0028c328, 0x0028c288 (the prompt
+bar, sys009 sprites 8 and 9), 0x0028c8b0, 0x0028c690 (10 frames' delay); at the close the same
+sites with mode 1, and 0x0028c23c. The page is no longer shown from the close's step 5.
+
 The title's pages, opening and closing (measured at normal speed, 2026-12-18; frames at 60 Hz):
 - Every page takes no buttons until its opening is done (its fade in and its banner's slide):
   Options from about 1.1 s after the confirm, the Gallery 1.3 s. The port's Jukebox follows

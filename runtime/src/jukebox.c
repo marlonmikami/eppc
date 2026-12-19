@@ -407,7 +407,16 @@ void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n
         static const int banner[][4] = {{0, 0, 256, 240}};
         static const int corners[][4] = {{128, 96, 40, 144}, {168, 96, 80, 48}, {168, 144, 64, 80}, {232, 144, 24, 48}};
         if (!_stricmp(path, "/status/sys026.tm2")) clear_rects(buf, n, "sys026.tm2", banner, 1);
+        static const int bar[][4] = {{0, 0, 256, 40}, {0, 120, 104, 40}};   /* OK Back (d-pad), Select */
         if (!_stricmp(path, "/status/sys025.tm2")) clear_rects(buf, n, "sys025.tm2", corners, 4);
+        if (!_stricmp(path, "/status/sys027.tm2")) clear_rects(buf, n, "sys027.tm2", bar, 2);
+    }
+    if (!pos && !_stricmp(path, "/status/sys009.tm2") && config_bool("General", "improved_menus")) {
+        /* the Options screen's prompt bar (sprites 8 and 9: OK Back (d-pad), Select): the port's
+         * instead (gallery.c); only that screen loads sys009 (the port's own menus read their own
+         * copy) */
+        static const int bar[][4] = {{0, 120, 256, 40}, {96, 160, 104, 40}};
+        clear_rects(buf, n, "sys009.tm2", bar, 2);
     }
     if (!pos && !_stricmp(path, "/status/sys010.tm2") && config_bool("General", "improved_menus")) {
         clock_t t0 = clock();
@@ -710,9 +719,10 @@ int card_header_word_rgba(int save, const MenuTex *frame, MenuTex *out) {
 float card_header_word_x(int save) { return save ? SVH_WORD_X : LDH_WORD_X; }
 float card_header_word_y(int save) { return (float)(save ? SVH_WORD_Y : LDH_WORD_Y); }
 
-/* Improved menuing: the Load / save screen's own header not drawn (the port draws the OPTIONS
- * one over it, gallery.c): the texels of its banner and word pieces (sys026, all four sprites:
- * rows 0-239) and of its corner ornaments (sys025 sprites 4-7) made clear as the sheets load.
+/* Improved menuing: the Load / save screen's own header and prompt bar not drawn (the port draws
+ * its own over them, gallery.c): the texels of its banner and word pieces (sys026, all four
+ * sprites: rows 0-239), of its corner ornaments (sys025 sprites 4-7) and of its prompt bar
+ * (sys027 sprites 0 and 2) made clear as the sheets load.
  * Only that screen loads them (2026-12-19). */
 static void clear_rects(uint8_t *b, uint32_t n, const char *name, const int (*r)[4], int nr) {
     if (n < 16 + 48 || memcmp(b, "TIM2", 4)) return;

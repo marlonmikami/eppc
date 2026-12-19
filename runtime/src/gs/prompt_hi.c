@@ -270,3 +270,28 @@ int prompt_hi_place(int sheet, int i, int *x, int *y, int *w, int *h) {
 void prompt_hi_picture(int sheet, int i, int S, uint8_t *out, int pitch) {
     shrink(&g_place[g_sheet[sheet - 1].first + (uint32_t)i], S, out, pitch);
 }
+
+void prompt_hi_picture_size(int sheet, int i, int dw, int dh, uint8_t *out, int pitch) {
+    const Place *p = &g_place[g_sheet[sheet - 1].first + (uint32_t)i];
+    int sw = (int)(p->w * g_k), sh = (int)(p->h * g_k);
+    float fx = (float)sw / (float)dw, fy = (float)sh / (float)dh;
+    for (int y = 0; y < dh; y++) {
+        float y0 = (float)y * fy, y1 = y0 + fy;
+        for (int x = 0; x < dw; x++) {
+            float x0 = (float)x * fx, x1 = x0 + fx, sum[4] = {0, 0, 0, 0};
+            for (int sy = (int)y0; sy < sh && (float)sy < y1; sy++) {
+                float wy = ((float)(sy + 1) < y1 ? (float)(sy + 1) : y1) - ((float)sy > y0 ? (float)sy : y0);
+                for (int sx = (int)x0; sx < sw && (float)sx < x1; sx++) {
+                    float wx = ((float)(sx + 1) < x1 ? (float)(sx + 1) : x1) - ((float)sx > x0 ? (float)sx : x0);
+                    const uint8_t *q = p->rgba + ((size_t)sy * (size_t)sw + (size_t)sx) * 4;
+                    for (int k = 0; k < 4; k++) sum[k] += (float)q[k] * wx * wy;
+                }
+            }
+            uint8_t *o = out + ((size_t)y * (size_t)pitch + (size_t)x) * 4;
+            for (int k = 0; k < 4; k++) {
+                float v = sum[k] / (fx * fy) + 0.5f;
+                o[k] = (uint8_t)(v > 255 ? 255 : v);
+            }
+        }
+    }
+}

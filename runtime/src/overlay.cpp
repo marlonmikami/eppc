@@ -66,6 +66,7 @@ static ID3D11Device *g_dev11;
 static void look_prepare(void);
 static bool gallery_frame_shown(void);
 static bool card_header_shown(void);
+static bool options_bar_shown(void);
 extern "C" int prompt_style_installed(const char *value);   /* iop_ezmidi.c */
 static void look_style(ImGuiStyle &st);
 static bool g_pic_next, g_in_pic;
@@ -273,7 +274,7 @@ extern "C" void overlay_toast(const char *text, double seconds) {
 }
 static bool toast_on(void) { return g_toast_until && GetTickCount64() < g_toast_until; }
 
-extern "C" int overlay_visible(void) { return g_ready && (g_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || fps_wanted() || toast_on()); }
+extern "C" int overlay_visible(void) { return g_ready && (g_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || fps_wanted() || toast_on()); }
 
 /* the frames shown per second (gfx.c fps_counter, the last full second), in the
  * top-left corner: white with a dark outline, readable on any picture; yellow
@@ -1225,9 +1226,12 @@ static const GameFontColour k_font_cream = {228, 220, 198, false}, k_font_gold =
                             k_font_yellow = {240, 230, 125, false}, k_font_bare = {255, 255, 255, true},
                             /* the prompt bar's words (OK, Back, Select in sys009): white, a red-brown
                              * edge all round (measured: 80, 16, 12) */
-                            k_font_prompt = {255, 255, 255, false, 80, 16, 12, 2.2f};
+                            k_font_prompt = {255, 255, 255, false, 80, 16, 12, 2.2f},
+                            /* ... or plain: white with the game's own dark edge (its texts) */
+                            k_font_prompt_plain = {255, 255, 255, false, 0, 0, 0, 0};
 static ImFont *g_gfont, *g_gtitle, *g_gyellow;  /* the game's letters: text, titles, a chosen value */
 static ImFont *g_gprompt;                       /* ... as the prompt bar's words */
+static ImFont *g_gprompt_plain;                 /* ... the same without the red-brown edge */
 static ImFont *g_gbare;                         /* ... without an outline, tinted when drawn (look_letters) */
 static ID3D11ShaderResourceView *g_art[MENU_ALL_COUNT];
 static unsigned g_art_gen[MENU_ALL_COUNT];
@@ -1463,6 +1467,7 @@ static void look_prepare(void) {
         g_gyellow = add_game_font(&k_font_yellow, fb);
         g_gbare = add_game_font(&k_font_bare, NULL);
         g_gprompt = add_game_font(&k_font_prompt, NULL);
+        g_gprompt_plain = add_game_font(&k_font_prompt_plain, NULL);
     }
     g_look_ok = ok && g_gfont && g_gtitle && g_gyellow && g_gbare && g_gprompt;
 }
@@ -1905,7 +1910,7 @@ static void look_style(ImGuiStyle &st) {
 }
 
 extern "C" int overlay_menu_styled(void) {
-    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown())) return 1;   /* the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
+    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;   /* the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
     return g_ready && g_open && g_look_ok && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
 
@@ -2065,8 +2070,11 @@ static bool jukebox_prepare(void) {
     }
     return true;
 }
+/* the prompt words' look: plain, white with the game's own dark edge (owner, 2026-12-19, over
+ * the bar's red-brown edge: as the game's New Game screens) */
+static ImFont *prompt_font(void) { return g_gprompt_plain ? g_gprompt_plain : g_gprompt; }
 /* a prompt word in the game's letters (eng.dat), its capitals `cap` pixels tall with their top
- * at y, white with the prompt words' edge (g_gprompt); returns its width */
+ * at y, in the prompts' look (prompt_font); returns its width */
 static float prompt_word(ImDrawList *dl, const char *text, float x, float y, float cap, float a, bool draw, float m = 1) {
     static float cap24 = 0, top24 = 0;            /* the font's P in its 24-texel cell */
     if (cap24 <= 0) {
@@ -2081,14 +2089,125 @@ static float prompt_word(ImDrawList *dl, const char *text, float x, float y, flo
         top24 = (float)y0;
     }
     float size = 24 * cap / cap24;
-    g_gprompt->CurrentRasterizerDensity = g_look_density;
+    ImFont *f = prompt_font();
+    f->CurrentRasterizerDensity = g_look_density;
     if (draw) {
         /* (m: the font's glyphs carry their own colours, which ImGui does not tint: the word
          * fades instead, over a bar darkened the same way) */
         int ai = (int)(a * m * 255.0f + 0.5f);
-        dl->AddText(g_gprompt, size, ImVec2(x, y - top24 * size / 24), IM_COL32(255, 255, 255, ai < 0 ? 0 : ai > 255 ? 255 : ai), text);
+        dl->AddText(f, size, ImVec2(x, y - top24 * size / 24), IM_COL32(255, 255, 255, ai < 0 ? 0 : ai > 255 ? 255 : ai), text);
     }
-    return g_gprompt->CalcTextSizeA(size, FLT_MAX, 0, text).x;
+    return f->CalcTextSizeA(size, FLT_MAX, 0, text).x;
+}
+
+/* The prompt bar's buttons: each of the icon sheet's (sysicn) pasted places, in the prompt style in
+ * use, made from its large picture at 1.1x the place (as the game's bar has them: 22 px for a 20 px
+ * button) and S times that for a picture S times the game's size, side by side with a clear texel
+ * between. Stretching the sheet's own 20 px buttons doubled a row and a column (a bump in the
+ * ring; owner, 2026-12-19). Kept until the sheet or S changes. */
+static ID3D11ShaderResourceView *g_bar_icons;
+static unsigned g_bar_icons_gen;
+static int g_bar_icons_s, g_bar_icons_w, g_bar_icons_h;
+struct BarIcon { int sx, sy, sw, sh;        /* the place in the sheet */
+                 int ax, w, h; };           /* in the texture: x, and the size in game pixels */
+static BarIcon g_bar_icon[24];
+static int g_bar_nicons;
+static bool bar_icons(int *S_out) {
+    const MenuTex *t = menu_art_tex(MENU_JB_ICONS);
+    int S = (int)(g_look_density + 0.5f);
+    if (S < 1) S = 1;
+    if (S > 6) S = 6;
+    *S_out = S;
+    if (!t || !t->prompts) return false;
+    if (g_bar_icons && g_bar_icons_gen == t->gen && g_bar_icons_s == S) return true;
+    if (g_bar_icons) { g_bar_icons->Release(); g_bar_icons = NULL; }
+    int n = 0, W = 1, H = 0, x, y, w, h;
+    for (int i = 0; n < 24 && prompt_hi_place(t->prompts, i, &x, &y, &w, &h); i++, n++) {
+        BarIcon &b = g_bar_icon[n];
+        b.sx = x; b.sy = y; b.sw = w; b.sh = h;
+        b.w = (int)(w * 1.1f + 0.5f); b.h = (int)(h * 1.1f + 0.5f);
+        b.ax = W;
+        W += b.w * S + 1;
+        if (b.h * S + 2 > H) H = b.h * S + 2;
+    }
+    g_bar_nicons = n;
+    if (!n) return false;
+    std::vector<uint8_t> px((size_t)W * H * 4, 0);
+    for (int i = 0; i < n; i++) {
+        BarIcon &b = g_bar_icon[i];
+        uint8_t *o = &px[((size_t)W + b.ax) * 4];
+        prompt_hi_picture_size(t->prompts, i, b.w * S, b.h * S, o, W);
+        for (int j = 0; j < b.h * S; j++)            /* the menu blends straight alpha */
+            for (int k = 0; k < b.w * S; k++) {
+                uint8_t *q = o + ((size_t)j * W + k) * 4;
+                for (int c = 0; c < 3 && q[3]; c++) {
+                    int v = (q[c] * 255 + q[3] / 2) / q[3];
+                    q[c] = (uint8_t)(v > 255 ? 255 : v);
+                }
+            }
+    }
+    g_bar_icons = art_srv_px(px.data(), W, H);
+    g_bar_icons_gen = t->gen;
+    g_bar_icons_s = S;
+    g_bar_icons_w = W;
+    g_bar_icons_h = H;
+    return g_bar_icons != NULL;
+}
+/* the button for the sheet's rectangle (u, v, w, h): the place holding its centre */
+static const BarIcon *bar_icon(float u, float v, float w, float h) {
+    float cx = u + w / 2, cy = v + h / 2;
+    for (int i = 0; i < g_bar_nicons; i++) {
+        const BarIcon &b = g_bar_icon[i];
+        if (cx >= b.sx && cx < b.sx + b.sw && cy >= b.sy && cy < b.sy + b.sh) return &b;
+    }
+    return NULL;
+}
+
+/* A prompt bar of the port's pages (owner, 2026-12-19: consistent prompts): each button the icon
+ * sheet's (sysicn, in the prompt style in use, no red ring: made at its size, bar_icons; in the
+ * Original style, which has no large pictures, the sheet's own texel for texel) and its word
+ * (none: the next button follows closely, L1 R1), in a row centred on cx; y the bar's top (the
+ * game's: 404), a its opacity, m the darkening (the Gallery's fades). Nothing of the game's strip
+ * (its ring and the dark ovals). */
+struct PromptItem { float u, v, w, h; const char *word; };
+static void look_prompt_bar(ImDrawList *dl, float cx, float y, float a, float m, const PromptItem *it, int n) {
+    const MenuTex *ic = menu_art_tex(MENU_JB_ICONS);
+    if (!g_gprompt || !ic || a <= 0) return;
+    int S;
+    const bool big = bar_icons(&S);
+    auto size = [&](int i, float *w, float *h) {
+        const BarIcon *b = big ? bar_icon(it[i].u, it[i].v, it[i].w, it[i].h) : NULL;
+        *w = b ? (float)b->w : it[i].w;
+        *h = b ? (float)b->h : it[i].h;
+        return b;
+    };
+    const float gap_word = 4, gap_item = 16;
+    float wsum = 0;
+    for (int i = 0; i < n; i++) {
+        float w, h;
+        size(i, &w, &h);
+        wsum += w + (it[i].word ? gap_word + prompt_word(dl, it[i].word, 0, 0, 16, 0, false) : 0) +
+                (i == n - 1 ? 0 : it[i].word ? gap_item : 2);
+    }
+    float x = floorf(cx - wsum / 2);
+    for (int i = 0; i < n; i++) {
+        float iw, ih;
+        const BarIcon *b = size(i, &iw, &ih);
+        x = floorf(x + 0.5f);                       /* (whole pixels: texel for texel) */
+        float iy = y + 20 - floorf(ih / 2);
+        if (b) {
+            float u0 = (float)b->ax / g_bar_icons_w, u1 = (float)(b->ax + b->w * S) / g_bar_icons_w;
+            float v0 = 1.0f / g_bar_icons_h, v1 = (float)(1 + b->h * S) / g_bar_icons_h;
+            dl->AddImage(ImTextureRef((ImTextureID)(intptr_t)g_bar_icons), ImVec2(x, iy), ImVec2(x + iw, iy + ih),
+                         ImVec2(u0, v0), ImVec2(u1, v1), look_col(a, m));
+        } else {
+            art_part(dl, MENU_JB_ICONS, it[i].u, it[i].v, it[i].w, it[i].h, x, iy, x + iw, iy + ih, false, false,
+                     look_col(a, m));
+        }
+        x += iw;
+        if (it[i].word) x += gap_word + prompt_word(dl, it[i].word, x + gap_word, y + 13, 16, a, true, m) + gap_item;
+        else x += 2;
+    }
 }
 
 static float slide(long k) { return k >= 15 ? 1.0f : k <= 0 ? 0.0f : sinf(1.5707964f * (float)k / 15.0f); }
@@ -2118,38 +2237,6 @@ static bool gallery_prepare(void) {
         if (!g_art[t]) return false;
     }
     return true;
-}
-/* the prompt bar: the game's OK, Back, Select (sysicn's buttons over its own, as the Jukebox's),
- * then L1 R1 Turn Page put in before the bar's end: the Select piece (sys009 96,160 104 x 40)
- * cut after its word (column 178), the glow (100,120) under the new part, the piece's end after
- * it. L1 / R1: sysicn 1,28 / 25,28 (22 x 16), drawn x1.1 as the buttons. */
-static void gallery_prompts(ImDrawList *dl, float c, float y, float a, float m) {
-    const MenuTex *ic = menu_art_tex(MENU_JB_ICONS);
-    if (!g_gprompt || !ic || a <= 0) return;
-    float ww = prompt_word(dl, "Turn Page", 0, 0, 16, 0, false);
-    float S = 24 + 26 + 24 + 6 + ww + 6;               /* gap, L1, R1, gap, the word, gap */
-    float x0 = c - (360 + S) / 2, xs = x0 + 256 + 82;
-    auto strip = [&](float u0, float u1, float x) { look_put(dl, MENU_PARTS, u0, 120, u1 - u0, 40, x, y, false, a, m); };
-    auto glow = [&](float x, float w) { art_part(dl, MENU_PARTS, 100, 120, 6, 40, x, y, x + w, y + 40, false, false, look_col(a, m)); };
-    auto icon = [&](float u, float v, float w, float h, float x, float yy) {
-        art_part(dl, MENU_JB_ICONS, u, v, w, h, x, yy, x + w * 1.1f, yy + h * 1.1f, false, false, look_col(a, m));
-    };
-    strip(0, 30, x0);                                   /* the game's bar, its button columns glow only */
-    glow(x0 + 30, 24);
-    strip(54, 129, x0 + 54);
-    glow(x0 + 129, 24);
-    strip(153, 226, x0 + 153);
-    glow(x0 + 226, 25);
-    strip(251, 256, x0 + 251);
-    look_put(dl, MENU_PARTS, 96, 160, 82, 40, x0 + 256, y, false, a, m);  /* Select, its word */
-    glow(xs, S);
-    look_put(dl, MENU_PARTS, 178, 160, 22, 40, xs + S, y, false, a, m);   /* the bar's end */
-    icon(26, 2, 20, 20, x0 + 31, y + 10);               /* Cross */
-    icon(2, 2, 20, 20, x0 + 130, y + 10);               /* Circle */
-    icon(2, 50, 20, 20, x0 + 228, y + 10);              /* the d-pad */
-    icon(1, 28, 22, 16, xs + 24, y + 12);               /* L1 */
-    icon(25, 28, 22, 16, xs + 24 + 26, y + 12);         /* R1 */
-    prompt_word(dl, "Turn Page", xs + 24 + 26 + 24 + 6, y + 13, 16, a, true, m);
 }
 static void draw_gallery(void *rtv, int width, int height) {
     /* the art read at each visit, as the Jukebox's (the prompt style in use) */
@@ -2185,7 +2272,11 @@ static void draw_gallery(void *rtv, int width, int height) {
         dl->PopClipRect();
     }
     look_frame_bottom(dl, W, c, dy, p, m);
-    gallery_prompts(dl, c, 404 + dy + 120.0f * (1 - p), p, m);
+    {
+        static const PromptItem items[] = {{26, 2, 20, 20, "OK"}, {2, 2, 20, 20, "Back"}, {2, 50, 20, 20, "Select"},
+                                           {1, 28, 22, 16, 0}, {25, 28, 22, 16, "Turn Page"}};
+        look_prompt_bar(dl, c, 404 + dy + 120.0f * (1 - p), p, m, items, 5);
+    }
     look_frame_top(dl, W, c, p, q, MENU_GAL_WORD, gallery_header_word_x(), gallery_header_word_y(), m);
     ImGui::Render();
     if (g_in_pic) {         /* half a game pixel right and down, as the menu */
@@ -2201,16 +2292,22 @@ static void draw_gallery(void *rtv, int width, int height) {
  * The title's Load Game and the camp's Save and Load (owner, 2026-12-19: as the Gallery): the
  * OPTIONS banner, its corners and LOAD or SAVE in the OPTIONS lettering, sliding in with the
  * screen's own banner (gallery.c follows it); the game's banner, word and corners are not drawn
- * (jukebox.c). The rest of the screen is the game's. */
+ * (jukebox.c); its prompt bar the port's too (look_prompt_bar). The rest of the screen is the game's.
+ * The Options screen (title and camp) gets only the port's prompt bar, the same way (its own not
+ * drawn: jukebox.c). */
 static long g_card_frames;          /* frames since its banner began sliding in */
 static int g_card_save;             /* SAVE, else LOAD */
+static long g_opt_frames;           /* frames since the Options bar began sliding in */
 static bool card_header_shown(void) { return g_ready && card_header_frame(&g_card_frames, &g_card_save) != 0; }
-static bool card_prepare(void) {
+static bool options_bar_shown(void) { return g_ready && options_bar_frame(&g_opt_frames) != 0; }
+static bool card_prepare(bool words) {
     look_prepare();
-    if (!g_look_ok || !menu_art_card()) return false;
-    for (int t = MENU_LOAD_WORD; t <= MENU_SAVE_WORD; t++) {
+    if (!g_look_ok || (words ? !menu_art_card() : !menu_art_jukebox())) return false;   /* (the buttons with the Jukebox's art) */
+    static const int need[] = {MENU_JB_ICONS, MENU_LOAD_WORD, MENU_SAVE_WORD};   /* the buttons, the words */
+    for (int t : need) {
+        if (!words && t != MENU_JB_ICONS) continue;
         const MenuTex *m = menu_art_tex(t);
-        if (!m) return false;
+        if (!m) { if (t == MENU_JB_ICONS && words) continue; return false; }
         if (!g_art[t] || g_art_gen[t] != m->gen) {
             if (g_art[t]) g_art[t]->Release();
             g_art[t] = art_srv(m);
@@ -2220,12 +2317,13 @@ static bool card_prepare(void) {
     }
     return true;
 }
-static void draw_card_header(void *rtv, int width, int height) {
-    static int prepared;                /* the art read at each visit, as the Gallery's */
-    static long last = 0x7fffffff;
-    if (g_card_frames < last) prepared = card_prepare();
-    last = g_card_frames;
-    if (!prepared) return;
+static void draw_card_header(void *rtv, int width, int height, bool opt) {
+    static int prepared[2];             /* the art read at each visit, as the Gallery's */
+    static long last[2] = {0x7fffffff, 0x7fffffff};
+    long fr = opt ? g_opt_frames : g_card_frames;
+    if (fr < last[opt]) prepared[opt] = card_prepare(!opt);
+    last[opt] = fr;
+    if (!prepared[opt]) return;
     int rw = width, rh = height;
     g_in_pic = g_pic_next;
     g_pic_next = false;
@@ -2239,9 +2337,15 @@ static void draw_card_header(void *rtv, int width, int height) {
     ImGui::NewFrame();
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     float W = (float)width, c = floorf(W / 2);
-    float p = slide(g_card_frames), q = slide(g_card_frames - 10);
+    float H = (float)height, dy = H - 448;
+    float p = slide(fr), q = slide(fr - 10);
     int sv = g_card_save;
-    look_frame_top(dl, W, c, p, q, sv ? MENU_SAVE_WORD : MENU_LOAD_WORD, card_header_word_x(sv), card_header_word_y(sv), 1);
+    {   /* the prompt bar (the game's, sys027 sprites 0 and 2 / sys009 sprites 8 and 9, not drawn:
+         * jukebox.c), rising as the game's does */
+        static const PromptItem items[] = {{26, 2, 20, 20, "OK"}, {2, 2, 20, 20, "Back"}, {2, 50, 20, 20, "Select"}};
+        look_prompt_bar(dl, c, (opt ? 405 : 404) + dy + 120.0f * (1 - p), p, 1, items, 3);   /* (Options' a pixel lower, as the game's) */
+    }
+    if (!opt) look_frame_top(dl, W, c, p, q, sv ? MENU_SAVE_WORD : MENU_LOAD_WORD, card_header_word_x(sv), card_header_word_y(sv), 1);
     ImGui::Render();
     if (g_in_pic) {         /* half a game pixel right and down, as the menu */
         ImDrawData *dd = ImGui::GetDrawData();
@@ -2314,7 +2418,11 @@ static void draw_jukebox(void *rtv, int width, int height) {
          * them), not sys009's with their red ring (owner, 2026-12-18): the strip's button
          * columns (30-53, 129-152, 226-250) get its glow and sysicn's button over it, 20 x 20
          * drawn 22 x 22 as the bar's ("grow" 1); read for the prompt style in use. */
-        if (g_gprompt) {
+        if (g_gprompt && menu_art_tex(MENU_JB_ICONS)) {
+            static const PromptItem items[] = {{26, 2, 20, 20, "Play"}, {74, 2, 20, 20, "Pause"}, {2, 2, 20, 20, "Back"},
+                                               {2, 50, 20, 20, "Select"}};
+            look_prompt_bar(dl, c, 404 + yf, p, 1, items, 4);
+        } else if (g_gprompt) {
             const MenuTex *ic = menu_art_tex(MENU_JB_ICONS);
             float wp = prompt_word(dl, "Play", 0, 0, 16, 0, false), d = (wp + 6) - 41;
             float S = ic ? 63 + prompt_word(dl, "Pause", 0, 0, 16, 0, false) : 0;
@@ -2417,7 +2525,8 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
     if (!g_open && jukebox_page_is_open()) { draw_jukebox(rtv, width, height); return; }
     if (!g_open && gallery_frame_shown()) { draw_gallery(rtv, width, height); return; }
-    if (!g_open && card_header_shown()) { draw_card_header(rtv, width, height); return; }
+    if (!g_open && card_header_shown()) { draw_card_header(rtv, width, height, false); return; }
+    if (!g_open && options_bar_shown()) { draw_card_header(rtv, width, height, true); return; }
     if (!g_open) {                    /* only the FPS counter and a note */
         int fps = fps_wanted();
         bool toast = toast_on();
@@ -2661,7 +2770,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
 }
 
 extern "C" int overlay_menu_in_picture(void) {
-    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown())) return 1;
+    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;
     /* not the Shader page: a side panel over the picture being tuned, as before */
     return g_ready && g_open && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
@@ -2670,7 +2779,7 @@ extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh,
     if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
     g_pic_next = true;
     g_pic_nw = nw;
-    if ((g_look_ok || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
+    if ((g_look_ok || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
     g_pic_lw = lw; g_pic_lh = lh;
     g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
     overlay_draw(rtv, w, h);

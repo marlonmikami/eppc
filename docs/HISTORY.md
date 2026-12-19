@@ -986,6 +986,32 @@ title's Load (LOAD), the camp's Save (SAVE) through a save; improved menuing off
 header; the Gallery's edges and page turns, the Jukebox (identical), the recordings to their
 ends. Test scripts: build/menu_test/card_load.txt, card_save.txt (rec4 saves), card_edges.txt.
 
+One prompt bar (2026-12-19; owner: "the prompts without any red outline around the buttons",
+two text styles tried, the red-brown edge of the game's bar and the plain white of the New Game
+screen's, then "go with the plain style"). With improved menuing the Options, Load / save,
+Gallery and Jukebox screens show the port's bar: overlay.cpp look_prompt_bar, the buttons
+sysicn's (no red ring) in the prompt style in use, each made from its large picture
+(sharp.bin) at 1.1x its place, 22 px as the game's bar has them, and N times that at larger
+pictures (bar_icons, prompt_hi_picture_size); first they were the sheet's 20 px buttons
+stretched 1.1x, which doubled a row and a column: a bump at the top of the ring (owner: "a bit
+of a bump at the top"). sys009's own 22 px buttons were tried and dropped: they are pasted over
+the bar's dark band, which came along as a square. The Original style has no large pictures:
+sysicn texel for texel (20 px). The words
+in the game's font, white with its own dark edge (k_font_prompt_plain). The game's bars are made
+clear as their sheets load (jukebox.c: sys027 sprites 0 and 2 for Load / save, sys009 sprites 8
+and 9 for Options; sys009 is loaded by the Options screen only, the port's menus read their own
+copy). Options is followed like the Load / save screen: its update f_0028a998 (patched at its
+first instruction) each frame with its object (+4 state, +8 step), the bar's slide in from the
+call at 0x0028c288 (mode 2; which of the screen's four slides was the bar: each made instant in
+turn, an env switch on menu_fade.c's hook, shots mid-opening). Measured per frame against the
+game's own bar (a run with both drawn, and one with only the game's: the OK icon's top row per
+shot): the same curve, the port's a frame late and a pixel high at first (fixed: the start one
+vblank earlier, Options' bar at 405), and the page gone from the close's step 5. Title and camp
+Options alike (camp: the same frames, open and close). Improved menuing off: the game's bar.
+The 15 recordings ran to their ends as recorded; rec10 with improved menuing forced on stalls
+at the title's Load flow, the same with the committed build (the recording expects the game's
+flow). Test scripts: build/menu_test/opt_open30.txt, opt_close.txt, camp_opt.txt (rec4 saves).
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

@@ -59,8 +59,10 @@ partial progress is noted on the item.
     - [x] Consistent menu headers
     - [x] Faster menu transitions
     - [x] Gallery drawn in the same way as other pages
-    - [ ] Consistent prompts
+    - [x] Consistent prompts
+    - [ ] Hide all "reading memmory card" messages
     - [ ] Pressing start selects menu on main menu
+    - [ ] Bring the F1 menu up to standard
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
 
