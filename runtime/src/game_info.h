@@ -10,7 +10,7 @@
 
 #define GAME_TITLE        "Eternal Poison"        /* window title */
 #define GAME_PORT_NAME    "Eternal Poison Recomp" /* window title, log, settings file header, dialogs */
-#define GAME_PORT_VERSION "1.0.0-beta.7"          /* the port's version: settings menu (About), game.log */
+#define GAME_PORT_VERSION "1.0.0-beta.8"          /* the port's version: settings menu (About), game.log */
 #define GAME_SERIAL       "SLUS-21779"            /* disc serial (GS dumps) */
 #ifndef GAME_ELF   /* a build for another disc sets it (CMake EP_GAME_ELF) */
 #define GAME_ELF          "SLUS_217.79"           /* the game's executable on the disc */
