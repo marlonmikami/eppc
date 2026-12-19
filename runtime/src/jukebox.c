@@ -398,7 +398,15 @@ static int draw_ribbon(uint8_t *b, uint32_t n) {
 }
 
 /* ---- the files, as the game loads them (iop_ezmidi.c, before they reach EE memory) --- */
+static void options_word_file(uint8_t *b, uint32_t n);    /* the Options screen's word, below */
 void jukebox_title_file(const char *path, uint32_t pos, uint8_t *buf, uint32_t n) {
+    if (!pos && !_stricmp(path, "/status/sys010.tm2") && config_bool("General", "improved_menus")) {
+        clock_t t0 = clock();
+        options_word_file(buf, n);
+        static int said;
+        if (!said++) ep_log("menu", "OPTIONS drawn again (%.1f ms)", (double)(clock() - t0) * 1000.0 / CLOCKS_PER_SEC);
+        return;
+    }
     if (pos || _strnicmp(path, "/dmap/title/", 12)) return;
     const char *f = path + 12;
     if (!_stricmp(f, "title.ups")) {               /* the first of the three: decided here */
@@ -685,6 +693,58 @@ int gallery_header_word_rgba(const MenuTex *frame, MenuTex *out) {
 }
 float gallery_header_word_x(void) { return GALH_WORD_X; }
 float gallery_header_word_y(void) { return (float)GALH_WORD_Y; }
+
+/* Improved menuing: the OPTIONS of the game's own Options screen drawn as JUKEBOX and GALLERY
+ * are (owner, 2026-12-19: theirs looked better: no smoke blotches at the word's ends, no edge
+ * where the sprite ends). As sys010 is loaded, the word is learned from its own OPTIONS, drawn
+ * again at the game's letter positions (jbh_opt) and written over the old one (0,192 248 x 40),
+ * each texel the palette's nearest colour. The game draws its screen as before (its slide and
+ * fades), with this word. Improved menuing off, or a sheet not the one expected: as it is. */
+static void options_word_file(uint8_t *b, uint32_t n) {
+    if (n < 16 + 48 || memcmp(b, "TIM2", 4)) return;
+    uint32_t pos = b[5] == 1 ? 128 : 16;
+    if (pos + 48 > n) return;
+    const uint8_t *h = b + pos;
+    uint32_t isz = rd32le(h + 8), hsz = (uint32_t)(h[12] | h[13] << 8), colors = (uint32_t)(h[14] | h[15] << 8);
+    int ctype = h[18], itype = h[19], w = h[20] | h[21] << 8, hh = h[22] | h[23] << 8;
+    if (itype != 5 || (ctype & 0x3f) != 3 || colors != 256 || w < JBH_OPT_TX + JBH_OPT_W ||
+        hh < JBH_OPT_TY + JBH_H || isz != (uint32_t)(w * hh) || (uint64_t)pos + hsz + isz + 1024 > n) {
+        ep_log("menu", "sys010.tm2 is not the one expected: the game's OPTIONS");
+        return;
+    }
+    uint8_t *pix = b + pos + hsz;
+    const uint8_t *raw = pix + isz;
+    uint32_t pal[256];                          /* by the texel's value, as the GS reads it */
+    for (int k = 0; k < 256; k++) {
+        int e = (ctype & 0x80) ? k : (k & ~0x18) | ((k & 0x08) << 1) | ((k & 0x10) >> 1);
+        uint32_t a = raw[4 * e + 3] * 2u;
+        pal[k] = raw[4 * e] | (uint32_t)raw[4 * e + 1] << 8 | (uint32_t)raw[4 * e + 2] << 16 | (a > 255 ? 255 : a) << 24;
+    }
+    MenuTex frame = {0}, word = {0};
+    frame.rgba = (uint32_t *)malloc((size_t)w * hh * 4);
+    if (!frame.rgba) return;
+    for (int i = 0; i < w * hh; i++) frame.rgba[i] = pal[pix[i]];
+    frame.w = w;
+    frame.h = hh;
+    int ok = header_word_rgba(&frame, &word, &jbh_opt[0][0], JBH_OPT_W, "options_header_word.rgba");
+    free(frame.rgba);
+    if (!ok) return;
+    for (int y = 0; y < JBH_H; y++)
+        for (int x = 0; x < JBH_OPT_W; x++) {
+            uint32_t q = word.rgba[y * JBH_OPT_W + x];
+            float a = (float)(q >> 24), best = 1e30f, p[4];
+            for (int k = 0; k < 3; k++) p[k] = (float)((q >> (8 * k)) & 255) * a / 255.0f;
+            p[3] = a;
+            int bi = 0;
+            for (int v = 0; v < 256; v++) {         /* premultiplied colour and alpha */
+                float ea = (float)(pal[v] >> 24), d = (ea - p[3]) * (ea - p[3]);
+                for (int k = 0; k < 3; k++) { float e = (float)((pal[v] >> (8 * k)) & 255) * ea / 255.0f - p[k]; d += e * e; }
+                if (d < best) { best = d; bi = v; }
+            }
+            pix[(JBH_OPT_TY + y) * w + JBH_OPT_TX + x] = (uint8_t)bi;
+        }
+    free(word.rgba);
+}
 
 /* ---- the song list ---------------------------------------------------------------------
  * The album's tracks the game has (docs/SOUNDTRACK.md, matched 2026-12-18) in album order.

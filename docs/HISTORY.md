@@ -956,6 +956,17 @@ Page turns too (owner: the original header and footer showed under the frame): L
 the page; it does now, and its stone and black hide the painted header and prompt bar throughout
 (checked frame by frame at 1x). Test script: build/menu_test/gallery_turn.txt.
 
+OPTIONS redrawn (owner: the new JUKEBOX and GALLERY headers looked better than the game's
+OPTIONS, improved menuing only). The game's word is a sprite in /status/sys010.tm2 (8-bit, one
+256-colour palette for the whole sheet) with grey smoke blotches at its ends and a glow that
+stops at the sprite's edge. As the game loads the sheet (jukebox_title_file, before EE memory),
+jukebox.c options_word_file learns the style from that same OPTIONS, draws it again with the
+letter map the word tool already writes for it (jbh_opt: the game's letter positions) and the
+same glow fade, and writes it over 0,192 248 x 40, each texel the palette's nearest colour
+(premultiplied): 6 ms per load, no visible banding. The game draws its own screen as before.
+Off: the file untouched; the Jukebox still learns from the original (it reads sys010 itself),
+its shots identical.
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some
