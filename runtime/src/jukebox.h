@@ -57,6 +57,10 @@ float gallery_header_word_x(void);
 float gallery_header_word_y(void);
 float card_header_word_x(int save);
 float card_header_word_y(int save);
+/* the settings menu's page headers: page 0-4 (CONTROLS, VIDEO, AUDIO, GENERAL, ABOUT) */
+int f1_header_word_rgba(int page, const MenuTex *frame, MenuTex *out);
+float f1_header_word_x(void);
+float f1_header_word_y(void);
 
 #ifdef __cplusplus
 }

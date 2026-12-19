@@ -1051,6 +1051,25 @@ The 15 recordings ran to their ends as recorded; rec10 with improved menuing for
 at the title's Load flow, the same with the committed build (the recording expects the game's
 flow). Test scripts: build/menu_test/opt_open30.txt, opt_close.txt, camp_opt.txt (rec4 saves).
 
+The settings menu (F1) like the game's pages (2026-12-19; owner: "prompts, header titles and the
+animations"). Each page's name (CONTROLS, VIDEO, AUDIO, GENERAL, ABOUT) in the OPTIONS lettering:
+letter maps from tools/jukebox_header_word.py (runtime/src/f1_*_header_word.h), coloured from
+the game's OPTIONS sprite like LOAD and SAVE (jukebox.c f1_header_word_rgba, menu_art.c
+menu_art_f1); the Shader page keeps its side panel. The prompt bar is the port's
+(look_prompt_bar: OK, Back, Select, LB RB Page) in place of sys009's red-edged one. Opening and
+closing as the Options screen's: the banner comes down, the bottom border and the bar rise, the
+corners follow 10 frames later, over 15 frames (look_menu_frame with look_frame_top /
+look_frame_bottom); the page (background and rows) fades in over the game picture. Closing runs
+the same backwards with input ignored, then the menu closes for real (overlay_set_open; the
+first start's question and the plain look close at once). Three things on the way: ImGui's clock
+stands while the menu is closed (its first frame jumped to the end: no opening), the game's
+clock (host_seconds) stands while it is open (nothing moved), so the animation has its own
+real-time clock; and style alpha missed the rows, which draw much of themselves in their own
+colours, so the fade scales every vertex's alpha after ImGui::Render, the frame's vertices left
+out. Checked with shots: the tour (build/menu_test/f1_tour.txt), every frame of an opening and a
+closing (EP_TOUR_ANIM=1, improved menuing on and off: the look does not depend on it), the first
+start's question (EP_FIRST_START=no, a placeholder shader file in build/Release for one run).
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

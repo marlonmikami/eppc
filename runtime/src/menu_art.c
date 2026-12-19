@@ -202,6 +202,18 @@ int menu_art_card(void) {
     return ok;
 }
 
+int menu_art_f1(void) {
+    static int tried, ok;
+    int jb = menu_art_jukebox();
+    if (tried) return ok && jb;
+    tried = 1;
+    ok = jb;
+    for (int i = 0; i < MENU_F1_WORD_END - MENU_F1_WORD && ok; i++)
+        ok = f1_header_word_rgba(i, &g_tex[MENU_FRAME], &g_tex[MENU_F1_WORD + i]);
+    ep_log("menu", "the settings menu's page headers: %s", ok ? "ready" : "NOT ready");
+    return ok;
+}
+
 int menu_font_cell(int code, uint8_t out[24][24], int *advance) {
     static const uint8_t level[4] = {0, 64, 128, 255};     /* the CLUT's alpha 0, 0x20, 0x40, 0x80 */
     if (!g_font_ok || code < 0x20 || code > 0xFF) return 0;

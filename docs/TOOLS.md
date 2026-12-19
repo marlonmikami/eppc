@@ -147,6 +147,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `tools/pngtool.py sheet out.png [--cols N] [--height H] img[=label] ...` | labelled contact sheet; images keep their aspect (4:3 next to 16:9); also `crop`, `diff` | docstring |
 | `present_shot_N.png` (with every screenshot) | what the window shows, post-processing shaders included (the swap chain's picture), next to shot_N.png (the GS picture) | runtime/src/d3d.c |
 | pad script `menu` step | settings menu tour: pages as present_shot_100..103.png, the remap as 104, a dropdown opened by keyboard navigation 105, the quit question 106 (cross -> RB written to the exe's game.ini: back it up first) | runtime/src/overlay.cpp |
+| `EP_TOUR_ANIM=1` | the script's `menu` step opens the settings menu with its opening, takes a shot every frame (present_shot_101 on), closes it at the 40th (its closing in the next shots) | runtime/src/overlay.cpp |
 | `EP_FIRST_START=yes/no` | a scripted run asks the first start's question at the title and answers it with Enter / Backspace (writes that exe's game.ini: use a staged folder); the question as present_shot_108 | runtime/src/overlay.cpp |
 | `EP_MENU_LOOK=0` | the settings menu in its plain look instead of the game's art and font | runtime/src/overlay.cpp |
 | `EP_NO_DIALOGS=1` | no error message boxes (fatal errors, crashes); scripted runs (EP_PAD_SCRIPT) never show them | runtime/src/log.c |

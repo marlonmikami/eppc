@@ -15,7 +15,10 @@ preset on, the menu is drawn inside the game's picture, before the preset, so it
 curvature and scanlines (owner, 2026-12-15). It wears the look of the game's own OPTIONS
 screen: its art and English font read from the player's disc (menu_art.c), its gold cursor,
 sliders and scrollbar, and its message box for the quit and restart questions (`EP_MENU_LOOK=0`,
-or art that cannot be read: the plain look). The Shader page stays a plain side panel over the
+or art that cannot be read: the plain look). Each page's name stands in the banner in the
+lettering of the game's OPTIONS, the port's prompt bar at the bottom (OK, Back, Select, LB RB
+Page), and the menu opens and closes as the game's Options screen does: the banner comes down,
+the bottom border rises, the page fades in over the game (2026-12-19). The Shader page stays a plain side panel over the
 picture, and the mouse is not corrected for a curved screen (a little off near its edges).
 Changes are written to
 game.ini at once. Settings marked "after restart" apply at the next start; the rest apply

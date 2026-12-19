@@ -22,7 +22,9 @@ enum { MENU_BG, MENU_FRAME, MENU_PARTS, MENU_BOX, MENU_TEX_COUNT,   /* sbg000, s
        MENU_JB_WIN, MENU_JB_BAR, MENU_JB_ICONS,                       /* sys024 (window, arrow), sys020 (bar,
                                                                      * scrollbar), sysicn (button icons) */
        MENU_GAL_WORD,                                                 /* the Gallery's header word, */
-       MENU_LOAD_WORD, MENU_SAVE_WORD, MENU_ALL_COUNT };              /* the Load / save screen's */
+       MENU_LOAD_WORD, MENU_SAVE_WORD,                                /* the Load / save screen's, */
+       MENU_F1_WORD, MENU_F1_WORD_END = MENU_F1_WORD + 5,             /* the settings menu's pages' */
+       MENU_ALL_COUNT = MENU_F1_WORD_END };
 
 int menu_art_load(void);                    /* 1: everything there (call when the menu opens) */
 const MenuTex *menu_art_tex(int which);
@@ -33,6 +35,8 @@ int menu_art_jukebox(void);
 int menu_art_gallery(void);
 /* the Load / save screen's header: the Jukebox's art, LOAD and SAVE drawn the same way. Read once */
 int menu_art_card(void);
+/* the settings menu's page headers (MENU_F1_WORD + page) and the Jukebox's art (its button icons). Read once */
+int menu_art_f1(void);
 /* the game's font: code 0x20..0xFF -> the letter's 24 x 24 cell, coverage 0..255 per
  * texel (the game's four levels); its advance in texels. 0 when not loaded. */
 int menu_font_cell(int code, uint8_t out[24][24], int *advance);

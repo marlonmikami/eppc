@@ -54,6 +54,11 @@
 #include "gallery_header_word.h"
 #include "load_header_word.h"
 #include "save_header_word.h"
+#include "f1_controls_header_word.h"
+#include "f1_video_header_word.h"
+#include "f1_audio_header_word.h"
+#include "f1_general_header_word.h"
+#include "f1_about_header_word.h"
 #include "jukebox.h"
 #include "pad_script.h"
 
@@ -718,6 +723,20 @@ int card_header_word_rgba(int save, const MenuTex *frame, MenuTex *out) {
 }
 float card_header_word_x(int save) { return save ? SVH_WORD_X : LDH_WORD_X; }
 float card_header_word_y(int save) { return (float)(save ? SVH_WORD_Y : LDH_WORD_Y); }
+/* the settings menu's (F1) page headers (overlay.cpp): CONTROLS, VIDEO, AUDIO, GENERAL, ABOUT in
+ * the same lettering (owner, 2026-12-19: the F1 menu as the game's pages) */
+int f1_header_word_rgba(int page, const MenuTex *frame, MenuTex *out) {
+    switch (page) {
+    case 0: return header_word_rgba(frame, out, &f1c_word[0][0], F1C_WORD_W, "f1_controls_word.rgba");
+    case 1: return header_word_rgba(frame, out, &f1v_word[0][0], F1V_WORD_W, "f1_video_word.rgba");
+    case 2: return header_word_rgba(frame, out, &f1a_word[0][0], F1A_WORD_W, "f1_audio_word.rgba");
+    case 3: return header_word_rgba(frame, out, &f1g_word[0][0], F1G_WORD_W, "f1_general_word.rgba");
+    case 4: return header_word_rgba(frame, out, &f1b_word[0][0], F1B_WORD_W, "f1_about_word.rgba");
+    }
+    return 0;
+}
+float f1_header_word_x(void) { return F1C_WORD_X; }        /* (all five: the same place) */
+float f1_header_word_y(void) { return (float)F1C_WORD_Y; }
 
 /* Improved menuing: the Load / save screen's own header and prompt bar not drawn (the port draws
  * its own over them, gallery.c): the texels of its banner and word pieces (sys026, all four

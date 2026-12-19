@@ -62,7 +62,7 @@ partial progress is noted on the item.
     - [x] Gallery drawn in the same way as other pages
     - [x] Consistent prompts
     - [x] Hide all "reading memmory card" messages
-    - [ ] Bring the F1 menu up to standard
+    - [x] Bring the F1 menu up to standard
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
 
@@ -100,5 +100,5 @@ partial progress is noted on the item.
 - [x] Slight choppiness when walking up and down the stairs
 - [x] Lottes shader black border
 - [x] Mega Bezel loads twice?
-- [ ] F1 menu with animations
+- [x] F1 menu with animations
 - [ ] More than 60 fps: keep the game logic at a fixed 60 per second and draw extra frames that blend positions and the camera between the last two logic frames

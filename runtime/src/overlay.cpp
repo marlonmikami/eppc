@@ -420,6 +420,21 @@ static ImGuiWindow *g_saved_nav_win;
 /* a new player's first title screen (owner, 2026-12-16): the game's message box asks whether to
  * apply the recommended graphical settings; the menu is "open" with only that question in it */
 static bool g_first, g_first_yes;
+static bool g_close_now;            /* overlay_set_open(0) from the end of the closing */
+/* the menu's opening and closing in the game's look (owner, 2026-12-19: as the game's pages):
+ * when each began (anim_seconds; -1: not running). While closing the menu stays open, takes no
+ * input, and closes for real at the end (overlay_draw). */
+static double g_anim_open = -1, g_anim_close = -1;
+static bool g_f1_art;               /* the page headers and the prompt bar's buttons are there */
+#define MENU_ANIM_FRAMES 15
+/* real time (ImGui's clock stands while the menu is closed, the game's while it is open) */
+static double anim_seconds(void) {
+    static LARGE_INTEGER f;
+    LARGE_INTEGER c;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart / (double)f.QuadPart;
+}
 
 extern "C" void overlay_set_open(int on) {
     if (!g_ready || on == g_open) return;
@@ -436,15 +451,26 @@ extern "C" void overlay_set_open(int on) {
         return;
     }
     if (!on) {
+        if (g_anim_close >= 0 && !g_close_now) return;      /* already closing */
         ImGuiContext &g = *GImGui;
         bool ok = g.NavId && g.NavWindow && !(g.NavWindow->Flags & ImGuiWindowFlags_Popup);
         g_saved_nav = ok ? g.NavId : 0;
         g_saved_nav_win = ok ? g.NavWindow : NULL;
+        if (!g_close_now && !g_first && g_look_frame && g_f1_art) {   /* the closing first (overlay_draw ends it) */
+            g_anim_close = anim_seconds();
+            audio_menu_sound(SND_CANCEL);
+            g_sound = SND_NONE;
+            g_sound_quiet = ImGui::GetTime() + 0.15;
+            ep_log("overlay", "settings menu closing");
+            return;
+        }
+        g_anim_close = -1;
     }
+    if (on) { g_anim_open = anim_seconds(); g_anim_close = -1; }
     if (on) { look_prepare(); scan_presets(); g_cap_row = -1; g_restart_note = false; g_tab_request = g_tab; g_focus_once = true; }
     g_open = on;
     if (!on) g_in_pic = false;
-    audio_menu_sound(on ? SND_CONFIRM : SND_CANCEL);
+    if (!g_close_now) audio_menu_sound(on ? SND_CONFIRM : SND_CANCEL);   /* (a closing: its sound at its start) */
     g_sound = SND_NONE;
     g_sound_quiet = ImGui::GetTime() + 0.15;
     ep_log("overlay", "settings menu %s", on ? "opened" : "closed");
@@ -466,9 +492,12 @@ static const ImGuiKey k_tour_keys[][12] = {
      ImGuiKey_UpArrow, ImGuiKey_UpArrow, ImGuiKey_RightArrow, ImGuiKey_Enter},             /* 6: the quit question */
     {ImGuiKey_RightArrow, ImGuiKey_Enter},                                       /* 7: Cancel, then the About page */
 };
+static int g_tour_anim = -1;
 extern "C" void overlay_tour_start(void) {
     if (!g_ready) return;
     overlay_set_open(1);
+    if (getenv("EP_TOUR_ANIM")) { g_tour_anim = 0; return; }   /* tests: shots of the opening and closing */
+    g_anim_open = -1;                     /* (the pages' shots: no opening) */
     g_tour = 0; g_tour_frames = 0; g_tour_key = 0; g_tab_request = 0;
     g_tour_fullscreen = config_bool("Video", "fullscreen");
 }
@@ -476,6 +505,12 @@ extern "C" int overlay_tour_frame(void) {
     if (g_first) {                       /* the first start's question: present_shot_108 */
         static int n;
         return getenv("EP_FIRST_START") && ++n == 60 ? 8 : -1;
+    }
+    if (g_tour_anim >= 0) {
+        int f = g_tour_anim++;
+        if (f == 40) overlay_set_open(0);
+        if (f >= 75) { g_tour_anim = -1; return -1; }
+        return f;
     }
     if (g_tour < 0) return -1;
     if (g_tour == 8) {
@@ -1470,6 +1505,20 @@ static void look_prepare(void) {
         g_gprompt_plain = add_game_font(&k_font_prompt_plain, NULL);
     }
     g_look_ok = ok && g_gfont && g_gtitle && g_gyellow && g_gbare && g_gprompt;
+    /* the page headers in the OPTIONS lettering and the prompt bar's buttons (else the page's name
+     * in the title font and the game's prompt bar) */
+    g_f1_art = g_look_ok && menu_art_f1();
+    for (int t = MENU_JB_ICONS; g_f1_art && t < MENU_F1_WORD_END; t++) {
+        if (t > MENU_JB_ICONS && t < MENU_F1_WORD) continue;
+        const MenuTex *m = menu_art_tex(t);
+        if (!m) { g_f1_art = false; break; }
+        if (!g_art[t] || g_art_gen[t] != m->gen) {
+            if (g_art[t]) g_art[t]->Release();
+            g_art[t] = art_srv(m);
+            g_art_gen[t] = m->gen;
+        }
+        if (!g_art[t]) g_f1_art = false;
+    }
 }
 
 /* a sprite of a texture (its .uad record), or a part of it (texels sx, sy, sw, sh of the
@@ -1528,7 +1577,7 @@ static void art_pair(ImDrawList *dl, int t, float sx, float sy, float sw, float 
  * dump of that screen in rec12, 2026-12-15: tools/prims_at.py), for a screen W x H (the
  * game's 640 x 448; other sizes keep the pieces at the edges and the centre). sys009 =
  * MENU_PARTS, sys010 = MENU_FRAME; texel rectangles as the game reads them. */
-static void look_backdrop(float W, float H, const char *title) {
+static void look_backdrop(float W, float H, const char *title, bool frame = true) {
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     /* the half pixel the menu is moved by (overlay_draw) leaves a strip at the top and left: at a
      * higher internal resolution the game showed there */
@@ -1542,6 +1591,7 @@ static void look_backdrop(float W, float H, const char *title) {
     art_at(dl, MENU_PARTS, 0, 48, 56, 72, 24, 45, false, true);
     for (float y = 118; y < 328 + dy - 1; y += 42) art_at(dl, MENU_PARTS, 0, 0, 56, 48, 24, y);
     art_at(dl, MENU_PARTS, 0, 48, 56, 72, 24, 328 + dy);
+    if (!frame) return;                        /* the banner, corners and bottom: look_menu_frame */
     /* the bottom ribbon: one piece mirrored left of the centre, one right; the corner
      * shades over its ends; the prompt bar (OK, Back, Select: the prompt style's) */
     art_at(dl, MENU_PARTS, 0, 208, 256, 48, c - 256, 400 + dy, true);
@@ -2265,6 +2315,21 @@ static void look_prompt_bar(ImDrawList *dl, float cx, float y, float a, float m,
 }
 
 static float slide(long k) { return k >= 15 ? 1.0f : k <= 0 ? 0.0f : sinf(1.5707964f * (float)k / 15.0f); }
+static float slide_f(float k) { return k >= 15 ? 1.0f : k <= 0 ? 0.0f : sinf(1.5707964f * k / 15.0f); }
+
+/* the settings menu's frame in the game's look (owner, 2026-12-19: as the game's pages): the
+ * bottom border and the port's prompt bar (OK, Back, Select, LB RB Page) rising, the banner with
+ * the page's name in the OPTIONS lettering coming down, the corners after (p, q: how far in) */
+static void look_menu_frame(float W, float H, int tab, float p, float q) {
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    float c = floorf(W / 2), dy = H - 448;
+    look_frame_bottom(dl, W, c, dy, p, 1);
+    static const PromptItem items[] = {{26, 2, 20, 20, "OK"}, {2, 2, 20, 20, "Back"}, {2, 50, 20, 20, "Select"},
+                                       {1, 28, 22, 16, 0}, {25, 28, 22, 16, "Page"}};
+    look_prompt_bar(dl, c, 404 + dy + 120.0f * (1 - p), p, 1, items, 5);
+    int word = tab >= 0 && tab < MENU_F1_WORD_END - MENU_F1_WORD ? MENU_F1_WORD + tab : -1;
+    look_frame_top(dl, W, c, p, q, word, f1_header_word_x(), f1_header_word_y(), 1);
+}
 
 /* ---- the Gallery's frame (improved menuing) -----------------------------------------------
  * The game's Gallery pages are whole pictures (/dmap/gallery/gathum01-09: the stone backdrop
@@ -2615,7 +2680,8 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
-    pad_to_imgui(io);
+    if (g_anim_close >= 0) { io.ClearInputKeys(); io.ClearInputMouse(); }   /* closing: no input */
+    else pad_to_imgui(io);
     ImGui::GetIO().DisplaySize = ImVec2((float)width, (float)height);   /* the back buffer (a minimized window reports 0) */
     ImGui::GetIO().DisplayFramebufferScale = ImVec2((float)rw / (float)width, (float)rh / (float)height);
     ImGui::NewFrame();
@@ -2673,7 +2739,34 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     /* LB / RB: previous / next page */
     static const char *const tabs[] = {"Controls", "Video", "Audio", "General", "About", "Shader"};
     const int ntabs = 6;
-    if (look) look_backdrop((float)width, (float)height, tabs[g_tab]);
+    /* opening and closing (frames at 60 Hz): the page fading in over the game, the frame sliding as
+     * the game's OPTIONS screen's (the corners 10 frames after the banner; closing, with it) */
+    float anim_p = 1, anim_q = 1;
+    if (look && g_f1_art) {
+        double tnow = anim_seconds();
+        float k = g_anim_close >= 0 ? MENU_ANIM_FRAMES - (float)((tnow - g_anim_close) * 60.0)
+                  : g_anim_open >= 0 ? (float)((tnow - g_anim_open) * 60.0) : 99.0f;
+        anim_p = slide_f(k);
+        anim_q = g_anim_close >= 0 ? anim_p : slide_f(k - 10);
+        if (g_anim_open >= 0 && k >= MENU_ANIM_FRAMES + 10) g_anim_open = -1;
+        if (g_anim_close >= 0 && k <= 0) {         /* the closing done: closed for real */
+            g_close_now = true;
+            overlay_set_open(0);
+            g_close_now = false;
+        }
+    }
+    if (g_anim_close >= 0 && !(look && g_f1_art)) {   /* (the look gone while closing: closed now) */
+        g_close_now = true;
+        overlay_set_open(0);
+        g_close_now = false;
+    }
+    if (look) look_backdrop((float)width, (float)height, tabs[g_tab], !g_f1_art);
+    /* the frame's vertices: they slide, the rest fades (after ImGui::Render) */
+    int frame_v0 = ImGui::GetBackgroundDrawList()->VtxBuffer.Size, frame_v1 = frame_v0;
+    if (look && g_f1_art) {
+        look_menu_frame((float)width, (float)height, g_tab, anim_p, anim_q);
+        frame_v1 = ImGui::GetBackgroundDrawList()->VtxBuffer.Size;
+    }
     if (g_cap_row < 0) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) { g_tab_request = (g_tab + ntabs - 1) % ntabs; sound_request(SND_CURSOR); }
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) { g_tab_request = (g_tab + 1) % ntabs; sound_request(SND_CURSOR); }
@@ -2809,6 +2902,23 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     ImGui::PopFont();
     menu_sounds(capturing);
     ImGui::Render();
+    /* opening and closing: the page (background and rows, not the frame) faded in over the game.
+     * On the vertices: the rows draw much of themselves in their own colours (style alpha would
+     * miss them) */
+    if (look && g_f1_art && anim_p < 1) {
+        ImDrawData *dd = ImGui::GetDrawData();
+        ImDrawList *bg = ImGui::GetBackgroundDrawList();
+        for (int l = 0; l < dd->CmdListsCount; l++) {
+            ImDrawList *dl = dd->CmdLists[l];
+            for (int i = 0; i < dl->VtxBuffer.Size; i++) {
+                if (dl == bg && i >= frame_v0 && i < frame_v1) continue;
+                ImU32 &col = dl->VtxBuffer.Data[i].col;
+                unsigned a = (col >> IM_COL32_A_SHIFT) & 0xff;
+                a = (unsigned)((float)a * anim_p + 0.5f);
+                col = (col & ~IM_COL32_A_MASK) + (a << IM_COL32_A_SHIFT);
+            }
+        }
+    }
     /* the game's look: everything half a game pixel right and down. The game places its
      * menu pieces at half pixels (its row text at x 38.5) and the GS filters them, so each
      * texel spreads over two pixels; drawn on whole pixels, ours looked sharper than the
