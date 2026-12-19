@@ -945,6 +945,17 @@ and leaving at 1x; improved menuing off: the game's own Gallery; the Jukebox's s
 recordings and Jukebox scripts as before. Test scripts: build/menu_test/gallery_frames.txt,
 gallery_edges.txt, gallery_sync.txt (not in the repository).
 
+Leaving, fixed the same day (owner: "odd warping" around GALLERY and the prompts when backing
+out): the leave is state 9000, steps 0-5; the game draws its page to step 4, then black, then the
+title. The frame stopped at 9000's first update, so the game's own painted header and prompt bar
+showed for 4 frames. Now it stays to step 4, and nothing is drawn once the shown vblank is past
+the Gallery's last update (before, the last answer was held, which put the frame over the title
+for a frame). Checked frame by frame at 1x in 6 runs: framed page, one black frame, the title.
+Page turns too (owner: the original header and footer showed under the frame): L1 / R1 is state
+200 (a cross-fade of the two page pictures, about 40 frames), which the frame did not count as
+the page; it does now, and its stone and black hide the painted header and prompt bar throughout
+(checked frame by frame at 1x). Test script: build/menu_test/gallery_turn.txt.
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

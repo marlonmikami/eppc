@@ -166,7 +166,7 @@ The title's pages, opening and closing (measured at normal speed, 2026-12-18; fr
   number, the prompt bar); a picture is /dmap/gallery/ga001-108.tm2 (loaded into the same
   buffer), the cursor gacursor.tm2. The screen object (classes N9ARGALLERY13GalleryScreenE,
   GalleryCur, GalleryPage; its update f_002cd6b0, a0 the object): +4 state, +8 step: 0
-  opening (steps 0-6; the page drawn from step 3), 100 the page (L1 / R1 too), 300 a picture
+  opening (steps 0-6; the page drawn from step 3), 100 the page, 200 a page turn (L1 / R1: the next page cross-fades in, steps 0-3, about 40 frames), 300 a picture
   (steps 0-2 the page to black, 3 the picture in, 100 shown, 9000 the picture to black, 9001
   the page in), 9000 leaving; +20 a byte: its black fade drawn. The fade: the colour blend
   object at 0x55ec30 (pointer 0x552f70, the Load screen's too), 30 frames each way; its alpha

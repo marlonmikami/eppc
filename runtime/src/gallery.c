@@ -5,10 +5,11 @@
  * in a0: the improved_menus patch at 0x002cd6b0 calls gallery_tick) keeps its state at +4 and a
  * step at +8 (measured 2026-12-19):
  *   0     opening (steps 0-6, about 15 frames; the page drawn from step 3)
- *   100   the page of thumbnails (also while L1 / R1 turn the page)
+ *   100   the page of thumbnails
+ *   200   L1 / R1: the next page cross-fading in over the last (steps 0-3, about 40 frames)
  *   300   a picture: steps 0-2 the page to black (30 frames), 3 the picture in from black,
  *         100 the picture, 9000 the picture to black, 9001 the page in from black (30 each)
- *   9000  leaving
+ *   9000  leaving (steps 0-5: the page drawn to step 4, then black; then the title)
  * The fades are the black colour blend object at 0x55ec30 (pointer at 0x552f70, drawn while
  * the object's byte +20 is set): alpha from start +28 to target +44 over frames +52, frame +48
  * (docs/GAME_NAMES.md, the Load screen's).
@@ -53,8 +54,11 @@ void gallery_tick(uint32_t obj) {
     long v = g_vblank_count;
     uint32_t st = ld32(obj + 4), step = ld32(obj + 8);
     /* the page is drawn from the opening's step 3 on (before it the screen is black: the frame
-     * would stand alone); the frame's slide counts from there */
-    int page = (st == 0 && step >= 3) || st == 100 || (st == 300 && (step <= 2 || step == 9001));
+     * would stand alone); the frame's slide counts from there. Leaving (9000), the page stays
+     * to step 4: the frame too (without it the game's own header and prompt bar showed
+     * for 4 frames, owner 2026-12-19); a page turn (200) as well */
+    int page = (st == 0 && step >= 3) || st == 100 || st == 200 || (st == 9000 && step <= 4) ||
+               (st == 300 && (step <= 2 || step == 9001));
     if (v - g_seen > 2 || obj != g_obj) g_opened = -1;      /* a new visit */
     if (page && g_opened < 0) g_opened = v;
     g_obj = obj;
@@ -80,6 +84,7 @@ int gallery_frame(long *frames, float *dark) {
     long now = g_vblank_count;
     if (!g_obj || now - g_seen > 2 + HIST / 2) return 0;
     long v = gfx_shown_vblank() + offset;
+    if (v > g_seen + 1) return 0;           /* past the Gallery's last update: it has closed */
     if (v > g_seen || v < now - HIST / 2) v = g_seen;       /* no answer for it: the newest */
     const Answer *a = &g_hist[v & (HIST - 1)];
     if (a->vblank != v) {                                   /* no update that vblank: the one before */
