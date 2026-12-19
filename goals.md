@@ -54,7 +54,7 @@ partial progress is noted on the item.
 - [x] Being able to press Y to see an enemy's weakness while targeting with an attack
 - [x] Make the menu look like it's a part of the game?
 - [x] A way to listen to the soundtrack?
-- [-] Quicker, consistent menus, improved menuing in general
+- [x] Quicker, consistent menus, improved menuing in general
     - [x] Pressing [CROSS] starts the game
     - [x] Pressing start selects item on main menu
     - [x] Consistent menu headers

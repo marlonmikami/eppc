@@ -359,8 +359,9 @@ Fades and footer (owner, 2026-12-18): the game's screens fade to black before th
 after they close (GS dumps: the title to black over 30 frames, black until frame 33, the
 screen in from 34; back: the screen to black in 16 frames, the title rebuilding itself from
 black over ~100 frames, here a 64-frame fade from black); the Jukebox screen does the same.
-[General] fast_menu_transitions (off by default): no fades, the screen at once (meant for the
-game's own menu screens too, later). The footer rises 120 px with the banner's curve over
+[General] fast_menu_transitions (off by default) made it instant; since 2026-12-19 that is
+[General] improved_menus (on by default), which does the same for the game's own menu screens
+(runtime/src/menu_fade.c). The footer rises 120 px with the banner's curve over
 black, as on the OPTIONS screen, whose background goes to black between rows 392 and 408
 (the prompts stand on black; ev107 is bright there). Test: build/title_test/jb_fades.txt.
 No music on the screen (owner, 2026-12-18): the title music fades out with the fade to black
@@ -389,7 +390,7 @@ port's stream player at the game's music volume, looping as the game loops it; t
 their place on the disc (game_file_place: /sound/BGM/bgmNNN.ag, /movie/sNN/sNN.ag), started on
 a thread of its own (the player reads the file's sections first). The row playing is in the
 game's yellow. Closing the screen always stops it (faded out with the fade to black, then
-stopped; at once with fast_menu_transitions). The port's title-music fade leaves slot 7 alone.
+stopped; at once with improved_menus). The port's title-music fade leaves slot 7 alone.
 Test: build/title_test/jb_play.txt (with EP_AUDIO_DUMP: the music in, near silence after the
 closing press, then the title's music back).
 
@@ -412,7 +413,8 @@ silence while paused), jb_once.txt.
 
 ### Still to do
 
-- The game's own menu screens with fast_menu_transitions (their fades are the game's code).
+- Nothing open: the game's own menu screens' fades are quick with improved_menus (2026-12-19,
+  runtime/src/menu_fade.c).
 
 ## Running the match again
 

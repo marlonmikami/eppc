@@ -27,14 +27,14 @@ What the port does beyond running the game:
 
 ### Quality of life
 
-- **A settings menu that fits the game**: drawn with the game's own art, font and sounds, read from your disc. Remap the buttons and change the options without leaving the game.
+- **A settings menu that fits the game**: drawn with the game's own art, font and sounds, read from your disc, and opening like the game's own menu screens. Remap the buttons and change the options without leaving the game.
 - **Controllers**: Xbox, PlayStation (DualShock 4, DualSense) and Switch Pro controllers work without extra software, and so do many others.
 - **Quick start**: skips the company logos at startup (optional).
 - **Fast forward**: speed up the game while music and voices keep their normal speed, at the press of a key (hotkey and speed are configurable).
 - **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.
 - **Faster conversations**: you can mash through dialogue lines faster than before.
 - **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available from the free cursor).
-- **Fast memory card**: the save list is read in a frame or two; with Improved menuing on, the "Checking the memory card" box is gone and the other card messages only flash by.
+- **Improved menuing**: the title's pages and the camp menus open and close without the long fades to black, the memory card's "Checking", "Loading" and "Creating save data" boxes are gone, every menu screen has the same header and button bar, Cross starts the game and Start chooses on the title menu (can be turned off if you prefer the game's default experience).
 - **Jukebox**: a new title menu entry to listen to the game's music, listed by the soundtrack album's song titles. Play, pause and restart songs in a screen drawn in the game's own style (can be turned off).
 
 ## Status
