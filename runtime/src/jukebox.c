@@ -468,7 +468,7 @@ static volatile int g_page;               /* open (closing included) */
 static volatile int g_closing;            /* closing: since g_close_v0 */
 static volatile long g_close_v0;
 static int g_restarted;                   /* closing: the title's music started again */
-static int g_fast;                        /* [General] fast_menu_transitions, when it opened */
+static int g_fast;                        /* [General] improved_menus, when it opened */
 
 static volatile unsigned g_page_count;    /* openings */
 static volatile long g_page_v0;           /* g_vblank_count when it opened */
@@ -480,8 +480,10 @@ static void jukebox_page_open(void) {
     g_page_v0 = g_vblank_count;
     g_hold = 1;
     g_closing = 0;
-    g_fast = config_bool("General", "fast_menu_transitions");
-    { void audio_port_music(float target, int frames); audio_port_music(0, g_fast ? 15 : JB_OPEN_BLACK); }   /* no music here */
+    g_fast = config_bool("General", "improved_menus");
+    /* the title's music: out as for the game's screens, by the game (the confirm patch,
+     * f_00195b20(20)); the title script made instant now if improved menuing (menu_fade.c) */
+    { void menu_fade_title_prepare(void); menu_fade_title_prepare(); }
     g_page_count++;
     g_page = 1;
     ep_log("jukebox", "the Jukebox screen opened");
@@ -491,16 +493,27 @@ unsigned jukebox_page_opened(void) { return g_page_count; }
 long jukebox_page_frames(void) { extern volatile long g_vblank_count; return g_vblank_count - g_page_v0; }
 long jukebox_page_closing(void) { extern volatile long g_vblank_count; return g_closing ? g_vblank_count - g_close_v0 : -1; }
 int jukebox_page_fast(void) { return g_fast; }
+/* the screen takes buttons (Esc too): with improved menuing at once, else once it is in */
+static int page_ready(void) { return g_fast || jukebox_page_frames() >= JB_OPEN_DONE; }
 static void play_stop(int frames);
-static void title_music_back(int frames) {   /* from its start, as after the game's own screens */
-    void audio_music_restart(void);
-    void audio_port_music(float target, int frames);
-    audio_music_restart();
-    audio_port_music(1, frames);
+/* Back to the title the way the game's own screens come back: the title object to state 0,
+ * as their end does. State 0 (f_00264b38) runs the title's script again from its start (the
+ * background from black, its wipe, then the logo and ribbons), starts the title music
+ * (stopped by the game when the screen opened, as for its own screens) and the screen fade
+ * from black over 60 frames; then the menu (state 200: 40 frames before the cursor moves,
+ * none with improved menuing; then 201). +144 (0 after the first showing) keeps it the
+ * menu, not Press Start. With improved menuing all of it is instant (menu_fade.c). Called on
+ * the game's thread (jukebox_page_pad), whoever closed the screen. */
+static void title_rebuild(void) {
+    if (g_title_obj && ld32(g_title_obj + 128) == 201 && ld32(g_title_obj + 144) == 0) {
+        st32(g_title_obj + 128, 0);
+        ep_log("jukebox", "the title rebuilds itself, as after the game's screens");
+    } else {                              /* not the menu as expected: the title stays as it is */
+        ep_log("jukebox", "the title is not in its menu (state %u): no rebuild", g_title_obj ? ld32(g_title_obj + 128) : 0);
+    }
 }
 static void page_done(void) {
     play_stop(0);                         /* never anything playing after the screen */
-    if (!g_closing) title_music_back(15);   /* (fast) */
     g_page = 0;
     g_closing = 0;
     ep_log("jukebox", "the Jukebox screen closed");
@@ -508,13 +521,13 @@ static void page_done(void) {
 void jukebox_page_close(int sound) {
     extern volatile long g_vblank_count;
     if (!g_page || g_closing) return;
+    if (sound && !page_ready()) return;   /* the player's close: not while it opens */
     g_hold = 1;                           /* the closing press does not reach the title menu */
     if (sound) { void audio_menu_sound(int prog); audio_menu_sound(3); }
-    if (g_fast || !sound) { page_done(); return; }
     g_close_v0 = g_vblank_count;          /* the fades first (the game gets no buttons meanwhile) */
     g_closing = 1;
     g_restarted = 0;
-    play_stop(JB_CLOSE_BLACK);            /* out with the fade to black, then stopped */
+    play_stop(g_fast ? 0 : JB_CLOSE_BLACK);   /* out with the fade to black, then stopped */
 }
 
 void jukebox_page_hold(void) {
@@ -525,12 +538,13 @@ int jukebox_page_pad(uint16_t buttons) {
     /* the title's idle countdown held (a minute with no press: its demo movie), also for the
      * frames until the closing press is released */
     if ((g_page || g_hold) && g_title_obj && ld32(g_title_obj + 128) == 201) st32(g_title_obj + 140, 3600);
-    if (g_closing && !g_restarted && jukebox_page_closing() >= JB_CLOSE_BLACK) {   /* all black: the title's music */
+    const long black = g_fast ? 0 : JB_CLOSE_TITLE;   /* the screen to black first (none: improved) */
+    if (g_closing && !g_restarted && jukebox_page_closing() >= black) {
         g_restarted = 1;
         play_stop(0);
-        title_music_back(JB_CLOSE_REVEAL);
+        title_rebuild();
     }
-    if (g_closing && jukebox_page_closing() >= JB_CLOSE_BLACK + JB_CLOSE_REVEAL) page_done();
+    if (g_closing && jukebox_page_closing() >= black + JB_CLOSE_HOLD) page_done();
     if (g_hold) {                         /* (open or just closed) */
         if (!buttons) g_hold = 0;
         g_prev = buttons;
@@ -539,7 +553,7 @@ int jukebox_page_pad(uint16_t buttons) {
     if (!g_page) return 0;
     uint16_t press = (uint16_t)(buttons & ~g_prev);
     g_prev = buttons;
-    if (g_closing) return 1;
+    if (g_closing || !page_ready()) return 1;   /* (presses while it opens are not kept) */
     play_check_end();
     if (press & (1u << B_CIRCLE)) { jukebox_page_close(1); return 1; }
     list_pad(buttons, press);

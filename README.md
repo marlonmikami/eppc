@@ -34,7 +34,7 @@ What the port does beyond running the game:
 - **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.
 - **Faster conversations**: you can mash through dialogue lines faster than before.
 - **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available from the free cursor).
-- **Short memory card screens**: the "Checking" / "Loading" / "Saving" messages only flash by.
+- **Fast memory card**: the save list is read in a frame or two; with Improved menuing on, the "Checking the memory card" box is gone and the other card messages only flash by.
 - **Jukebox**: a new title menu entry to listen to the game's music, listed by the soundtrack album's song titles. Play, pause and restart songs in a screen drawn in the game's own style (can be turned off).
 
 ## Status

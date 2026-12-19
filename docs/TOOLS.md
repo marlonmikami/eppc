@@ -115,7 +115,8 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_SHADER_TIME=N` | the GPU time of the [Video] shader per frame, in game.log (`shader] GPU time`), drawn N times a frame so the card does not lower its clock (15-40 at 1080p, 4-15 at 4K); with N = 1 the figures mean nothing | runtime/src/shaders.c |
 | `EP_LOCKSTEP=1/0` | the virtual game clock: runs repeat exactly (on by itself for `--record` and for scripts whose header says `lockstep=1`; 0 forces it off) | docs/DETERMINISTIC_RUNS.md |
 | `EP_PROMPTS=auto/original/nintendo/playstation/xbox` (also 0/1); `EP_PROMPTS_LATER=<s>:<value>` | [Video] button_prompts for one run; LATER: from game second s on, as if chosen in the menu then (the live switch) | runtime/src/iop_ezmidi.c |
-| `EP_FAST_MC=0/1` | [General] fast_memory_card for one run | config/code_patches.txt |
+| `EP_CARD_PACE=1` | the memory card read at the game's own pace, one step per frame (normally a reading job runs in one frame): an A/B check for card problems | runtime/src/menu_fade.c |
+| `EP_TEST_MC_NOCARD=<s>` | from game second s on, the memory card in slot 1 answers "no card" (as slot 2 always does): the game's card error messages, for tests (0: from the start, reported by the start-up check before the title) | runtime/src/iop_mc.c |
 | `EP_TRACE_MC=2` (Diag) | as EP_TRACE_MC=1, plus the guest call stack of each card status request (getinfo) | runtime/src/iop_mc.c |
 | `EP_TRACE=1`, `EP_TRACE_RPC=1`, `EP_TRACE_MC=1`, ... | syscalls, IOP calls, memory card | PS2_PORT_PLAYBOOK.md section 7 |
 | `recomp/program.py` | MIPS decoder / function discovery, usable from Python for callers and disassembly | docs/HISTORY.md ("How the title bugs were found") |
@@ -187,7 +188,8 @@ Mostly from finished investigations; read the code named before relying on one.
 | --- | --- | --- |
 | `EP_DATA=<folder>`, `EP_FAST_DIALOG=0/1` | [General] data / fast_dialog for one run | config.c |
 | `EP_JUKEBOX=0/1` | [General] jukebox (the Jukebox title entry) for one run | runtime/src/jukebox.c |
-| `EP_FAST_MENU_TRANSITIONS=0/1` | [General] fast_menu_transitions (menu screens without the fades to black) for one run | runtime/src/config.c |
+| `EP_IMPROVED_MENUS=0/1` | [General] improved_menus (menu screens without the fades to black, Cross at Press Start) for one run; a pad script sets it from its header (`improved_menus=1`), else off | runtime/src/config.c, main.c |
+| `EP_WINDOW_TITLE=text` | the window's title instead of the game's name; tools/parallel_runs.py sets it per run: speed, run i/n, batch label, script and its `# content` line, so a test window can be told apart | runtime/src/gfx.c |
 | `EP_JUKEBOX_DUMP=<file>` | writes the ribbon sheet (tit_tx01.tm2) as the port drew it, and the Jukebox screen's header word (jukebox_header_word.rgba, 300 x 40 RGBA, in the working folder), for checks (game data: under logs/) | runtime/src/jukebox.c |
 | `EP_NO_AUDIO=1` | no sound output or mixing at all (muted runs use EP_VOLUME=0) | audio.c |
 | `EP_AUDIO_DUMP=<file>` | the mixed sound as raw samples into a file (16-bit stereo 44.1 kHz, as at full volume: muted test runs dump it too) | audio.c |

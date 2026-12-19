@@ -93,6 +93,15 @@ static void queue_reply_opt(uint32_t cid, uint32_t opt, const uint32_t *words, i
 /* called with the other timed hardware events */
 void sif_update(void) { deliver_next(); }
 
+/* the next reply now, without the IOP's latency: for a caller that knows the
+ * EE side only polls for it (the memory card task, menu_fade.c); 1 if one went */
+int sif_reply_now(void) {
+    if (g_reply_in_flight || g_rq_head == g_rq_tail || !g_ee_pktbuf) return 0;
+    g_replies[g_rq_head].ready = 0;
+    deliver_next();
+    return 1;
+}
+
 double sif_next_event(void) {
     if (g_reply_in_flight || g_rq_head == g_rq_tail) return 1e300;
     return g_replies[g_rq_head].ready;

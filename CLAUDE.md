@@ -19,8 +19,8 @@ belong in `docs/STATUS.md`.
 
 **Keeping this guide useful:** when a situation could have been handled better
 (a wrong assumption followed for too long, a test that disturbed the owner, a
-slow detour a tool would have avoided), add the rule that would have prevented
-it, here or in the playbook.
+slow detour a tool would have avoided), propose the rule that would have prevented
+it (here: with the owner's approval, see the hard rules; or in the playbook).
 
 ## Hard rules
 
@@ -33,6 +33,8 @@ No judgment calls on these (owner, 2026-12-18):
 - Ask before anything destructive or outward-facing: deleting outside build output,
   rewriting history, pushing, publishing.
 - No run longer than its script's normal-speed time plus 10 s (the runner enforces it).
+- Changes to this guide (`CLAUDE.md`) only with the owner's approval: show the exact
+  change first, edit after the yes (owner, 2026-12-19).
 
 ## Working with the owner: check-ins, git, dist
 
@@ -316,6 +318,11 @@ commit them, and copy nothing from them into the repository without the owner's 
   owner's picture of it back in a few lines first: the launcher was first built with
   its own name beside the game's, while the owner's goal ("a single executable") meant
   one program named like the game (2026-12-09; one extra round).
+- **A release package's exe is the launcher, not the game.** `build/Release/<version>/package/`
+  holds the one-file program players get: started without its data it runs the first-time
+  setup and opens windows on the owner's screen (2026-12-19, while comparing with an older
+  build). Test runs use a game exe (`build/Release`, `build/Diag`, `dist/`); an older build is
+  made from its commit, never taken from a package.
 - **Click-only paths can be tested without the owner.** Message boxes, file dialogs and
   setup windows: `tools/dialog_probe.ps1` starts the program, reports every window's
   texts and clicks the named buttons. Test the recovery paths too (a wrong input file

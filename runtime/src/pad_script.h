@@ -41,6 +41,8 @@ extern const char *(*pad_script_record_header)(void);
 /* a "key=N" from the EP_PAD_SCRIPT file's header lines (# ...), or def; callable
  * before pad_script_init (the port applies them while starting up) */
 int pad_script_header_int(const char *key, int def);
+/* the settings line a recording starts with ("improved_menus=1"): set by the game (main.c) */
+extern const char *(*pad_script_record_settings)(void);
 extern void (*pad_script_on_exit)(void);            /* runs before an "exit" step ends the program */
 extern void (*pad_script_on_ff)(void);              /* an "ff" step: toggle fast forward */
 extern void (*pad_script_on_toggle)(void);          /* a "toggle" step: the port's test switch */

@@ -261,6 +261,17 @@ Lengths measured from the files (intro, then the part that loops).
   72 (end), 73 (stop), 10 kk 90 80 vv 00 (set request[kk] = vv), '9' + part name + 13 bytes
   (fade a part's colour and alpha), '2' (set a colour), 'i' + name + 23 bytes (texture
   offset: u 0.5 = the dark half of the sheet), 'F' (play a motion), 7f (end of section).
+- The rebuild when coming back from a page (request 6 = 1, 2026-12-18): the script's first
+  section fades the background in (9tit_bg00, speed 0.01: 100 frames) and scrolls tit_tx01's
+  texture to u 0.6 over 90 frames (`i` + name, then 4 floats, mode u32 2, frames u32): that
+  is the wipe that uncovers the characters. The return section then waits on frame counter 2
+  (`71 8b 02 00 98 80 n 00`): at 40 the logo and ribbons fade in (0.03: 33 frames), at 50
+  request 0 = 2, at 80 request 7 = 1. Seen on screen: about 6 frames of the copyright line
+  alone, then 70 frames of the wipe and fades. Improved menuing makes all of these instant
+  (runtime/src/menu_fade.c).
+- In memory the script is not the file as loaded: its header is gone and its sections are
+  moved apart (filler ff bytes between them); it is read every frame, so a change there acts
+  at once. menu_fade.c finds it by its first fade, `9tit_bg00`.
 - What the title code sets: request 5 = 1 for the Prologue / Options menu; request 3 = 1
   (Gallery), request 4 = 1 (Final); request 0 = 1 after Start; request 6 = 1 when coming
   back to the title; request 1 = which ribbon is lit (cursor + 1; 6 / 7 for Prologue /

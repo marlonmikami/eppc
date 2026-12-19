@@ -140,6 +140,28 @@ def verdict(s, code):
     return 'NOT REACHED' if drawing else 'STUCK'
 
 
+def window_title(i, a):
+    """The test window's title: speed | run i/n | batch label | script: its "# content" line, so
+    a test window the owner opens can be told apart (EP_WINDOW_TITLE, gfx.c)."""
+    ff = str(a.ff)
+    speed = '1x' if ff in ('0', '') else '%sx' % ff
+    what = 'no script'
+    if a.script:
+        what = os.path.splitext(os.path.basename(a.script))[0]
+        try:
+            for line in open(a.script, encoding='utf-8', errors='replace'):
+                if not line.startswith('#'):
+                    break
+                m = re.match(r'#\s*content[^:]*:\s*(.*)', line)
+                if m:
+                    what += ': ' + m.group(1).strip()
+                    break
+        except OSError:
+            pass
+    t = '%s | run %d/%d | %s | %s' % (speed, i, a.runs, a.label, what)
+    return t if len(t) <= 200 else t[:197] + '...'
+
+
 def one_run(i, a, batch, base_env):
     d = os.path.join(batch, 'run%d' % i)
     os.makedirs(d)
@@ -151,6 +173,7 @@ def one_run(i, a, batch, base_env):
     env = dict(base_env)
     env['EP_SAVES'] = saves
     env['EP_OUTPUT_DIR'] = d          # the game writes into its own folder otherwise
+    env['EP_WINDOW_TITLE'] = window_title(i, a)
     t0 = time.time()
     try:
         p = subprocess.run([a.exe], cwd=d, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

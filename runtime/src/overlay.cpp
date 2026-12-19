@@ -112,10 +112,9 @@ static const Hint k_hints[] = {
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "first_start_asked", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
-    {"General", "fast_memory_card", K_BOOL, NULL, 0, 0, true, "Short memory card screens"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
     {"General", "jukebox", K_BOOL, NULL, 0, 0, true, "Jukebox on the title menu"},
-    {"General", "fast_menu_transitions", K_BOOL, NULL, 0, 0, true, "Fast menu transitions"},
+    {"General", "improved_menus", K_BOOL, NULL, 0, 0, true, "Improved menuing"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"General", "in_background", K_LIST, "pause=Pause\0mute=Mute\0run=Run\0", 0, 0, true, "When not in focus",
      nullptr, 0, true},
@@ -1994,7 +1993,7 @@ static void first_question(bool look, float width, float height) {
  * The bottom border and the prompt bar rise 120 px with the banner, over black: the game's
  * background (sbg000) goes from its picture to black between rows 392 and 408, so the prompts
  * stand on black; ev107 gets the same. The game's fades to black before and after
- * (jukebox.h), unless [General] fast_menu_transitions. Drawn into the picture in the game's
+ * (jukebox.h), unless [General] improved_menus. Drawn into the picture in the game's
  * own pixels, half a pixel off as the menu (overlay_draw). */
 #define JB_WIN_ALPHA 0.75f    /* the song list's window: the stage shows through a little (owner, 2026-12-18) */
 static bool jukebox_prepare(void) {
@@ -2067,10 +2066,8 @@ static void draw_jukebox(void *rtv, int width, int height) {
     bool fast = jukebox_page_fast() != 0;
     float black = -1;                   /* a fade to / from black over everything; -1: none */
     bool page = true;
-    if (!fast && cl >= JB_CLOSE_BLACK) {                /* back: the title from black */
-        float t = (float)(cl - JB_CLOSE_BLACK) / JB_CLOSE_REVEAL;
-        t = t > 1 ? 1 : t;
-        black = 1 - t * t * (3 - 2 * t);
+    if (!fast && cl >= JB_CLOSE_BLACK) {                /* back: black while the title starts its rebuild */
+        black = 1;
         page = false;
     } else if (!fast && k < JB_OPEN_BLACK) {            /* the title to black */
         black = (float)k / JB_OPEN_BLACK;
@@ -2080,6 +2077,7 @@ static void draw_jukebox(void *rtv, int width, int height) {
     }
     if (!fast) k -= JB_OPEN_START;
     float p = slide(k), q = slide(k - 10);
+    if (!fast && cl >= 0) p = q = slide(JB_CLOSE_BLACK - cl);   /* out: the opening backwards, all at once */
     auto col = [](float a) { int v = (int)(a * 255.0f + 0.5f); return IM_COL32(255, 255, 255, v < 0 ? 0 : v > 255 ? 255 : v); };
     auto put = [&](int t, float sx, float sy, float sw, float sh, float x, float y, bool flip, float a) {
         if (a > 0) art_part(dl, t, sx, sy, sw, sh, x, y, x + sw, y + sh, flip, false, col(a));

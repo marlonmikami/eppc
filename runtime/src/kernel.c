@@ -319,6 +319,11 @@ static void wait_for_event_body(void) {
     hw_update();
 }
 
+/* pending interrupts handled now, without a reschedule (sif_reply_now's caller) */
+void kernel_interrupts_now(void) {
+    if (!g_in_interrupt) deliver_interrupts();
+}
+
 void kernel_poll(Cpu *c) {
     (void)c;
     hw_update();

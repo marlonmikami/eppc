@@ -26,6 +26,16 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**In progress (2026-12-19, branch `improved-menus`): Improved menuing** (`[General]
+improved_menus`, on by default; the owner's goal "quicker, consistent menus"). Done: the title's
+pages open and close without the fades, the title comes back at once, no input lock after a
+page, Cross starts the game; Load Game / the save screen without the card check box, fade and
+slot slides, slots and cursor while the banner slides in (runtime/src/menu_fade.c, its table
+of call sites); the Jukebox closes like Options. The memory card is read at the PC's speed,
+always (the setting fast_memory_card removed). Next: the Gallery drawn like the other pages
+(banner slide, corners), then consistent OK / BACK prompts. docs/GAME_NAMES.md "The title's
+pages", HISTORY.md "Memory card read at the PC's speed".
+
 **Done (2026-12-18): the whole soundtrack mapped.** All 78 album tracks checked against the
 game's files: every music file but four sound effects (bgm059, 087-089) is an album track; the
 Jukebox lists them all in album order, numbered 01-72, by title (the four sound effects left out). docs/SOUNDTRACK.md "Map".

@@ -37,21 +37,20 @@ widescreen | code | 0023cdd8 c4400008 | c->f[0].u = ld32(c->r[2].uw[0] + 8u); c-
 dialog_text | code | 00269084 0c08618e | c->r[31].ud[0] = 0x002690b0u; c->r[4].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[16].uw[0] + 10568u))); f_00267880(c); c->r[31].ud[0] = 0x0026908cu; f_00218638(c); | message box, then the event script (and its text)
 dialog_text | code | 002690a8 0c099e20 | c->r[17].ud[0] = SE32(0x550000u); | the box is already queued (the delay slot's s1 kept)
 
-# fast_memory_card: the memory card screens ("Checking the memory card", "Loading from
-# the memory card", saving) last as long as on a PS2 although the card answers at once.
-# 1. The message box (f_002f0cd0, the card menus' message callback) reports a new message
-#    done only after a 60-frame timer (messages 28 and 33: after 10); the menus wait for
-#    that before each card job. 10 frames here: the message still shows.
-# 2. The card task f_00207fb8 (state at 0x004b5fd0, job word 0x004b5fd8: 0x100 check,
+# card_task (always on): the memory card is read as fast as the PC answers.
+# The card task f_00207fb8 (state at 0x004b5fd0, job word 0x004b5fd8: 0x100 check,
 #    0x300 list the saves, ...) does one step per call (issue a card call, or collect its
 #    result) and the menus call it once per frame: 4 frames per save file. Here each of
-#    its three callers runs it until the job is done (job word 0, at most 64 steps).
+#    its three callers runs it until the job is done (job word 0, at most 64 steps);
+#    in a reading job (check, list) the port hands each reply over at once, so the
+#    whole list is read in one frame (mc_task_again, menu_fade.c).
 # Each call site's delay slot comes first (a patch on a jal replaces it and its slot).
-# Setting [General] fast_memory_card (EP_FAST_MC).
-fast_memory_card | code | 002f0cf8 240f003c | c->r[15].ud[0] = 10; | message box minimum time 60 -> 10 frames
-fast_memory_card | code | 002095cc 0c081fee | c->r[16].ud[0] = 6; { int k = 0; do { c->r[31].ud[0] = 0x002095d4u; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done (save menu?)
-fast_memory_card | code | 00209fbc 0c081fee | c->r[17].ud[0] = c->r[4].ud[0]; { int k = 0; do { c->r[31].ud[0] = 0x00209fc4u; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done
-fast_memory_card | code | 0020a7b4 0c081fee | c->r[19].ud[0] = c->r[4].ud[0]; { int k = 0; do { c->r[31].ud[0] = 0x0020a7bcu; f_00207fb8(c); } while (ld32(0x004b5fd8u) != 0u && ++k < 64); } | card task until its job is done (Load menu)
+# Test switch EP_CARD_PACE=1: one step per frame, as the game has it.
+# (Until 2026-12-19 this was the setting fast_memory_card, with the message box time now
+# in improved_menus.)
+card_task | code | 002095cc 0c081fee | c->r[16].ud[0] = 6; { int mc_task_again(int); int k = 0; do { c->r[31].ud[0] = 0x002095d4u; f_00207fb8(c); } while (mc_task_again(++k)); } | card task until its job is done (save menu?)
+card_task | code | 00209fbc 0c081fee | c->r[17].ud[0] = c->r[4].ud[0]; { int mc_task_again(int); int k = 0; do { c->r[31].ud[0] = 0x00209fc4u; f_00207fb8(c); } while (mc_task_again(++k)); } | card task until its job is done
+card_task | code | 0020a7b4 0c081fee | c->r[19].ud[0] = c->r[4].ud[0]; { int mc_task_again(int); int k = 0; do { c->r[31].ud[0] = 0x0020a7bcu; f_00207fb8(c); } while (mc_task_again(++k)); } | card task until its job is done (Load menu)
 
 # fast_dialog: conversation lines (event conversations, e.g. Duphaston in town) accept X
 # only after a 20-frame wait. The message object's counter at 192 (f_00265898, when a
@@ -139,4 +138,22 @@ jukebox | code | 00264d40 24c60001 | jukebox_title_cursor(c); | menu built: requ
 jukebox | code | 00264f48 24c60001 | c->r[6].ud[0] = jukebox_title_lit(c->r[6].uw[0]); | menu shown: request 1 (delay slot)
 jukebox | code | 00264f00 24c60001 | c->r[6].ud[0] = jukebox_title_lit(c->r[6].uw[0]); | cursor moved: request 1 (delay slot)
 jukebox | code | 00264ea4 af8ecf24 | st32((uint32_t)(c->r[28].uw[0] - 12508u), jukebox_title_result(c->r[14].uw[0])); | the result: Final after Jukebox is still the game's 4
-jukebox | code | 00264e90 0c06590e | c->r[31].ud[0] = 0x00264e98u; c->r[4].sd[0] = 1; f_00196438(c); if (jukebox_title_chosen(c)) { c->r[13].sd[0] = (int32_t)ld32(c->r[28].uw[0] + 6524u); goto L_00264b88; } | confirm: its sound; on Jukebox the menu stays
+jukebox | code | 00264e90 0c06590e | c->r[31].ud[0] = 0x00264e98u; c->r[4].sd[0] = 1; f_00196438(c); if (jukebox_title_chosen(c)) { c->r[4].sd[0] = 20; c->r[31].ud[0] = 0x00264fbcu; f_00195b20(c); c->r[13].sd[0] = (int32_t)ld32(c->r[28].uw[0] + 6524u); goto L_00264b88; } | confirm: its sound; on Jukebox the menu stays, its music out as for the game's screens (f_00195b20(20), as state 9000)
+
+# improved_menus: [General] improved_menus (owner, 2026-12-18). The menu screens' fades to and
+# from black take one frame (runtime/src/menu_fade.c decides by the caller; the copyright screen
+# keeps its own). The frame count a1 is taken through menu_fade_frames before the fade uses it.
+improved_menus | code | 001b2f44 44850000 | { uint32_t menu_fade_frames(uint32_t, uint32_t); c->r[5].ud[0] = menu_fade_frames(c->r[31].uw[0], c->r[5].uw[0]); } c->f[0].u = c->r[5].uw[0]; | ScreenFade_FromBlack: the frames
+improved_menus | code | 001b2fcc 44850000 | { uint32_t menu_fade_frames(uint32_t, uint32_t); c->r[5].ud[0] = menu_fade_frames(c->r[31].uw[0], c->r[5].uw[0]); } c->f[0].u = c->r[5].uw[0]; | ScreenFade_ToBlack: the frames
+improved_menus | code | 00264f30 240d0028 | { uint32_t menu_title_lock(uint32_t); c->r[13].sd[0] = (int32_t)menu_title_lock(40u); } | the title menu (state 200): the cursor's 40-frame hold, none after a page
+improved_menus | code | 002650fc 240e0028 | { uint32_t menu_title_lock(uint32_t); c->r[14].sd[0] = (int32_t)menu_title_lock(40u); } | the same for the Prologue menu (state 300)
+improved_menus | code | 0028adc0 0c0c4d42 | c->r[31].ud[0] = 0x0028adc8u; c->r[4].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[17].uw[0] + 116u))); f_00313508(c); { uint32_t menu_page_slides_busy(uint32_t); c->r[2].ud[0] = menu_page_slides_busy(c->r[2].uw[0]); } | Options' exit: its parts' close slides not waited for (the screen is black)
+improved_menus | code | 0020b0f8 27bdffb0 | { int menu_card_message_skip(uint32_t); if (menu_card_message_skip(c->r[5].uw[0])) { c->r[2].ud[0] = 1; return; } } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-80); | the card menu's message (f_0020b0f8(ctx, message)): "Checking the memory card" (2) reported shown, never drawn
+improved_menus | code | 003136d0 27bdff70 | { void menu_slide_time(uint32_t, uint32_t, uint32_t *, uint32_t *); menu_slide_time(c->r[31].uw[0], c->r[6].uw[0], &c->f[12].u, &c->f[13].u); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-144); | the layout library's slide (part, ..., mode 2 in / 1 out, f12 delay, f13 frames): the frames per caller (menu_fade.c)
+improved_menus | code | 00312eb0 27bdffc0 | { void menu_slide_event(uint32_t, uint32_t *); menu_slide_event(c->r[31].uw[0], &c->f[12].u); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-64); | the event at a slide's end (f12 the frame): moved with it
+improved_menus | code | 002f1ab4 0c0c4d42 | c->r[31].ud[0] = 0x002f1abcu; c->r[4].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[17].uw[0] + 36u))); f_00313508(c); { uint32_t menu_site_busy(uint32_t, uint32_t); c->r[2].ud[0] = menu_site_busy(0x002f1ab4u, c->r[2].uw[0]); } | Load / save, state 5: the card check not held back by the opening slides (menu_fade.c)
+improved_menus | code | 002f1ad0 0c0c4d42 | c->r[31].ud[0] = 0x002f1ad8u; c->r[4].sd[0] = (int32_t)(uint32_t)(ld32((uint32_t)(c->r[4].uw[0] + 36u))); f_00313508(c); { uint32_t menu_site_busy(uint32_t, uint32_t); c->r[2].ud[0] = menu_site_busy(0x002f1ad0u, c->r[2].uw[0]); } | Load / save, state 6: the same wait (menu_fade.c)
+improved_menus | code | 002f0cf8 240f003c | { uint32_t menu_card_box_frames(uint32_t); c->r[15].ud[0] = menu_card_box_frames(60u); } | the card menus' message box (f_002f0cd0): a new message counts as shown after 60 frames (28 and 33: after 10); the menus wait for that before each card job. 10 here (menu_fade.c)
+improved_menus | code | 002f3d78 27bdffb0 | { void menu_site_delay(uint32_t, uint32_t *); menu_site_delay(c->r[31].uw[0], &c->f[12].u); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-80); | Load / save: the cursor's pop-in (a1 0, f12 its delay, 50 frames after the slots): at once (menu_fade.c)
+improved_menus | code | 002f17f0 240f001e | { uint32_t menu_site_frames(uint32_t, uint32_t); c->r[15].sd[0] = (int32_t)menu_site_frames(0x002f17f0u, 30u); } | Load / save screen: its own fade in (the colour fade at 0x55ec30, f_00124ca8): 30 frames
+improved_menus | code | 002f1c60 240f001e | { uint32_t menu_site_frames(uint32_t, uint32_t); c->r[15].sd[0] = (int32_t)menu_site_frames(0x002f1c60u, 30u); } | Load / save screen: its own fade out (f_002f1af0): 30 frames

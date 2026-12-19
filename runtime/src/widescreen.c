@@ -43,10 +43,12 @@ void widescreen_vblank(void) {
             code_patch_set("uzaporium_rope", 1);
             /* triangle while targeting opens STATUS (runtime/src/target_info.c) */
             code_patch_set("target_info", 1);
-            /* Cross starts the game at the title, as Start does (config/code_patches.txt) */
-            code_patch_set("title_cross", 1);
             /* the Jukebox entry's title code (runtime/src/jukebox.c; [General] jukebox decides per title load) */
             code_patch_set("jukebox", 1);
+            /* the menu screens' fades (runtime/src/menu_fade.c; [General] improved_menus decides per fade) */
+            code_patch_set("improved_menus", 1);
+            /* the memory card read as fast as the PC answers (runtime/src/menu_fade.c) */
+            code_patch_set("card_task", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {
@@ -85,10 +87,12 @@ void widescreen_vblank(void) {
                 ep_log("gfx", "text font at internal resolution 2x and up: %s", tf);
             }
         }
-        static int fmc = -1; int m = config_bool("General", "fast_memory_card");
-        if (m != fmc) { code_patch_set("fast_memory_card", m); fmc = m; }
         static int fdl = -1; int fd = config_bool("General", "fast_dialog");
         if (fd != fdl) { code_patch_set("fast_dialog", fd); fdl = fd; }
+        /* [General] improved_menus: Cross starts the game at the title, as Start does
+         * (config/code_patches.txt title_cross) */
+        static int imp = -1; int im = config_bool("General", "improved_menus");
+        if (im != imp) { code_patch_set("title_cross", im); imp = im; }
         static int at_start = -1;
         if (at_start < 0) at_start = config_bool("Video", "widescreen");
         int on = g_test >= 0 ? g_test : at_start;

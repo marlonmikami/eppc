@@ -618,7 +618,10 @@ static void window_open(void) {
      * Scripted test runs open minimised and without taking the focus;
      * EP_SHOW_WINDOW=1 shows them */
     DWORD style = WS_OVERLAPPEDWINDOW;
-    g_wnd = CreateWindowA(wc.lpszClassName, GAME_PORT_NAME, style, CW_USEDEFAULT,
+    /* EP_WINDOW_TITLE: test runs name themselves (tools/parallel_runs.py: speed, run, script),
+     * so a test window the owner opens can be told apart */
+    const char *wt = getenv("EP_WINDOW_TITLE");
+    g_wnd = CreateWindowA(wc.lpszClassName, wt && *wt ? wt : GAME_PORT_NAME, style, CW_USEDEFAULT,
                           CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
 }
 
@@ -1040,7 +1043,8 @@ static void fps_counter(void) {
     if (title_stats < 0) title_stats = getenv("EP_TITLE_STATS") != NULL;
     if (g_wnd && title_stats) {
         char title[192];
-        snprintf(title, sizeof title, GAME_PORT_NAME "  |  %s", stats);
+        const char *wt = getenv("EP_WINDOW_TITLE");
+        snprintf(title, sizeof title, "%s  |  %s", wt && *wt ? wt : GAME_PORT_NAME, stats);
         SetWindowTextA(g_wnd, title);
     }
     if (log_fps) ep_log("fps", "%s", stats);

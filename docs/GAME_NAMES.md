@@ -88,6 +88,76 @@ the PS2 pad's second button byte, high byte = its first). Input objects copy it 
   table), f_00265208 at 0x00265350 and 0x00264a1c (other Start tests, not the title's),
   f_002d5330.
 
+## The title screen's states (found 2026-12-18)
+
+The title object is *(gp + 6524) (gp = 0x55a3f0); f_00264b38 runs it each frame by its state
+at +128. Seen with a log of the state (the page_trips test, 2026-12-18):
+
+| State | What |
+| --- | --- |
+| 0 | (re)start: the layout's script from its start (f_001a6b60), the requests (5: which menu, 0 and 6 = 1 when +144 is 0), the cursor, the title music (f_00195670(31): skipped when bgm031 is the song already playing), ScreenFade_FromBlack(15, 60); then 1 |
+| 1 | waits for the fade (f_001b3260); then 100 when +144 is set (the first showing), else 200 (300 for the other menu flag) |
+| 100, 101 | Press Start |
+| 200, 201 | the menu (200 sets +148 = 40 at 0x00264f30: the cursor held 40 frames, counted down, the ribbons' fade-in; 300 the same at 0x002650fc for the Prologue menu. 201: the loop, buttons skipped while +148 is not 0; +140 the idle countdown to the demo movie, 3600) |
+| 9000-9004 | a page chosen: the music out (f_00195b20(20)), ScreenFade_ToBlack(30), then the page runs; when it ends the title is set to 0 again |
+
+The music (fs/, 2026-12-18): f_00195670(n) plays bgm0n, unless n is the song already playing
+(the word at gp - 23664: the current song, -1 none); f_00195b20(frames) fades the current song
+out over `frames` and sets that word to -1. So a page that stops the music has the title start
+bgm031 from its beginning when it comes back.
+
+The Options screen's exit (f_0028a998, state 9000 at +4, steps at +8): f_0028b638 starts the
+fade to black (15 frames) and sends its seven parts their close slides (f_0028ca18 and the
+like: f_00314208, the layout library's move, its length from the float at 0x557b38); then each
+frame it waits for the fade (f_001b3260) and for f_00313508 (the layout still moving) to be
+0: 20 frames in all before the title starts.
+
+The title's pages, opening and closing (measured at normal speed, 2026-12-18; frames at 60 Hz):
+- Every page takes no buttons until its opening is done (its fade in and its banner's slide):
+  Options from about 1.1 s after the confirm, the Gallery 1.3 s. The port's Jukebox follows
+  that rule with improved menuing off (its opening ends at 0.97 s).
+- Load Game: the title to black, then its own steps: background in, LOAD banner down, the
+  "Checking the memory card" box (opens, about 0.5 s, closes; meanwhile the game opens the 11
+  save files one every 3 frames, each answered at once by the port), then the slots slide in
+  one by one; out: slots out, banner up (34 frames), its own fade, black.
+- The card menu (f_00209fa0, under f_00209398; the title's Load Game, likely the camp's save
+  and load too) shows its messages with f_0020b0f8(ctx, message): the text handed to the
+  screen's box callback (*0x4cabb8 = 0x002f0360), 1 once shown. Message 2 is "Checking the
+  memory card" (state 1 at 0x0020a0b4, then each frame while the saves are listed from
+  0x0020a140); errors are other messages ("There is no memory card", ...). The start-up check
+  before the title has its own ("... is corrupt ... Start the game anyway?").
+- The status screens' animations (the layout library; logged 2026-12-18 with a hook on each):
+  f_003136d0(part, ptr, mode, f12 delay, f13 frames) slides a part (mode 2 in, 1 out), and
+  f_00312eb0(part, 12, ..., f12 frame) sets the event at its end (called 12 bytes after the
+  slide); f_00314208 / f_00313ad0 move or fade a part over f13 frames. The shared lengths are
+  floats, 15 at 0x557b28 and 0x557b38. Options opens with its parts in over 15 frames (some 10
+  later) and closes with every part out at once over 15 frames while the screen fades (15).
+- A second fade, a colour blend object (start colour +16, target +32, frame +48, frames +52,
+  done +56): f_00124ca8 steps it, f_00124da8 draws a full-screen rectangle in its colour; some
+  20 screens use one. The Load / save screen's is at 0x55ec30: in over 30 frames (0x002f17f0,
+  f_002f15d0), out over 30 (0x002f1c60, f_002f1af0, its exit).
+- Load Game's parts (callers of f_003136d0): in, the banner 0x002f2624 and the prompt bar
+  0x002f27cc (15 frames), the corners 0x002f2964 (15 later, over 20), the save slots
+  0x002f31b8 (over 20, each 15 after the last); out, the slots 0x002f3154 (delays 0-15),
+  the corners 0x002f2908 (10), the prompt bar 0x002f2768 and the banner 0x002f25c0 (20).
+  The cursor's pop-in (a scale and a fade over 15 frames, f_00313ad0 / f_00314208, queued by
+  f_002f3d78 from 0x002f135c) waits 50 frames (0x559d58), the slots' slide in. The layout
+  timeline (f_00312c38) starts each queued animation once its time (+12) passes its start.
+  Opening (2026-12-18, 1x, improved menuing): the card check waits for the opening slides
+  (layout busy, f_00313508 asked in f_002f15d0's states 5 and 6, at 0x002f1ab4 and 0x002f1ad0,
+  ~38 frames), then reads the card one request per frame:
+  11 files, open / read / close, about 40 frames; the slots show 87 frames after Cross.
+  With improved menuing the check starts during the slides: the slots at ~60 frames. The
+  in-game Save screen is the same code (tested: saves with improved menuing on and off).
+  Improved menuing: runtime/src/menu_fade.c's table of call sites.
+- Options, Gallery: the shared screen fade in; Options' banner slides, the Gallery is one
+  picture. Out: the screen fade, then (Options) its parts' close slides waited for.
+
++132 the cursor's entry, +144 set for the first showing (Press Start), 0 after it. A page's
+return is state 0 with +144 = 0: the script starts again with request 6 = 1, and that is the
+title's rebuild (docs/SOUNDTRACK.md "The layout files"). The Jukebox's close sets state 0 the
+same way (jukebox.c title_rebuild), after stopping the music as state 9000 does.
+
 ## Pictures and sprites (found 2026-12-16)
 
 Seen with EP_WATCH_READS on the load buffer (title to Twilight's Rest). A picture is a TIM2
@@ -180,6 +250,25 @@ dmap/terrain.cc: f_00377b50
   object, x, y at +32, +36).
 - f_00196438(n): play a menu sound (1 confirm, 3 cancel). f_00343e48: operator new.
 - f_00376080: a unit reference -> the unit as STATUS takes it.
+
+## Screen fade (found 2026-12-18)
+
+The fade to and from black between screens: one global object, stepped and drawn each frame.
+Used by the title and the status/ screens (the title's Load Game / Options / Gallery, the camp
+menus) and the copyright screen; not by story scenes (they have their own script commands,
+`fade_black_out` and the like). Improved menuing (runtime/src/menu_fade.c) shortens it.
+
+| Address | Name | What |
+| --- | --- | --- |
+| 0x00469b10 | ScreenFade (object) | +0 a mode byte; +4..+28 the sprite's colour and place; +32 start level, +36 target level, +40 step per frame (floats, 1 = black); +44 done (byte); +48 the level now |
+| f_001b2fc8 | ScreenFade_ToBlack(kind, frames) | level 0 -> 1 over `frames` (the title: 30, screens: 10 or 15); `kind` indexes a table at 0x0046b518 |
+| f_001b2f40 | ScreenFade_FromBlack(kind, frames) | level 1 -> 0 (screens: 15) |
+| f_001b2d98 | ScreenFade_Start(fade) | the two above end here: the step from the frames, done cleared |
+| f_001b2e18 | ScreenFade_Update(fade) | each frame: the level one step towards the target (done when there), then the black sprite (f_001ddfa8) with alpha = level x 128 |
+
+Callers (2026-12-18): the title f_00264b38 (0x00264a30, 0x00264fc0 to black; 0x002644ac,
+0x00264d14 from black), the status/ screens between 0x00281f04 and 0x002d0660 (13 calls; the
+Options screen's from-black is f_0028a998), the copyright screen 0x00311814 / 0x00311974.
 
 ## ROOT.DAT: the game's start settings
 

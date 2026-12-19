@@ -64,6 +64,13 @@ static void load_elf(const char *path) {
 
 /* how the start went, for recordings made from the start (pad_script.c's header) */
 static int g_boot_skip_logos;
+/* settings that change the game's timing, for a recording's "# settings:" line */
+const char *record_settings(void) {
+    static char h[64];
+    snprintf(h, sizeof h, "improved_menus=%d", config_bool("General", "improved_menus"));
+    return h;
+}
+
 const char *record_header(void) {
     static char h[64];
     snprintf(h, sizeof h, "skip_logos=%d lockstep=%d", g_boot_skip_logos, clock_lockstep());
@@ -251,6 +258,15 @@ int main(int argc, char **argv) {
     host_seconds();
     ep_log("boot", GAME_PORT_NAME " " GAME_PORT_VERSION ", %u recompiled functions", g_function_count);
     config_init();
+    {   /* a pad script plays with the menus it was recorded with: [General] improved_menus from
+         * its header ("improved_menus=1"), else off (scripts made before the setting existed
+         * saw the game's own menus). EP_IMPROVED_MENUS, when set, wins. */
+        if (getenv("EP_PAD_SCRIPT") && *getenv("EP_PAD_SCRIPT") && !getenv("EP_IMPROVED_MENUS")) {
+            int im = pad_script_header_int("improved_menus", 0) != 0;
+            _putenv_s("EP_IMPROVED_MENUS", im ? "1" : "0");
+            ep_log("boot", "improved menuing %s (as the pad script was recorded)", im ? "on" : "off");
+        }
+    }
     { void hd_pack_load(void); hd_pack_load(); }   /* a PCSX2 texture pack (hd_pictures.c) */
     {   /* lockstep (log.c): EP_LOCKSTEP=1; recording from the start (the replay must see
          * what the player saw); a pad script recorded that way (its header) */

@@ -9,14 +9,22 @@
 extern "C" {
 #endif
 
-/* the game's fades (GS dumps of the OPTIONS screen opening and closing, 2026-12-18): to black
- * over 30 frames after the press, black until frame 33, the screen in from frame 34; back:
- * the screen to black in 16 frames, then the title rebuilds itself from black (here: a fade
- * from black over 64 frames). [General] fast_menu_transitions: none of them */
+/* As the game's OPTIONS screen (GS dumps and its calls, 2026-12-18): to black over 30 frames
+ * after the press, black until frame 33, the screen in from frame 34 (its parts slide in over
+ * 15 frames, the second 10 later). Back: the screen to black in 15 frames while every part
+ * slides out at once over 15 frames (Options: ScreenFade_ToBlack(15) and each part's slide
+ * out, delay 0); the title starts its rebuild 20 frames after the press (Options waits that
+ * long for its slides), here jukebox.c title_rebuild; the screen kept black JB_CLOSE_HOLD
+ * frames over its start. [General] improved_menus: no fades, the rebuild instant */
 #define JB_OPEN_BLACK   30
 #define JB_OPEN_START   33
-#define JB_CLOSE_BLACK  16
-#define JB_CLOSE_REVEAL 64
+#define JB_CLOSE_BLACK  15
+#define JB_CLOSE_TITLE  20
+#define JB_CLOSE_HOLD   3
+/* the opening done (the second slide's 15 frames from JB_OPEN_START + 10): the game's screens
+ * take no buttons until theirs is (measured 2026-12-18: Options from about 1.1 s after the
+ * press, the Gallery 1.3 s); the same here, improved menuing off */
+#define JB_OPEN_DONE    (JB_OPEN_START + 25)
 
 int jukebox_page_is_open(void);
 /* the buttons held now are not the screen's until released (the settings menu just closed) */
@@ -25,7 +33,7 @@ unsigned jukebox_page_opened(void);         /* counts openings (the overlay prep
 long jukebox_page_frames(void);             /* 60 Hz frames since it opened */
 void jukebox_page_close(int sound);         /* sound: the game's cancel sound (and its fades) */
 long jukebox_page_closing(void);            /* 60 Hz frames since it began to close, -1: not closing */
-int jukebox_page_fast(void);                /* [General] fast_menu_transitions (no fades) */
+int jukebox_page_fast(void);                /* [General] improved_menus (no fades) */
 /* the PS2 buttons read for the game (iop_pad.c): 1 = the page has them (the game gets none) */
 int jukebox_page_pad(uint16_t buttons);
 /* the header word in the style of the player's OPTIONS sprite (frame: sys010), JBH_WORD_W x

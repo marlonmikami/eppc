@@ -876,6 +876,33 @@ history):
       16:9, brighter subtitles (the dialog fix), the real logo skip (2026-12-07).
 
 
+## Memory card read at the PC's speed (2026-12-19)
+
+Owner: the slots should be there while Load Game's banner slides in, as Options' rows are; the
+way must scale (an idea of 99 save slots), and saves need extra care. Measured (vblanks from
+the first card request, 3 runs each, identical): the reading took 38 frames, one card request
+per frame (11 save files x open / read / close, the card status, the folder, 2 icon checks);
+the slides end at +30, the slots at +41. The game's card task (f_00207fb8) already ran in a loop
+(fast_memory_card, 2026-12-07) but each reply came 0.2 ms after its request (sif.c IOP_LATENCY,
+handed over at the next hardware update), and the loop is faster than that: each step waited
+for the next frame. Now, while the job is a reading one (0x1xx check, 0x3xx list) and no
+request that could change the card came (iop_mc.c g_mc_changes: writes, deletes, files opened
+to write), the port hands the reply over at once (sif_reply_now + kernel_interrupts_now) and
+the task steps on: the list in 2-3 frames (24 requests in one), the slots 5 frames after the
+reading starts (were 41). Saving keeps the game's pace. Checked: loading changes no save byte;
+saving, two runs each with the fast reading and at the game's pace (EP_CARD_PACE=1): all
+untouched files identical, the system file identical, the new save identical within a mode and
+19 bytes apart between modes (checksum, the play time one second apart, per-character memory
+addresses the game stores, all 96 bytes higher: the game's memory laid out a little apart after
+a different number of frames; the starting save holds such addresses too and loads fine); the
+fast build's new save loads (Twilight's Rest); the no-card message still shows; recordings and
+Jukebox scripts as before. (Recordings 2 and 13 looked like failures, with or without the
+change: 2 passes alone, at 8x and at 1x; with 8 runs at once its real-time intro movie took
+it past its time cap. 13 is the owner's recording from before Monster info while targeting
+(rec13_target_info): triangle now opens STATUS, so the replay goes elsewhere, as intended.)
+The setting fast_memory_card is gone (owner): the
+reading is always fast, the short message boxes are part of improved_menus.
+
 ## Title copyright lines drawn smooth (2026-12-09)
 
 Owner: the copyright lines at the bottom of the title screen had stray pixels beside some

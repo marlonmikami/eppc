@@ -408,6 +408,10 @@ static int32_t mc_chdir(int port, const char *name, uint32_t curdir_ee) {
     return RES_OK;
 }
 
+/* requests served, and those that could change a card (anything but status, folder
+ * listings, and files opened to read): menu_fade.c's fast reading checks them */
+unsigned long g_mc_requests, g_mc_changes;
+
 static void srv_mcserv(SifRpcCall *c) {
     init_roots();
     uint8_t in[1044] = {0};
@@ -417,6 +421,11 @@ static void srv_mcserv(SifRpcCall *c) {
     memcpy(w, in, 32);
     const char *name = (const char *)in + 20;
     int32_t result = RES_OK;
+    g_mc_requests++;
+    if (!(c->fno == MC_GETINFO || (c->fno == MC_OPEN && w[2] == 1) || c->fno == MC_CLOSE || c->fno == MC_SEEK ||
+          c->fno == MC_READ || c->fno == MC_CHDIR || c->fno == MC_GETDIR || c->fno == MC_GETENTSPACE ||
+          c->fno == MC_VERSION))
+        g_mc_changes++;
     switch (c->fno) {
     case MC_VERSION: {
         /* {result, mcserv version, mcman version}: libmc needs >= 0x20A / 0x20E */
@@ -437,7 +446,12 @@ static void srv_mcserv(SifRpcCall *c) {
             st32(buf + 144, 1);         /* formatted */
             result = seen_port[port]++ ? 0 : -1;   /* -1: a (new) formatted card */
         }
-        if (port != 0) {                /* only one card for now */
+        /* EP_TEST_MC_NOCARD=<s> (tests): from game second s on, no card in slot 1 either (0:
+         * from the start, which the game's start-up check reports before the title) */
+        static long nocard = -2;
+        if (nocard == -2) nocard = getenv("EP_TEST_MC_NOCARD") ? atol(getenv("EP_TEST_MC_NOCARD")) * 60 : -1;
+        extern volatile long g_vblank_count;
+        if (port != 0 || (nocard >= 0 && g_vblank_count >= nocard)) {   /* only one card for now */
             st32(buf + 0, 0); st32(buf + 4, 0); st32(buf + 144, 0);
             result = -10;
         }

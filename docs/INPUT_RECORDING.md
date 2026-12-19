@@ -42,8 +42,18 @@ copies `X_saves/` next to the script for each run (else `tests/saves`). To keep 
 recording as a test, copy both: `recording_N.txt` -> `tests/scripts/name.txt`,
 `recording_N_saves/` -> `tests/scripts/name_saves/`. Recordings from before
 2026-12-08 18:30 have no saves copy: they were made with `tests/saves_ws`.
-Add a last line `+2:exit` to close the game when the route is done (the thread
-states are logged first), and `EP_FAST_FORWARD=1` to run it 2x.
+**How a recording ends** (2026-12-18): F9 or closing the game writes a last step
+`+N:exit`, N the seconds between the last press and the end, so the replay closes the
+game where the recording did (the thread states are logged first). A script with no
+exit step (recordings made before) ends 10 s after its last step (and its hold), instead
+of idling until the runner's time cap. `EP_FAST_FORWARD=1` runs it 2x.
+
+**Settings a replay plays with** (2026-12-18): a recording's second header line,
+`# settings: improved_menus=1`, names the settings that change the game's timing; a
+replay sets them the same way. A script without it plays with `improved_menus` off (the
+game's own menus, which every script made before the setting saw). `-e
+EP_IMPROVED_MENUS=1` beats the header; a test of the feature puts `improved_menus=1` in
+its header.
 
 ## 2. Script format
 

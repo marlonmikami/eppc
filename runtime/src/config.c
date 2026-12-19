@@ -33,9 +33,6 @@ static const Option k_options[] = {
      "Folder for the memory cards (mc0, mc1). Empty: the saves folder next to the program."},
     {"General", "skip_logos", "true", NULL,
      "Skip the company logos at startup: the title comes right after the start-up loading (true/false)."},
-    {"General", "fast_memory_card", "true", "EP_FAST_MC",
-     "Short memory card screens (true/false): the card answers at once here, so the \"Checking\" / "
-     "\"Loading\" / saving messages only show briefly instead of the PS2's minimum time."},
     {"General", "fast_dialog", "true", "EP_FAST_DIALOG",
      "Faster conversations (true/false): a conversation line takes X after 5 frames instead of the "
      "game's 20, so mashing X moves through the lines faster. The pauses the scene "
@@ -43,9 +40,11 @@ static const Option k_options[] = {
     {"General", "jukebox", "true", "EP_JUKEBOX",
      "A Jukebox entry on the title menu, after the prologue (true/false). false: the title menu is the game's "
      "own. Takes effect the next time the title screen shows."},
-    {"General", "fast_menu_transitions", "false", "EP_FAST_MENU_TRANSITIONS",
-     "Menu screens open and close at once, without the game's fade to black (true/false). For now the "
-     "Jukebox screen; false: its fades are the game's (half a second to black, then the screen)."},
+    {"General", "improved_menus", "true", "EP_IMPROVED_MENUS",
+     "Improved menuing (true/false): menu screens open and close at once, without the game's fade to "
+     "black, and the title comes back from a page at once, without rebuilding itself; the memory card "
+     "screens skip \"Checking the memory card\" and show their other messages briefly; Cross starts "
+     "the game at the title, as Start does. false: the game's own menus and transitions."},
     {"General", "fast_forward_speed", "1.5", NULL,
      "Game speed while fast forward is on (Tab toggles it), 1.5-8. Music and voices keep their normal speed."},
     {"General", "in_background", "pause", "EP_IN_BACKGROUND",
@@ -370,7 +369,8 @@ void config_init(void) {
         int k = find(section, key);
         /* settings that were removed: ignored without a log line */
         static const char *const removed[] = {"Video", "dialog_text_fix", "Video", "aspect", "Video", "shader_area",
-                                              "Video", "text_font"};
+                                              "Video", "text_font", "General", "fast_menu_transitions",
+                                              "General", "fast_memory_card"};
         int gone = 0;
         for (size_t r = 0; r < sizeof removed / sizeof removed[0]; r += 2)
             if (!_stricmp(section, removed[r]) && !_stricmp(key, removed[r + 1])) gone = 1;

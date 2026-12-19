@@ -323,6 +323,15 @@ uint32_t pad_script_buttons(double now) {
         ReleaseSRWLockExclusive(&g_anchor_lock);
         look_back(cur, now);
     }
+    /* no steps left and no exit step (a recording made before the recorder wrote one): the
+     * game quits 10 s after the last step (its hold) instead of idling until the runner's cap */
+    double held = prev_press;
+    for (int k = 0; k < PAD_INPUTS; k++) if (until[k] > held) held = until[k];   /* a long last hold plays out */
+    if (g_nscript && cur >= g_nscript && now > held + 10) {
+        ep_log("pad", "script ended without an exit step: exit 10 s after its last step, at %.1f s", now);
+        if (pad_script_on_exit) pad_script_on_exit();
+        exit(0);
+    }
     uint32_t b = 0;
     for (int k = 0; k < PAD_INPUTS; k++)
         if (now < until[k] - 0.008) b |= 1u << k;
@@ -344,15 +353,41 @@ typedef struct RecEntry {
     char text[96];          /* the step's time prefix; for text-only entries the whole step */
 } RecEntry;
 
+/* the recording in progress (pad_record), file-scope so that its end can be written when the
+ * game quits (rec_at_exit) as well as on F9 */
+static RecEntry rec_q[REC_QUEUE];
+static int rec_nq;
+static FILE *rec_f;
+static double rec_prev = -1;      /* game time of the last step written */
+static double rec_last_now = -1;  /* game time of the last pad_record call */
+
+/* The recording ends (F9, or the game quits): presses still held are released now, then an
+ * exit step as long after the last step as the player stayed, so a replay ends where the
+ * recording did (tools/parallel_runs.py: no idling until the time cap). */
+static void rec_finish(double now) {
+    if (!rec_f) return;
+    for (int j = 0; j < rec_nq; j++) {
+        RecEntry *e = &rec_q[j];
+        if (e->k < 0) fprintf(rec_f, "%s,\n", e->text);
+        else fprintf(rec_f, "%s:%s/%.3f,\n", e->text, button_name(e->k), (e->t1 >= 0 ? e->t1 : now) - e->t0);
+    }
+    rec_nq = 0;
+    if (rec_prev >= 0) fprintf(rec_f, "+%.3f:exit,\n", now - rec_prev);
+    else fprintf(rec_f, "%.3f:exit,\n", now);
+    fclose(rec_f);
+    rec_f = NULL;
+}
+static void rec_at_exit(void) {
+    if (rec_f) { rec_finish(rec_last_now >= 0 ? rec_last_now : 0); ep_log("pad", "recording ended with the game"); }
+}
+
 void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused) {
-    static RecEntry q[REC_QUEUE];
-    static int nq;
     static uint8_t stick_w[4];        /* the stick positions last written */
-    static FILE *f;
     static int down, n_file;
     static uint32_t last;
-    static double prev_press = -1, anchor_used = -1;
+    static double anchor_used = -1;
     static int from_start = -1;       /* EP_RECORD: record from the first call (the game opening its pad) */
+    rec_last_now = now;
     int f9 = focused && key(VK_F9);
     int start_now = 0;
     if (from_start < 0) {
@@ -362,7 +397,7 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
         start_now = from_start;
     }
     if ((f9 && !down) || start_now) {
-        if (!f) {
+        if (!rec_f) {
             /* in recordings\ (next to the exe, or EP_OUTPUT_DIR's folder: the working directory) */
             CreateDirectoryA("recordings", NULL);
             char name[64];
@@ -372,15 +407,19 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
                 if (!t) break;
                 fclose(t);
             }
-            f = fopen(name, "w");
-            if (f) {
+            rec_f = fopen(name, "w");
+            if (rec_f) {
+                static int at_exit;
+                if (!at_exit) { at_exit = 1; atexit(rec_at_exit); }
                 ep_log("pad", "recording input into %s%s (F9 stops)", name, start_now ? " from the start" : "");
                 if (start_now) {
                     /* replays read these and start the same way (pad_script_header_int) */
                     const char *h = pad_script_record_header ? pad_script_record_header() : "";
-                    fprintf(f, "# from start: %s\n", h ? h : "");
-                    fflush(f);
+                    fprintf(rec_f, "# from start: %s\n", h ? h : "");
                 }
+                /* settings that change the game's timing: a replay sets them the same way */
+                if (pad_script_record_settings) fprintf(rec_f, "# settings: %s\n", pad_script_record_settings());
+                fflush(rec_f);
                 /* the saves it starts from, next to it: replays use them (tools/parallel_runs.py) */
                 int mc_copy_saves(const char *dir);
                 char sv[80];
@@ -388,18 +427,17 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
                 mc_copy_saves(sv);
                 last = human;          /* buttons already down are not recorded */
                 stick_w[0] = stick_w[1] = stick_w[2] = stick_w[3] = 128;
-                prev_press = -1;
+                rec_prev = -1;
                 anchor_used = -1;
-                nq = 0;
+                rec_nq = 0;
             }
         } else {
-            fclose(f);
-            f = NULL;
+            rec_finish(now);
             ep_log("pad", "recording stopped");
         }
     }
     down = f9;
-    if (!f) { g_record_shot = 0; return; }
+    if (!rec_f) { g_record_shot = 0; return; }
     /* where a step now would be anchored */
     char anchor[64];
     AcquireSRWLockShared(&g_anchor_lock);
@@ -407,25 +445,25 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
     double at = g_anchor_t;
     ReleaseSRWLockShared(&g_anchor_lock);
     char pre[80];
-    int fresh = at >= 0 && at > prev_press && at != anchor_used;
+    int fresh = at >= 0 && at > rec_prev && at != anchor_used;
     if (fresh) {                      /* the line the replay will match (see anchor_first) */
-        double first = anchor_first(anchor, prev_press, anchor_used);
+        double first = anchor_first(anchor, rec_prev, anchor_used);
         if (first >= 0) at = first;
     }
     /* the first step: anchor on the newest event, else game time */
     if (fresh) snprintf(pre, sizeof pre, "@%s+%.3f", anchor, now - at);
-    else if (prev_press >= 0) snprintf(pre, sizeof pre, "+%.3f", now - prev_press);
+    else if (rec_prev >= 0) snprintf(pre, sizeof pre, "+%.3f", now - rec_prev);
     else snprintf(pre, sizeof pre, "%.3f", now);
     int stepped = 0;                  /* a step this frame: later ones in the frame are "+0" */
 #define REC_PREFIX (stepped ? "+0" : pre)
     /* releases first: the presses still held whose button is up now */
-    for (int j = 0; j < nq; j++)
-        if (q[j].k >= 0 && q[j].t1 < 0 && !(human & (1u << q[j].k))) q[j].t1 = now;
+    for (int j = 0; j < rec_nq; j++)
+        if (rec_q[j].k >= 0 && rec_q[j].t1 < 0 && !(human & (1u << rec_q[j].k))) rec_q[j].t1 = now;
     /* new presses */
     for (int k = 0; k < PAD_INPUTS; k++) {
         uint32_t m = 1u << k;
-        if ((human & m) && !(last & m) && nq < REC_QUEUE) {
-            RecEntry *e = &q[nq++];
+        if ((human & m) && !(last & m) && rec_nq < REC_QUEUE) {
+            RecEntry *e = &rec_q[rec_nq++];
             e->k = k; e->t0 = now; e->t1 = -1;
             snprintf(e->text, sizeof e->text, "%s", REC_PREFIX);
             stepped = 1;
@@ -437,17 +475,17 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
         int x = sticks[st * 2], y = sticks[st * 2 + 1];
         int dx = x - stick_w[st * 2], dy = y - stick_w[st * 2 + 1];
         int centre = x == 128 && y == 128;
-        if ((dx * dx + dy * dy > 64 || (centre && (dx || dy))) && nq < REC_QUEUE) {
+        if ((dx * dx + dy * dy > 64 || (centre && (dx || dy))) && rec_nq < REC_QUEUE) {
             stick_w[st * 2] = (uint8_t)x; stick_w[st * 2 + 1] = (uint8_t)y;
-            RecEntry *e = &q[nq++];
+            RecEntry *e = &rec_q[rec_nq++];
             e->k = -1;
             snprintf(e->text, sizeof e->text, "%s:%cstick=%d;%d", REC_PREFIX, st ? 'r' : 'l', x, y);
             stepped = 1;
         }
     }
-    if (g_record_shot && nq < REC_QUEUE) {     /* F12 (gfx.c) during a recording: a screenshot step */
+    if (g_record_shot && rec_nq < REC_QUEUE) {     /* F12 (gfx.c) during a recording: a screenshot step */
         g_record_shot = 0;
-        RecEntry *e = &q[nq++];
+        RecEntry *e = &rec_q[rec_nq++];
         e->k = -1;
         snprintf(e->text, sizeof e->text, "%s:shot", REC_PREFIX);
         stepped = 1;
@@ -455,24 +493,25 @@ void pad_record(uint32_t human, const uint8_t sticks[4], double now, int focused
 #undef REC_PREFIX
     if (stepped) {
         if (fresh) anchor_used = at;
-        prev_press = now;
+        rec_prev = now;
     }
     /* write the complete entries at the head of the queue, in order */
     int done = 0;
-    while (done < nq && (q[done].k < 0 || q[done].t1 >= 0)) {
-        RecEntry *e = &q[done++];
-        if (e->k < 0) fprintf(f, "%s,\n", e->text);
-        else fprintf(f, "%s:%s/%.3f,\n", e->text, button_name(e->k), e->t1 - e->t0);
+    while (done < rec_nq && (rec_q[done].k < 0 || rec_q[done].t1 >= 0)) {
+        RecEntry *e = &rec_q[done++];
+        if (e->k < 0) fprintf(rec_f, "%s,\n", e->text);
+        else fprintf(rec_f, "%s:%s/%.3f,\n", e->text, button_name(e->k), e->t1 - e->t0);
     }
     if (done) {
-        fflush(f);
-        memmove(q, q + done, (size_t)(nq - done) * sizeof q[0]);
-        nq -= done;
+        fflush(rec_f);
+        memmove(rec_q, rec_q + done, (size_t)(rec_nq - done) * sizeof rec_q[0]);
+        rec_nq -= done;
     }
     last = human;
 }
 
 const char *(*pad_script_record_header)(void);
+const char *(*pad_script_record_settings)(void);
 void (*pad_script_on_exit)(void);
 
 int pad_script_header_int(const char *key, int def) {
