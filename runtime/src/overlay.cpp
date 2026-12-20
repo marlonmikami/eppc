@@ -968,6 +968,9 @@ static void page_about(void) {
         ImGui::Bullet();
         ImGui::TextWrapped("%s", c);
     }
+    /* the game's look scrolls by whole rows and rounds to the nearest one, which can stop up to
+     * half a row short of the end: an empty row keeps the last line in view (owner, 2026-12-20) */
+    if (g_look_frame) ImGui::Dummy(ImVec2(1, ImGui::GetFontSize()));
 }
 
 /* Shader: the running preset's parameters as sliders, applied at once (owner

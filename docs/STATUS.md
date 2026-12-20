@@ -26,7 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Done (2026-12-20, branch `title-intro`): the logo kept after a quick Start** (improved menuing
+**Done (2026-12-20): the About page's last line no longer cut off** in the game's look
+(an empty row at its end: the page scrolls by whole rows, rounded to the nearest).
+
+**Done (2026-12-20, branch `title-intro`, merged into main): the logo kept after a quick Start** (improved menuing
 had cut the title's first fade, during which its intro plays). HISTORY "The title's logo
 missing after a quick Start".
 
@@ -246,6 +249,8 @@ the bindings" (2026-12-17; not started).
   thread (VIF1+VU1 / GS submission), 2b VU1 runs in parallel when independent, 3a reuse VU1
   results (same program and inputs), 4 VU1 on the GPU (research; "could change everything for
   these ports"). Background: docs/PERFORMANCE.md, HISTORY "Performance plan".
+- After 1.0: help pages and icon tooltips from the game's manual (summary and the icons to find:
+  docs/TOOLTIPS_PLAN.md).
 - padman command numbers (iop_pad.c enum) are one off from the game's libpad from 6 on
   (HISTORY "Vibration"); harmless so far (default result 1). Fix with a replay of every recording.
 - DMA register state after a transfer: CHCR bits 16-31 (TAG), IPU refe TADR, channels completing
