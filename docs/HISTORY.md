@@ -2050,3 +2050,18 @@ rec0 logged it: the big motor 86, 92, 98, 104, 110, then 10 frames of 110 with t
 on, then the stop (about 0.25 s). The title coming back
 from a page goes 0 -> 1 -> 200 and does not buzz. rec0, rec1, rec4, rec10: one buzz each, all to
 their exit.
+
+## The title's logo missing after a quick Start (2026-12-20)
+
+Owner: "If I press start too early on the game start, the Eternal Poison logo does not appear.
+Does not happen if improved menuing is Off." Reproduced with Start 1.0 s after title_002.upm
+(the recordings press at 1.733 s): the menu without the logo. Cause: improved menuing cut every
+screen fade but the copyright screen's to 1 frame, the title's first fade from black
+(ScreenFade_FromBlack(15, 60) at 0x00264d14) too. The title's intro (the logo coming in) plays
+during that fade and the title waits for it before Press Start (state 1, then 100); at 1 frame
+Press Start came about a second early, and Start then went to the menu (200) before the logo's
+step of the intro ran: it never showed. With improved menuing off the same press falls in the
+fade and is ignored. Fix (menu_fade.c menu_fade_frames): the title's first showing keeps its
+fade (title_back is 0 there); after a page it stays 1 frame. Checked: Start at 1.0, 1.2, 1.5 s
+ignored as with improved menuing off, at 1.733 s the menu with the logo; page_trips with
+improved menuing: the first fade 60 frames, the five returns 1 frame, to its exit.

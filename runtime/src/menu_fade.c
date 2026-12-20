@@ -260,7 +260,11 @@ uint32_t menu_fade_frames(uint32_t ra, uint32_t frames) {
         memcpy(&entry, g_ram + (t & 0x1ffffffu) + 132, 4);
         if (t && entry >= 1 && entry <= 3) menu_page_opened(1, entry == 1);  /* 1: Load Game */
     }
-    if (!(ra >= COPYRIGHT_FIRST && ra < COPYRIGHT_END) && config_bool("General", "improved_menus")) n = 1;
+    /* the title's first showing keeps its fade from black too: its intro (the logo coming in)
+     * plays during it and Press Start waits for it; at 1 frame a quick Start reached the menu
+     * before the logo had come in, and it never did (owner, 2026-12-20). After a page: 1 */
+    int title_intro = ra - 8 == TITLE_FROM_BLACK && !title_back;
+    if (!(ra >= COPYRIGHT_FIRST && ra < COPYRIGHT_END) && !title_intro && config_bool("General", "improved_menus")) n = 1;
     ep_log("menu", "screen fade from %08x: %u frames%s", ra - 8, frames, n != frames ? " -> 1 (improved menuing)" : "");
     return n;
 }

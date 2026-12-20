@@ -26,7 +26,11 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Done (2026-12-20, branch `rumble`): vibration** (`[Controls] vibration`, on; the game's
+**Done (2026-12-20, branch `title-intro`): the logo kept after a quick Start** (improved menuing
+had cut the title's first fade, during which its intro plays). HISTORY "The title's logo
+missing after a quick Start".
+
+**Done (2026-12-20, branch `rumble`, merged into main): vibration** (`[Controls] vibration`, on; the game's
 DualShock 2 motors on the player's controller, plus a short buzz at Press Start). HISTORY
 "Vibration". The owner felt the battle's vibration.
 
