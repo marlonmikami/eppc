@@ -23,7 +23,10 @@ partial progress is noted on the item.
 - [x] Detailed fps and performance overlay
 - [x] Testing tools: a thread checker
 - [x] Suggest graphical settings on first load
+- [ ] Rumble
 - [ ] Work with CHD file
+- [ ] Mod loader? (translations, textures, ost?)
+- [ ] Cheat options?
 - [ ] Auto updater?
 - [ ] Easy, copy/paste import PCSX2 memory cards
 - [ ] Targeted decomp: rewrite parts of the game as readable C where a feature needs it (function override + names file first; docs/STATUS.md)
@@ -48,7 +51,7 @@ partial progress is noted on the item.
 ### Quality of life / Gameplay
 
 - [x] Skip logos: skips through the game's own logo sequence
-- [x] Fast forward: speeds up the gameplay while the audio still plays at the correct speed
+- [x] Fast forward: speeds up the gameplay while the audio still plays at the correct speed (Toggle/Hold)
 - [x] Faster loading of saves
 - [x] Speed up dialog (being able to press X to skip sooner)
 - [x] Being able to press Y to see an enemy's weakness while targeting with an attack
@@ -63,6 +66,7 @@ partial progress is noted on the item.
     - [x] Consistent prompts
     - [x] Hide all "reading memmory card" messages
     - [x] Bring the F1 menu up to standard
+- [ ] Automatic fast forward on enemy turns?
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
 

@@ -120,6 +120,7 @@ static const Hint k_hints[] = {
     {"General", "jukebox", K_BOOL, NULL, 0, 0, true, "Jukebox on the title menu"},
     {"General", "improved_menus", K_BOOL, NULL, 0, 0, true, "Improved menuing"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
+    {"Controls", "fast_forward_mode", K_LIST, "toggle=Toggle\0hold=Hold\0", 0, 0, true, "Fast forward"},
     {"General", "in_background", K_LIST, "pause=Pause\0mute=Mute\0run=Run\0", 0, 0, true, "When not in focus",
      nullptr, 0, true},
     {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},
@@ -1102,7 +1103,7 @@ static void page_controls(void) {
                 g_cap_row = c; g_cap_pad = 1; g_cap_t0 = GetTickCount64(); g_cap_armed = 0;
             }
             if (clear_pressed()) { controls_set_pad(c, ""); g_cleared = true; }
-            note_help(c == CTL_FF    ? "The controller button that turns fast forward on and off."
+            note_help(c == CTL_FF    ? "The controller button for fast forward (toggle or hold: below)."
                       : c == CTL_FPS ? "The controller button that shows or hides the FPS counter."
                                      : "The controller button for this PS2 button.");
             ImGui::TableNextColumn();
@@ -1112,7 +1113,7 @@ static void page_controls(void) {
                 g_cap_row = c; g_cap_pad = 0; g_cap_t0 = GetTickCount64(); g_cap_vk = 0;
             }
             if (clear_pressed()) { controls_set_key(c, 0); g_cleared = true; }
-            note_help(c == CTL_FF    ? "The keyboard key that turns fast forward on and off."
+            note_help(c == CTL_FF    ? "The keyboard key for fast forward (toggle or hold: below)."
                       : c == CTL_FPS ? "The keyboard key that shows or hides the FPS counter."
                                      : "The keyboard key for this PS2 button.");
             ImGui::PopID();
@@ -1120,10 +1121,17 @@ static void page_controls(void) {
         ImGui::EndTable();
     }
     if (look) ImGui::PopStyleVar();
-    if (look) row_snap(); else ImGui::Spacing();
+    /* Reset to defaults on the row line right under the bindings (owner, 2026-12-20): the
+     * table ends a few pixels past that line, where row_snap would skip a whole row */
+    if (look) ImGui::SetCursorPosY(roundf(ImGui::GetCursorPosY() / k_row) * k_row); else ImGui::Spacing();
     if (ImGui::Button("Reset to defaults")) controls_reset();
     note_help("Back to the original layout (controller: A Cross, B Circle, X Square, Y Triangle; keyboard: Z X A S, "
               "arrows, Enter, Backspace, Q W 1 2; fast forward: left stick click, Tab; FPS counter: F3).");
+    /* under a heading line without a word (owner, 2026-12-20): how the fast forward button
+     * works, Toggle / Hold as the Video page's ON / OFF rows; Reset to defaults leaves it */
+    row_snap();
+    ImGui::SeparatorText("##ff_mode");
+    { int k = option_index("Controls", "fast_forward_mode"); if (k >= 0) option_row(k); }
 }
 
 /* The controller for the menu's navigation (host_pad.c; ImGui's own XInput reading is

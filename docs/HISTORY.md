@@ -1994,3 +1994,18 @@ game-style-menu; step 1, the sounds.
 - Lessons (CLAUDE.md, "Looking like the game"): use what the port already takes from the game first.
   Two detours: the header studied from new captures while the F1 menu already drew it, and "Play"
   drawn in an outside font next to rows in the game's font.
+
+## Fast forward: toggle or hold (2026-12-20)
+
+Owner: "Do the toggle/hold fast forward feature... an option in the controls tab, below the
+bindings... like those on/off options we have in the video tab. Default to toggle."
+`[Controls] fast_forward_mode = toggle | hold` (config.c). iop_pad.c: toggle flips at a press as
+before; hold sets fast forward to the button's state each pad read (a window losing the focus
+reads as released, so it lets go). The Controls page draws it under Reset to defaults, after a heading
+line without a word (SeparatorText with a hidden label draws one unbroken line), with option_row
+(a K_LIST "Toggle / Hold": the look's words side by side, as the Video page's ON / OFF); Reset to
+defaults leaves it (owner's choices after the first version, which had it above the button). Reset to
+defaults now follows the last binding without an empty row line (the table ends a few pixels past
+a row line; row_snap's round-up skipped a row there, so the cursor goes to the nearest line). Scripted runs skip the live fast-forward input (they have ff steps), so
+hold was checked by the owner by hand; the page was checked in the F1 tour's shot (scrolled to its
+end with a temporary switch, removed).

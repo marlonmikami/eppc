@@ -26,6 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-20, branch `ff-hold`): fast forward, toggle or hold** (`[Controls]
+fast_forward_mode`, Toggle by default; the Controls page, under Reset to defaults and a line). HISTORY "Fast
+forward: toggle or hold". Hold checked by the owner.
+
 **Done (2026-12-19, branch `improved-menus`, merged into main): Improved menuing** (`[General]
 improved_menus`, on by default; the owner's goal "quicker, consistent menus"). Done: the title's
 pages open and close without the fades, the title comes back at once, no input lock after a

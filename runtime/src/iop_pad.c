@@ -114,11 +114,16 @@ static void pad_read_host(PadState *s) {
         config_set("Video", "show_fps", perf_level_next());
     }
     fps_down = fps;
-    /* fast forward on/off at a press (not in scripted runs: they have ff steps) */
+    /* fast forward ([Controls] fast_forward_mode): toggle, on / off at a press; hold, on
+     * while the button or key is down (a lost focus lets it go). Not in scripted runs:
+     * they have ff steps */
     static int ff_down;
-    if (ff && !ff_down && !getenv("EP_PAD_SCRIPT")) {
+    if (!getenv("EP_PAD_SCRIPT")) {
         void fast_forward_toggle(void);
-        fast_forward_toggle();
+        int fast_forward_active(void);
+        if (!_stricmp(config_str("Controls", "fast_forward_mode"), "hold")) {
+            if (ff != fast_forward_active()) fast_forward_toggle();
+        } else if (ff && !ff_down) fast_forward_toggle();
     }
     ff_down = ff;
     /* after the settings menu: nothing until every button is released */

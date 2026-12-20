@@ -203,6 +203,9 @@ static const Option k_options[] = {
      "Controller button that turns fast forward on/off (LS = clicking the left stick; any name above, or empty for none)."},
     {"Controls", "key_fast_forward", "Tab", NULL,
      "Keyboard key that turns fast forward on/off (empty: none)."},
+    {"Controls", "fast_forward_mode", "toggle", NULL,
+     "How the fast forward button works: toggle (a press turns it on, the next turns it off) or "
+     "hold (on only while the button or key is held)."},
     {"Controls", "fps_counter", "", NULL,
      "Controller button that cycles the performance overlay: off, FPS, detailed ([Video] show_fps; any name above, or empty for none)."},
     {"Controls", "key_fps_counter", "F3", NULL,

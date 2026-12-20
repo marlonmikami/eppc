@@ -30,7 +30,7 @@ What the port does beyond running the game:
 - **A settings menu that fits the game**: drawn with the game's own art, font and sounds, read from your disc, and opening like the game's own menu screens. Remap the buttons and change the options without leaving the game.
 - **Controllers**: Xbox, PlayStation (DualShock 4, DualSense) and Switch Pro controllers work without extra software, and so do many others.
 - **Quick start**: skips the company logos at startup (optional).
-- **Fast forward**: speed up the game while music and voices keep their normal speed, at the press of a key (hotkey and speed are configurable).
+- **Fast forward**: speed up the game while music and voices keep their normal speed, at the press of a key, or while it is held (hotkey, speed and toggle or hold are configurable).
 - **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.
 - **Faster conversations**: you can mash through dialogue lines faster than before.
 - **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available from the free cursor).
