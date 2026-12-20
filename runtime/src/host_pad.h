@@ -19,6 +19,11 @@ int host_pad_read(XINPUT_GAMEPAD *g);
 enum { HOST_PAD_NONE, HOST_PAD_XBOX, HOST_PAD_PLAYSTATION, HOST_PAD_NINTENDO, HOST_PAD_OTHER };
 int host_pad_kind(void);
 
+/* The controller's motors, as a DualShock 2's: the small one on / off, the big one
+ * 0-255 (0, 0: stop). Each call lasts 150 ms, so the game repeats it while it
+ * vibrates. Nothing in scripted runs or with [Controls] vibration off. */
+void host_pad_rumble(int small_on, int big);
+
 #ifdef __cplusplus
 }
 #endif

@@ -9,6 +9,14 @@
  *   +88 frame   +96 length   +101 modeCurId   +102 model   +104 nrOfModes
  *  +105 modeCurOffs   +106 nrOfActuators   +107 numActComb
  *  +112 state (6 = stable)   +113 reqState (0 = complete, 2 = busy)
+ *  +114 ok (1: libpad's actuator calls, scePadSetActDirect and the Info ones, act)
+ *
+ * Vibration: scePadSetActDirect sends the 6 actuator bytes by SIF DMA (32 bytes:
+ * a counter, 1, 6, the bytes) to an IOP buffer the open command's reply names
+ * (word 5), two halves used in turn. Byte 0 is the small motor (on / off), byte 1
+ * the big one (0-255); the game sends them every frame while it vibrates and zeros
+ * to stop. sif.c hands such transfers to iop_pad_dma; host_pad_rumble drives the
+ * player's controller ([Controls] vibration).
  *
  * The controller is reported as a DualShock 2 in analog mode (0x79) with
  * pressure-sensitive buttons. Input comes from the player's controller (host_pad.c:
@@ -32,6 +40,8 @@ enum { CMD_OPEN = 1, CMD_INFO_ACT = 2, CMD_INFO_COMB = 3, CMD_INFO_MODE = 4, CMD
        CMD_END = 14, CMD_INIT = 16, CMD_GET_MODVER = 18 };
 
 static uint32_t g_pad_area[2][4];   /* [port][slot] EE address of the pad area */
+/* the actuator buffers in IOP RAM (free below the RPC servers' 0x100000; sif.c) */
+#define PAD_ACT_BUF(port, slot) (IOP_PAD_ACT_BASE + ((uint32_t)(port) * 4u + (uint32_t)(slot)) * 0x40u)
 static uint32_t g_frame;
 volatile int g_pad_hold_off;        /* gfx.c: the settings menu just closed */
 
@@ -218,14 +228,40 @@ static void write_record(uint32_t ee, const PadState *s) {
     r[109] = 1;                     /* mode */
     r[112] = 6;                     /* state: stable */
     r[113] = 0;                     /* reqState: complete */
+    r[114] = 1;                     /* ok: libpad's actuator calls need it (vibration) */
     for (uint32_t k = 0; k < 128; k += 4) {
         uint32_t w; memcpy(&w, r + k, 4); st32(ee + k, w);
+    }
+}
+
+/* A buzz when Press Start takes the title to its menu (owner, 2026-12-20; a port addition,
+ * [Controls] vibration): the title object (*(gp + 6524), docs/GAME_NAMES.md "The title
+ * screen's states") going from 101, Press Start, to 200 or 300, its menu, the frame after
+ * the press. The buzz is the game's own for a battle skill's hit (rec0, one value a frame):
+ * the big motor ramping 86 -> 110 over 5 frames, then 10 frames with the small one on too,
+ * then the stop (about 0.25 s). */
+static void title_start_pulse(void) {
+    static const uint8_t big[] = {86, 92, 98, 104, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 0};
+    static const uint8_t small[] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0};
+    static uint32_t last;
+    static int frame = -1;
+    uint32_t t = ld32(0x55a3f0u + 6524u);
+    uint32_t st = t ? ld32(t + 128) : 0;
+    if (last == 101 && (st == 200 || st == 300)) {
+        ep_log("pad", "vibration: Press Start (the game's skill-hit buzz)");
+        frame = 0;
+    }
+    last = st;
+    if (frame >= 0) {
+        host_pad_rumble(small[frame], big[frame]);
+        if (++frame == (int)sizeof big) frame = -1;
     }
 }
 
 /* called every vsync: padman refreshes the open ports */
 void pad_vsync(void) {
     g_frame++;
+    title_start_pulse();
     PadState s;
     int have = 0;
     for (int port = 0; port < 2; port++)
@@ -261,6 +297,10 @@ static void srv_padman(SifRpcCall *c) {
         if (port < 2 && slot < 4) {
             g_pad_area[port][slot] = area & 0x01FFFFFFu;
             ep_log("pad", "port %u slot %u open, pad area %08x", port, slot, area);
+            if (c->out && c->out_size >= 24) {   /* where scePadSetActDirect sends to */
+                uint32_t buf = PAD_ACT_BUF(port, slot);
+                memcpy(c->out + 20, &buf, 4);
+            }
             pad_vsync();
         }
         result = 1;
@@ -283,6 +323,23 @@ static void srv_padman(SifRpcCall *c) {
      * for the mode/actuator ones (SetMainMode, SetActDirect/Align, Info*) */
     if (c->out && c->out_size >= 16) memcpy(c->out + 12, &result, 4);
     if (c->out && c->out_size >= 24 && cmd != CMD_OPEN) memcpy(c->out + 20, &result, 4);
+}
+
+/* a SIF DMA into an actuator buffer (sif.c): the motors of port 0's controller */
+void iop_pad_dma(uint32_t iop_addr, uint32_t size) {
+    uint32_t off = iop_addr - IOP_PAD_ACT_BASE;
+    if (off >= 8u * 0x40u || size < 18) return;
+    if (off / 0x40u != 0) return;                       /* only port 0, slot 0 is the player's */
+    const uint8_t *b = g_iop_ram + iop_addr;
+    int small = b[12] != 0, big = b[13];
+    static int last_small = -1, last_big = -1;
+    static unsigned logged;
+    if ((small != last_small || big != last_big) && logged < 400) {
+        logged++;
+        ep_log("pad", "vibration: small motor %s, big motor %d", small ? "on" : "off", big);
+    }
+    last_small = small; last_big = big;
+    host_pad_rumble(small, big);
 }
 
 void iop_pad_register(void) {

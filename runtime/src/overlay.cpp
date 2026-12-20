@@ -121,6 +121,7 @@ static const Hint k_hints[] = {
     {"General", "improved_menus", K_BOOL, NULL, 0, 0, true, "Improved menuing"},
     {"General", "fast_forward_speed", K_FLOAT, NULL, 1.5, 8, true, "Fast forward speed"},
     {"Controls", "fast_forward_mode", K_LIST, "toggle=Toggle\0hold=Hold\0", 0, 0, true, "Fast forward"},
+    {"Controls", "vibration", K_BOOL, NULL, 0, 0, true, "Vibration"},
     {"General", "in_background", K_LIST, "pause=Pause\0mute=Mute\0run=Run\0", 0, 0, true, "When not in focus",
      nullptr, 0, true},
     {"General", "save_backups", K_INT, NULL, 0, 30, false, "Save backups to keep"},
@@ -1131,7 +1132,10 @@ static void page_controls(void) {
      * works, Toggle / Hold as the Video page's ON / OFF rows; Reset to defaults leaves it */
     row_snap();
     ImGui::SeparatorText("##ff_mode");
-    { int k = option_index("Controls", "fast_forward_mode"); if (k >= 0) option_row(k); }
+    for (const char *key : {"fast_forward_mode", "vibration"}) {
+        int k = option_index("Controls", key);
+        if (k >= 0) option_row(k);
+    }
 }
 
 /* The controller for the menu's navigation (host_pad.c; ImGui's own XInput reading is

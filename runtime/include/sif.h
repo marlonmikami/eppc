@@ -6,6 +6,7 @@
 
 #define IOP_RAM_SIZE 0x00200000u
 #define IOP_RAM_MASK 0x001FFFFFu
+#define IOP_PAD_ACT_BASE 0x00008000u   /* padman's actuator buffers (iop_pad.c), 8 x 0x40 */
 extern uint8_t g_iop_ram[IOP_RAM_SIZE];
 
 typedef struct SifRpcCall {

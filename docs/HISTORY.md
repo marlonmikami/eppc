@@ -2009,3 +2009,44 @@ defaults now follows the last binding without an empty row line (the table ends 
 a row line; row_snap's round-up skipped a row there, so the cursor goes to the nearest line). Scripted runs skip the live fast-forward input (they have ff steps), so
 hold was checked by the owner by hand; the page was checked in the F1 tour's shot (scrolled to its
 end with a temporary switch, removed).
+
+## Vibration (2026-12-20)
+
+Owner: "We can try the rumble." The game has a vibration engine (f_0020c160 steps four pattern
+channels per pad each frame; patterns start from f_00251918, a function in a loaded module at
+0x00412564, and the Options code f_0028b8c0; f_0020c090 is the on / off switch, only a debug-menu
+VIBRATION row in the executable) and drives the motors through libpad's scePadSetActDirect
+(f_00335520). Nothing reached the controller, for two reasons:
+- libpad acts on its actuator calls only when byte +114 of the pad record is 1 (the "ok" byte;
+  SetActDirect, InfoAct and the other Info calls test it). The HLE padman wrote 0 there, so every
+  call returned early. Now 1.
+- SetActDirect does not use an RPC: it sends 32 bytes (a counter, 1, 6, the six actuator bytes)
+  by SIF DMA to an IOP buffer whose address libpad takes from word 5 of the open command's
+  reply, two halves in turn. The reply carried 1 there (the request's own word); now the
+  buffer's address (IOP_PAD_ACT_BASE 0x8000 + 0x40 per port and slot, free IOP RAM below the RPC
+  servers), and sif_set_dma hands transfers to it to iop_pad_dma.
+Found with EP_TRACE_SIFDMA in a Release replay of rec0 (the Diag build was not usable: its cache
+had lost EP_DEBUG_STACK on the repository move's reconfigure, and at ~180 ms of VU1 a frame it
+cannot reach a battle within a run's cap). With the ok byte at 1, 77 transfers of 32 bytes
+appeared in rec0: byte 0 the small motor (0 / 1), byte 1 the big one, ramping 0x56 -> 0x6e in
+about 0.25 s at a skill's hit, then zeros; four bursts (skill, enemy attack, combo). The game
+never calls SetActAlign; bytes 0 / 1 are the DualShock's usual small / big motor order.
+host_pad_rumble: SDL_RumbleGamepad (big motor = low frequency, 0-255 x 257; small = high
+frequency, full) for 150 ms per request, so a pause mid-burst stops it; XInput without
+SDL3.dll, stopped by host_pad_read once requests stop. Scripted runs never vibrate (they ignore
+the controller) but log every change ("vibration: small motor ..., big motor ..."), so replays
+check it. [Controls] vibration (on) on the Controls page under Fast forward. All 14 usable
+recordings ran to their exit with the change (rec13 left out: it drifts since the monster info
+feature). Also found: the padman command numbers in iop_pad.c's enum are one off from this
+libpad's (6 is SetMainMode, 8 SetActAlign, 12 / 13 GetPortMax / GetSlotMax, 14 Close); the
+default result 1 has hidden it so far (STATUS open items).
+
+Press Start buzz (2026-12-20, owner: "a bit of rumble to when you press start at the very start
+of the game"). A port addition: iop_pad.c title_start_pulse, each vsync, watches the title object
+(*(gp + 6524), +128 state): 101 (Press Start) to 200 or 300 (its menu) is the press, the frame
+after it (seen with a temporary log of the states in rec1). First one host_pad_rumble(0, 110) (150 ms);
+then, at the owner's word, the game's own buzz for a battle skill's hit, one value a frame as
+rec0 logged it: the big motor 86, 92, 98, 104, 110, then 10 frames of 110 with the small motor
+on, then the stop (about 0.25 s). The title coming back
+from a page goes 0 -> 1 -> 200 and does not buzz. rec0, rec1, rec4, rec10: one buzz each, all to
+their exit.

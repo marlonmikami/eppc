@@ -28,7 +28,7 @@ What the port does beyond running the game:
 ### Quality of life
 
 - **A settings menu that fits the game**: drawn with the game's own art, font and sounds, read from your disc, and opening like the game's own menu screens. Remap the buttons and change the options without leaving the game.
-- **Controllers**: Xbox, PlayStation (DualShock 4, DualSense) and Switch Pro controllers work without extra software, and so do many others.
+- **Controllers**: Xbox, PlayStation (DualShock 4, DualSense) and Switch Pro controllers work without extra software, and so do many others. They vibrate where the game vibrates the PS2 controller, and briefly when you press Start on the title screen (can be turned off).
 - **Quick start**: skips the company logos at startup (optional).
 - **Fast forward**: speed up the game while music and voices keep their normal speed, at the press of a key, or while it is held (hotkey, speed and toggle or hold are configurable).
 - **Readable conversation text**: fixes a bug in the original game that made dialogue text grey and hard to read.

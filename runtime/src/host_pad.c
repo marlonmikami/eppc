@@ -54,6 +54,7 @@ static struct {
     void (*free)(void *);
     const char *(*GetError)(void);
     int (*GetVersion)(void);
+    bool (*RumbleGamepad)(SdlGamepad *, uint16_t, uint16_t, uint32_t);
 } S;
 
 /* ---- the shared state ----------------------------------------------------------------- */
@@ -62,6 +63,11 @@ static XINPUT_GAMEPAD g_state;
 static int g_connected;
 static int g_kind;                  /* HOST_PAD_* of the controller in use */
 static volatile LONG g_mode;        /* 0 not started, 1 SDL, 2 XInput (no SDL3.dll) */
+/* the motors the game asked for (host_pad_rumble), applied on the SDL thread */
+static uint16_t g_rumble_lo, g_rumble_hi;
+static LONG g_rumble_seq;
+#define RUMBLE_MS 150
+static volatile ULONGLONG g_xi_until;   /* XInput: when the last request runs out */
 
 static int16_t neg(int16_t v) { return v == -32768 ? 32767 : (int16_t)-v; }   /* SDL: down = positive */
 
@@ -128,6 +134,16 @@ static void sdl_thread(volatile LONG *done) {
         }
         XINPUT_GAMEPAD g;
         if (pad) sdl_read(pad, &g); else memset(&g, 0, sizeof g);
+        /* the motors: a new request since the last pass (each lasts RUMBLE_MS) */
+        static LONG seq_done;
+        AcquireSRWLockShared(&g_lock);
+        LONG seq = g_rumble_seq;
+        uint16_t lo = g_rumble_lo, hi = g_rumble_hi;
+        ReleaseSRWLockShared(&g_lock);
+        if (seq != seq_done) {
+            seq_done = seq;
+            if (pad && S.RumbleGamepad) S.RumbleGamepad(pad, lo, hi, lo || hi ? RUMBLE_MS : 0);
+        }
         AcquireSRWLockExclusive(&g_lock);
         g_state = g;
         g_connected = pad != NULL;
@@ -157,6 +173,7 @@ static int sdl_load(void) {
     GET(GetGamepadName, "SDL_GetGamepadName") GET(GetGamepadType, "SDL_GetGamepadType") GET(free, "SDL_free") GET(GetError, "SDL_GetError")
     GET(GetVersion, "SDL_GetVersion")
 #undef GET
+    *(FARPROC *)&S.RumbleGamepad = GetProcAddress(m, "SDL_RumbleGamepad");   /* optional */
     int v = S.GetVersion();
     if (v / 1000000 != 3) { ep_log("pad", "SDL3.dll is version %d: XInput controllers only", v); return 0; }
     /* read the controller whatever window has the focus (as XInput does; the window
@@ -208,10 +225,34 @@ int host_pad_read(XINPUT_GAMEPAD *g) {
         ReleaseSRWLockShared(&g_lock);
         return c;
     }
+    if (g_xi_until && GetTickCount64() > g_xi_until) {   /* the game stopped asking */
+        XINPUT_VIBRATION v = {0, 0};
+        XInputSetState(0, &v);
+        g_xi_until = 0;
+    }
     XINPUT_STATE x;
     if (XInputGetState(0, &x) != ERROR_SUCCESS) return 0;
     *g = x.Gamepad;
     return 1;
+}
+
+void host_pad_rumble(int small_on, int big) {
+    static int scripted = -1;
+    if (scripted < 0) scripted = getenv("EP_PAD_SCRIPT") != NULL;
+    if (scripted) return;
+    if (!config_bool("Controls", "vibration")) small_on = 0, big = 0;
+    /* the big motor is the low-frequency one, the small one the high-frequency one */
+    uint16_t lo = (uint16_t)((big < 0 ? 0 : big > 255 ? 255 : big) * 257), hi = small_on ? 0xFFFF : 0;
+    if (g_mode == 1) {
+        AcquireSRWLockExclusive(&g_lock);
+        g_rumble_lo = lo; g_rumble_hi = hi; g_rumble_seq++;
+        ReleaseSRWLockExclusive(&g_lock);
+    } else if (g_mode == 2) {
+        /* XInput has no duration: host_pad_read stops it once the requests stop */
+        XINPUT_VIBRATION v = {lo, hi};
+        XInputSetState(0, &v);
+        g_xi_until = lo || hi ? GetTickCount64() + RUMBLE_MS : 0;
+    }
 }
 
 int host_pad_kind(void) {

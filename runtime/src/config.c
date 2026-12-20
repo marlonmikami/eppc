@@ -206,6 +206,8 @@ static const Option k_options[] = {
     {"Controls", "fast_forward_mode", "toggle", NULL,
      "How the fast forward button works: toggle (a press turns it on, the next turns it off) or "
      "hold (on only while the button or key is held)."},
+    {"Controls", "vibration", "true", NULL,
+     "Controller vibration where the game vibrates the DualShock 2 (true/false)."},
     {"Controls", "fps_counter", "", NULL,
      "Controller button that cycles the performance overlay: off, FPS, detailed ([Video] show_fps; any name above, or empty for none)."},
     {"Controls", "key_fps_counter", "F3", NULL,

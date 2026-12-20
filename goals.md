@@ -23,7 +23,7 @@ partial progress is noted on the item.
 - [x] Detailed fps and performance overlay
 - [x] Testing tools: a thread checker
 - [x] Suggest graphical settings on first load
-- [ ] Rumble
+- [x] Rumble support
 - [ ] Work with CHD file
 - [ ] Mod loader? (translations, textures, ost?)
 - [ ] Cheat options?

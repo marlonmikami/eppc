@@ -26,7 +26,11 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Done (2026-12-20, branch `ff-hold`): fast forward, toggle or hold** (`[Controls]
+**Done (2026-12-20, branch `rumble`): vibration** (`[Controls] vibration`, on; the game's
+DualShock 2 motors on the player's controller, plus a short buzz at Press Start). HISTORY
+"Vibration". The owner felt the battle's vibration.
+
+**Done (2026-12-20, branch `ff-hold`, merged into main): fast forward, toggle or hold** (`[Controls]
 fast_forward_mode`, Toggle by default; the Controls page, under Reset to defaults and a line). HISTORY "Fast
 forward: toggle or hold". Hold checked by the owner.
 
@@ -238,6 +242,8 @@ the bindings" (2026-12-17; not started).
   thread (VIF1+VU1 / GS submission), 2b VU1 runs in parallel when independent, 3a reuse VU1
   results (same program and inputs), 4 VU1 on the GPU (research; "could change everything for
   these ports"). Background: docs/PERFORMANCE.md, HISTORY "Performance plan".
+- padman command numbers (iop_pad.c enum) are one off from the game's libpad from 6 on
+  (HISTORY "Vibration"); harmless so far (default result 1). Fix with a replay of every recording.
 - DMA register state after a transfer: CHCR bits 16-31 (TAG), IPU refe TADR, channels completing
   at once (owner: only with a game that reads them).
 - Testing tools not built yet: snapshots (savestate-like), bug-report mode for players (the
