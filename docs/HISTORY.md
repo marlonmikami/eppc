@@ -2093,6 +2093,20 @@ improved menuing: the first fade 60 frames, the five returns 1 frame, to its exi
   line is back, the scene goes on; 3 of 3 runs); rec0, 4, 5, 9, 13, 14 replay to their ends; Triangle still opens monster info
   while targeting (rec13, rec14).
 
+## Blocky credits movies (2026-12-21)
+
+- Found while exporting the movies for the owner: s10-s15 (the credits) came out of ipu.c in blocks
+  with combed lines. They are the only movies with field DCT and the alternate scan (frame header
+  0x74; the others 0x60 / 0x62), so nothing had used those paths before.
+- Two causes: dct_type was read after the quantiser code (MPEG-2 has it before), and the quantiser
+  matrix was indexed by the alternate scan (SETIQ's order is always zigzag).
+- Checked offline against ffmpeg's `ipu` decoder, the first 300 frames of s01, s04, s10, s14, s15:
+  s10 had 7.18% of its values more than 8 off (worst 248); 0.098% with the first fix, none with both
+  (worst 10). s01 and s04 unchanged. In the game: s10 played in place of s04 (a file in
+  mods/movie/s04) is sharp; rec2's movie as before.
+- The movies on the disc: 15 (s01-s15), 25 minutes. The undub's s02-s09 have English subtitles in
+  the picture and their own sound; its s01 and credits are the US files.
+
 ## Fade to black before 3D attacks (2026-12-21)
 
 - Owner: the fade to white when a battle goes into its 3D scene is a flashbang at night.

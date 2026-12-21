@@ -44,7 +44,7 @@ static uint32_t g_ctrl;                 /* IPU_CTRL (busy and FIFO counts comput
 static uint32_t g_result;               /* IPU_CMD data (FDEC/VDEC) */
 static int g_busy;                      /* a command is running (or waiting for input) */
 static uint32_t g_cmd;                  /* the command being run */
-static uint8_t g_iq_intra[64], g_iq_nonintra[64];   /* SETIQ, in scan order */
+static uint8_t g_iq_intra[64], g_iq_nonintra[64];   /* SETIQ, in zigzag order */
 static uint16_t g_vq[16];
 static uint32_t g_th0, g_th1;
 
@@ -212,6 +212,9 @@ static const uint8_t k_alt_scan[64] = {0,  8,  16, 24, 1,  9,  2,  10, 17, 25, 3
                                        51, 59, 20, 28, 5,  13, 6,  14, 21, 29, 36, 44, 52, 60, 37, 45,
                                        53, 61, 22, 30, 7,  15, 23, 31, 38, 46, 54, 62, 39, 47, 55, 63};
 
+/* SETIQ's matrix comes in zigzag order whatever the scan: the zigzag index of a position */
+static uint8_t g_zigzag_of[64];
+
 static float g_cos[8][8];       /* C(u)/2 * cos((2x + 1) u pi / 16) */
 
 static void idct(const int *in, uint8_t *out, int stride) {
@@ -240,6 +243,7 @@ static uint32_t g_coef[2][65536];
 static uint16_t g_dclum[1024], g_dcchroma[1024];
 
 static void build_tables(void) {
+    for (int k = 0; k < 64; k++) g_zigzag_of[PLM_VIDEO_ZIG_ZAG[k]] = (uint8_t)k;
     for (int t = 0; t < 2; t++) {
         const uint16_t *code = t ? K_B15_CODE : K_B14_CODE;
         const uint8_t *len = t ? K_B15_LEN : K_B14_LEN;
@@ -305,7 +309,7 @@ static void intra_block(int comp, int qscale, uint8_t *out, int stride) {
         n += run;
         if (n >= 64) { g_ctrl |= 1u << 14; trace("block error: run %d level %d past 64", run, level); break; }
         int pos = as ? k_alt_scan[n] : PLM_VIDEO_ZIG_ZAG[n];
-        int v = level * qscale * (int)g_iq_intra[n] / 16;
+        int v = level * qscale * (int)g_iq_intra[g_zigzag_of[pos]] / 16;
         if (mp1 && v && !(v & 1)) v += v > 0 ? -1 : 1;  /* MPEG-1 oddification */
         if (v > 2047) v = 2047;
         if (v < -2048) v = -2048;
@@ -377,8 +381,8 @@ static void cmd_idec(uint32_t d) {
         }
         int type = vlc(PLM_VIDEO_MACROBLOCK_TYPE_INTRA);
         if (type <= 0) { g_ctrl |= 1u << 14; trace("bad macroblock type, next bits %08x", peek(32)); break; }
+        int field = dtd ? (int)bits(1) : 0;             /* dct_type comes before the quantiser */
         if (type & 0x10) qsc = (int)bits(5);
-        int field = dtd ? (int)bits(1) : 0;
         int q = qst ? k_nonlinear_q[qsc] : qsc * 2;
         for (int b = 0; b < 4; b++) {
             /* luma blocks: frame DCT 8x8 quadrants; field DCT interleaves lines */

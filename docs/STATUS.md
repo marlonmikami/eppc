@@ -26,6 +26,9 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-21): the credits movies (s10-s15) are no longer blocky**
+(two decoder faults in ipu.c; HISTORY "Blocky credits movies").
+
 **Done (2026-12-21): black instead of white before 3D attacks** (F1 > General "Fade to black in
 battle", on; HISTORY "Fade to black before 3D attacks"). The owner saw it and likes it.
 

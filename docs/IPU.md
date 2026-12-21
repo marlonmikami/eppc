@@ -51,15 +51,16 @@ Per picture: skip FB bits; reset the DC predictors to 128 << IDP; then per
 macroblock:
 
 1. macroblock_address_increment (not before the first macroblock);
-2. macroblock_type (`1` intra, `01` intra + quantiser_scale_code (5 bits));
-3. dct_type (1 bit) if DTD is set in the command (field DCT: the four luma
-   blocks interleave lines);
+2. macroblock_type (`1` intra, `01` intra + quantiser), then dct_type (1 bit)
+   if DTD is set in the command (field DCT: the four luma blocks interleave
+   lines);
+3. quantiser_scale_code (5 bits) if the type says so: **after** dct_type;
 4. six blocks (4 Y, Cb, Cr): DC size (tables B.12/B.13, up to size 11) and
    differential, then AC run/level codes from table **B.14, or B.15 when
    IPU_CTRL.IVF is set**, escape = 6-bit run + 12-bit level (MPEG-1 style
    8/16-bit when MP1);
 5. inverse quantisation `level * q * W[n] / 16` with W from SETIQ (stored in
-   scan order), q = 2 * code (QST 0) or the non-linear table (QST 1), DC
+   zigzag order, also when the coefficients use the alternate scan), q = 2 * code (QST 0) or the non-linear table (QST 1), DC
    times 8 >> IDP; MPEG-2 mismatch control (or MPEG-1 oddification when MP1);
    zigzag or alternate scan (AS);
 6. inverse DCT (float, separable), clamp to 0..255;
