@@ -30,8 +30,11 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 with another compiler lost its build type when ours was passed; one such build reached dist).
 `tools/build.sh` checks the cache and starts it again (make_release.py now builds through it);
 build/Release and build/Diag rebuilt.
-Playbook 8 "A CMake compiler switch drops the build type". Next: the owner's Bind (Majin capture)
-slowdown, once recorded.
+Playbook 8 "A CMake compiler switch drops the build type". The owner's Bind slowdown (overkill on
+a Majin) checked with recording 17 (2026-12-21; the owner saw no drop that time): 60 fps at normal speed,
+at most 11 ms of work per frame on one thread, but one ~31 ms frame as each Bind starts (VU1 13 ms;
+also in the owner's log). Not the old build (the owner was on the new one). The owner's retry of the
+earlier fight (recording 18) ran clean too. Waiting for a log and an F3 screenshot of a drop. Test: build/rec17/bind1.txt (fast to the first Bind, then 1x).
 
 **Done (2026-12-20): the About page's last line no longer cut off** in the game's look
 (an empty row at its end: the page scrolls by whole rows, rounded to the nearest).
