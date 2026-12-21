@@ -291,6 +291,14 @@ busy-waits let interrupts in.
   scripts that need them.
 - New winget installs are not on the PATH until a new shell: `tools/build.sh`
   falls back to full paths.
+- **A CMake compiler switch drops the build type.** When a build folder was configured with
+  another compiler (another tool's toolchain, a `cc.exe` that appeared on the PATH), passing
+  ours makes CMake delete its cache and configure again *without* the other `-D` settings:
+  `CMAKE_BUILD_TYPE` ends up empty and everything is built unoptimised (2026-12-20: a 633 MB
+  exe instead of 32 MB, VU1 966 host cycles per pair instead of 14, the title at 24 fps; it
+  went to the owner as a tested build, checked only by hash). `tools/build.sh` now checks the
+  cache after configuring and starts it again when the type or compiler is wrong. A build that
+  recompiles everything unexpectedly, or an exe of a new size, is a reason to look.
 
 ## 9. Per-game sheet (copy for each new game)
 

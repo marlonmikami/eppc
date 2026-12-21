@@ -26,6 +26,13 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-21, branch `build-guard`): unoptimised builds caught** (a build folder set up
+with another compiler lost its build type when ours was passed; one such build reached dist).
+`tools/build.sh` checks the cache and starts it again (make_release.py now builds through it);
+build/Release and build/Diag rebuilt.
+Playbook 8 "A CMake compiler switch drops the build type". Next: the owner's Bind (Majin capture)
+slowdown, once recorded.
+
 **Done (2026-12-20): the About page's last line no longer cut off** in the game's look
 (an empty row at its end: the page scrolls by whole rows, rounded to the nearest).
 
@@ -68,7 +75,7 @@ game's files: every music file but four sound effects (bgm059, 087-089) is an al
 Jukebox lists them all in album order, numbered 01-72, by title (the four sound effects left out). docs/SOUNDTRACK.md "Map".
 
 **Done (2026-12-18): the repository moved** to `D:\Projects\eppc`; build/Release rebuilt there
-and the Jukebox tested (build/title_test/jb_discs.txt). build/Diag not rebuilt yet.
+and the Jukebox tested (build/title_test/jb_discs.txt). build/Diag rebuilt 2026-12-21.
 
 **Done (2026-12-18, merged into main and pushed): the Jukebox** on the title menu (`[General]
 jukebox`, on by default): the game's music by album title, in the Options screen's frame and the camp menus' list look, the game's fades

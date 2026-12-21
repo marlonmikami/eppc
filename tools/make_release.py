@@ -6,7 +6,8 @@
 Steps:
   1. refuse if tracked files have uncommitted changes (the zip must match a commit;
      --allow-dirty for a trial run);
-  2. build build/Release (the runtime libraries and the launcher the package carries);
+  2. build build/Release through tools/build.sh, which checks it is still an optimised build
+     with the project's compiler (the runtime libraries and the launcher the package carries);
   3. tools/make_package.py into build/release/<version>/package/ (a new folder each time);
   4. with --iso: test the package as a player would, in build/release/<version>/test/:
      a copy of the package, its setup run with the image (tools/setup.py through the
@@ -39,6 +40,20 @@ def run(cmd, **kw):
     subprocess.run(cmd, check=True, **kw)
 
 
+def git_bash():
+    """Git for Windows' bash (a plain "bash" on the PATH can be WSL's, in System32)."""
+    git = shutil.which("git")
+    if git:
+        root = os.path.dirname(os.path.dirname(os.path.realpath(git)))   # <Git>\cmd\git.exe
+        for b in (os.path.join(root, "bin", "bash.exe"), os.path.join(root, "usr", "bin", "bash.exe")):
+            if os.path.isfile(b):
+                return b
+    b = shutil.which("bash")
+    if b and "system32" not in b.lower():
+        return b
+    sys.exit("Git Bash not found (tools/build.sh needs it)")
+
+
 def opt(argv, name):
     return argv[argv.index(name) + 1] if name in argv else None
 
@@ -60,7 +75,10 @@ def main(argv):
         sys.exit(f"{pkg} exists: delete it first (nothing is overwritten)")
     os.makedirs(rel, exist_ok=True)
 
-    run(["cmake", "--build", os.path.join(REPO, "build", "Release")])
+    # through tools/build.sh: it checks that build/Release is still an optimised build with our
+    # compiler (a folder set up by another tool lost its build type, 2026-12-20; the package
+    # carries the runtime libraries built here)
+    run([git_bash(), os.path.join(TOOLS, "build.sh"), "Release"], cwd=REPO)
     cmd = [sys.executable, os.path.join(TOOLS, "make_package.py"), pkg]
     for o in ("--shaders", "--python"):
         if opt(argv, o):
