@@ -2065,3 +2065,30 @@ fade and is ignored. Fix (menu_fade.c menu_fade_frames): the title's first showi
 fade (title_back is 0 there); after a page it stays 1 frame. Checked: Start at 1.0, 1.2, 1.5 s
 ignored as with improved menuing off, at 1.733 s the menu with the logo; page_trips with
 improved menuing: the first fade 60 frames, the five returns 1 frame, to its exit.
+
+## Dialogue log (2026-12-21)
+
+- Owner: a history of the conversation, each line with who said it, opened with Triangle, in the
+  Jukebox's see-through window; 200 lines with dividers, questions left out.
+- Study (docs/DIALOGUE_LOG_PLAN.md): every conversation line (story scenes, town, Twilight's Rest,
+  battle) goes through f_00265898(box, name, text) with the name plate's text and the box's text;
+  f_00265a80 reads Cross each frame while a box is up and is called by the script's message
+  commands only (not in the Uzaporium shop: rec5). Found with the Diag trace and the new
+  `EP_BREAK_STRINGS=1` (a traced function's text arguments as text). Questions: f_00282e80 from
+  the script's question command f_0024c020.
+- Built: two code patches (set `dialogue_log`) feed runtime/src/dialogue_log.c; iop_pad.c gives
+  Triangle to the log while a box is up (dlog_pad) and pad_host_buttons() gives the page the
+  player's mapped buttons; the page is a mode of the overlay (draw_dlog), pausing the game as
+  the settings menu does. Dividers at each scene script load (/dmap/script/*.rtb).
+- codegen.py writes a generated file only when its contents change, so a new code patch
+  rebuilt one file (code_0101.c) instead of all 278.
+- The game's line showed through the window (owner: hide it): a third patch returns at once from
+  f_00265f50 (the line's text and name plate, drawn every frame by f_00265a80) while the log is
+  open; Triangle hides it, the game draws 4 more vblanks, then the log opens over that picture.
+  Found by skipping each function f_00265a80 and the box call for a whole rec3 run (test switch,
+  removed): f_00265f50 = text and name; f_00265e38, f_00266260 nothing visible; the box
+  (f_002655c8, its dark band) also moves the conversation on: skipped, the scene never started,
+  so the band stays. F1 / Back + Start open the settings menu over the log (owner).
+- Tested: tests/scripts/rec3_dialogue_log.txt (the log opens with 7 lines, scrolls, closes, the
+  line is back, the scene goes on; 3 of 3 runs); rec0, 4, 5, 9, 13, 14 replay to their ends; Triangle still opens monster info
+  while targeting (rec13, rec14).

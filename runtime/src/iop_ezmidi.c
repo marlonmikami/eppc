@@ -485,6 +485,7 @@ void ezmidi_poll(void) {
             } else if (j->size)
                 ep_log("ezmidi", "load \"%s\": read failed", j->path);
             ep_log("ezmidi", "load \"%s\" (%u bytes) -> EE %08x (background, %.1f ms)", j->path, j->size, j->dest, j->ms);
+            { void dlog_file(const char *); dlog_file(j->path); }
             free(j->buf);
             break;
         case J_BANK: {
@@ -588,6 +589,7 @@ static void file_request(SifRpcCall *c) {
             ep_log("ezmidi", "load \"%s\": read failed", path);
         free(buf);
         ep_log("ezmidi", "load \"%s\" (%u bytes at %x) -> EE %08x", path, n, offset, dest);
+        { void dlog_file(const char *); dlog_file(path); }   /* a scene's script: the dialogue log's divider */
         if (getenv("EP_DUMP_EZMIDI"))
             ep_log("ezmidi", "   request %08x %08x %08x %08x %08x %08x %08x", rd32(r, 0), rd32(r, 4), rd32(r, 8), rd32(r, 12),
                    rd32(r, 16), rd32(r, 20), rd32(r, 24));

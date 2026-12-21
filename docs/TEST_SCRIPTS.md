@@ -90,6 +90,7 @@ more specific one when it covers the place.
 | `tests/scripts/rec1_newgame_character.txt` | main menu > New Game > skip the movie > character choice |
 | `tests/scripts/rec2_newgame_movie.txt` | main menu > New Game > skip the movie > first option > the full movie |
 | `tests/scripts/rec3_newgame_dialogue.txt` | main menu > New Game > skip the movie > first option > skip the movie > a dialogue scene (no combat) |
+| `tests/scripts/rec3_dialogue_log.txt` | rec3 with Triangle at the sixth line: the dialogue log opens (present_shot_120 as opened, the game's text hidden behind it; 121 scrolled up three rows), closes (shot_0: the line back), the scene goes on; run with `--saves tests/scripts/rec3_newgame_dialogue_saves` |
 | `tests/scripts/rec4_twilights_rest.txt` | load slot 2 > Twilight's Rest |
 | `tests/scripts/rec5_uzaporium.txt` | load slot 2 > the Uzaporium |
 | `tests/scripts/rec6_traviata.txt` | load slot 2 > Traviata House (a 3D scene) |

@@ -26,6 +26,12 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-21): the dialogue log** (Triangle in a conversation:
+the lines so far with their speakers, over the paused scene; docs/DIALOGUE_LOG_PLAN.md, PORT_FEATURES).
+Tested: tests/scripts/rec3_dialogue_log.txt; rec0, 4, 5, 9, 13, 14 replay to their ends, monster info's
+Triangle unchanged; the game's line hidden behind it, F1 over it, both sticks scroll smoothly (owner tried
+it). codegen now writes only changed files (a patch rebuilds one file).
+
 **Done (2026-12-21, branch `build-guard`): unoptimised builds caught** (a build folder set up
 with another compiler lost its build type when ours was passed; one such build reached dist).
 `tools/build.sh` checks the cache and starts it again (make_release.py now builds through it);
@@ -261,8 +267,6 @@ the bindings" (2026-12-17; not started).
   these ports"). Background: docs/PERFORMANCE.md, HISTORY "Performance plan".
 - After 1.0: help pages and icon tooltips from the game's manual (summary and the icons to find:
   docs/TOOLTIPS_PLAN.md).
-- After 1.0: a dialogue log (the lines so far, with who said them; the game's call that shows a
-  line and its arguments found): docs/DIALOGUE_LOG_PLAN.md.
 - padman command numbers (iop_pad.c enum) are one off from the game's libpad from 6 on
   (HISTORY "Vibration"); harmless so far (default result 1). Fix with a replay of every recording.
 - DMA register state after a transfer: CHCR bits 16-31 (TAG), IPU refe TADR, channels completing

@@ -1,4 +1,14 @@
-# Dialogue log: plan (after 1.0)
+# Dialogue log
+
+**Built 2026-12-21 (branch `dialogue-log`)**: runtime/src/dialogue_log.c (the lines), overlay.cpp
+`draw_dlog` (the page), config/code_patches.txt `dialogue_log` (the two hooks). The owner's choices:
+Triangle opens it during a conversation, the Jukebox's see-through window, the last 200 lines with a
+divider per scene, questions left out, the game's line hidden behind it (a third patch, f_00265f50),
+the settings menu (F1) over it. The notes below are the study it was built from.
+
+Dividers: a scene's script (/dmap/script/*.rtb) loads once per scene; the town and Twilight's
+Rest share one script (at02.rtb), so conversations with different people there have no divider
+between them.
 
 The owner's idea (2026-12-21): a history of the conversation so far, each line with who said
 it, that the player can open during a dialogue scene. Not for 1.0. This file holds what was

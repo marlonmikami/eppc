@@ -103,6 +103,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/code_patches.c
     runtime/src/widescreen.c
     runtime/src/target_info.c
+    runtime/src/dialogue_log.c
     runtime/src/jukebox.c
     runtime/src/gallery.c
     runtime/src/menu_fade.c

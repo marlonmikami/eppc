@@ -170,3 +170,11 @@ improved_menus | code | 002f0a20 27bdff90 | { void card_screen_tick(uint32_t); c
 improved_menus | code | 0028a998 27bdffa0 | { void options_screen_tick(uint32_t); options_screen_tick(c->r[4].uw[0]); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-96); | the Options screen's update (f_0028a998, a0 its object, each frame from its opening to its close): the port follows it for its prompt bar (gallery.c)
 improved_menus | code | 002f17f0 240f001e | { uint32_t menu_site_frames(uint32_t, uint32_t); c->r[15].sd[0] = (int32_t)menu_site_frames(0x002f17f0u, 30u); } | Load / save screen: its own fade in (the colour fade at 0x55ec30, f_00124ca8): 30 frames
 improved_menus | code | 002f1c60 240f001e | { uint32_t menu_site_frames(uint32_t, uint32_t); c->r[15].sd[0] = (int32_t)menu_site_frames(0x002f1c60u, 30u); } | Load / save screen: its own fade out (f_002f1af0): 30 frames
+
+# dialogue_log (always on; owner, 2026-12-21): the conversation lines with who said them, for
+# the dialogue log (runtime/src/dialogue_log.c, docs/DIALOGUE_LOG_PLAN.md). f_00265898(box,
+# name, text) shows a line; f_00265a80 draws the line and reads Cross each frame while a
+# conversation box is up; f_00265f50 (the line's text and name plate) is skipped while the log is open.
+dialogue_log | code | 00265898 27bdffd0 | { void dlog_line(uint32_t, uint32_t); dlog_line(c->r[5].uw[0], c->r[6].uw[0]); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-48); | a line shown: a1 the name, a2 the text
+dialogue_log | code | 00265a80 27bdffe0 | { void dlog_waiting(void); dlog_waiting(); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-32); | a conversation box waits for Cross
+dialogue_log | code | 00265f50 27bdff80 | { int dlog_hide(void); if (dlog_hide()) return; } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-128); | the line's text and name plate (drawn by f_00265a80 every frame): not drawn while the log is open

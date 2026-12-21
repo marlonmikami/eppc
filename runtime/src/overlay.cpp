@@ -41,6 +41,8 @@ extern "C" {
 #include "jukebox.h"
 #include "gallery.h"
 #include "menu_art.h"
+#include "dialogue_log.h"
+#include "pad_script.h"
 extern "C" {
 #include "font_hi.h"
 #include "prompt_hi.h"
@@ -55,6 +57,10 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg
 
 static int g_ready;
 static volatile int g_open;
+static volatile int g_dlog_open;          /* the dialogue log (draw_dlog): opened from the pad thread */
+static void draw_dlog(void *rtv, int width, int height);
+static void dlog_close(void);
+static int dlog_test_frame(void);
 static int g_tab, g_tab_request = -1;
 /* the pages in tab order; the Shader page last (it turns the menu into a side panel) */
 enum { TAB_CONTROLS, TAB_VIDEO, TAB_AUDIO, TAB_GENERAL, TAB_ABOUT, TAB_SHADER };
@@ -260,7 +266,7 @@ extern "C" int overlay_init(void *hwnd, void *dev, void *ctx) {
     return 1;
 }
 
-extern "C" int overlay_active(void) { return g_open; }
+extern "C" int overlay_active(void) { return g_open || g_dlog_open; }
 
 /* the FPS counter ([Video] show_fps, live: read again when a setting changes, e.g.
  * by its hotkey [Controls] key_fps_counter, and twice a second) */
@@ -276,7 +282,7 @@ extern "C" void overlay_toast(const char *text, double seconds) {
 }
 static bool toast_on(void) { return g_toast_until && GetTickCount64() < g_toast_until; }
 
-extern "C" int overlay_visible(void) { return g_ready && (g_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || fps_wanted() || toast_on()); }
+extern "C" int overlay_visible(void) { return g_ready && (g_open || g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || fps_wanted() || toast_on()); }
 
 /* the frames shown per second (gfx.c fps_counter, the last full second), in the
  * top-left corner: white with a dark outline, readable on any picture; yellow
@@ -504,6 +510,7 @@ extern "C" void overlay_tour_start(void) {
     g_tour_fullscreen = config_bool("Video", "fullscreen");
 }
 extern "C" int overlay_tour_frame(void) {
+    if (g_dlog_open) return dlog_test_frame();
     if (g_first) {                       /* the first start's question: present_shot_108 */
         static int n;
         return getenv("EP_FIRST_START") && ++n == 60 ? 8 : -1;
@@ -584,6 +591,10 @@ extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
     if (!g_ready) return 0;
     if (msg == WM_KEYDOWN && !(l & (1 << 30))) {
         if (g_open && g_cap_row >= 0 && !g_cap_pad) { g_cap_vk = (int)w; return 1; }   /* remapping a key */
+        if (!g_open && g_dlog_open && w != VK_F1) { /* the dialogue log: Esc closes it, F1 opens the menu over it, other keys are its own */
+            if (w == VK_ESCAPE) dlog_close();
+            return 1;
+        }
         if (!g_open && jukebox_page_is_open() && w == VK_ESCAPE) {   /* the Jukebox screen: Esc closes it */
             jukebox_page_close(1);
             return 1;
@@ -594,6 +605,7 @@ extern "C" int overlay_wndproc(void *h, unsigned msg, uintptr_t w, intptr_t l) {
             return 1;
         }
     }
+    if (!g_open && g_dlog_open && (msg == WM_KEYUP || msg == WM_CHAR)) return 1;
     if (!g_open) return 0;
     if (g_in_pic && ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST && msg != WM_MOUSEWHEEL && msg != WM_MOUSEHWHEEL) ||
                      msg == WM_MOUSEHOVER)) {
@@ -1975,7 +1987,7 @@ static void look_style(ImGuiStyle &st) {
 }
 
 extern "C" int overlay_menu_styled(void) {
-    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;   /* the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
+    if (g_ready && !g_open && (g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;   /* the dialogue log, the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
     return g_ready && g_open && g_look_ok && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
 
@@ -2655,8 +2667,184 @@ static void draw_jukebox(void *rtv, int width, int height) {
     render_to(rtv, rw, rh);
 }
 
+/* ---- the dialogue log (dialogue_log.c; owner, 2026-12-21) -----------------------------
+ * Triangle while a conversation box waits for Cross: the lines so far over the paused scene,
+ * in the Jukebox's window (the camp menus' dark window at JB_WIN_ALPHA: the scene shows
+ * through), each the speaker's name in the game's yellow and the box's text under it in the
+ * game's letters, a divider where a new scene began; the newest at the bottom; the game's own
+ * line hidden meanwhile (dialogue_log.c dlog_hide). Up / Down (the d-pad, the keys as mapped)
+ * scroll a row, either stick smoothly; Triangle or Circle (Esc) closes; F1 opens the settings
+ * menu over it. Drawn into the picture in the game's own pixels, as the Jukebox. */
+extern "C" uint16_t pad_host_buttons(void);   /* iop_pad.c */
+extern "C" float pad_host_sticks_y(void);     /* iop_pad.c: the sticks, -1..1 */
+static int g_dlog_frames;               /* frames since it opened (0: not drawn yet) */
+static float g_dlog_scroll;             /* pixels above the newest line (0: at the bottom) */
+static float g_dlog_step_px = 30;       /* one scroll step (a row of text) */
+static uint16_t g_dlog_prev;            /* last frame's buttons (presses = new ones) */
+static bool g_dlog_armed;               /* Triangle and Circle let go since it opened */
+static int g_dlog_hold;                 /* Up / Down held: frames (key repeat) */
+extern "C" int overlay_dlog_open(void) {
+    if (!g_ready || g_open || g_dlog_open) return 0;
+    g_dlog_frames = 0;
+    g_dlog_open = 1;
+    return 1;
+}
+extern "C" int overlay_dlog_shown(void) { return g_dlog_open; }
+static void dlog_close(void) {
+    if (!g_dlog_open) return;
+    g_dlog_open = 0;
+    g_in_pic = false;
+    audio_menu_sound(SND_CANCEL);
+    ep_log("overlay", "dialogue log closed");
+}
+/* scripted runs (the runner): two shots of the open log (present_shot_120: as it opens,
+ * present_shot_121: scrolled up three rows), then closed */
+static int dlog_test_frame(void) {
+    if (!getenv("EP_PAD_SCRIPT")) return -1;
+    int f = g_dlog_frames;
+    if (f == 10) return 20;
+    if (f == 12) g_dlog_scroll += 3 * g_dlog_step_px;
+    if (f == 20) return 21;
+    if (f >= 24) dlog_close();
+    return -1;
+}
+static void draw_dlog(void *rtv, int width, int height) {
+    if (g_dlog_frames == 0) {
+        if (!menu_art_jukebox() || !jukebox_prepare()) {
+            ep_log("overlay", "dialogue log: the menu art could not be read: closed");
+            g_dlog_open = 0;
+            return;
+        }
+        g_dlog_scroll = 0;
+        g_dlog_armed = false;
+        g_dlog_prev = 0xFFFF;
+        g_dlog_hold = 0;
+        audio_menu_sound(SND_CONFIRM);
+        ep_log("overlay", "dialogue log opened (%d lines)", dlog_count());
+    }
+    g_dlog_frames++;
+    int rw = width, rh = height;
+    g_in_pic = g_pic_next;
+    g_pic_next = false;
+    if (g_in_pic) { width = g_pic_lw; height = g_pic_lh; }
+    g_look_density = g_in_pic ? (float)rh / (float)height : 1;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGuiIO &io = ImGui::GetIO();
+    io.DisplaySize = ImVec2((float)width, (float)height);
+    io.DisplayFramebufferScale = ImVec2((float)rw / (float)width, (float)rh / (float)height);
+    ImGui::NewFrame();
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    float W = (float)width, H = (float)height, c = floorf(W / 2);
+    const ImU32 white = IM_COL32(255, 255, 255, 255);
+
+    /* the window: the Jukebox's (sys024 sprite 0, its frame kept at the corners) */
+    const float x0 = c - 300, x1 = c + 300, y0 = 24, y1 = 392, m = 20;
+    {
+        float xs[4] = {x0, x0 + m, x1 - m, x1}, ys[4] = {y0, y0 + m, y1 - m, y1};
+        float us[4] = {0, m, 256 - m, 256}, vs[4] = {0, m, 120 - m, 120};
+        for (int j = 0; j < 3; j++)
+            for (int i = 0; i < 3; i++)
+                art_part(dl, MENU_JB_WIN, us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j], xs[i], ys[j], xs[i + 1],
+                         ys[j + 1], false, false, look_col(JB_WIN_ALPHA));
+    }
+    /* the lines: the text's size so the widest line fits (the game's box is wider than the
+     * window: its lines are broken for it), at most 24 as the Jukebox's rows */
+    const float ix0 = x0 + 26, ix1 = x1 - 40, iy0 = y0 + 16, iy1 = y1 - 16;
+    for (ImFont *f : {g_gfont, g_gyellow}) f->CurrentRasterizerDensity = g_look_density;
+    int n = dlog_count();
+    float wmax = 1;
+    for (int i = 0; i < n; i++) {
+        const char *t = dlog_get(i)->text;
+        while (*t) {
+            const char *e = strchr(t, '\n');
+            if (!e) e = t + strlen(t);
+            float w = g_gfont->CalcTextSizeA(24, FLT_MAX, 0, t, e).x;
+            if (w > wmax) wmax = w;
+            t = *e ? e + 1 : e;
+        }
+    }
+    float ts = 24 * (ix1 - ix0) / wmax;
+    ts = ts > 24 ? 24 : ts < 16 ? 16 : floorf(ts);
+    const float name_h = 30, line_h = ts + 6, gap = 10, div_h = 18;
+    g_dlog_step_px = line_h;
+    auto lines_of = [](const char *t) { int k = 1; for (; *t; t++) k += *t == '\n'; return k; };
+    float total = 0;
+    for (int i = 0; i < n; i++) {
+        const DlogLine *l = dlog_get(i);
+        total += (l->divider ? div_h : 0) + name_h + line_h * (float)lines_of(l->text) + (i < n - 1 ? gap : 0);
+    }
+    float view = iy1 - iy0, maxs = total > view ? total - view : 0;
+
+    /* input: the game's buttons as the player has them mapped */
+    uint16_t b = pad_host_buttons(), press = (uint16_t)(b & ~g_dlog_prev);
+    const uint16_t back = (uint16_t)((1u << B_TRIANGLE) | (1u << B_CIRCLE));
+    if (!(b & back)) g_dlog_armed = true;
+    bool close = g_dlog_armed && (press & back);
+    const uint16_t ud = (uint16_t)((1u << B_UP) | (1u << B_DOWN));
+    g_dlog_hold = (b & ud) ? g_dlog_hold + 1 : 0;
+    if ((press & ud) || (g_dlog_hold > 18 && g_dlog_hold % 4 == 0)) {
+        if (b & (1u << B_UP)) g_dlog_scroll += line_h;
+        if (b & (1u << B_DOWN)) g_dlog_scroll -= line_h;
+    }
+    g_dlog_scroll += pad_host_sticks_y() * 14.0f;  /* either stick: smooth, up to 14 px a frame */
+    g_dlog_prev = b;
+    g_dlog_scroll = g_dlog_scroll < 0 ? 0 : g_dlog_scroll > maxs ? maxs : g_dlog_scroll;
+
+    /* the entries, the newest at the bottom (from the top while they fit) */
+    float y = total <= view ? iy0 : iy1 - total + g_dlog_scroll;
+    dl->PushClipRect(ImVec2(ix0 - 8, iy0), ImVec2(ix1 + 8, iy1), true);
+    for (int i = 0; i < n; i++) {
+        const DlogLine *l = dlog_get(i);
+        if (l->divider) {
+            dl->AddLine(ImVec2(ix0, floorf(y + div_h / 2) + 0.5f), ImVec2(ix1, floorf(y + div_h / 2) + 0.5f),
+                        IM_COL32(200, 160, 90, 170), 1.0f);
+            y += div_h;
+        }
+        dl->AddText(g_gyellow, 24, ImVec2(ix0, y), white, l->name);
+        y += name_h;
+        const char *t = l->text;
+        do {
+            const char *e = strchr(t, '\n');
+            if (!e) e = t + strlen(t);
+            dl->AddText(g_gfont, ts, ImVec2(ix0 + 12, y), white, t, e);
+            y += line_h;
+            t = *e ? e + 1 : e;
+        } while (*t);
+        y += gap;
+    }
+    dl->PopClipRect();
+    /* the scrollbar, as the Jukebox's (the shop's list: sys020 sprites 4 and 5) */
+    if (maxs > 0) {
+        float t0 = iy0, t1 = iy1, len = t1 - t0, h = len * view / total;
+        if (h < 16) h = 16;
+        float yh = t0 + (len - h) * (maxs - g_dlog_scroll) / maxs;
+        art_part(dl, MENU_JB_BAR, 248, 148, 8, 102, x1 - 26, t0, x1 - 18, t1, false, false, white);
+        art_part(dl, MENU_JB_BAR, 248, 0, 8, 80, x1 - 26, yh, x1 - 18, yh + h, false, false, white);
+    }
+    /* the prompts on a dark band at the bottom: Back, and the d-pad to scroll */
+    {
+        const ImU32 b0 = IM_COL32(0, 0, 0, 0), b1 = IM_COL32(0, 0, 0, 170);
+        dl->AddRectFilledMultiColor(ImVec2(-1, 396), ImVec2(W, 412), b0, b0, b1, b1);
+        dl->AddRectFilled(ImVec2(-1, 412), ImVec2(W, H), b1);
+        static const PromptItem items[] = {{2, 2, 20, 20, "Back"}, {2, 50, 20, 20, "Scroll"}};
+        look_prompt_bar(dl, c, 404, 1, 1, items, 2);
+    }
+    ImGui::Render();
+    if (g_in_pic) {         /* half a game pixel right and down, as the menu */
+        ImDrawData *dd = ImGui::GetDrawData();
+        float nn = g_look_density, off = nn > 1.5f ? roundf(0.5f * nn) / nn : 0.5f;
+        dd->DisplayPos.x -= off;
+        dd->DisplayPos.y -= off;
+    }
+    render_to(rtv, rw, rh);
+    if (close) dlog_close();
+}
+
 extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
+    if (g_open && g_dlog_open) g_dlog_armed = false;   /* the settings menu over the log: the press that closes it is not the log's */
+    if (!g_open && g_dlog_open) { draw_dlog(rtv, width, height); return; }
     if (!g_open && jukebox_page_is_open()) { draw_jukebox(rtv, width, height); return; }
     if (!g_open && gallery_frame_shown()) { draw_gallery(rtv, width, height); return; }
     if (!g_open && card_header_shown()) { draw_card_header(rtv, width, height, false); return; }
@@ -2949,7 +3137,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
 }
 
 extern "C" int overlay_menu_in_picture(void) {
-    if (g_ready && !g_open && (jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;
+    if (g_ready && !g_open && (g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;
     /* not the Shader page: a side panel over the picture being tuned, as before */
     return g_ready && g_open && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
@@ -2958,7 +3146,7 @@ extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh,
     if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
     g_pic_next = true;
     g_pic_nw = nw;
-    if ((g_look_ok || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
+    if ((g_look_ok || g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
     g_pic_lw = lw; g_pic_lh = lh;
     g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
     overlay_draw(rtv, w, h);

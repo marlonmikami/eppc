@@ -49,6 +49,8 @@ void widescreen_vblank(void) {
             code_patch_set("improved_menus", 1);
             /* the memory card read as fast as the PC answers (runtime/src/menu_fade.c) */
             code_patch_set("card_task", 1);
+            /* the conversation lines for the dialogue log (runtime/src/dialogue_log.c) */
+            code_patch_set("dialogue_log", 1);
         }
         /* [Video] flicker_filter = false: the game's anti-flicker pass is skipped (gs.c) */
         {

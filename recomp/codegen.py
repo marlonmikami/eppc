@@ -613,6 +613,19 @@ def read_patches(path, prog):
     return sets, data
 
 
+def write_if_changed(path, text):
+    """Write a generated file only when its contents change: a patch to one function then
+    rebuilds one file, not all of the generated code (ninja goes by modification times)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def main(argv):
     patches = None
     if "--patches" in argv:
@@ -657,14 +670,12 @@ def main(argv):
     for t in sorted(prog.extra_entries):
         header.append(f"void e_{t:08x}(Cpu *c);")
         bodies.append(FunctionWriter(prog, prog.function_at(t), entry=t).write())
-    with open(os.path.join(out, "funcs.h"), "w") as f:
-        f.write("#pragma once\n" + "\n".join(header) + "\n")
+    write_if_changed(os.path.join(out, "funcs.h"), "#pragma once\n" + "\n".join(header) + "\n")
     files = []
     for k in range(0, len(bodies), per_file):
         name = f"code_{k // per_file:04d}.c"
         files.append(name)
-        with open(os.path.join(out, name), "w") as f:
-            f.write('#include "funcs.h"\n\n' + "\n\n".join(bodies[k:k + per_file]) + "\n")
+        write_if_changed(os.path.join(out, name), '#include "funcs.h"\n\n' + "\n\n".join(bodies[k:k + per_file]) + "\n")
     with open(os.path.join(out, "dispatch.c"), "w") as f:
         f.write('#include "funcs.h"\n#include "runtime.h"\n\n')
         f.write("const FnEntry g_functions[] = {\n")

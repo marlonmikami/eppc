@@ -22,6 +22,7 @@
  * pressure-sensitive buttons. Input comes from the player's controller (host_pad.c:
  * SDL3 or XInput) and the keyboard (see pad_read_host).
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -194,8 +195,41 @@ static void pad_read_host(PadState *s) {
         s->buttons = 0;
         s->lx = s->ly = s->rx = s->ry = 0x80;
     }
+    /* a conversation box up: Triangle opens the dialogue log (dialogue_log.c), not for the game */
+    { int dlog_pad(uint16_t); if (dlog_pad(s->buttons)) s->buttons &= (uint16_t)~(1u << B_TRIANGLE); }
     /* a title page that does not listen yet (improved menuing): its buttons held back */
     { uint16_t menu_page_buttons(uint16_t); s->buttons = menu_page_buttons(s->buttons); }
+}
+
+/* the player's PS2 buttons now (controller and keyboard, as remapped; the sticks:
+ * pad_host_sticks_y; nothing in scripted runs): the port's pages that take the game's buttons (the
+ * dialogue log) */
+uint16_t pad_host_buttons(void) {
+    uint16_t b = 0;
+    XINPUT_GAMEPAD x;
+    if (host_pad_read(&x)) {
+        b |= controls_from_pad(x.wButtons, x.bLeftTrigger, x.bRightTrigger);
+    }
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (!getenv("EP_PAD_SCRIPT") && pid == GetCurrentProcessId()) b |= controls_from_keys(key_game);
+    return b;
+}
+
+/* the sticks' up / down, -1..1 past a dead zone (up positive; the stick pushed further of the
+ * two): the dialogue log scrolls with them, faster the further they are pushed */
+static float stick_axis(short v) {
+    const float dead = 8000.0f;
+    if (v > dead) return (v - dead) / (32767.0f - dead);
+    if (v < -dead) return (v + dead) / (32768.0f - dead);
+    return 0;
+}
+float pad_host_sticks_y(void) {
+    XINPUT_GAMEPAD x;
+    if (!host_pad_read(&x)) return 0;
+    float l = stick_axis(x.sThumbLY), r = stick_axis(x.sThumbRY);
+    return fabsf(l) > fabsf(r) ? l : r;
 }
 
 /* ---- the pad area -------------------------------------------------------------- */
