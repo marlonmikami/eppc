@@ -246,6 +246,25 @@ void ep_break_hit(Cpu *c, uint32_t addr) {
         if (cnt < 200000)
             ep_log("break", "%08x from %08x thread %d vblank %ld frame %ld", addr, c->r[31].uw[0],
                    kernel_current_thread(), g_vblank_count, g_game_flips);
+        /* EP_BREAK_STRINGS=1: also the argument registers that point at text, as text (a
+         * function handed strings: who says which dialogue line, which file is asked for) */
+        static int strs = -1;
+        if (strs < 0) strs = getenv("EP_BREAK_STRINGS") != NULL;
+        for (int r = 4; strs && cnt < 200000 && r <= 7; r++) {
+            uint32_t p = c->r[r].uw[0];
+            if ((p & 0x1FFFFFFFu) >= 0x02000000u || p < 0x1000) continue;
+            char s[400];
+            int len = 0, ok = 1;
+            for (; len < (int)sizeof s - 1; len++) {
+                uint8_t b = (uint8_t)ld8(p + (uint32_t)len);
+                if (!b) break;
+                if (b == '\n') { s[len] = '|'; continue; }
+                if (b < 0x20 || b > 0x7e) { ok = 0; break; }
+                s[len] = (char)b;
+            }
+            s[len] = 0;
+            if (ok && len >= 2) ep_log("break", "  a%d \"%s\"", r - 4, s);
+        }
         return;
     }
     if (cnt < (uint64_t)skip || cnt >= (uint64_t)skip + 3) return;

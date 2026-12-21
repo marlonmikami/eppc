@@ -261,6 +261,8 @@ the bindings" (2026-12-17; not started).
   these ports"). Background: docs/PERFORMANCE.md, HISTORY "Performance plan".
 - After 1.0: help pages and icon tooltips from the game's manual (summary and the icons to find:
   docs/TOOLTIPS_PLAN.md).
+- After 1.0: a dialogue log (the lines so far, with who said them; the game's call that shows a
+  line and its arguments found): docs/DIALOGUE_LOG_PLAN.md.
 - padman command numbers (iop_pad.c enum) are one off from the game's libpad from 6 on
   (HISTORY "Vibration"); harmless so far (default result 1). Fix with a replay of every recording.
 - DMA register state after a transfer: CHCR bits 16-31 (TAG), IPU refe TADR, channels completing

@@ -97,6 +97,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_VIF1_DMA_DELAY_US` | experiment: start VIF1 DMA later | src/gfx.c |
 | `EP_BREAK=a,b,...`, `EP_BREAK_SKIP=N` (Diag) | log entries of guest functions (registers, argument memory, call stack) and entry counts | PS2_PORT_PLAYBOOK.md section 7 |
 | `EP_BREAK_TRACE=1` with `EP_BREAK` (Diag) | one line per entry: caller (ra), guest thread (0 = interrupt), vblank and game-frame counts; who calls a function, from which thread, how often per frame | runtime/src/log.c |
+| `EP_BREAK_STRINGS=1` with `EP_BREAK_TRACE` (Diag) | also the argument registers a0-a3 that point at printable text, as text (`\n` shown as `|`): every dialogue line with its speaker (`EP_BREAK=00265898`), a question's text (`00282e80`) | runtime/src/log.c, docs/DIALOGUE_LOG_PLAN.md |
 | `script release` log lines (pad scripts) | each scripted press's length in vblanks and game frames | runtime/src/iop_pad.c |
 | `watchdog_shot.png` | the screen when the watchdog stopped a run | docs/WATCHDOG.md |
 | `EP_TRACE_DISPFB=1` | log each write of the displayed-buffer address (DISPFB2) with the vblank count | runtime/src/gfx.c |
