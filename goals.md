@@ -66,6 +66,8 @@ partial progress is noted on the item.
     - [x] Consistent prompts
     - [x] Hide all "reading memmory card" messages
     - [x] Bring the F1 menu up to standard
+- [x] Dialogue history
+- [ ] Fade to black before 3d animations?
 - [ ] Automatic fast forward on enemy turns?
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?
@@ -106,3 +108,5 @@ partial progress is noted on the item.
 - [x] Mega Bezel loads twice?
 - [x] F1 menu with animations
 - [ ] More than 60 fps: keep the game logic at a fixed 60 per second and draw extra frames that blend positions and the camera between the last two logic frames
+- [ ] Don't send start to the game if I'm pressing select.
+- [ ] Could we get subtitles?

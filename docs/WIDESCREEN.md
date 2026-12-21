@@ -44,6 +44,14 @@ The port fixes the order instead (`dialog_text` in the same file, always on sinc
 2026-12-08; it was the setting `[Video] dialog_text_fix`), and with it the game's own
 box position is right in 16:9 too.
 
+Another copy of the pnach (looked at 2026-12-21) does the 2D characters of the town and
+battle field with two data words instead of code: `00553164` 1.0 -> 4/3 (the value the
+port's `00132e24` patch stores) and `0055749c` -1.0 -> -0.75. **The second one is not
+wanted here**: with it the characters whose scale is negative (mirrored) are narrowed
+twice. Measured on one frame of rec0 (GS dumps, tools/prims_at.py), the wolf's sprite:
+4:3 132.88 x 132.88, the port in 16:9 99.63 x 132.88 (3/4 as wide, right), with that
+word 74.75 x 132.88. Two characters in town (rec9) gave the same.
+
 The pnach's other section, "No-Interlacing" (removes an `+8` half-pixel offset on
 alternate fields, `0032dc7c`, `0032dd04`), is not used: no shimmer was seen. It is
 two lines in the same table if it is ever wanted.

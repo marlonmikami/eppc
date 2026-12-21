@@ -597,6 +597,9 @@ def read_patches(path, prog):
         addr, orig = (int(x, 16) for x in where.split())
         if name not in sets:
             sets.append(name)
+            if len(sets) > 16:
+                sys.exit(f"{path}:{n}: set {name!r} is the 17th: the runtime has room for 16 (CODE_PATCH_SETS"
+                         " in runtime/include/ps2cpu.h; raising it rebuilds all of the generated code)")
         k = sets.index(name)
         have = prog.read32(addr)
         if have != orig:
