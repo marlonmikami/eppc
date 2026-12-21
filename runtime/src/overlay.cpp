@@ -122,6 +122,7 @@ static const Hint k_hints[] = {
     {"General", "saves", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "first_start_asked", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
+    {"General", "battle_fade_black", K_BOOL, NULL, 0, 0, true, "Fade to black in battle"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
     {"General", "jukebox", K_BOOL, NULL, 0, 0, true, "Jukebox on the title menu"},
     {"General", "improved_menus", K_BOOL, NULL, 0, 0, true, "Improved menuing"},

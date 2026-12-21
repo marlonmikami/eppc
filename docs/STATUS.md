@@ -26,6 +26,9 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-21): black instead of white before 3D attacks** (F1 > General "Fade to black in
+battle", on; HISTORY "Fade to black before 3D attacks"). The owner saw it and likes it.
+
 **Done (2026-12-21): the dialogue log** (Triangle in a conversation:
 the lines so far with their speakers, over the paused scene; docs/DIALOGUE_LOG_PLAN.md, PORT_FEATURES).
 Tested: tests/scripts/rec3_dialogue_log.txt; rec0, 4, 5, 9, 13, 14 replay to their ends, monster info's

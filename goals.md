@@ -67,7 +67,7 @@ partial progress is noted on the item.
     - [x] Hide all "reading memmory card" messages
     - [x] Bring the F1 menu up to standard
 - [x] Dialogue history
-- [ ] Fade to black before 3d animations?
+- [x] Fade to black before 3d animations?
 - [ ] Automatic fast forward on enemy turns?
 - [ ] Tooltips for the game's many cryptic icons (find the game's manual for their meanings)
 - [ ] More save slots?

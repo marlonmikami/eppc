@@ -2092,3 +2092,22 @@ improved menuing: the first fade 60 frames, the five returns 1 frame, to its exi
 - Tested: tests/scripts/rec3_dialogue_log.txt (the log opens with 7 lines, scrolls, closes, the
   line is back, the scene goes on; 3 of 3 runs); rec0, 4, 5, 9, 13, 14 replay to their ends; Triangle still opens monster info
   while targeting (rec13, rec14).
+
+## Fade to black before 3D attacks (2026-12-21)
+
+- Owner: the fade to white when a battle goes into its 3D scene is a flashbang at night.
+- Found with shots every 0.1 s (rec0: brightness 45, 255 for about 0.6 s, 78), EP_BREAK_TRACE on the
+  full-screen colour drawer f_00124da8 and EP_WATCH_WRITES on its object 0x55ec30: the battle
+  scene's own update f_001642e8 starts it white. The class names (GAME_NAMES "Battle play
+  classes") told the three users apart: Zoom and Area change scenes, Easy (on the map) uses white
+  for a summoning event and is left alone.
+- Built: code patch set `battle_fade`: the object's colour set to black just before those two
+  scenes draw it; opacity and timing are the game's.
+- Tested: rec0 45, 24, 4, 0 ... 2, 28, 78, the same moments as the white (45, 164, 240, 255 ...
+  246, 188, 78 with the setting off); rec0, rec12, rec14, prologue_combo to their ends.
+  Area attacks: recordings 16 (104.5 s) and 18 (139.3 s) have one: 38, 31, 7, 0 ... 24, 86
+  against 38, 94, 220, 255 ... 205, 86.
+- Menu row (owner: "needs a toggle"): F1 > General "Fade to black in battle". Switched off through the
+  menu in a test run, rec0's first attack went 44, 223, 255 ... 119, 78: applied at once.
+- Showing it to the owner, a run with `--volume 50` played far too loud: EP_VOLUME is a raw gain (full is 0.8),
+  not the percentage TOOLS.md said. The runner now refuses values above 1.

@@ -35,6 +35,7 @@ What the port does beyond running the game:
 - **Faster conversations**: you can mash through dialogue lines faster than before.
 - **Dialogue log**: press triangle during a conversation to read back the lines so far, with who said them.
 - **Monster info while targeting**: in battle, you are now able to press triangle while choosing the target of an attack, skill or combo to open that unit's status screen (previously only available from the free cursor).
+- **Easier on the eyes at night**: the screen fades to black instead of flashing white when a 3D attack starts (General > Fade to black in battle).
 - **Improved menuing**: the title's pages and the camp menus open and close without the long fades to black, the memory card's "Checking", "Loading" and "Creating save data" boxes are gone, every menu screen has the same header and button bar, Cross starts the game and Start chooses on the title menu (can be turned off if you prefer the game's default experience).
 - **Jukebox**: a new title menu entry to listen to the game's music, listed by the soundtrack album's song titles. Play, pause and restart songs in a screen drawn in the game's own style (can be turned off).
 

@@ -178,3 +178,14 @@ improved_menus | code | 002f1c60 240f001e | { uint32_t menu_site_frames(uint32_t
 dialogue_log | code | 00265898 27bdffd0 | { void dlog_line(uint32_t, uint32_t); dlog_line(c->r[5].uw[0], c->r[6].uw[0]); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-48); | a line shown: a1 the name, a2 the text
 dialogue_log | code | 00265a80 27bdffe0 | { void dlog_waiting(void); dlog_waiting(); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-32); | a conversation box waits for Cross
 dialogue_log | code | 00265f50 27bdff80 | { int dlog_hide(void); if (dlog_hide()) return; } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-128); | the line's text and name plate (drawn by f_00265a80 every frame): not drawn while the log is open
+
+# battle_fade: the 3D attack scenes fade to black, not to white (owner, 2026-12-21: at night the
+# white is a flashbang). Two scene classes fade the map out to white (30 frames), load behind it,
+# and fade the scene in from it: BattlePlayZoom (f_001642e8, the 3D attack) and BattlePlayArea
+# (f_0017cfb8, area attacks); out of the scene both already go through black. The fade is the
+# shared colour object (GAME_NAMES "Screen fade"): here its colour now (+0, +4, +8) is set to
+# black just before the scene draws it (f_00124da8); its opacity (+12) and timing are the game's.
+# BattlePlayEasy (f_00171570, attacks on the map) is left alone: its white is a summoning event's
+# (evt_summon), not a scene change. Setting [General] battle_fade_black.
+battle_fade | code | 00164620 0c04936a | c->r[31].ud[0] = 0x00164628u; c->r[4].ud[0] = c->r[20].ud[0] + 0ull; { uint32_t o = c->r[4].uw[0]; st32(o, 0u); st32(o + 4u, 0u); st32(o + 8u, 0u); } f_00124da8(c); | BattlePlayZoom
+battle_fade | code | 0017d114 0c04936a | c->r[31].ud[0] = 0x0017d11cu; c->r[4].ud[0] = c->r[22].ud[0] + 0ull; { uint32_t o = c->r[4].uw[0]; st32(o, 0u); st32(o + 4u, 0u); st32(o + 8u, 0u); } f_00124da8(c); | BattlePlayArea

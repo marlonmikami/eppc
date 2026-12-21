@@ -225,7 +225,7 @@ def main():
     ap.add_argument('--ff', default='8', help='EP_FAST_FORWARD')
     ap.add_argument('--exit-after', type=float, default=None,
                     help='EP_EXIT_AFTER (game seconds); default and maximum: the script\'s normal-speed time + %d' % GRACE)
-    ap.add_argument('--volume', default='0', help='EP_VOLUME')
+    ap.add_argument('--volume', default='0', help='EP_VOLUME: raw gain, 0 (default, muted) to 1 (full); not a percentage')
     ap.add_argument('--expect', default='bgm038.ag', help="log text that means the goal was reached ('' = none)")
     ap.add_argument('--timeout', type=float, default=None,
                     help='seconds per run; default and maximum: the script\'s normal-speed time + %d' % GRACE)
@@ -256,6 +256,10 @@ def main():
         setattr(a, name, cap if v is None else min(v, cap))
     print('cap: %g s real time, %g game seconds%s' % (a.timeout, a.exit_after,
           ' (normal speed %d s + %d)' % (known, GRACE) if known is not None else ''), flush=True)
+    # a raw gain: 50 once played 50 times too loud on the owner's speakers
+    for v in [a.volume] + [e.split('=', 1)[1] for e in a.env if e.startswith('EP_VOLUME=')]:
+        if not 0 <= float(v) <= 1:
+            sys.exit('volume %s refused: it is a raw gain, 0 (muted) to 1 (full)' % v)
     if a.saves is None:
         # a recording's own copy (F9 writes recordings\recording_N_saves; it is copied again for each run)
         own = os.path.splitext(os.path.abspath(a.script))[0] + '_saves'

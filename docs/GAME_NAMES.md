@@ -313,6 +313,19 @@ Callers (2026-12-18): the title f_00264b38 (0x00264a30, 0x00264fc0 to black; 0x0
 0x00264d14 from black), the status/ screens between 0x00281f04 and 0x002d0660 (13 calls; the
 Options screen's from-black is f_0028a998), the copyright screen 0x00311814 / 0x00311974.
 
+## Battle play classes (found 2026-12-21, from the class names beside their function tables)
+
+| Address | Class | What |
+| --- | --- | --- |
+| f_001642e8 | BattlePlayZoom | the 3D attack (also enemy attacks, combos, captures): update, each frame |
+| f_00171570 | BattlePlayEasy | the attack played on the map (animations off) |
+| f_0017cfb8 | BattlePlayArea | area attacks, in a scene of their own |
+
+Zoom and Area draw the shared colour object (0x55ec30, pointer 0x552f70) at 0x00164620 and
+0x0017d114. They start it white, 30 frames each way, on the way in (0x001644a0, 0x0016482c;
+0x0017d224, 0x0017d608) and black on the way out. Easy has a white one too (0x001724f0,
+0x00172764), used with evt_summon.
+
 ## ROOT.DAT: the game's start settings
 
 A text script inside DATA/ROOT.DAT (found by the owner, 2026-12-12; the same on the USA

@@ -165,7 +165,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_SKIP_LOGOS=0/1` | [General] skip_logos for one run (0: the logos play) | runtime/src/logo_skip.c, docs/HISTORY.md "Logo skip" |
 | `"title reached"` log line | the title music started (every run); a script anchor | runtime/src/main.c |
 | `tools/parallel_runs.py` | N game runs at once, each in its own folder with its own saves copy (`--saves`, default the script's `<script>_saves/`, else tests/saves), muted; per-run verdict (ok / STUCK / NOT REACHED / CRASH) from game.log; keeps only failed runs' logs | docstring; docs/TEST_SCRIPTS.md |
-| `EP_VOLUME=0..100` | overrides [Audio] volume (tests: 5; parallel runs: 0) | runtime/src/config.c |
+| `EP_VOLUME=0..1` | raw gain in place of the [Audio] volume level: 0 muted (parallel runs), 1 full. Not a percentage: above 1 it is louder than full and distorts; the runner refuses it | runtime/src/audio.c |
 | `EP_GFX_RECORD=<file>` + `gfxreplay` | record the graphics stream (VIF1/GIF/GS input + state digests), replay it offline and deterministically: bad input or bad processing | docs/GFX_RECORD.md |
 | `EP_TRACE_IO=lo,hi` | log every hardware register write in a range (hex), with time and caller | runtime/src/hw.c |
 | `EP_DUMP_WORDS=a,b,...` | game variables (hex addresses) printed with the thread dump (EP_EXIT_AFTER, F12) | runtime/src/kernel.c |
