@@ -12,7 +12,6 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <wincodec.h>
-#include <immintrin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,13 +64,13 @@ static inline uint64_t avalanche(uint64_t h) {
     h *= 0x165667919E3779F9ull;
     return h ^ (h >> 32);
 }
-static inline void stripe(__m256i acc[2], const uint8_t *p, const uint8_t *s) {
-    for (int k = 0; k < 2; k++) {
-        __m256i d = _mm256_loadu_si256((const __m256i *)(p + 32 * k));
-        __m256i x = _mm256_xor_si256(d, _mm256_loadu_si256((const __m256i *)(s + 32 * k)));
-        __m256i m = _mm256_mul_epu32(x, _mm256_srli_epi64(x, 32));
-        acc[k] = _mm256_add_epi64(acc[k], _mm256_add_epi64(m, _mm256_shuffle_epi32(d, 0x4E)));
-    }
+/* plain C: the compiler makes SIMD of it at the level the build is for (EP_CPU_LEVEL) */
+static inline void stripe(uint64_t acc[8], const uint8_t *p, const uint8_t *s) {
+    uint64_t d[8], x[8];
+    memcpy(d, p, 64);
+    memcpy(x, s, 64);
+    for (int k = 0; k < 8; k++) x[k] ^= d[k];
+    for (int k = 0; k < 8; k++) acc[k] += (x[k] & 0xFFFFFFFFu) * (x[k] >> 32) + d[k ^ 1];
 }
 
 /* 17-128 bytes and over 240 (what textures and palettes have); 0 for other lengths */
@@ -89,25 +88,17 @@ static uint64_t xxh3(const uint8_t *p, size_t n) {
         return avalanche(h + mix16(p, s) + mix16(p + n - 16, s + 16));
     }
     if (n <= 240) return 0;
-    __m256i acc[2] = {_mm256_set_epi64x((long long)P64_3, (long long)P64_2, (long long)P64_1, P32_3),
-                      _mm256_set_epi64x(P32_1, (long long)P64_5, P32_2, (long long)P64_4)};
+    uint64_t acc[8] = {P32_3, P64_1, P64_2, P64_3, P64_4, P32_2, P64_5, P32_1};
     size_t blocks = (n - 1) / 1024;
-    const __m256i prime = _mm256_set1_epi64x(P32_1);
     for (size_t b = 0; b < blocks; b++, p += 1024) {
         for (int i = 0; i < 16; i++) stripe(acc, p + 64 * i, s + 8 * i);
-        for (int k = 0; k < 2; k++) {
-            __m256i a = _mm256_xor_si256(acc[k], _mm256_srli_epi64(acc[k], 47));
-            a = _mm256_xor_si256(a, _mm256_loadu_si256((const __m256i *)(s + 128 + 32 * k)));
-            __m256i lo = _mm256_mul_epu32(a, prime), hi = _mm256_mul_epu32(_mm256_srli_epi64(a, 32), prime);
-            acc[k] = _mm256_add_epi64(lo, _mm256_slli_epi64(hi, 32));
-        }
+        for (int k = 0; k < 8; k++) acc[k] = (acc[k] ^ acc[k] >> 47 ^ rd64(s + 128 + 8 * k)) * P32_1;
     }
     size_t left = n - 1024 * blocks;
     for (size_t i = 0; i < (left - 1) / 64; i++) stripe(acc, p + 64 * i, s + 8 * i);
     stripe(acc, p + left - 64, s + 121);
-    uint64_t a[8], h = n * P64_1;
-    memcpy(a, acc, 64);
-    for (int i = 0; i < 4; i++) h += fold(a[2 * i] ^ rd64(s + 11 + 16 * i), a[2 * i + 1] ^ rd64(s + 19 + 16 * i));
+    uint64_t h = n * P64_1;
+    for (int i = 0; i < 4; i++) h += fold(acc[2 * i] ^ rd64(s + 11 + 16 * i), acc[2 * i + 1] ^ rd64(s + 19 + 16 * i));
     return avalanche(h);
 }
 

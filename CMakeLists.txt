@@ -9,6 +9,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 #   python tools/extract_disc.py "<your Eternal Poison (USA).iso>"
 #   python recomp/codegen.py build/disc/SLUS_217.79 generated
 # (another executable, e.g. a test of another disc: -DEP_GENERATED_DIR=... -DEP_GAME_ELF=...)
+# The processor level of the graphics code (ep_gs) and the VU1 code in this build's program and
+# tools: x86-64-v3 (AVX2). The package also carries ep_gs for x86-64-v2 (ep_gs_v2 below), and the
+# setup picks one for the player's PC (docs/CPU_LEVELS.md). x86-64-v2 here: all of this build.
+set(EP_CPU_LEVEL x86-64-v3 CACHE STRING "-march of the GS library and the VU1 code")
+
 if(NOT EP_GENERATED_DIR)
     set(EP_GENERATED_DIR ${CMAKE_SOURCE_DIR}/generated)
 endif()
@@ -52,14 +57,22 @@ foreach(hlsl gs_mem gs_gpu gs_hw)
         DEPENDS ${src} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake)
     list(APPEND EP_GS_HLSL_C ${out})
 endforeach()
-add_library(ep_gs STATIC runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c
+# everything built for a processor level is in this library (and the VU1 images): the rest of
+# the runtime runs on any x86-64 PC, so the check at start can say what is wrong
+set(EP_GS_SOURCES runtime/src/gs/gs.c runtime/src/gs/gs_mem.c runtime/src/gs/gif.c runtime/src/gs/png.c
     runtime/src/gs/gs_gpu_mem.c runtime/src/gs/gs_gpu.c runtime/src/gs/gs_hw.c runtime/src/gs/font_hi.c
     runtime/src/gs/prompt_hi.c runtime/src/gs/picture_hi.c runtime/src/gs/pack_hi.c
-    runtime/src/thread_check.c ${EP_GS_HLSL_C})
-target_include_directories(ep_gs PUBLIC runtime/include runtime/src/gs)
+    runtime/src/gs/vu1.c runtime/src/gs/cpu_level.c runtime/src/thread_check.c ${EP_GS_HLSL_C})
+add_library(ep_gs STATIC ${EP_GS_SOURCES})
+add_library(ep_gs_v2 STATIC ${EP_GS_SOURCES})      # for the package (tools/make_package.py)
 target_link_libraries(ep_gs PUBLIC synchronization d3d11 d3dcompiler dxguid gdi32 ole32 windowscodecs)
-# no FMA contraction: the GPU GS must be able to repeat the arithmetic exactly
-target_compile_options(ep_gs PRIVATE -O3 -march=x86-64-v3 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
+target_compile_options(ep_gs PRIVATE -march=${EP_CPU_LEVEL})
+target_compile_options(ep_gs_v2 PRIVATE -march=x86-64-v2)
+foreach(lib ep_gs ep_gs_v2)
+    target_include_directories(${lib} PUBLIC runtime/include runtime/src/gs)
+    # no FMA contraction: the GPU GS must be able to repeat the arithmetic exactly
+    target_compile_options(${lib} PRIVATE -O3 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
+endforeach()
 
 add_executable(gsreplay tools/gsreplay.c)
 target_link_libraries(gsreplay PRIVATE ep_gs)
@@ -68,7 +81,7 @@ target_link_libraries(gsreplay PRIVATE ep_gs)
 # (with the recompiled images: -c compares them with the interpreter, -b times them)
 add_executable(vu1replay tools/vu1replay.c)
 target_include_directories(vu1replay PRIVATE runtime/include runtime/src/gs)
-target_compile_options(vu1replay PRIVATE -O2 -march=x86-64-v3 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+target_compile_options(vu1replay PRIVATE -O2 -march=${EP_CPU_LEVEL} -fwrapv -fno-strict-aliasing -ffp-contract=off)
 
 # replay a graphics stream recording (EP_GFX_RECORD) offline: VIF1, VU1, GIF, GS
 # (defined after the VU1 sources below)
@@ -84,11 +97,11 @@ const int g_vu1_ncompiled = 0;
 endif()
 file(GLOB EP_VU1_SOURCES CONFIGURE_DEPENDS ${EP_VU1_DIR}/*.c)
 # compiled once, shared by the game and the tools (each image is one huge
-# function: minutes to compile); same CPU level as the GS library (AVX2; no FMA
+# function: minutes to compile); same CPU level as the GS library (no FMA
 # contraction, so results stay bit-exact)
 add_library(ep_vu1_images OBJECT ${EP_VU1_SOURCES})
 target_include_directories(ep_vu1_images PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
-target_compile_options(ep_vu1_images PRIVATE -march=x86-64-v3 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+target_compile_options(ep_vu1_images PRIVATE -march=${EP_CPU_LEVEL} -fwrapv -fno-strict-aliasing -ffp-contract=off)
 # vu1replay runs captured runs through them too (-c, -b)
 target_sources(vu1replay PRIVATE $<TARGET_OBJECTS:ep_vu1_images>)
 target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
@@ -135,7 +148,6 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/iop_mc.c
     runtime/src/gfx.c
     runtime/src/gs/vif.c
-    runtime/src/gs/vu1.c
     runtime/src/gs/gfxrec.c
     runtime/src/iso.c
     runtime/src/vu0.c
@@ -198,8 +210,9 @@ target_include_directories(pad_record_test PRIVATE runtime/include runtime/src)
 add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c
     runtime/src/frame_prof.c $<TARGET_OBJECTS:ep_vu1_images>)
 target_include_directories(gfxreplay PRIVATE runtime/include runtime/src/gs ${EP_GENERATED_DIR})
-target_compile_options(gfxreplay PRIVATE -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off)
+target_compile_options(gfxreplay PRIVATE -O2 -march=${EP_CPU_LEVEL} -fwrapv -fno-strict-aliasing -ffp-contract=off)
 target_link_libraries(gfxreplay PRIVATE ep_gs)
 
-# line-level profiling of the VU1 interpreter (debug info only)
-set_source_files_properties(runtime/src/gs/vu1.c PROPERTIES COMPILE_OPTIONS "-g;-march=x86-64-v3")
+# the runtime's flags (vu1.c is in ep_gs for its processor level); -g: line-level profiling of
+# the VU1 interpreter
+set_source_files_properties(runtime/src/gs/vu1.c PROPERTIES COMPILE_OPTIONS "-g;-fwrapv;-fno-strict-aliasing")

@@ -8,8 +8,8 @@
 
 Runs from the player package (tools/make_package.py) or from the repository.
 The package holds our own code only: the recompiler (recomp/), these
-scripts, the runtime prebuilt (lib/: libep_runtime.a, libep_gs.a,
-libep_imgui.a, from tools/build.sh), the headers the generated code needs,
+scripts, the runtime prebuilt (lib/: libep_runtime.a, libep_imgui.a, and
+libep_gs.a or libep_gs_v2.a by the PC's processor, from tools/build.sh), the headers the generated code needs,
 and a C toolchain (toolchain/: llvm-mingw, trimmed, with its Python, which
 runs this). Nothing from the game is in it. The steps:
 
@@ -28,7 +28,8 @@ runs this). Nothing from the game is in it. The steps:
      and the background pictures (tools/bezel_bg.py
      -> <game folder>/shaders/eternal-poison/backgrounds). Not fatal: the game
      runs without them;
-  6. write <game folder>/port_version.txt (GAME_PORT_VERSION).
+  6. write <game folder>/cpu_level.txt (the processor level built for: docs/CPU_LEVELS.md)
+     and port_version.txt (GAME_PORT_VERSION).
 
 Updates: the player extracts the new package over the old folder. Nothing in
 the package is a player file (saves/, game.ini, shader_params.ini,
@@ -114,6 +115,18 @@ def lib_dir(arg):
         if c and os.path.exists(os.path.join(c, "libep_runtime.a")):
             return c
     fail("the prebuilt runtime is missing (lib/libep_runtime.a): the package is incomplete")
+
+
+def cpu_level(cc, env):
+    """this PC's processor level, 3 (AVX2) or 2 (runtime/src/cpu_check.h; docs/CPU_LEVELS.md), as
+    the compiler sees it; 2 runs on both, so anything unclear is 2"""
+    r = subprocess.run([cc, "-march=native", "-dM", "-E", "-x", "c", "-"], input="", capture_output=True,
+                       text=True, env=env)
+    v3 = all(f"#define __{m}__ 1" in r.stdout.splitlines()
+             for m in ("AVX2", "BMI", "BMI2", "F16C", "FMA", "LZCNT", "MOVBE"))
+    if os.environ.get("EP_TEST_CPU_LEVEL") in ("1", "2"):
+        v3 = False
+    return 3 if v3 else 2
 
 
 def find_iso():
@@ -282,14 +295,18 @@ def main(argv):
     inc_gs = os.path.join(ROOT, "runtime", "src", "gs")
     common = ["-std=gnu11", "-DNDEBUG", "-fwrapv", "-fno-strict-aliasing", "-ffp-contract=off", "-w"]
     game_flags = ["-O2", "-fno-fast-math", f"-I{inc_rt}", f"-I{gen}"] + common
-    vu1_flags = ["-O3", "-march=x86-64-v3", f"-I{inc_rt}", f"-I{inc_gs}", f"-I{gen}"] + common
+    # the VU1 code and the GS library for this PC's processor
+    cc = os.path.join(bin_, "x86_64-w64-mingw32-clang.exe")
+    env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ.get("PATH", ""))
+    level = cpu_level(cc, env)
+    gs_lib = "libep_gs.a" if level == 3 else "libep_gs_v2.a"
+    print(f"building for x86-64-v{level}", flush=True)
+    vu1_flags = ["-O3", f"-march=x86-64-v{level}", f"-I{inc_rt}", f"-I{inc_gs}", f"-I{gen}"] + common
     units = [(os.path.join(gen, f), game_flags) for f in os.listdir(gen) if f.endswith(".c")]
     units += [(os.path.join(gen, "vu1", f), vu1_flags) for f in os.listdir(os.path.join(gen, "vu1")) if f.endswith(".c")]
     units.sort(key=lambda u: -os.path.getsize(u[0]))
     objdir = os.path.join(work, "obj")
     os.makedirs(objdir, exist_ok=True)
-    cc = os.path.join(bin_, "x86_64-w64-mingw32-clang.exe")
-    env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ.get("PATH", ""))
     objs, errors = [], []
     done = [0]
 
@@ -320,7 +337,7 @@ def main(argv):
     run([os.path.join(bin_, "x86_64-w64-mingw32-clang++.exe"), "-O3", "-DNDEBUG",
          "-Wl,--stack,16777216", "-static", "-mwindows", "@" + rsp, "-o", exe_tmp,
          "-Wl,--whole-archive", lib("libep_runtime.a"), "-Wl,--no-whole-archive",
-         lib("libep_imgui.a"), lib("libep_gs.a"),
+         lib("libep_imgui.a"), lib(gs_lib),
          "-lxinput", "-lgdi32", "-lwinmm", "-ld3d11", "-ldxgi", "-ld3dcompiler", "-ldxguid", "-ldwmapi",
          "-lsynchronization", "-lkernel32", "-luser32", "-lwinspool", "-lshell32", "-lole32",
          "-loleaut32", "-luuid", "-lcomdlg32", "-ladvapi32"], "Linking", env=env)
@@ -336,6 +353,8 @@ def main(argv):
         print(f"@warning {msg}", flush=True)
     # the program last: its presence means the setup is complete
     os.replace(exe_tmp, os.path.join(game, GAME["GAME_EXE"]))
+    with open(os.path.join(game, "cpu_level.txt"), "w") as f:
+        f.write(f"{level}\n")
     with open(os.path.join(game, "port_version.txt"), "w") as f:
         f.write(GAME.get("GAME_PORT_VERSION", "") + "\n")
     if "--keep-work" not in flags:

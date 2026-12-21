@@ -41,6 +41,7 @@
 #include <wchar.h>
 
 #include "../src/game_info.h"
+#include "../src/cpu_check.h"
 
 #define PL 2048                          /* path buffers (the manifest allows long paths) */
 #define APP_PROGRESS (WM_APP + 1)        /* wParam percent, lParam text (malloc'd) */
@@ -112,6 +113,17 @@ static void read_line(const wchar_t *path, char *out, int n)
     size_t l = strlen(out);
     while (l && (out[l - 1] == '\n' || out[l - 1] == '\r' || out[l - 1] == ' '))
         out[--l] = 0;
+}
+
+/* can this PC run the game in game/? The setup built it for its PC's processor level
+ * (cpu_level.txt); a folder moved to an older PC needs the setup again */
+static int game_fits(void)
+{
+    wchar_t p[PL];
+    char level[16];
+    swprintf(p, PL, L"%ls\\cpu_level.txt", g_game);
+    read_line(p, level, sizeof level);
+    return atoi(level) <= cpu_level();
 }
 
 /* the version setup/ builds: GAME_PORT_VERSION in its copy of game_info.h */
@@ -664,6 +676,10 @@ static int prepare(wchar_t **argv, int argc, int have_setup, int have_game)
         out("The setup folder is missing. Install the game again (your saves in the game folder are kept).");
         return 1;
     }
+    if (cpu_level() < 2) {
+        out("%s", CPU_TOO_OLD);
+        return 1;
+    }
     HANDLE mtx = CreateMutexW(NULL, TRUE, L"Local\\EternalPoisonRecompSetup");
     if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) {
         out("The setup is already running.");
@@ -760,16 +776,20 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE prev, PWSTR cmdline, int show)
     swprintf(g_script, PL, L"%ls\\tools\\setup.py", g_setup);
 
     int have_setup = exists(g_python) && exists(g_script);
-    int have_game = exists(g_exe);
+    int have_game = exists(g_exe) && game_fits();
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     for (int i = 1; argv && i < argc; i++)
         if (!wcscmp(argv[i], L"--prepare"))
             return prepare(argv, argc, have_setup, have_game);
+    if (cpu_level() < 2) {                               /* before a setup that would be for nothing */
+        message(L"" CPU_TOO_OLD, MB_ICONERROR);
+        return 1;
+    }
     if (!have_setup) {
         if (have_game)
             return run_game();
-        message(L"The game is not set up yet, and the setup folder is missing.\n\n"
+        message(L"The game is not set up for this PC yet, and the setup folder is missing.\n\n"
                 L"Extract the whole " GAME_PORT_NAME L" package again (keep the game folder: "
                 L"it has your saves) and start this program.", MB_ICONERROR);
         return 1;

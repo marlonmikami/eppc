@@ -816,3 +816,7 @@ is now handled.
   them at the target size from a larger source, or draw them texel for texel. A sheet's
   pasted buttons may carry the background they were pasted over: take them from where they
   sit on a clear background.
+- **State the processor level, check it at start** (2026-12-21): a build for AVX2 crashes on PCs from
+  before 2013 with an illegal instruction and no hint. Where the player's PC compiles the game, keep the
+  processor-specific code in one library, ship it per level and let the setup pick (docs/CPU_LEVELS.md).
+  Keep SIMD in plain C where the compiler manages it.

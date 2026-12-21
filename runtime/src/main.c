@@ -10,6 +10,7 @@
 #include <xmmintrin.h>
 #include <pmmintrin.h>
 #include "runtime.h"
+#include "cpu_check.h"
 #include "game_info.h"
 #include "watchdog.h"
 #include "frame_prof.h"
@@ -238,6 +239,17 @@ int main(int argc, char **argv) {
     atexit(tc_at_exit);
 #endif
     SetUnhandledExceptionFilter(crash_filter);
+    extern const int g_build_cpu_level;      /* gs/cpu_level.c */
+    int pc_level = cpu_level();
+    if (pc_level < g_build_cpu_level) {      /* before the GS code: it is built for that level */
+        const char *why = pc_level < 2 ? CPU_TOO_OLD :
+            "The game in this folder was set up on a newer PC and cannot run on this PC's processor.\n\n"
+            "Extract the whole " GAME_PORT_NAME " download over this folder again and start it: "
+            "the game is then set up for this PC. Your saves and settings are kept.";
+        ep_log("boot", "built for x86-64-v%d, this PC has v%d: %s", g_build_cpu_level, pc_level, why);
+        ep_error_box(why);
+        return 1;
+    }
     /* switches: --record (record the player's input from the start: EP_RECORD,
      * pad_script.c), --iso PATH (the disc image: EP_ISO, as the tools pass it); the first
      * other argument is an ELF to run (default: from the disc image) */
@@ -256,7 +268,8 @@ int main(int argc, char **argv) {
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
     host_seconds();
-    ep_log("boot", GAME_PORT_NAME " " GAME_PORT_VERSION ", %u recompiled functions", g_function_count);
+    ep_log("boot", GAME_PORT_NAME " " GAME_PORT_VERSION ", %u recompiled functions, built for x86-64-v%d (this PC: v%d)",
+           g_function_count, g_build_cpu_level, pc_level);
     config_init();
     {   /* a pad script plays with the menus it was recorded with: [General] improved_menus from
          * its header ("improved_menus=1"), else off (scripts made before the setting existed

@@ -13,7 +13,7 @@ Steps:
      a copy of the package, its setup run with the image (tools/setup.py through the
      package's own Python), then the built game checked (the executable, port_version.txt,
      data/disc_index.txt) and run through tests/scripts/ws_battle.txt (tools/parallel_runs.py:
-     muted, minimized). The test folder is deleted afterwards (it holds game data);
+     muted, minimized); then both again for a PC without AVX2 (docs/CPU_LEVELS.md). The test folder is deleted afterwards (it holds game data);
   5. zip the package's contents (at the zip's top level: players unzip into a folder of
      their choice, or over the old one to update) as
      build/release/<version>/<GAME_PORT_NAME with dashes>-<version>-Windows-x64.zip, and write
@@ -80,7 +80,7 @@ def main(argv):
     # carries the runtime libraries built here)
     run([git_bash(), os.path.join(TOOLS, "build.sh"), "Release"], cwd=REPO)
     cmd = [sys.executable, os.path.join(TOOLS, "make_package.py"), pkg]
-    for o in ("--shaders", "--python"):
+    for o in ("--shaders", "--python", "--toolchain"):
         if opt(argv, o):
             cmd += [o, opt(argv, o)]
     run(cmd)
@@ -91,10 +91,10 @@ def main(argv):
         if os.path.exists(test):
             shutil.rmtree(test)
         shutil.copytree(pkg, test)
-        run([os.path.join(test, "setup", "python", "python.exe"), "-I",
-             os.path.join(test, "setup", "tools", "setup.py"), "--iso", os.path.abspath(iso),
-             "--game", os.path.join(test, "game")])
         game = os.path.join(test, "game")
+        setup = [os.path.join(test, "setup", "python", "python.exe"), "-I",
+                 os.path.join(test, "setup", "tools", "setup.py"), "--game", game]
+        run(setup + ["--iso", os.path.abspath(iso)])
         exe = os.path.join(game, gi["GAME_EXE"])
         with open(os.path.join(game, "port_version.txt")) as f:
             built = f.read().strip()
@@ -114,21 +114,34 @@ def main(argv):
             # the package's shader cache the first start compiled the GPU renderer's shaders
             # on the game thread (~8 s on the desktop, 2026-12-10), which the watchdog's 10 s
             # "host silent" limit took for a hang; the 60 s limit stays as a margin.
-            r = subprocess.run([sys.executable, os.path.join(TOOLS, "parallel_runs.py"), "--runs", "1",
-                                "--label", "release", "--exe", exe, "--iso", os.path.abspath(iso),
-                                "-e", "EP_WATCHDOG_HOST=60",
-                                "--script", os.path.join(REPO, "tests", "scripts", "ws_battle.txt")],
-                               capture_output=True, text=True)
-            print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr, flush=True)
-            if r.returncode or "ok 1" not in r.stdout:
-                problems.append("the built game did not finish the ws_battle route:\n" + r.stdout + r.stderr)
+            # Then the same for a PC without AVX2 (docs/CPU_LEVELS.md): the setup again, as an
+            # update, told that this PC is one; the game refuses to start if it got the other build.
+            for level in ("3", "2"):
+                env = dict(os.environ)
+                if level == "2":
+                    env["EP_TEST_CPU_LEVEL"] = level
+                    run(setup, env=env)
+                with open(os.path.join(game, "cpu_level.txt")) as f:
+                    got = f.read().strip()
+                if got != level:
+                    problems.append(f"the setup built for x86-64-v{got}, not v{level}")
+                    continue
+                r = subprocess.run([sys.executable, os.path.join(TOOLS, "parallel_runs.py"), "--runs", "1",
+                                    "--label", f"release-v{level}", "--exe", exe, "--iso", os.path.abspath(iso),
+                                    "-e", "EP_WATCHDOG_HOST=60",
+                                    "--script", os.path.join(REPO, "tests", "scripts", "ws_battle.txt")],
+                                   capture_output=True, text=True, env=env)
+                print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr, flush=True)
+                if r.returncode or "ok 1" not in r.stdout:
+                    problems.append(f"the game built for x86-64-v{level} did not finish the ws_battle route:\n"
+                                    + r.stdout + r.stderr)
             new = set(os.listdir(cache)) - shipped
             if new:      # the program names its shaders differently from the package's cache
                 problems.append("the first start compiled shaders: " + ", ".join(sorted(new)))
         shutil.rmtree(test)              # game data: never left lying around
         if problems:
             sys.exit("package test failed: " + "; ".join(problems))
-        print(f"package test: setup built {gi['GAME_EXE']} {version} from the image")
+        print(f"package test: setup built {gi['GAME_EXE']} {version} from the image, with and without AVX2")
 
     # the system and processor in the name: RecompLauncher picks the download by them
     zname = f"{name.replace(' ', '-')}-{version}-Windows-x64.zip"

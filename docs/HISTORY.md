@@ -2125,3 +2125,20 @@ improved menuing: the first fade 60 frames, the five returns 1 frame, to its exi
   menu in a test run, rec0's first attack went 44, 223, 255 ... 119, 78: applied at once.
 - Showing it to the owner, a run with `--volume 50` played far too loud: EP_VOLUME is a raw gain (full is 0.8),
   not the percentage TOOLS.md said. The runner now refuses values above 1.
+
+## Processors without AVX2 (2026-12-21)
+
+- A player's log: beta.8, exception c000001d 0.15 s after the start, Core i5-2500. beta.8 rebuilt from its
+  package showed the instruction at the logged address: `vpbroadcastd` to a ymm register, AVX2.
+- Tried first: one build for x86-64-v2 for everyone. Identical output, but 5-9 % slower in the VU1 code on
+  every PC; the owner preferred no loss on newer ones. Now the package carries the GS library for both
+  levels and the setup picks. Numbers and design: docs/CPU_LEVELS.md.
+- Launcher and game check the processor first: a message when it is too old, or when a game folder set
+  up on a newer PC was moved to it (extracting the download again makes the setup rebuild it).
+- Tested: tools/make_release.py as a trial (package set up and played at both levels); the moved folder
+  through the launcher; rec0 at both levels, rec3 and rec4 on v3, rec12 on v2, to their ends.
+- The affected player's update rehearsed: beta.8 set up (AVX2), then beta.9 unzipped over it with
+  EP_TEST_CPU_LEVEL=2: rebuilt without a disc image, saves, game.ini and data/ untouched, no instruction
+  above SSE4.2 in the exe; all 16 rec*.txt routes play to their ends on it with the hardware renderer.
+- A comparison of screenshots first differed almost everywhere: the package's game had a fresh
+  game.ini (another renderer, stretched). With the same settings: 0 pixels.

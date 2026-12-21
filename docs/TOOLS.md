@@ -151,6 +151,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TOUR_ANIM=1` | the script's `menu` step opens the settings menu with its opening, takes a shot every frame (present_shot_101 on), closes it at the 40th (its closing in the next shots) | runtime/src/overlay.cpp |
 | `EP_FIRST_START=yes/no` | a scripted run asks the first start's question at the title and answers it with Enter / Backspace (writes that exe's game.ini: use a staged folder); the question as present_shot_108 | runtime/src/overlay.cpp |
 | `EP_MENU_LOOK=0` | the settings menu in its plain look instead of the game's art and font | runtime/src/overlay.cpp |
+| `EP_TEST_CPU_LEVEL=2` | setup, launcher and game take this PC for one without AVX2 (1: too old to run the game); docs/CPU_LEVELS.md | runtime/src/cpu_check.h, tools/setup.py |
 | `EP_NO_DIALOGS=1` | no error message boxes (fatal errors, crashes); scripted runs (EP_PAD_SCRIPT) never show them | runtime/src/log.c |
 | `EP_RESTART_WAIT=<pid>` | set by the menu's Restart for the new copy: wait for that process to exit before starting | runtime/src/main.c |
 | `EP_HDR=on/off/auto` | [Video] hdr for one run; `on` forces HDR10 output on an SDR display (present_shot then decodes it back and logs peak nits) | runtime/src/d3d.c, docs/HDR.md |

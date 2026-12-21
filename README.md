@@ -47,6 +47,8 @@ The game boots, plays its movies and is playable from the title screen through t
 
 ## Running
 
+You need 64-bit Windows 10 or 11 and a processor with SSE4.2 (Intel since about 2009, AMD since 2011).
+
 1. Download the latest release and unzip it into a folder of your choice.
 
 2. Run `Eternal Poison Recomp.exe`. On the first run, it looks for a disc image in the `place_game_iso_here` folder (or asks you to choose one) and builds the game from it. This takes a few minutes and needs about 4 GB of free space; afterwards, the ISO is no longer needed and can be deleted. Once the game is built, the same executable starts the game.

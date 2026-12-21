@@ -30,7 +30,8 @@ our own code and third-party tools, never anything from the game:
                                  Arks' Xbox and PS4 pictures, CC BY 4.0; Switch, by permission)
         runtime/include, runtime/src/game_info.h, runtime/src/gs/*.h
                                  headers the generated code includes
-        lib/                     libep_runtime.a, libep_gs.a, libep_imgui.a (prebuilt runtime),
+        lib/                     libep_runtime.a, libep_imgui.a, libep_gs.a and libep_gs_v2.a (prebuilt
+                                 runtime; the last two: one per processor level, docs/CPU_LEVELS.md),
                                  icon.o (assets/ep_icon.ico as a resource)
         toolchain/               llvm-mingw trimmed to x86_64 C compiling and linking
         python/                  python.org's embeddable Python with Pillow unpacked into it
@@ -139,7 +140,7 @@ def main(argv):
     copy(os.path.join(REPO, "runtime", "src", "game_info.h"), os.path.join(setup, "runtime", "src", "game_info.h"))
     for f in glob.glob(os.path.join(REPO, "runtime", "src", "gs", "*.h")):
         copy(f, os.path.join(setup, "runtime", "src", "gs", os.path.basename(f)))
-    for f in ["libep_runtime.a", "libep_gs.a", "libep_imgui.a"]:
+    for f in ["libep_runtime.a", "libep_gs.a", "libep_gs_v2.a", "libep_imgui.a"]:
         copy(os.path.join(build, f), os.path.join(setup, "lib", f))
     # the program icon (assets/ep_icon.ico, our own) as a resource object the setup links
     rc = os.path.join(setup, "lib", "icon.rc")
