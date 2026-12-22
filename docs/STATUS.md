@@ -28,8 +28,8 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 **Done (2026-12-21): processors without AVX2** (a player's
 i5-2500 crashed at start). The package carries the graphics code for AVX2 and for SSE4.2, the setup
-picks; older PCs get a clear message; docs/CPU_LEVELS.md. Open: how fast it runs on such a PC, and
-whether SDL3.dll and librashader.dll load there (the player's word on beta.9).
+picks; older PCs get a clear message; docs/CPU_LEVELS.md. Confirmed 2026-12-22: the player's i5-2500
+runs beta.9 (the owner's word). VirusTotal on the beta.9 zip: 1 of 54 (Bkav Pro, generic name), ignored.
 
 **Done (2026-12-21): the credits movies (s10-s15) are no longer blocky**
 (two decoder faults in ipu.c; HISTORY "Blocky credits movies").
