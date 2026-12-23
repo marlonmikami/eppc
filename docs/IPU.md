@@ -91,7 +91,8 @@ command's DTD), `IDEC` (RGB16, dithered, quantiser 1) and a fromIPU DMA of
 SETIQ x2 (intra and non-intra matrices through the FIFO), SETVQ, SETTH; the
 file data comes through a toIPU DMA chain, refilled in ~290 KB chunks.
 
-The video is paced by the audio: the player starts the `.ag` stream on slot 4
+The picture's pace is timer 0's display lines, not the audio (docs/MOVIE_SUBTITLES.md
+"Timing": 2.5 % too fast here until the code patch `movie_pace`). The player starts the `.ag` stream on slot 4
 and polls the sound driver (EZMIDI):
 
 - `0x205` "is the stream in slot N playing?" (event flag bit

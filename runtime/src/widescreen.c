@@ -12,6 +12,7 @@
 #include "iso.h"
 #include "font_hi.h"
 #include "pack_hi.h"
+#include "movie.h"
 
 static int g_wide, g_movie;
 static volatile int g_test = -1;    /* a pad script "toggle" step: overrides the setting */
@@ -119,6 +120,7 @@ void widescreen_vblank(void) {
             ep_log("gfx", "HD texture pack %s", show ? "on" : "off");
         }
     }
+    movie_vblank();                        /* movie.c: the movie over? */
     int ipu_movie_playing(void);
     int m = ipu_movie_playing();
     if (m != g_movie && g_wide) ep_log("gfx", "movie %s: picture %s", m ? "playing" : "over", m ? "4:3" : "16:9");

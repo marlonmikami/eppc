@@ -179,6 +179,13 @@ dialogue_log | code | 00265898 27bdffd0 | { void dlog_line(uint32_t, uint32_t); 
 dialogue_log | code | 00265a80 27bdffe0 | { void dlog_waiting(void); dlog_waiting(); } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-32); | a conversation box waits for Cross
 dialogue_log | code | 00265f50 27bdff80 | { int dlog_hide(void); if (dlog_hide()) return; } c->r[29].sd[0] = (int32_t)(uint32_t)(c->r[29].uw[0] + (uint32_t)-128); | the line's text and name plate (drawn by f_00265a80 every frame): not drawn while the log is open
 
+# movie_pace (always on; 2026-12-21): a movie's picture every second vblank (its sound's length),
+# not 2.5 % too fast (runtime/src/movie.c "Pace"). The player's loop (f_001fb090) waits until
+# timer 0 (display lines) is more than gp-17332 (f_001faf10: 511 in NTSC) past the last
+# picture's mark (52(s2)), then marks the time and decodes.
+movie_pace | code | 001fb1f0 8f8cbc4c | { uint32_t movie_wait_lines(uint32_t); c->r[12].sd[0] = (int32_t)movie_wait_lines(ld32((uint32_t)(c->r[28].uw[0] - 17332u))); } | the lines to wait: 525, not 512
+movie_pace | code | 001fb21c ae4f0034 | { uint32_t movie_next_mark(uint32_t, uint32_t, uint32_t); st32((uint32_t)(c->r[18].uw[0] + 52u), movie_next_mark(c->r[11].uw[0], c->r[15].uw[0], c->r[12].uw[0])); } | the mark: when this picture was due
+
 # battle_fade: the 3D attack scenes fade to black, not to white (owner, 2026-12-21: at night the
 # white is a flashbang). Two scene classes fade the map out to white (30 frames), load behind it,
 # and fade the scene in from it: BattlePlayZoom (f_001642e8, the 3D attack) and BattlePlayArea

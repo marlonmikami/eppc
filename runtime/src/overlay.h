@@ -13,6 +13,7 @@ int overlay_wndproc(void *hwnd, unsigned msg, uintptr_t wparam, intptr_t lparam)
 void overlay_first_start(void);            /* the question of a new player's first title screen; once a vblank */
 void overlay_poll_pad(void);                                 /* Back + Start opens / closes */
 void overlay_draw(void *rtv, int width, int height);         /* the menu (or the FPS counter) over the picture */
+int overlay_over_picture(void);                              /* a movie subtitle is in the picture: the FPS counter still over the window */
 int overlay_visible(void);                                   /* overlay_draw has something to draw */
 /* the menu inside the game's picture, before a shader preset (owner, 2026-12-15: the menu
  * through the CRT shader like the game): overlay_menu_in_picture says whether to this frame;

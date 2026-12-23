@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <windows.h>
 #include "runtime.h"
+#include "movie.h"
 #include "prompt_hi.h"
 #include "hd_pictures.h"
 #include "sound_check.h"
@@ -481,6 +482,7 @@ void ezmidi_poll(void) {
                 for (uint32_t k = 0; k < j->got; k++) st8(j->dest + k, j->buf[k]);
                 prompt_sheet_loaded(j->path, j->pos, j->buf, j->got, j->lsn, j->prompts);
                 hd_picture_loaded(j->path, j->pos, j->buf, j->got);
+                movie_file(j->path, j->pos, j->buf, j->got);
                 if (texmap_on()) texmap_file(j->path, j->pos, j->buf, j->got);
             } else if (j->size)
                 ep_log("ezmidi", "load \"%s\": read failed", j->path);
@@ -509,6 +511,7 @@ void ezmidi_poll(void) {
         case J_BGM: {
             void audio_stream_begin(int slot, uint32_t lsn, uint32_t size, void *prep, int autoplay);
             if (live) audio_stream_begin(j->slot, j->lsn, j->size, j->prep, j->autoplay);
+            if (live) movie_sound(j->path, j->slot);
             else free(j->prep);
             ep_log("ezmidi", "BGM \"%s\" on slot %d %s (background, %.1f ms)", j->path, j->slot,
                    live ? "starts" : "was stopped while loading", j->ms);
@@ -584,6 +587,7 @@ static void file_request(SifRpcCall *c) {
             for (uint32_t k = 0; k < n; k++) st8(dest + k, buf[k]);
             prompt_sheet_loaded(path, rd32(r, 0x0c), buf, n, dat.lsn + offset, prompt_style());
             hd_picture_loaded(path, rd32(r, 0x0c), buf, n);
+            movie_file(path, rd32(r, 0x0c), buf, n);
             if (texmap_on()) texmap_file(path, rd32(r, 0x0c), buf, n);
         } else if (n)
             ep_log("ezmidi", "load \"%s\": read failed", path);
@@ -617,6 +621,7 @@ static void file_request(SifRpcCall *c) {
         int slot = (int)rd32(r, 284);
         if (slot == 7) ep_log("ezmidi", "the game plays on stream slot 7, the Jukebox's (jukebox.c JB_SLOT): they would share it");
         audio_stream_start(slot, dat.lsn + offset, size, (rd32(r, 288) & 2) != 0);
+        movie_sound(path, slot);
         title_reached();               /* the first music is the title */
         ep_log("ezmidi", "BGM \"%s\" -> stream slot %d (sector %u, %u bytes)", path, slot, dat.lsn + offset, size);
         if (getenv("EP_DUMP_EZMIDI"))

@@ -67,6 +67,19 @@ def main(argv):
                                capture_output=True, text=True, check=True).stdout.strip()
         if dirty:
             sys.exit("uncommitted changes in tracked files (commit first, or --allow-dirty):\n" + dirty)
+    # the movie subtitles ship locked to the disc's movies (docs/MOVIE_SUBTITLES.md): never a
+    # release without them, nor with a pack older than the text or one the US disc cannot open
+    subs = os.path.join(REPO, "subtitles", "movie_subtitles.txt")
+    pack = os.path.join(REPO, "subtitles", "movie_subtitles.pack")
+    packer = os.path.join(TOOLS, "pack_subtitles.py")
+    if os.path.isfile(subs):
+        run([sys.executable, packer, "--check", subs])
+        if not os.path.isfile(pack) or os.path.getmtime(subs) > os.path.getmtime(pack):
+            run([sys.executable, packer, "lock", subs, pack])
+    if not os.path.isfile(pack):
+        sys.exit(f"{pack} is missing: the release would have no movie subtitles (restore it from your backup)")
+    if subprocess.run([sys.executable, packer, "unlock", pack], cwd=REPO, capture_output=True).returncode:
+        sys.exit(f"{pack} does not unlock with the US disc's movies")
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True,
                             text=True, check=True).stdout.strip()
     rel = os.path.join(REPO, "build", "release", version)

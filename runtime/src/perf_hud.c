@@ -11,6 +11,7 @@
 #include <string.h>
 #include <windows.h>
 #include "runtime.h"
+#include "movie.h"
 #include "gs.h"
 #include "gs/gs_gpu.h"
 #include "perf_hud.h"
@@ -132,7 +133,7 @@ void perf_vblank(uint64_t dispfb, double present_s, int shown, uint32_t pic) {
     r.shown = (uint8_t)(shown != 0);
     if (shown) { frame_ms = (float)((now - last_shown_t) * 1000.0); last_shown_t = now; }
     since_flip++;
-    int ff = fast_forward_active();
+    int ff = fast_forward_running();
     if (dispfb != last_fb) {
         last_fb = dispfb;
         r.flip = 1;

@@ -26,6 +26,12 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Movie subtitles (2026-12-21, branch `movie-subtitles`)**: built and tested with s04; the owner
+checks the wording and timing (build/movies/sNN_new_subtitles.mp4, then in the game, per path). The
+text (`subtitles/movie_subtitles.txt`) is not in git; its pack, locked to the disc's movies (2026-12-22),
+is, and unlocks back to the text with the disc; docs/MOVIE_SUBTITLES.md. Also: movies in step
+with their sound, fast forward waits during movies.
+
 **Done (2026-12-21): the credits movies (s10-s15) are no longer blocky**
 (two decoder faults in ipu.c; HISTORY "Blocky credits movies").
 
