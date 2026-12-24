@@ -58,9 +58,13 @@ the menu's until released (runtime/src/pad_combo.c, called in iop_pad.c `pad_rea
 tests/pad_combo_test.c). The game's only Select + Start test is the SoftReset (mask 0x90c, already
 off). Not testable by script (scripted runs ignore the controller): the owner tries it by hand.
 
-**Open (found 2026-12-24): the software renderer stalls** (`EP_RENDERER=software`, also the dist
-build of 2026-12-23, one graphics core or two): "primitives skipped (GS behind)" grows without end,
-black or frozen picture; the GS workers wait in a serial job. Not the default renderer; not looked into yet.
+**Checked (2026-12-24): the software renderer does not stall; it cannot keep up with fast forward.**
+Found in 8x test runs ("primitives skipped (GS behind)" in the millions, the runner's STUCK). At
+normal speed rec0 plays and draws correctly (screenshots, 60 presents a second, a few frames skipped
+in 3D attacks). At 8x the CPU drawing is saturated and frame skip shows 4-8 pictures a real second;
+with 8 workers the run also takes twice as long (60 s against 32 s with 2; minimum about 15 s): every
+texture upload is a job all workers meet for (gs.c `trx_submit` -> `submit_parallel`), thousands a
+second, also in skipped frames. If wanted: merge uploads with no draw between them into one job.
 
 **Done (2026-12-24): slowdowns after an overkill with the HD texture pack at native resolution**
 (the pack followed every GS upload though it draws only at 2x and above; HISTORY "Texture pack at
