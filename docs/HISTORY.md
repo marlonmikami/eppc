@@ -2237,3 +2237,13 @@ differs; the same memory gives the same lookup, so nothing observable changes. P
 24.4 -> 19.3 G cycles, the heaviest 5 s 6.4 -> 3.8 G (4 games at once, both builds side by side).
 The remaining changes (about 800 a second) still hash 16 KB each: a cache of recent memories would
 take them too, if needed.
+
+Laptop (2026-12-24, `laptop_test_mpg.bat`: the VU0 build and this one in turn, twice, then this one
+profiled on each graphics thread): feed thread over the normal-speed part 15.1 / 14.8 -> 13.1 /
+12.4 G cycles, the heaviest 5 s 3.8 / 3.7 -> 3.0 / 2.5 G; GS thread unchanged (16-17 G, 4.0-4.6 G);
+fast forward 96.9 / 94.6 -> 91.3 / 89.8 s. Late frames at the overkill: none in three of the four
+runs, two long vblanks in one run of the new build (feed thread 17 ms, GS thread 22 ms): the GS
+thread is the limit left. In the profile on the laptop `vu1_run` fell to 0.5 %; the GS thread is
+55 % busy there (gs_hw_prim 12 %, claim 6 %, copies 6 %, draw_prim 4 %, triangle setup 3 %, the
+GIF 3 %, kick 3 %). Earlier sessions with the VU0 build had 0-11 late frames per run, so the count
+varies with the laptop's state as much as with the build.

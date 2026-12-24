@@ -42,7 +42,9 @@ the graphics threads'. HISTORY "VU0 math".
 MPG: only a byte that differs marks the code changed; at the overkill 217,000 uploads in 5 s, 3,900
 of them new). Feed thread -21 % at normal speed, -40 % in the heaviest 5 s; pictures identical. The
 GS thread (27-30 G cycles there, unchanged) is now the busier one; its work is spread thin (no
-function over 6 %). Not measured on the laptop. HISTORY "Resent microcode".
+function over 6 %). Laptop: feed thread -14 % at normal speed, -28 % in the heaviest 5 s, fast
+forward 5 % faster; late frames at the overkill now rare with either build (0-2 per run); in those
+the GS thread works 22 ms (feed 17). Next if wanted: the GS thread. HISTORY "Resent microcode".
 **Open (found 2026-12-24): the software renderer stalls** (`EP_RENDERER=software`, also the dist
 build of 2026-12-23, one graphics core or two): "primitives skipped (GS behind)" grows without end,
 black or frozen picture; the GS workers wait in a serial job. Not the default renderer; not looked into yet.
