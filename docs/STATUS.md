@@ -36,7 +36,13 @@ frames). PERFORMANCE.md, HISTORY "The graphics work on two cores".
 **Done (2026-12-24, branch `vu0-inline`): VU0 math on the EE 4 lanes at once** (ps2cpu.h `vu_arith`,
 SSE2, bit-identical to the per-lane rules: tests/vu0_arith_test.c). The EE's own work at the
 overkill -36 % on the desktop, -27 % on the laptop; pictures identical. The late frames there are
-the graphics threads' (next: profile the feed and GS threads in those frames). HISTORY "VU0 math".
+the graphics threads'. HISTORY "VU0 math".
+
+**Done (2026-12-24, branch `vu0-inline`): resent VU1 microcode no longer looked up again** (vif.c
+MPG: only a byte that differs marks the code changed; at the overkill 217,000 uploads in 5 s, 3,900
+of them new). Feed thread -21 % at normal speed, -40 % in the heaviest 5 s; pictures identical. The
+GS thread (27-30 G cycles there, unchanged) is now the busier one; its work is spread thin (no
+function over 6 %). Not measured on the laptop. HISTORY "Resent microcode".
 **Open (found 2026-12-24): the software renderer stalls** (`EP_RENDERER=software`, also the dist
 build of 2026-12-23, one graphics core or two): "primitives skipped (GS behind)" grows without end,
 black or frozen picture; the GS workers wait in a serial job. Not the default renderer; not looked into yet.

@@ -177,9 +177,17 @@ static uint32_t vif_cmd(const uint32_t *w, uint32_t n) {
     case 0x4A: {                                              /* MPG */
         uint32_t cnt = num ? num : 256, words = cnt * 2;
         if (n < 1 + words) return 0;
-        uint32_t addr = (uint32_t)imm * 8;
-        for (uint32_t k = 0; k < words; k++) memcpy(g_vu1_code + ((addr + k * 4) & 0x3FFF), &w[1 + k], 4);
-        { void vu1_code_changed(uint32_t byte_addr, uint32_t bytes); vu1_code_changed(addr, words * 4); }
+        uint32_t addr = (uint32_t)imm * 8, diff = 0;
+        for (uint32_t k = 0; k < words; k++) {
+            uint8_t *d = g_vu1_code + ((addr + k * 4) & 0x3FFF);
+            uint32_t old; memcpy(&old, d, 4);
+            diff |= old ^ w[1 + k];
+            memcpy(d, &w[1 + k], 4);
+        }
+        /* the same code again (games resend their microcode): nothing changed, so the next
+         * program run need not look up its recompiled code again (a 16 KB hash) */
+        { extern uint64_t g_vu1_mpg_n, g_vu1_mpg_new; g_vu1_mpg_n++; if (diff) g_vu1_mpg_new++; }
+        if (diff) { void vu1_code_changed(uint32_t byte_addr, uint32_t bytes); vu1_code_changed(addr, words * 4); }
         { int vu1_trace_mpg(void); if (vu1_trace_mpg()) ep_log("mpg", "MPG pairs %03x-%03x", addr / 8, addr / 8 + cnt - 1); }
         return 1 + words;
     }

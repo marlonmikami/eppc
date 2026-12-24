@@ -64,9 +64,13 @@ static void dump(void) {
     fclose(f);
 }
 
-/* EP_PROF_FEED=1: sample the graphics feed thread instead (it calls this) */
-void prof_target_this_thread(void) {
-    if (!getenv("EP_PROF") || !getenv("EP_PROF_FEED")) return;
+/* EP_PROF_THREAD=feed or gs (EP_PROF_FEED=1: feed): sample that graphics thread instead of the
+ * EE; each calls this with its name */
+void prof_target_this_thread(const char *who) {
+    if (!getenv("EP_PROF")) return;
+    const char *want = getenv("EP_PROF_THREAD");
+    if (!want) want = getenv("EP_PROF_FEED") ? "feed" : "";
+    if (strcmp(want, who)) return;
     HANDLE h;
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &h, 0, FALSE, DUPLICATE_SAME_ACCESS);
     g_thread = h;

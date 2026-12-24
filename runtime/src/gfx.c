@@ -257,6 +257,7 @@ static int gsq_process_one(void) {
 static DWORD WINAPI gsq_thread(LPVOID arg) {
     (void)arg;
     tc_thread(TC_GFX, "GS");
+    { void prof_target_this_thread(const char *who); prof_target_this_thread("gs"); }
     _mm_setcsr(_mm_getcsr() | 0x8040);
     frame_prof_thread("gs", "idle");
     wd_register_thread("GS");
@@ -338,7 +339,7 @@ static DWORD WINAPI feed_thread(LPVOID arg) {
     tc_thread(TC_GFX, "graphics feed");
     (void)arg;
     _mm_setcsr(_mm_getcsr() | 0x8040);      /* flush-to-zero + denormals-are-zero, as the EE */
-    { void prof_target_this_thread(void); prof_target_this_thread(); }
+    { void prof_target_this_thread(const char *who); prof_target_this_thread("feed"); }
     frame_prof_thread("feed", "idle");
     wd_register_thread("graphics feed");
     for (;;) {
@@ -1481,6 +1482,14 @@ static void vsync(void) {
                    steps > last_steps ? (double)(g_vu1_cycles - g_vu1_kick_cycles) / (double)(steps - last_steps) : 0.0);
             g_vu1_kick_cycles = 0;
             last_steps = steps;
+            {   /* microcode uploads (VIF MPG), and those that changed the code */
+                extern uint64_t g_vu1_mpg_n, g_vu1_mpg_new;
+                static uint64_t last_n, last_new;
+                uint64_t n = g_vu1_mpg_n, nw = g_vu1_mpg_new;
+                ep_log("perf", "VU1 code uploads: %llu, %llu of them changed the code", (unsigned long long)(n - last_n),
+                       (unsigned long long)(nw - last_new));
+                last_n = n; last_new = nw;
+            }
             ep_log("perf", "feed: thread busy %.0f Mcycles (VU1 %.0f), EE waited %.0f Mcycles for room, max fill %.1f MB",
                    g_feed_busy_cyc / 1e6, g_vu1_cycles / 1e6, g_feed_wait_cyc / 1e6, g_feed_maxfill / 1048576.0);
             g_vu1_cycles = 0;

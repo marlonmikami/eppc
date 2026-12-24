@@ -39,6 +39,7 @@ static const Vu1Compiled *g_match[8];   /* recompiled programs the memory holds 
 static int g_nmatch;
 static int g_flags_used_all;            /* the whole memory reads MAC/status flags */
 
+uint64_t g_vu1_mpg_n, g_vu1_mpg_new;    /* VIF MPG uploads; those that changed the code */
 void vu1_code_changed(uint32_t byte_addr, uint32_t bytes) {
     (void)byte_addr; (void)bytes;
     g_code_dirty = 1;

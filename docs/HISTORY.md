@@ -2223,3 +2223,17 @@ frames are the graphics threads' (feed and GS thread 20-22 ms each). Correction 
 reading above: the hitch line's "thread ran" counts the EE thread's processor time, and in lockstep
 the EE paces by spinning in clock_pace, so it was mostly waiting; the "long vblank" lines' thread
 times are the measure.
+
+## Resent microcode (2026-12-24)
+
+Profile of the feed thread at recording 17's overkill (EP_PROF_THREAD=feed, a new switch, also `gs`):
+`vu1_run` itself 9 %, as much as the recompiled VU1 programs, inside it `vu1_compiled_match`: after
+every VIF MPG upload, the next program run hashes the whole 16 KB micro memory (FNV-1a, one byte
+per multiply, a chain) to find the matching recompiled program. The game resends its microcode:
+35,000-217,000 uploads per 5 s there, 3,000-4,600 of them changing anything (new log line "VU1 code
+uploads"). Fix: the MPG copy compares as it writes and marks the code changed only when a byte
+differs; the same memory gives the same lookup, so nothing observable changes. Pictures identical
+(recordings 17, 12, 0, 3 runs each, plain lockstep). Feed thread busy over the normal-speed part
+24.4 -> 19.3 G cycles, the heaviest 5 s 6.4 -> 3.8 G (4 games at once, both builds side by side).
+The remaining changes (about 800 a second) still hash 16 KB each: a cache of recent memories would
+take them too, if needed.

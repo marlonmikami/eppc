@@ -130,5 +130,12 @@ two), from also keeping the EE in the other, from vsync off or from a window. Th
 The EE at the overkill (2026-12-24, EP_PROF): VU0 macro math was a third of its own work; done four
 lanes at once (ps2cpu.h `vu_arith`), the EE's work there fell 36 % on the desktop and 27 % on the
 laptop (21.9 -> 15.9 % of the time). It does not remove the late frames there, which the graphics
-threads cause (above); fast forward on the laptop is unchanged (bound by the graphics threads). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
+threads cause (above); fast forward on the laptop is unchanged (bound by the graphics threads).
+
+The graphics threads at the overkill (EP_PROF_THREAD, desktop): the feed thread spent as much in
+looking up the recompiled VU1 program (a 16 KB hash after every microcode upload) as in the
+programs; the game resends the same microcode (217,000 uploads in 5 s, 3,900 changing it). Fixed
+(only changed bytes count): feed thread -21 % at normal speed, -40 % in the heaviest 5 s. The GS
+thread is unchanged and now the busier one, its work spread over many functions (gs_hw_prim 6 %,
+copies 4 %, claim 3 %, ...). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
 at once the same exe read 6.2 / 7.1-7.5 instead of 5.0 / 5.5.
