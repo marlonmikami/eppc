@@ -349,6 +349,25 @@ static void changed(uint32_t lo, uint32_t hi, uint8_t gone) {
     for (uint32_t b = lo; b < hi; b++) { g_bgen[b] = g_gen; g_gone[b] = gone; }
 }
 
+/* GS memory is followed only while the pack can be drawn (scale 2 and up): at native it cost the
+ * GS thread a third more in battle effects, 30 fps after an overkill (owner, 2026-12-23). When the
+ * scale goes up, all of it counts as unknown until the game uploads it again (in battle: every
+ * frame), so no picture is chosen from memory that was not followed */
+int gs_hw_scale(void);
+static int following(void) {
+    static int was;
+    int now = gs_hw_scale() > 1;
+    if (now != was) {
+        was = now;
+        if (now) {
+            changed(0, NBLK, 1);
+            memset(g_clut_bad, 1, sizeof g_clut_bad);
+            g_clut_gen++;
+        }
+    }
+    return now;
+}
+
 static void put(const GsSurf *s, uint32_t x, uint32_t y, uint32_t v) {
     uint32_t a = gs_surf_addr(s, x, y), *m = g_mem;
     switch (s->psm) {
@@ -386,7 +405,7 @@ static void put_blocks8(const GsSurf *s, uint32_t x, uint32_t y, uint32_t w, uin
 
 void pack_hi_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t y, uint32_t w, uint32_t n,
                     const uint32_t *px) {
-    if (!g_pack_hi_on || !w || !n) return;
+    if (!g_pack_hi_on || !w || !n || !following()) return;
     GsSurf s;
     gs_surf_init(&s, psm, bp, bw);
     if (psm == PSMT8 && !((x | y | w) & 15) && n % (w * 16) == 0) put_blocks8(&s, x, y, w, n / w, px);
@@ -399,7 +418,7 @@ void pack_hi_upload(uint32_t psm, uint32_t bp, uint32_t bw, uint32_t x, uint32_t
 
 void pack_hi_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32_t sy, uint32_t dpsm, uint32_t dbp,
                   uint32_t dbw, uint32_t dx, uint32_t dy, uint32_t w, uint32_t h) {
-    if (!g_pack_hi_on || !w || !h) return;
+    if (!g_pack_hi_on || !w || !h || !following()) return;
     uint32_t lo, hi, a, b;
     gs_buf_range(sbp, sbw, spsm, sx + w, sy + h, &a, &b);
     gs_buf_range(dbp, dbw, dpsm, dx + w, dy + h, &lo, &hi);
@@ -417,7 +436,7 @@ void pack_hi_copy(uint32_t spsm, uint32_t sbp, uint32_t sbw, uint32_t sx, uint32
 }
 
 void pack_hi_drawn(uint32_t lo, uint32_t hi) {
-    if (!g_pack_hi_on) return;
+    if (!g_pack_hi_on || !following()) return;
     if (hi > NBLK) hi = NBLK;
     if (lo >= hi) return;
     for (uint32_t p = lo >> 5; p <= (hi - 1) >> 5; p++)
@@ -441,7 +460,7 @@ static int use_range(uint32_t lo, uint32_t hi) {
 /* gs.c clut_do, from g_mem */
 void pack_hi_clut(int t8, uint32_t cbp, uint32_t cpsm_full, uint32_t csm, uint32_t csa, uint32_t n, uint32_t cbw,
                   uint32_t cou, uint32_t cov) {
-    if (!g_pack_hi_on) return;
+    if (!g_pack_hi_on || !following()) return;
     uint32_t lo, hi;
     GsSurf s;
     gs_surf_init(&s, cpsm_full, cbp, csm == 0 ? 1 : cbw);

@@ -2142,3 +2142,15 @@ improved menuing: the first fade 60 frames, the five returns 1 frame, to its exi
   above SSE4.2 in the exe; all 16 rec*.txt routes play to their ends on it with the hardware renderer.
 - A comparison of screenshots first differed almost everywhere: the package's game had a fresh
   game.ini (another renderer, stretched). With the same settings: 0 pixels.
+
+## Texture pack at native resolution (2026-12-24)
+
+The owner saw frame drops after overkilling an enemy during a 3D attack, with the HD texture pack
+on at native resolution. Their log's slow windows: VU1 at 48-49 host cycles per pair (37 normally)
+and long display reads. Recording 17 replayed to its first overkill reproduced it: 37 without a
+pack, 37 with a shader, 51 with the pack. Cause: pack_hi.c shadows GS memory (to know which
+picture sits where) on every upload, copy and CLUT load, while pack pictures are drawn only at an
+internal resolution of 2x and above. Fix: it follows the GS only at 2x+ (`following()`); when the
+scale goes up, every block is marked changed and the CLUT cache invalidated, so the shadow starts
+clean. Measured: 38 at native with the pack; at 2x the pack is asked for the same pictures as
+before (630 of 656) at the same cost.

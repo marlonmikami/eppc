@@ -26,6 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-24): slowdowns after an overkill with the HD texture pack at native resolution**
+(the pack followed every GS upload though it draws only at 2x and above; HISTORY "Texture pack at
+native resolution").
+
 **Done (2026-12-21): processors without AVX2** (a player's
 i5-2500 crashed at start). The package carries the graphics code for AVX2 and for SSE4.2, the setup
 picks; older PCs get a clear message; docs/CPU_LEVELS.md. Confirmed 2026-12-22: the player's i5-2500
