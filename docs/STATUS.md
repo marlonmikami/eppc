@@ -45,9 +45,14 @@ GS thread (27-30 G cycles there, unchanged) is now the busier one; its work is s
 function over 6 %). Laptop: feed thread -14 % at normal speed, -28 % in the heaviest 5 s, fast
 forward 5 % faster; late frames at the overkill now rare with either build (0-2 per run); in those
 the GS thread works 22 ms (feed 17). Next if wanted: the GS thread. HISTORY "Resent microcode".
+
 **Open (found 2026-12-24): the software renderer stalls** (`EP_RENDERER=software`, also the dist
 build of 2026-12-23, one graphics core or two): "primitives skipped (GS behind)" grows without end,
 black or frozen picture; the GS workers wait in a serial job. Not the default renderer; not looked into yet.
+
+**Done (2026-12-24): slowdowns after an overkill with the HD texture pack at native resolution**
+(the pack followed every GS upload though it draws only at 2x and above; HISTORY "Texture pack at
+native resolution").
 
 **Done (2026-12-21): processors without AVX2** (a player's
 i5-2500 crashed at start). The package carries the graphics code for AVX2 and for SSE4.2, the setup
