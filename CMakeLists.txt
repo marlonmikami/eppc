@@ -206,6 +206,11 @@ set_target_properties(launcher PROPERTIES OUTPUT_NAME "Eternal Poison Recomp"
 # the input recorder's round-trip test (tests/pad_record_test.c): run it in an empty folder
 add_executable(pad_record_test tests/pad_record_test.c)
 target_include_directories(pad_record_test PRIVATE runtime/include runtime/src)
+# the VU0 vector arithmetic against its per-lane reference, bit for bit (tests/vu0_arith_test.c;
+# the same compile flags as the translated code)
+add_executable(vu0_arith_test tests/vu0_arith_test.c)
+target_include_directories(vu0_arith_test PRIVATE runtime/include)
+target_compile_options(vu0_arith_test PRIVATE -O2 -fwrapv -fno-strict-aliasing -ffp-contract=off -fno-fast-math)
 
 add_executable(gfxreplay tools/gfxreplay.c runtime/src/gs/vif.c runtime/src/gs/vu1.c runtime/src/gs/gfxrec.c
     runtime/src/frame_prof.c $<TARGET_OBJECTS:ep_vu1_images>)

@@ -124,5 +124,8 @@ frames the EE thread itself ran 22-23 ms, in every configuration: the next limit
 code, not the graphics. No difference from keeping both graphics threads in one L3 group (Zen 2 has
 two), from also keeping the EE in the other, from vsync off or from a window. The Vega's GS work:
 5-7 ms a vblank on average, 16 ms at most (EP_GS_STUDY). The exact renderer is GPU-bound there
-(the Direct3D present waits 25 G cycles in 30 s; 5-7 late frames). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
+(the Direct3D present waits 25 G cycles in 30 s; 5-7 late frames).
+
+The EE at the overkill (2026-12-24, desktop, EP_PROF): VU0 macro math was a third of its own work;
+done four lanes at once (ps2cpu.h `vu_arith`), the EE's work there fell 36 % (HISTORY "VU0 math"). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
 at once the same exe read 6.2 / 7.1-7.5 instead of 5.0 / 5.5.

@@ -171,7 +171,7 @@ means the diagnostic build (`tools/build.sh Diag`, slower, with a guest call sta
 | `EP_TRACE_IO=lo,hi` | log every hardware register write in a range (hex), with time and caller | runtime/src/hw.c |
 | `EP_DUMP_WORDS=a,b,...` | game variables (hex addresses) printed with the thread dump (EP_EXIT_AFTER, F12) | runtime/src/kernel.c |
 | `EP_VSYNC=false`, `EP_FULLSCREEN=false` | the `[Video]` settings for one run (tests that compare them without touching game.ini) | |
-| `EP_GS_SPLIT=0/1` (`[Video] gs_thread`), `EP_FEED_IN_LOCKSTEP=1` | the GS thread off / on; the graphics threads on in a lockstep replay (exact replays that still use the threads: timing them, races that must not change a picture). The 5 s perf lines then add "GS thread: busy" | docs/THREADS.md, docs/PERFORMANCE.md |
+| `EP_GS_SPLIT=0/1` (`[Video] gs_thread`), `EP_FEED_IN_LOCKSTEP=1` | the GS thread off / on; the graphics threads on in a lockstep replay (for timing them). Not always exact: the feed thread's timing can reach the game (recording 17: 1 run in 6 differs from the overkill on); check pictures in plain lockstep. The 5 s perf lines then add "GS thread: busy" | docs/THREADS.md, docs/PERFORMANCE.md |
 | `EP_FEED_CHECK` / `EP_FEED_SERIAL` / `EP_FEED_INLINE` / `EP_FEED_FRAMES=n` | graphics feed thread diagnosis: checksum ring items / never overlap the EE / process ring items on the EE / max frames of lag | runtime/src/gfx.c |
 | `EP_FRAME_PROFILE=from,to` | per-frame time per component (game code, VU1, VIF1, GS kick, waiting, ...) into `frameprof.csv` + a slow-frame summary | docs/FRAME_PROFILER.md |
 | `EP_FPS=1` | Hz / game fps / drawn fps once a second | |

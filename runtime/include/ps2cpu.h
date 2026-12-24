@@ -10,6 +10,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include <emmintrin.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -416,19 +417,23 @@ static inline U128 mmi_pmfhl(Cpu *c, int fmt) {
 }
 
 /* ---- VU0 macro mode ----------------------------------------------------- */
+/* forced inline: every call passes constants (operation, operand kind, dest mask), which fold
+ * away only when inlined; left to the compiler, each file got one generic out-of-line copy that
+ * decided them per call (a third of the EE's own work in a 3D attack, 2026-12-24) */
+#define VU_INLINE static inline __attribute__((always_inline))
 #define VF(n) (c->vf[n])
 static inline float vu_fix(float v) { return fpu_fix(v); }
-static inline void vu_write(Cpu *c, int ft, int dest, const float v[4]) {
+VU_INLINE void vu_write(Cpu *c, int ft, int dest, const float v[4]) {
     if (ft == 0) return;
     for (int k = 0; k < 4; k++)
         if (dest & (8 >> k)) c->vf[ft].f[k] = vu_fix(v[k]);
 }
-static inline void vu_acc(Cpu *c, int dest, const float v[4]) {
+VU_INLINE void vu_acc(Cpu *c, int dest, const float v[4]) {
     for (int k = 0; k < 4; k++)
         if (dest & (8 >> k)) c->vacc.f[k] = vu_fix(v[k]);
 }
 /* operand t: per component, or one broadcast component, or Q/I */
-static inline float vu_t(Cpu *c, int kind, int ft, int bc, int k) {
+VU_INLINE float vu_t(Cpu *c, int kind, int ft, int bc, int k) {
     switch (kind) {
     case 0: return c->vf[ft].f[k];
     case 1: return c->vf[ft].f[bc];
@@ -439,7 +444,7 @@ static inline float vu_t(Cpu *c, int kind, int ft, int bc, int k) {
 enum { VOP_ADD, VOP_SUB, VOP_MUL, VOP_MADD, VOP_MSUB, VOP_MAX, VOP_MIN };
 /* MAC flags of a result (bit 3-k zero, 7-k sign, for the dest fields) and the
  * STATUS Z/S bits with their sticky copies; EE code tests them with cfc2 */
-static inline void vu_flags(Cpu *c, int dest, const float r[4]) {
+VU_INLINE void vu_flags(Cpu *c, int dest, const float r[4]) {
     uint32_t mac = 0;
     for (int k = 0; k < 4; k++) {
         if (!(dest & (8 >> k))) continue;
@@ -451,7 +456,8 @@ static inline void vu_flags(Cpu *c, int dest, const float r[4]) {
     uint32_t st = (c->vi[VI_STATUS] & ~3u) | ((mac & 0xF) ? 1u : 0u) | ((mac & 0xF0) ? 2u : 0u);
     c->vi[VI_STATUS] = st | ((st & 3u) << 6);
 }
-static inline void vu_arith(Cpu *c, int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
+/* the per-lane rules (the reference for the vector version below) */
+static inline void vu_arith_ref(Cpu *c, int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
     float r[4];
     for (int k = 0; k < 4; k++) {
         float a = fpu_in(c->vf[fs].f[k]), b = fpu_in(vu_t(c, kind, ft, bc, k)), acc = c->vacc.f[k];
@@ -467,6 +473,64 @@ static inline void vu_arith(Cpu *c, int op, int kind, int toacc, int dest, int f
     }
     if (op != VOP_MAX && op != VOP_MIN) vu_flags(c, dest, r);
     if (toacc) vu_acc(c, dest, r); else vu_write(c, fd, dest, r);
+}
+/* vu_arith on all four lanes at once (SSE2), with the same results as the per-lane rules above
+ * (operands: exponent 0 reads as a signed 0, exponent 255 as +-FLT_MAX; results the same; MAC
+ * and STATUS from the stored results). The per-lane version is kept as vu_arith_ref, and
+ * tests/vu0_arith_test.c compares both bit for bit on random and special values. */
+VU_INLINE __m128 vu_fix4(__m128 v) {        /* fpu_in and fpu_fix, which agree, on 4 lanes */
+    __m128i u = _mm_castps_si128(v);
+    __m128i e = _mm_and_si128(u, _mm_set1_epi32(0x7F800000));
+    __m128i sgn = _mm_and_si128(u, _mm_set1_epi32((int)0x80000000u));
+    __m128i z = _mm_cmpeq_epi32(e, _mm_setzero_si128());
+    __m128i inf = _mm_cmpeq_epi32(e, _mm_set1_epi32(0x7F800000));
+    __m128i big = _mm_or_si128(sgn, _mm_set1_epi32((int)FLT_MAXBITS));
+    u = _mm_or_si128(_mm_andnot_si128(_mm_or_si128(z, inf), u),
+                     _mm_or_si128(_mm_and_si128(z, sgn), _mm_and_si128(inf, big)));
+    return _mm_castsi128_ps(u);
+}
+VU_INLINE __m128i vu_lanes(int dest) {      /* dest bit 8 >> k selects lane k (x = lane 0) */
+    return _mm_set_epi32(dest & 1 ? -1 : 0, dest & 2 ? -1 : 0, dest & 4 ? -1 : 0, dest & 8 ? -1 : 0);
+}
+VU_INLINE void vu_arith(Cpu *c, int op, int kind, int toacc, int dest, int fd, int fs, int ft, int bc) {
+    __m128 a = vu_fix4(_mm_loadu_ps(c->vf[fs].f)), b;
+    switch (kind) {
+    case 0: b = _mm_loadu_ps(c->vf[ft].f); break;
+    case 1: b = _mm_set1_ps(c->vf[ft].f[bc]); break;
+    case 2: { float q; memcpy(&q, &c->vi[VI_Q], 4); b = _mm_set1_ps(q); break; }
+    default: { float i; memcpy(&i, &c->vi[VI_I], 4); b = _mm_set1_ps(i); break; }
+    }
+    b = vu_fix4(b);
+    __m128 acc = _mm_loadu_ps(c->vacc.f), r;
+    switch (op) {
+    case VOP_ADD: r = _mm_add_ps(a, b); break;
+    case VOP_SUB: r = _mm_sub_ps(a, b); break;
+    case VOP_MUL: r = _mm_mul_ps(a, b); break;
+    case VOP_MADD: r = _mm_add_ps(acc, _mm_mul_ps(a, b)); break;
+    case VOP_MSUB: r = _mm_sub_ps(acc, _mm_mul_ps(a, b)); break;
+    case VOP_MAX: r = _mm_max_ps(a, b); break;          /* a > b ? a : b, as the rule */
+    default: r = _mm_min_ps(a, b); break;               /* a < b ? a : b */
+    }
+    r = vu_fix4(r);
+    __m128i m = vu_lanes(dest), ru = _mm_castps_si128(r);
+    if (op != VOP_MAX && op != VOP_MIN) {
+        /* movemask: bit k for lane k; MAC wants bit 3-k (zero) and 7-k (sign) */
+        static const uint8_t rev4[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
+        __m128i zero = _mm_cmpeq_epi32(_mm_and_si128(ru, _mm_set1_epi32(0x7F800000)), _mm_setzero_si128());
+        int zm = _mm_movemask_ps(_mm_castsi128_ps(_mm_and_si128(zero, m)));
+        int sm = _mm_movemask_ps(_mm_castsi128_ps(_mm_and_si128(ru, m)));
+        uint32_t mac = rev4[zm] | ((uint32_t)rev4[sm] << 4);
+        c->vi[VI_MAC] = mac;
+        uint32_t st = (c->vi[VI_STATUS] & ~3u) | (zm ? 1u : 0u) | (sm ? 2u : 0u);
+        c->vi[VI_STATUS] = st | ((st & 3u) << 6);
+    }
+    if (toacc) {
+        __m128i o = _mm_castps_si128(acc);
+        _mm_storeu_ps(c->vacc.f, _mm_castsi128_ps(_mm_or_si128(_mm_and_si128(m, ru), _mm_andnot_si128(m, o))));
+    } else if (fd != 0) {
+        __m128i o = _mm_castps_si128(_mm_loadu_ps(c->vf[fd].f));
+        _mm_storeu_ps(c->vf[fd].f, _mm_castsi128_ps(_mm_or_si128(_mm_and_si128(m, ru), _mm_andnot_si128(m, o))));
+    }
 }
 static inline void vu_opmula(Cpu *c, int fs, int ft) {
     U128 s = c->vf[fs], t = c->vf[ft];

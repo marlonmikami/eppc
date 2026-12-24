@@ -2181,3 +2181,36 @@ other): no difference on the 5700U; Windows spreads all three threads over every
 The Direct3D present's waiting varied 12x between two one-core runs (thermal or driver state), so
 it is no measure of the split. Results: PERFORMANCE.md. On the way: the software renderer stalls,
 in the dist build too (STATUS open items).
+
+## VU0 math four lanes at once (2026-12-24)
+
+Why: on the owner's laptop the late frames left at recording 17's overkill had the EE thread
+running 22-23 ms. Profile (EP_PROF=288,296, the overkill at normal speed, desktop): of the EE's
+own work (17.6 % of the time; the rest waits for the next vblank), a third was `vu_arith`, the VU0
+macro arithmetic (COP2 vadd/vmul/vmadd... in the game's own code, e.g. a 4x4 matrix product at
+001bf408).
+
+Cause: `vu_arith` is a static inline function taking constants (operation, operand kind, dest
+mask), but the compiler kept it out of line: one generic copy per generated file, deciding all of
+them per call, each lane on its own (denormal and infinity checks before and after, MAC flags
+bit by bit). The matrix function compiled to 4,336 instructions for its 16 vector operations.
+
+Fix, in two steps, each checked: (1) always_inline: EE work -14 %; (2) the operation on all four
+lanes with SSE2 (the translated code is built for baseline x86-64), the same rules as masks: an
+operand or result with exponent 0 is a signed zero, exponent 255 is +-FLT_MAX; MAX/MIN as
+`_mm_max_ps(a, b)` / `_mm_min_ps(a, b)`, which are exactly `a > b ? a : b` / `a < b ? a : b`
+(the order matters for +0/-0); MAC from two movemasks through a 4-bit reversal. The per-lane
+version stays as `vu_arith_ref`; tests/vu0_arith_test.c runs both on random and special values
+(18 M cases in 3 s, FTZ/DAZ as on the EE) and caught both planted mistakes (a wrong table entry
+in 72 cases, swapped MAX operands in 744). Result: 1,086 instructions for that function, EE work
+at the overkill 17.6 % -> 11.2 % of the time (-36 %, two runs each, side by side); pictures of
+recordings 17, 12 and 0 identical (3 runs each, plain lockstep).
+
+Flags could not simply be dropped: the game reads MAC (7 places, right after an operation),
+returns STATUS from two helpers, and one loop (00334590) tests the sticky bits, which collect
+every operation since they were last cleared.
+
+On the way: replays with EP_FEED_IN_LOCKSTEP=1 are not always identical (recording 17 from the
+overkill on: 1 run in 6 differs, on one graphics core and on two, old build and new). The feed
+thread's timing reaches the game there, which is why lockstep switches it off; check exactness
+in plain lockstep (all runs identical).

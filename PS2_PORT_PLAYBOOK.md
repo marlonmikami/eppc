@@ -820,3 +820,9 @@ is now handled.
   before 2013 with an illegal instruction and no hint. Where the player's PC compiles the game, keep the
   processor-specific code in one library, ship it per level and let the setup pick (docs/CPU_LEVELS.md).
   Keep SIMD in plain C where the compiler manages it.
+- **"static inline" is a request; check the hot helpers were inlined** (2026-12-24): the VU0 macro
+  helper took constants (operation, operand kind, lane mask) that fold away only when inlined, but
+  the compiler kept one generic copy per generated file: a third of the EE's own work in a 3D
+  attack. `llvm-nm <exe> | grep <helper>` shows such copies; force the inline, then do the lanes
+  together (SSE), and keep the per-lane version as the reference for a bit-exact offline test
+  with special values (and plant a mistake once to see the test fail).
