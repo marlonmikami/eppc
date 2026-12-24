@@ -52,6 +52,12 @@ function over 6 %). Laptop: feed thread -14 % at normal speed, -28 % in the heav
 forward 5 % faster; late frames at the overkill now rare with either build (0-2 per run); in those
 the GS thread works 22 ms (feed 17). Next if wanted: the GS thread. HISTORY "Resent microcode".
 
+**Next (owner, 2026-12-24): Select + Start reaches the game** (the menu combo skips a movie, for
+one). The game reads the pad through libpad (scePadRead f_00334f08 -> pad block 0x004cabe0), so
+iop_pad.c `pad_read_host`, which already holds buttons back for the Jukebox and the dialogue log,
+can hide Start while Select is held. Check first whether the game uses Select + Start itself.
+Look at it soon, with the software renderer stall below (owner: "in a little while").
+
 **Open (found 2026-12-24): the software renderer stalls** (`EP_RENDERER=software`, also the dist
 build of 2026-12-23, one graphics core or two): "primitives skipped (GS behind)" grows without end,
 black or frozen picture; the GS workers wait in a serial job. Not the default renderer; not looked into yet.
