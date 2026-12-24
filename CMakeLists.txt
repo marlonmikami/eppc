@@ -153,6 +153,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/sound_check.c
     runtime/src/eh.c
     runtime/src/iop_pad.c
+    runtime/src/pad_combo.c
     runtime/src/pad_script.c
     runtime/src/frame_prof.c
     runtime/src/perf_hud.c
@@ -218,6 +219,8 @@ set_target_properties(launcher PROPERTIES OUTPUT_NAME "Eternal Poison Recomp"
 # the input recorder's round-trip test (tests/pad_record_test.c): run it in an empty folder
 add_executable(pad_record_test tests/pad_record_test.c)
 target_include_directories(pad_record_test PRIVATE runtime/include runtime/src)
+# the controller menu combination kept from the game (tests/pad_combo_test.c)
+add_executable(pad_combo_test tests/pad_combo_test.c runtime/src/pad_combo.c)
 # the VU0 vector arithmetic against its per-lane reference, bit for bit (tests/vu0_arith_test.c;
 # the same compile flags as the translated code)
 add_executable(vu0_arith_test tests/vu0_arith_test.c)

@@ -93,7 +93,9 @@ Asked once (`[General] first_start_asked`); never with a game.ini from an older 
 **Combinations the game itself would react to:** its SoftReset (L1 + R1 + Select + Start) is
 switched off (config/code_patches.txt `no_reset_combo`; owner 2026-12-11: no reset combo,
 someone could hit it by accident; the menu has Restart game). With a controller, Back + Start
-(Select + Start) also opens the menu, so the game sees Select + Start too.
+opens the menu; a Start pressed while Back is held is kept from the game until it is released
+(owner, 2026-12-24: the combination skipped movies), runtime/src/pad_combo.c. The game still
+sees Back as Select, and a Start pressed before Back.
 
 ## Changes to the gameplay
 

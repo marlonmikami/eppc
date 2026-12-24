@@ -97,8 +97,10 @@ static void pad_read_host(PadState *s) {
         WORD b = x.wButtons;
         ff = controls_pad_down(CTL_FF, b, x.bLeftTrigger, x.bRightTrigger);
         fps = controls_pad_down(CTL_FPS, b, x.bLeftTrigger, x.bRightTrigger);
-        /* [Controls] in game.ini (controls.c; the settings menu changes it) */
-        s->buttons |= controls_from_pad(b, x.bLeftTrigger, x.bRightTrigger);
+        /* [Controls] in game.ini (controls.c; the settings menu changes it); Start pressed
+         * while Back is held opens the settings menu (overlay.cpp) and is not the game's */
+        WORD pad_menu_start_filter(WORD b);
+        s->buttons |= controls_from_pad(pad_menu_start_filter(b), x.bLeftTrigger, x.bRightTrigger);
         s->lx = axis(x.sThumbLX);
         s->ly = axis_inv(x.sThumbLY);
         s->rx = axis(x.sThumbRX);
