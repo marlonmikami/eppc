@@ -54,6 +54,8 @@ typedef struct PerfView {
     int uneven, drops, disc_reads, disc_slow, shaders, skipped, sound_gaps;   /* over the graph's span */
     int async, gpu;                             /* feed thread on; GPU time known */
     char renderer[64];
+    float gs_ms;                                /* the GS thread's busy time per vblank */
+    int split;                                  /* the GS thread is on (gfx.c, EP_GS_SPLIT) */
 } PerfView;
 void perf_view(PerfView *v);
 

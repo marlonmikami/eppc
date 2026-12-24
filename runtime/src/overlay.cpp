@@ -159,6 +159,7 @@ static const Hint k_hints[] = {
     {"Video", "hdr_peak", K_INT, NULL, 80, 10000, true, "HDR peak highlights (nits)", nullptr, 5},
     {"Video", "hdr_saturation", K_FLOAT, NULL, 0.5, 2, true, "HDR saturation"},
     {"Video", "graphics_thread", K_BOOL, NULL, 0, 0, false, "Graphics on its own core"},
+    {"Video", "gs_thread", K_BOOL, NULL, 0, 0, false, "Graphics on two cores"},
     {"Video", "frame_skip", K_BOOL, NULL, 0, 0, false, "Frame skip"},
 };
 static const Hint *hint_of(const char *sec, const char *key) {
@@ -355,7 +356,8 @@ static void draw_perf(int width, int height) {
     {
         char gpu[32];
         if (v.gpu) snprintf(gpu, sizeof gpu, "%.1f ms", v.gpu_ms); else snprintf(gpu, sizeof gpu, "-");
-        if (v.async) perf_text(dl, fs, p, white, "graphics thread %.1f ms   GPU %s", v.feed_ms, gpu);
+        if (v.split) perf_text(dl, fs, p, white, "graphics threads %.1f + %.1f ms   GPU %s", v.feed_ms, v.gs_ms, gpu);
+        else if (v.async) perf_text(dl, fs, p, white, "graphics thread %.1f ms   GPU %s", v.feed_ms, gpu);
         else perf_text(dl, fs, p, white, "graphics on the game thread   GPU %s", gpu);
     }
     perf_text(dl, fs, p, v.drops || v.uneven || v.skipped || v.sound_gaps ? IM_COL32(255, 160, 80, 255) : grey,
@@ -885,7 +887,7 @@ static const Group k_video_groups[] = {
     {"Display", {"fullscreen", "scale", "smooth", "vsync", "show_fps"}, NULL},
     {"Game picture", {"flicker_filter", "button_prompts"}, NULL},
     {"HDR", {"hdr", "hdr_brightness", "hdr_peak", "hdr_saturation"}, NULL},
-    {"Performance", {"renderer", "graphics_thread", "frame_skip"}, NULL},
+    {"Performance", {"renderer", "graphics_thread", "gs_thread", "frame_skip"}, NULL},
     {"Upscaling (Work in progress)", {"resolution_scale", "hd_pack", "widescreen"}, NULL},   /* owner, 2026-12-12, 12-15 */
 };
 static const Group k_shader_groups[] = {

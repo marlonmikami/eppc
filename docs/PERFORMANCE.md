@@ -97,5 +97,21 @@ Measure GPU time with `EP_GS_STUDY=1` ("gpu t" lines in game.log).
 
 ## Next
 
-The hardware renderer (docs/HARDWARE_RENDERER.md). On the CPU side, for weaker CPUs: split the
-graphics thread, reuse VU1 results, VU1 in parallel, later VU1 on the GPU (docs/ROADMAP.md C).
+The hardware renderer (docs/HARDWARE_RENDERER.md). On the CPU side, for weaker CPUs: reuse VU1
+results, VU1 in parallel, later VU1 on the GPU (docs/ROADMAP.md C).
+
+## The graphics work on two cores (2026-12-24)
+
+`[Video] gs_thread`: the feed thread runs VIF1 and VU1; the GIF, the GS front end and the
+renderer run on a GS thread behind a queue (docs/THREADS.md). Recording 17 replayed exactly to its
+first overkill (EP_FEED_IN_LOCKSTEP=1, hardware renderer, 2 runs per mode, same load), busy per 5 s:
+
+| stretch | one thread | feed thread | GS thread |
+| --- | --- | --- | --- |
+| after the overkill (the heaviest) | 10.0 G cycles | 5.0 | 5.5-5.7 |
+| the 3D attack | 7.5 | 4.35 | 4.1 |
+| a battle turn | 5.9 | 3.15 | 3.3 |
+
+The busiest core does 43 % less in the heaviest stretch; both together about 7 % more than one
+thread. Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
+at once the same exe read 6.2 / 7.1-7.5 instead of 5.0 / 5.5.

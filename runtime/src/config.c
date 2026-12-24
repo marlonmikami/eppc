@@ -143,6 +143,10 @@ static const Option k_options[] = {
      "Do the graphics work (the PS2's VIF1, VU1 and GS) on its own processor core, beside the game, as the PS2's "
      "own units ran beside its main processor: steadier frame rates in heavy 3D scenes. Each frame is still "
      "finished by the next screen refresh, so input delay is unchanged. false: all on one core (true/false)."},
+    {"Video", "gs_thread", "true", "EP_GS_SPLIT",
+     "Split the graphics work over two processor cores: one runs the PS2's VIF1 and VU1, the other its GS "
+     "and the drawing, side by side as on the PS2. About half the time per frame on the busiest core in heavy "
+     "3D scenes, for slower processors. Needs graphics_thread. false: all graphics work on one core (true/false)."},
     {"Video", "frame_skip", "true", NULL,
      "Skip drawing a frame when the renderer falls behind, so the game keeps full speed (true/false)."},
     {"Controls", "cross", "A", NULL,

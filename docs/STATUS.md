@@ -26,6 +26,12 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Done (2026-12-24, branch `split-graphics-thread`): the graphics work on two cores** (`[Video]
+gs_thread`, on): VIF1+VU1 on the feed thread, the GIF/GS/renderer on a GS thread. The busiest core
+-43 % after an overkill; pictures identical (42 exact replays), thread checker clean. Waiting for the
+owner's laptop test (build/wt-main/build/laptop_split: two bats, recording 17 to its first overkill).
+PERFORMANCE.md, HISTORY "The graphics work on two cores".
+
 **Done (2026-12-21): processors without AVX2** (a player's
 i5-2500 crashed at start). The package carries the graphics code for AVX2 and for SSE4.2, the setup
 picks; older PCs get a clear message; docs/CPU_LEVELS.md. Confirmed 2026-12-22: the player's i5-2500

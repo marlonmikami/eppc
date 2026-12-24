@@ -2142,3 +2142,33 @@ improved menuing: the first fade 60 frames, the five returns 1 frame, to its exi
   above SSE4.2 in the exe; all 16 rec*.txt routes play to their ends on it with the hardware renderer.
 - A comparison of screenshots first differed almost everywhere: the package's game had a fresh
   game.ini (another renderer, stretched). With the same settings: 0 pixels.
+
+## The graphics work on two cores (2026-12-24)
+
+Why: the owner asked what a weaker PC needs. The graphics feed thread did VIF1, VU1 and the GS
+side one after another; after an overkill it needed 12-15 ms a frame on the owner's Ryzen 5 5600
+(16.7 ms budget), so a processor with two thirds of its speed would drop to 30 fps there.
+
+What: gfx.c `gsq_*`: a second ring after the feed thread. gif.c `gif_transfer` follows the tags
+only (the same parser with `dry`, own path state `g_front`) to return how much a path takes, and
+queues the data; the GS thread runs `gif_execute` (the real parse and GS writes) and the ordered
+calls (flip, display registers), holding `g_gpu_lock`; the feed thread no longer takes it.
+`feed_drain` (each vblank, screenshots, EE reads of graphics state) waits for both rings. Nothing
+comes back from the GS side: VIF1 and VU1 reach the GS only through the GIF, and the GS events go
+to the EE as delayed interrupts anyway. Off with the stream recorder and the feed diagnosis modes.
+
+Measured: PERFORMANCE.md (busiest core 10.0 -> 5.7 G cycles per 5 s after the overkill). The
+measurement needed the threads in a lockstep replay: test replays run in lockstep, where the feed
+thread is normally off (everything on the EE thread), so the first comparison measured nothing;
+`EP_FEED_IN_LOCKSTEP=1` keeps it on, and the replays stayed exact. Running both modes at once
+skewed the numbers by ~25 %: compare each mode under the same load.
+
+Checked: 7 recordings (0, 4, 6, 7, 10, 12, 14) with shots at fixed times, a one-thread reference
+and 6 split runs each, every run to its last step: 42 of 42 pixel-identical (recording 14 on the
+exact renderer too). Live clock: the Diag build (thread checker) on four recordings, 0 failed
+checks; recordings 0 and 12, 12 split and 12 one-thread runs each: no errors (two "STUCK" verdicts
+were runs on an empty transition frame at their exit step, still drawing and taking input).
+Fast forward is faster too: it is bound by the graphics thread. Not covered by the checker: both
+graphics threads have the role TC_GFX. The package built from the branch set up from the disc and
+played the overkill replay in both modes.
+

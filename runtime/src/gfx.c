@@ -176,6 +176,106 @@ static void feed_call(void (*fn)(void *), void *arg) {
     feed_put(FEED_CALL, p, sizeof p, NULL, 0);
 }
 
+/* ---- the GS thread ([Video] gs_thread, EP_GS_SPLIT) --------------------------------------------------
+ * The feed thread's work in two: it runs VIF1 and the VU1 programs; what goes to the GS (the
+ * GIF's three paths: XGKICK, VIF1 DIRECT, GIF DMA) and the ordered calls (display flip,
+ * display registers) go on in this queue, in their order, to the GS thread, which runs the GIF,
+ * the GS front end and the renderer (with g_gpu_lock). On the PS2 VU1 and the GS work side by
+ * side too. The feed thread needs only how much of each transfer a path takes (gif.c follows
+ * the tags for that); nothing comes back. feed_drain waits for both. */
+enum { GSQ_WRAP = 0, GSQ_GIF = 1, GSQ_CALL = 2 };
+#define GSQ_SIZE (8u << 20)
+static uint8_t *g_gsq;
+static volatile uint64_t g_gsq_w, g_gsq_r;
+static volatile LONG g_gsq_sleeping;
+static int g_split;
+static uint64_t g_gsq_full_cyc;                 /* the feed thread waited for room */
+static uint64_t g_gsq_lock_cyc, g_gsq_call_cyc, g_gsq_call_n;   /* the GS thread waited for the GPU lock; its calls */
+extern uint64_t g_perf_gs_cyc;                  /* the GS thread's work (perf_hud.c) */
+uint64_t g_perf_gs_cyc;
+extern int g_gif_split;
+extern void (*gif_split_hook)(int path, const void *data, uint32_t qwc);
+uint32_t gif_execute(int path, const void *data, uint32_t qwc);
+
+static void gsq_put(uint32_t kind, uint32_t arg, const void *a, uint32_t na) {
+    uint32_t need = 16 + ((na + 15) & ~15u);
+    uint64_t t0 = 0;
+    for (int tries = 0;; tries++) {
+        uint64_t w = g_gsq_w, r = __atomic_load_n(&g_gsq_r, __ATOMIC_ACQUIRE);
+        uint32_t off = (uint32_t)(w % GSQ_SIZE), to_end = GSQ_SIZE - off;
+        uint32_t want = need + (to_end < need ? to_end : 0);
+        if (w + want - r <= GSQ_SIZE) {
+            if (to_end < need) {
+                uint32_t hdr[4] = {GSQ_WRAP, 0, 0, 0};
+                memcpy(g_gsq + off, hdr, to_end < 16 ? to_end : 16);
+                w += to_end;
+                off = 0;
+            }
+            uint32_t hdr[4] = {kind, arg, na, 0};
+            if (na) memcpy(g_gsq + off + 16, a, na);
+            memcpy(g_gsq + off, hdr, 16);
+            __atomic_store_n(&g_gsq_w, w + need, __ATOMIC_RELEASE);
+            if (g_gsq_sleeping) WakeByAddressAll((void *)&g_gsq_w);
+            if (tries) g_gsq_full_cyc += __builtin_ia32_rdtsc() - t0;
+            return;
+        }
+        if (!tries) t0 = __builtin_ia32_rdtsc();
+        SwitchToThread();
+    }
+}
+static void gsq_gif(int path, const void *data, uint32_t qwc) { gsq_put(GSQ_GIF, (uint32_t)path, data, qwc * 16); }
+
+static int gsq_process_one(void) {
+    uint64_t r = g_gsq_r;
+    uint64_t w = __atomic_load_n(&g_gsq_w, __ATOMIC_ACQUIRE);
+    if (r == w) return 0;
+    uint32_t off = (uint32_t)(r % GSQ_SIZE), hdr[4];
+    if (GSQ_SIZE - off < 16) { __atomic_store_n(&g_gsq_r, r + (GSQ_SIZE - off), __ATOMIC_RELEASE); return 1; }
+    memcpy(hdr, g_gsq + off, 16);
+    if (hdr[0] == GSQ_WRAP) { __atomic_store_n(&g_gsq_r, r + (GSQ_SIZE - off), __ATOMIC_RELEASE); return 1; }
+    const uint8_t *data = g_gsq + off + 16;
+    uint64_t c0 = __builtin_ia32_rdtsc();
+    gpu_lock();
+    uint64_t c1 = __builtin_ia32_rdtsc();
+    g_gsq_lock_cyc += c1 - c0;
+    if (hdr[0] == GSQ_GIF) gif_execute((int)hdr[1], data, hdr[2] / 16);
+    else if (hdr[0] == GSQ_CALL) {
+        g_gsq_call_n++;
+        void *p[2];
+        memcpy(p, data, sizeof p);
+        ((void (*)(void *))p[0])(p[1]);
+    }
+    uint64_t c2 = __builtin_ia32_rdtsc();
+    if (hdr[0] != GSQ_GIF) g_gsq_call_cyc += c2 - c1;
+    gpu_unlock();
+    g_perf_gs_cyc += c2 - c0;
+    __atomic_store_n(&g_gsq_r, r + 16 + ((hdr[2] + 15) & ~15u), __ATOMIC_SEQ_CST);
+    if (g_feed_drainers) WakeByAddressAll((void *)&g_gsq_r);
+    return 1;
+}
+
+static DWORD WINAPI gsq_thread(LPVOID arg) {
+    (void)arg;
+    tc_thread(TC_GFX, "GS");
+    _mm_setcsr(_mm_getcsr() | 0x8040);
+    frame_prof_thread("gs", "idle");
+    wd_register_thread("GS");
+    for (;;) {
+        if (gsq_process_one()) continue;
+        uint64_t r = g_gsq_r;
+        int spins = 0;
+        while (__atomic_load_n(&g_gsq_w, __ATOMIC_ACQUIRE) == r && spins < 20000) { __builtin_ia32_pause(); spins++; }
+        if (__atomic_load_n(&g_gsq_w, __ATOMIC_ACQUIRE) != r) continue;
+        InterlockedIncrement(&g_gsq_sleeping);
+        if (__atomic_load_n(&g_gsq_w, __ATOMIC_SEQ_CST) == r) {
+            uint64_t seen = r;
+            WaitOnAddress((volatile void *)&g_gsq_w, &seen, sizeof seen, 20);
+        }
+        InterlockedDecrement(&g_gsq_sleeping);
+    }
+    return 0;
+}
+
 /* processes the oldest item of the ring, if any (returns 0 when empty) */
 static int g_fp_work = -1;
 static int feed_process_one(void) {
@@ -211,19 +311,20 @@ static int feed_process_one(void) {
     uint64_t c0 = __builtin_ia32_rdtsc();
     if (g_fp_work < 0) g_fp_work = frame_prof_category("vif1_dma");   /* exclusive of the VU1 runs and kicks inside */
     FP_PUSH(g_fp_work);
-    gpu_lock();
+    if (!g_split) gpu_lock();           /* split: only the GS thread uses the GPU */
     switch (kind) {
     case FEED_VIF1: proc_vif1((const uint32_t *)data, hdr[2] / 16); break;
     case FEED_PATH3: proc_path3((const uint32_t *)data, hdr[2] / 16); break;
     case FEED_CALL: {
         void *p[2];
         memcpy(p, data, sizeof p);
-        proc_call((void (*)(void *))p[0], p[1]);
+        if (g_split) gsq_put(GSQ_CALL, 0, p, sizeof p);
+        else proc_call((void (*)(void *))p[0], p[1]);
         break;
     }
     default: break;
     }
-    gpu_unlock();
+    if (!g_split) gpu_unlock();
     FP_POP();
     uint64_t busy = __builtin_ia32_rdtsc() - c0;
     g_feed_busy_cyc += busy;
@@ -265,7 +366,8 @@ static void gfx_ordered(void (*fn)(void *), void *arg) {
 static void feed_drain(void) {
     if (!g_async) return;
     uint64_t w = g_feed_w;
-    if (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) >= w) return;
+    if (__atomic_load_n(&g_feed_r, __ATOMIC_ACQUIRE) >= w &&
+        (!g_split || __atomic_load_n(&g_gsq_r, __ATOMIC_ACQUIRE) >= __atomic_load_n(&g_gsq_w, __ATOMIC_ACQUIRE))) return;
     static int fp_cat = -1;
     if (fp_cat < 0) fp_cat = frame_prof_category("feed_drain");
     FP_PUSH(fp_cat);
@@ -278,6 +380,14 @@ static void feed_drain(void) {
         uint64_t r = __atomic_load_n(&g_feed_r, __ATOMIC_SEQ_CST);
         if (r >= w) break;
         WaitOnAddress((volatile void *)&g_feed_r, &r, sizeof r, 2);
+    }
+    if (g_split) {                      /* and what it passed on to the GS thread */
+        uint64_t gw = __atomic_load_n(&g_gsq_w, __ATOMIC_SEQ_CST);
+        for (;;) {
+            uint64_t r = __atomic_load_n(&g_gsq_r, __ATOMIC_SEQ_CST);
+            if (r >= gw) break;
+            WaitOnAddress((volatile void *)&g_gsq_r, &r, sizeof r, 2);
+        }
     }
     InterlockedDecrement(&g_feed_drainers);
     g_perf_ee_wait_cyc += __builtin_ia32_rdtsc() - t0;
@@ -1363,6 +1473,14 @@ static void vsync(void) {
                    g_feed_busy_cyc / 1e6, g_vu1_cycles / 1e6, g_feed_wait_cyc / 1e6, g_feed_maxfill / 1048576.0);
             g_vu1_cycles = 0;
             g_feed_busy_cyc = g_feed_wait_cyc = g_feed_maxfill = 0;
+            if (g_split) {
+                static uint64_t last_gs_cyc;
+                ep_log("perf", "GS thread: busy %.0f Mcycles (waiting for the GPU lock %.0f, %llu calls %.0f); the feed thread waited %.0f Mcycles for room in its queue",
+                       (g_perf_gs_cyc - last_gs_cyc) / 1e6, g_gsq_lock_cyc / 1e6, (unsigned long long)g_gsq_call_n,
+                       g_gsq_call_cyc / 1e6, g_gsq_full_cyc / 1e6);
+                last_gs_cyc = g_perf_gs_cyc;
+                g_gsq_full_cyc = g_gsq_lock_cyc = g_gsq_call_cyc = g_gsq_call_n = 0;
+            }
         }
         g_presents = g_black_presents = 0;
         last_t = now; last_gs = g_gs_time;
@@ -1445,8 +1563,9 @@ void gfx_init(void) {
      * EP_ASYNC_GS=0/1 overrides for tests). With the VU1 speedups it holds the
      * 3D attack at 60 fps; each frame's work is done by the next vblank
      * (vblank_sync_hook), so there is no extra input lag. */
-    /* not in lockstep: the feed thread's timing would reach the game (GS interrupts) */
-    if (config_bool("Video", "graphics_thread") && !clock_lockstep()) {
+    /* not in lockstep: the feed thread's timing would reach the game (GS interrupts).
+     * EP_FEED_IN_LOCKSTEP=1 (measuring): on all the same, for timing a lockstep replay */
+    if (config_bool("Video", "graphics_thread") && (!clock_lockstep() || getenv("EP_FEED_IN_LOCKSTEP"))) {
         g_feed = (uint8_t *)malloc(FEED_SIZE);
         g_feed_check = getenv("EP_FEED_CHECK") != NULL;
         g_feed_serial = getenv("EP_FEED_SERIAL") != NULL;
@@ -1458,10 +1577,21 @@ void gfx_init(void) {
         g_async = 1;
         extern void (*mem_vu1_access_hook)(void);
         mem_vu1_access_hook = vu1_access_sync;
+        /* [Video] gs_thread (EP_GS_SPLIT): the GS side on a thread of its own (not with the stream
+         * recorder: one writer, items in processing order; nor with the diagnosis modes) */
+        if (config_bool("Video", "gs_thread") && !g_feed_inline && g_feed_serial <= 0 && !g_gfxrec_on) {
+            g_gsq = (uint8_t *)malloc(GSQ_SIZE);
+            if (g_gsq) {
+                gif_split_hook = gsq_gif;
+                g_gif_split = 1;
+                g_split = 1;
+                CreateThread(NULL, 0, gsq_thread, NULL, 0, NULL);
+            }
+        }
         if (!g_feed_inline) {
             CreateThread(NULL, 0, feed_thread, NULL, 0, NULL);
             tc_return(tc_borrow(0) & ~TC_GFX);      /* the feed thread does the graphics work now */
         }
-        ep_log("gfx", "graphics feed thread started");
+        ep_log("gfx", "graphics feed thread started%s", g_split ? ", with a GS thread ([Video] gs_thread)" : "");
     }
 }
