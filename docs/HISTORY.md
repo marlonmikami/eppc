@@ -2214,3 +2214,12 @@ On the way: replays with EP_FEED_IN_LOCKSTEP=1 are not always identical (recordi
 overkill on: 1 run in 6 differs, on one graphics core and on two, old build and new). The feed
 thread's timing reaches the game there, which is why lockstep switches it off; check exactness
 in plain lockstep (all runs identical).
+
+Laptop (2026-12-24, `laptop_test_vu0.bat`: old and new build in turn, twice, then one profiled run
+each): the EE's own work at the overkill 21.9 % -> 15.9 % of the time (-27 %). Late frames at the
+overkill varied more between runs of one build than between the builds (old 2 and 11, new 0 and 2;
+"long vblank" lines old 3 and 3, new 0 and 19), and fast forward took the same time (93-97 s): those
+frames are the graphics threads' (feed and GS thread 20-22 ms each). Correction to the laptop
+reading above: the hitch line's "thread ran" counts the EE thread's processor time, and in lockstep
+the EE paces by spinning in clock_pace, so it was mostly waiting; the "long vblank" lines' thread
+times are the measure.

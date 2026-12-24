@@ -120,12 +120,15 @@ run of `laptop_test_all.bat`, the same replay): the fast-forward part took 120 a
 core (first and last run), 89-99 s on two; the busiest graphics core did 17.5 G cycles in the 30 s
 at normal speed against 27-29 G. At normal speed every configuration showed all 60 pictures a
 second, with 1-3 late frames at the overkill (32-46 ms on one core, 25-27 ms on two). In those
-frames the EE thread itself ran 22-23 ms, in every configuration: the next limit is the game's own
-code, not the graphics. No difference from keeping both graphics threads in one L3 group (Zen 2 has
+frames the feed thread and the GS thread each work 20-22 ms (the "long vblank" lines): the graphics
+threads are the limit there. (First read as the EE's own work: the hitch line's "thread ran" is the
+EE thread's processor time, which in lockstep includes clock_pace spinning while it paces.) No difference from keeping both graphics threads in one L3 group (Zen 2 has
 two), from also keeping the EE in the other, from vsync off or from a window. The Vega's GS work:
 5-7 ms a vblank on average, 16 ms at most (EP_GS_STUDY). The exact renderer is GPU-bound there
 (the Direct3D present waits 25 G cycles in 30 s; 5-7 late frames).
 
-The EE at the overkill (2026-12-24, desktop, EP_PROF): VU0 macro math was a third of its own work;
-done four lanes at once (ps2cpu.h `vu_arith`), the EE's work there fell 36 % (HISTORY "VU0 math"). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
+The EE at the overkill (2026-12-24, EP_PROF): VU0 macro math was a third of its own work; done four
+lanes at once (ps2cpu.h `vu_arith`), the EE's work there fell 36 % on the desktop and 27 % on the
+laptop (21.9 -> 15.9 % of the time). It does not remove the late frames there, which the graphics
+threads cause (above); fast forward on the laptop is unchanged (bound by the graphics threads). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
 at once the same exe read 6.2 / 7.1-7.5 instead of 5.0 / 5.5.
