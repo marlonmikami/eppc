@@ -44,6 +44,7 @@ typedef struct Stream {
     int started, starving;      /* first chunk played; the ring ran empty (one gap counted) */
     int16_t pcm[2][SAMPLES_PER_CHUNK];
     int avail, cursor;          /* decoded samples in pcm, next one to play */
+    int64_t played;             /* samples played since it started */
     int32_t hist[2][2];         /* ADPCM predictor history per channel */
     float vol, target, step;    /* 0..1, per-sample fade step */
     int paused;                 /* EZMIDI 0x208 with 0, or loaded without autoplay */
@@ -384,6 +385,7 @@ static void mix(int16_t *out, int frames) {
             acc[2 * i] += s->pcm[0][s->cursor] * g;
             acc[2 * i + 1] += s->pcm[1][s->cursor] * g;
             s->cursor++;
+            s->played++;
         }
     }
     for (int v = 0; v < SE_VOICES; v++) {
@@ -779,6 +781,16 @@ int audio_stream_done(int slot) {
     int playing = g_slot[slot].active || (g_slot_voice[slot] && g_voice[g_slot_voice[slot] - 1].active);
     LeaveCriticalSection(&g_lock);
     return !playing;
+}
+
+/* seconds of a stream heard since it started: mixed, less what the output still holds */
+double audio_stream_seconds(int slot) {
+    if (!g_ready || slot < 0 || slot >= SLOTS) return 0;
+    EnterCriticalSection(&g_lock);
+    int64_t n = g_slot[slot].active ? g_slot[slot].played : 0;
+    LeaveCriticalSection(&g_lock);
+    n -= NBUF * BUF_FRAMES;
+    return n > 0 ? (double)n / RATE : 0;
 }
 
 void audio_init(void) {

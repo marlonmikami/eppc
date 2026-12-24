@@ -493,6 +493,8 @@ uint64_t ipu_read64(uint32_t off) {
  * after 30 vblanks without any (a single picture decoded at a load is no movie).
  * Called each vblank (widescreen.c: movies stay 4:3) */
 static unsigned g_cmd_count;
+static int g_pictures;
+int ipu_pictures(void) { return g_pictures; }          /* pictures decoded so far (movie.c, EP_MOVIE_LOG) */
 int ipu_movie_playing(void) {
     static unsigned seen, busy, idle;
     static int movie;
@@ -511,6 +513,7 @@ void ipu_write64(uint32_t off, uint64_t v) {
         g_cmd = (uint32_t)v;
         g_busy = 1;
         g_cmd_count++;
+        if ((uint32_t)v >> 28 == 1) g_pictures++;       /* IDEC */
         step();
         break;
     case 0x10:

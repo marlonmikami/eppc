@@ -42,6 +42,7 @@ extern "C" {
 #include "gallery.h"
 #include "menu_art.h"
 #include "dialogue_log.h"
+#include "movie.h"
 #include "pad_script.h"
 extern "C" {
 #include "font_hi.h"
@@ -123,6 +124,7 @@ static const Hint k_hints[] = {
     {"General", "first_start_asked", K_HIDDEN, NULL, 0, 0, false, NULL},
     {"General", "skip_logos", K_BOOL, NULL, 0, 0, false, "Skip the logos at start"},
     {"General", "battle_fade_black", K_BOOL, NULL, 0, 0, true, "Fade to black in battle"},
+    {"General", "movie_subtitles", K_BOOL, NULL, 0, 0, true, "Movie subtitles"},
     {"General", "fast_dialog", K_BOOL, NULL, 0, 0, true, "Faster conversations"},
     {"General", "jukebox", K_BOOL, NULL, 0, 0, true, "Jukebox on the title menu"},
     {"General", "improved_menus", K_BOOL, NULL, 0, 0, true, "Improved menuing"},
@@ -284,23 +286,23 @@ extern "C" void overlay_toast(const char *text, double seconds) {
 }
 static bool toast_on(void) { return g_toast_until && GetTickCount64() < g_toast_until; }
 
-extern "C" int overlay_visible(void) { return g_ready && (g_open || g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || fps_wanted() || toast_on()); }
+extern "C" int overlay_visible(void) { return g_ready && (g_open || g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || movie_subtitle() || fps_wanted() || toast_on()); }
 
 /* the frames shown per second (gfx.c fps_counter, the last full second), in the
  * top-left corner: white with a dark outline, readable on any picture; yellow
  * below 58, red below 45; ">>" in fast forward (per real second there) */
 extern "C" volatile float g_fps_shown;      /* gfx.c */
-extern "C" int fast_forward_active(void);
+extern "C" int fast_forward_running(void);
 static void draw_fps(int width, int height) {
     float fps = g_fps_shown;
     char text[32];
-    snprintf(text, sizeof text, fast_forward_active() ? "%.0f FPS >>" : "%.0f FPS", fps);
+    snprintf(text, sizeof text, fast_forward_running() ? "%.0f FPS >>" : "%.0f FPS", fps);
     float fs = height / 30.0f;
     if (fs < 14) fs = 14;
     if (fs > 40) fs = 40;
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     ImVec2 p(fs * 0.6f, fs * 0.4f);
-    ImU32 col = fps >= 58 || fast_forward_active() ? IM_COL32(255, 255, 255, 255)
+    ImU32 col = fps >= 58 || fast_forward_running() ? IM_COL32(255, 255, 255, 255)
               : fps >= 45 ? IM_COL32(255, 220, 90, 255) : IM_COL32(255, 90, 80, 255);
     float o = fs / 14;
     if (o < 1) o = 1;
@@ -339,7 +341,7 @@ static void draw_perf(int width, int height) {
     ImVec2 p(o.x + pad, o.y + pad);
     const ImU32 white = IM_COL32(235, 235, 235, 255), grey = IM_COL32(160, 160, 160, 255);
     const ImU32 c_frame = IM_COL32(80, 180, 255, 255), c_game = IM_COL32(90, 220, 90, 255);
-    ImU32 fcol = v.fps_shown >= 58 || fast_forward_active() ? white : v.fps_shown >= 45 ? IM_COL32(255, 220, 90, 255)
+    ImU32 fcol = v.fps_shown >= 58 || fast_forward_running() ? white : v.fps_shown >= 45 ? IM_COL32(255, 220, 90, 255)
                                                                                           : IM_COL32(255, 90, 80, 255);
     perf_text(dl, fs, p, fcol, "%.0f FPS   game %.0f   VPS %.0f   speed %.0f%%", v.fps_shown, v.fps_game, v.vps, v.speed);
     perf_text(dl, fs, p, grey, "%s", v.renderer);
@@ -1990,7 +1992,7 @@ static void look_style(ImGuiStyle &st) {
 }
 
 extern "C" int overlay_menu_styled(void) {
-    if (g_ready && !g_open && (g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;   /* the dialogue log, the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
+    if (g_ready && !g_open && (g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || movie_subtitle())) return 1;   /* the dialogue log, the Jukebox screen, the Gallery's frame, the Load / save header: the game's look */
     return g_ready && g_open && g_look_ok && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
 
@@ -2844,6 +2846,47 @@ static void draw_dlog(void *rtv, int width, int height) {
     if (close) dlog_close();
 }
 
+/* A movie's subtitle (movie.c): the game's letters as the dialogue log's (their own thin edge,
+ * no other outline: owner, 2026-12-21), centred near the bottom of the picture. The FPS counter and notes are drawn over the window as always
+ * (overlay_over_picture). */
+extern "C" int overlay_over_picture(void) { return g_ready && !g_open && movie_subtitle() && (fps_wanted() || toast_on()); }
+static void draw_subtitle(void *rtv, int width, int height, const char *text) {
+    static int prepared;                /* 1: the font is there, -1: it could not be read */
+    if (!prepared) {
+        prepared = menu_art_jukebox() && jukebox_prepare() ? 1 : -1;
+        if (prepared < 0) ep_log("overlay", "movie subtitles: the game's font could not be read");
+    }
+    if (prepared < 0) return;
+    int rw = width, rh = height;
+    g_in_pic = true;
+    width = g_pic_lw; height = g_pic_lh;
+    g_look_density = (float)rh / (float)height;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGuiIO &io = ImGui::GetIO();
+    io.DisplaySize = ImVec2((float)width, (float)height);
+    io.DisplayFramebufferScale = ImVec2((float)rw / (float)width, (float)rh / (float)height);
+    ImGui::NewFrame();
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    g_gfont->CurrentRasterizerDensity = g_look_density;
+    const float W = (float)width, ts = 24, line_h = 27;
+    int rows = 1;
+    for (const char *t = text; *t; t++) rows += *t == '\n';
+    float y = (float)height - 26 - line_h * (float)rows;
+    for (const char *t = text; t; y += line_h) {
+        const char *e = strchr(t, '\n'), *end = e ? e : t + strlen(t);
+        float w = g_gfont->CalcTextSizeA(ts, FLT_MAX, 0, t, end).x, x = floorf((W - w) / 2);
+        dl->AddText(g_gfont, ts, ImVec2(x, y), IM_COL32(255, 255, 255, (int)(movie_subtitle_alpha() * 255.0f + 0.5f)), t, end);
+        t = e ? e + 1 : NULL;
+    }
+    ImGui::Render();
+    ImDrawData *dd = ImGui::GetDrawData();      /* half a game pixel right and down, as the menu */
+    float nn = g_look_density, off = nn > 1.5f ? roundf(0.5f * nn) / nn : 0.5f;
+    dd->DisplayPos.x -= off;
+    dd->DisplayPos.y -= off;
+    render_to(rtv, rw, rh);
+}
+
 extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_ready) return;
     if (g_open && g_dlog_open) g_dlog_armed = false;   /* the settings menu over the log: the press that closes it is not the log's */
@@ -2852,6 +2895,12 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
     if (!g_open && gallery_frame_shown()) { draw_gallery(rtv, width, height); return; }
     if (!g_open && card_header_shown()) { draw_card_header(rtv, width, height, false); return; }
     if (!g_open && options_bar_shown()) { draw_card_header(rtv, width, height, true); return; }
+    if (!g_open && g_pic_next) {      /* a movie's subtitle, in the picture */
+        const char *s = movie_subtitle();
+        if (s) draw_subtitle(rtv, width, height, s);
+        g_pic_next = false;
+        return;
+    }
     if (!g_open) {                    /* only the FPS counter and a note */
         int fps = fps_wanted();
         bool toast = toast_on();
@@ -3140,7 +3189,7 @@ extern "C" void overlay_draw(void *rtv, int width, int height) {
 }
 
 extern "C" int overlay_menu_in_picture(void) {
-    if (g_ready && !g_open && (g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown())) return 1;
+    if (g_ready && !g_open && (g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || movie_subtitle())) return 1;
     /* not the Shader page: a side panel over the picture being tuned, as before */
     return g_ready && g_open && (g_first || !(g_tab == TAB_SHADER && g_tab_request < 0));
 }
@@ -3149,7 +3198,7 @@ extern "C" void overlay_draw_in_picture(void *rtv, int w, int h, int lw, int lh,
     if (lw <= 0 || lh <= 0 || ww <= 0 || wh <= 0) return;
     g_pic_next = true;
     g_pic_nw = nw;
-    if ((g_look_ok || g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
+    if ((g_look_ok || g_dlog_open || jukebox_page_is_open() || gallery_frame_shown() || card_header_shown() || options_bar_shown() || movie_subtitle()) && nw > 0) lw = nw;   /* the game's look: the game's own pixels */
     g_pic_lw = lw; g_pic_lh = lh;
     g_pic_wx = (float)wx; g_pic_wy = (float)wy; g_pic_ww = (float)ww; g_pic_wh = (float)wh;
     overlay_draw(rtv, w, h);

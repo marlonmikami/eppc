@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <xmmintrin.h>
 #include "runtime.h"
+#include "movie.h"
 #include "texmap.h"
 #include "game_info.h"
 #include "frame_prof.h"
@@ -950,7 +951,7 @@ static void present_body(void) {
     uint32_t *px; int w, h;
     /* fast forward: the game runs N vblanks per 1/60 s; show about 60 of them */
     static double ff_acc;
-    if (fast_forward_active()) {
+    if (fast_forward_running()) {
         ff_acc += 1.0 / clock_speed();
         if (ff_acc < 1.0) return;
         ff_acc -= 1.0;
@@ -1162,7 +1163,7 @@ static void fps_counter(void) {
     /* per real second (the game clock runs faster in fast forward) */
     double sp = clock_speed();
     snprintf(stats, sizeof stats, "%.0f Hz  |  game %.0f fps  |  drawn %.0f fps%s", vblanks / dt * sp,
-             flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_active() ? "  |  FAST FORWARD" : "");
+             flips / dt * sp, (shown - shown0) / dt * sp, fast_forward_running() ? "  |  FAST FORWARD" : "");
     g_fps_shown = (float)((shown - shown0) / dt * sp);
     g_fps_game = (float)(flips / dt * sp);
     /* the window title is the program's name (the version is on the About page; owner,

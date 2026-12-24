@@ -11,6 +11,7 @@
 #include <pmmintrin.h>
 #include "runtime.h"
 #include "cpu_check.h"
+#include "movie.h"
 #include "game_info.h"
 #include "watchdog.h"
 #include "frame_prof.h"
@@ -81,6 +82,8 @@ const char *record_header(void) {
 /* the fast-forward key (Tab) sets the game clock's speed */
 static int g_fast_forward;
 int fast_forward_active(void) { return g_fast_forward; }
+/* on and really faster: not while a movie holds it at normal speed (movie.c) */
+int fast_forward_running(void) { return g_fast_forward && !movie_holds_speed(); }
 
 double g_title_at = -1;        /* game second of "title reached" (overlay_first_start) */
 /* the first music (the title's) started: the logo skip is off; "title reached" is
@@ -104,12 +107,18 @@ static double fast_forward_speed(void) {
     return config_num("General", "fast_forward_speed", 1.5, 8);
 }
 
+/* the clock's speed as it should be now (also when a movie starts or ends) */
+void fast_forward_apply(void) {
+    double speed = fast_forward_running() ? fast_forward_speed() : 1.0;
+    if (speed != clock_speed()) clock_set_speed(speed);
+}
+
 /* Tab in the window: fast forward on/off (Settings [General] fast_forward_speed) */
 void fast_forward_toggle(void) {
     g_fast_forward = !g_fast_forward;
-    double speed = fast_forward_speed();
-    clock_set_speed(g_fast_forward ? speed : 1.0);
-    ep_log("gfx", "fast forward %s (%gx)", g_fast_forward ? "on" : "off", speed);
+    fast_forward_apply();
+    ep_log("gfx", "fast forward %s (%gx)%s", g_fast_forward ? "on" : "off", fast_forward_speed(),
+           g_fast_forward && movie_holds_speed() ? ", after the movie" : "");
 }
 
 /* crash_<date time>.dmp next to game.log: the threads' stacks and registers at the

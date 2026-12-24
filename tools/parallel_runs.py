@@ -275,7 +275,8 @@ def main():
     batch = os.path.join(ROOT, 'logs', 'runs', '%s-%s' % (a.label, time.strftime('%Y%m%d-%H%M%S')))
     env = dict(os.environ)
     env.update({'EP_FAST_FORWARD': a.ff, 'EP_EXIT_AFTER': '%g' % a.exit_after, 'EP_VOLUME': a.volume,
-                'EP_VU1_NO_CAPTURE': '1'})
+                'EP_VU1_NO_CAPTURE': '1',
+                'EP_MOVIE_FF': '1' if float(a.ff) > 1 else '0'})   # fast runs do not slow down for movies
     if a.script:
         env['EP_PAD_SCRIPT'] = os.path.abspath(a.script)
     # the disc: explicit, so runs are reproducible (with several images in the

@@ -35,6 +35,8 @@ static const Option k_options[] = {
      "Skip the company logos at startup: the title comes right after the start-up loading (true/false)."},
     {"General", "battle_fade_black", "true", "EP_BATTLE_FADE_BLACK",
      "In battle, the picture fades to black before a 3D attack scene (true), or to white as in the original game (false)."},
+    {"General", "movie_subtitles", "true", "EP_MOVIE_SUBTITLES",
+     "Subtitles in the movies (true/false). Not with the undub's movies, which have their own."},
     {"General", "fast_dialog", "true", "EP_FAST_DIALOG",
      "Faster conversations (true/false): a conversation line takes X after 5 frames instead of the "
      "game's 20, so mashing X moves through the lines faster. The pauses the scene "

@@ -2093,6 +2093,21 @@ improved menuing: the first fade 60 frames, the five returns 1 frame, to its exi
   line is back, the scene goes on; 3 of 3 runs); rec0, 4, 5, 9, 13, 14 replay to their ends; Triangle still opens monster info
   while targeting (rec13, rec14).
 
+## Movie subtitles; the picture ahead of the sound (2026-12-21)
+
+- Owner: subtitles timed to the audio, right after fast forward or the F1 menu halfway.
+- First the clocks: vblanks, the game clock and the sound agreed with real time; only the pictures
+  did not (30.76 per 60 vblanks). Each came 32.54 ms after the last: 512 display lines. The player
+  (f_001fb090) busy-waits on timer 0 for more than 511 lines (f_001faf10; 574, 613 and 639 for
+  other video modes). Fix: code patch `movie_pace`, 525 lines from when the last was due.
+- Tested: s04 to its end at normal speed with the menu opened halfway: the picture 0.11 s ahead of
+  the sound at 2 s and at 114 s (before: ~3 s by the end). Fast forward on before or during the
+  movie, and 4 s and 3 s in the background: the same. Undub: no lines of ours. rec0, 2, 3, 5 to
+  their ends.
+- The undub's .ag files are as long as the US ones: the .ipu's size tells them apart.
+- Not checked: s02, s03, s05-s09 inside the game (s04 only); the wording by ear (the owner).
+- Details, the text's place and format: docs/MOVIE_SUBTITLES.md.
+
 ## Blocky credits movies (2026-12-21)
 
 - Found while exporting the movies for the owner: s10-s15 (the credits) came out of ipu.c in blocks

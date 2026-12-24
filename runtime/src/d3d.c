@@ -1053,7 +1053,7 @@ static void finish(int scene_in_bb) {
     if (g_hdr) {
         if (!scene_in_bb) hdr_pass(g_sdr_srv, 0);
         player_shot();
-        if (overlay_visible() && !g_menu_in_pic) {   /* the menu / FPS counter at paper white, over the HDR picture */
+        if (overlay_visible() && (!g_menu_in_pic || overlay_over_picture())) {   /* the menu / FPS counter at paper white, over the HDR picture */
             static const float clear0[4] = {0, 0, 0, 0};
             ID3D11DeviceContext_ClearRenderTargetView(g_ctx, g_ui_rtv, clear0);
             overlay_draw(g_ui_rtv, (int)g_bb_w, (int)g_bb_h);
@@ -1061,7 +1061,7 @@ static void finish(int scene_in_bb) {
         }
     } else {
         player_shot();
-        if (!g_menu_in_pic) overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
+        if (!g_menu_in_pic || overlay_over_picture()) overlay_draw(g_rtv, (int)g_bb_w, (int)g_bb_h);   /* the settings menu, when open */
     }
     present_shot();
     /* vsync (no ALLOW_TEARING): Windows queues frames for the next refresh and

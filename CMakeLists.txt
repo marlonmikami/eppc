@@ -110,6 +110,17 @@ target_include_directories(vu1replay PRIVATE ${EP_GENERATED_DIR})
 # headers), so the player package ships it prebuilt (libep_runtime.a with
 # libep_gs.a and libep_imgui.a) and the setup only compiles the code made from
 # the player's disc and links (tools/setup.py does what this file does).
+# The movie subtitles, locked to the disc's movies, built into the runtime
+# (docs/MOVIE_SUBTITLES.md): subtitles/movie_subtitles.txt (when changed: locked again, which
+# needs the disc) -> subtitles/movie_subtitles.pack -> subtitle_pack.c. Neither: no subtitles.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(GLOB EP_SUBTITLES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/subtitles/movie_subtitles.txt"
+    "${CMAKE_SOURCE_DIR}/subtitles/movie_subtitles.pack")
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/subtitle_pack.c"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/pack_subtitles.py" build
+        "${CMAKE_SOURCE_DIR}/subtitles/movie_subtitles.txt" "${CMAKE_SOURCE_DIR}/subtitles/movie_subtitles.pack"
+        "${CMAKE_BINARY_DIR}/subtitle_pack.c"
+    DEPENDS tools/pack_subtitles.py ${EP_SUBTITLES} VERBATIM)
 add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/main.c runtime/src/host_pad.c
     runtime/src/logo_skip.c
@@ -117,6 +128,7 @@ add_library(ep_runtime STATIC runtime/src/gs/gs_study.c runtime/src/gs/texmap.c
     runtime/src/widescreen.c
     runtime/src/target_info.c
     runtime/src/dialogue_log.c
+    runtime/src/movie.c "${CMAKE_BINARY_DIR}/subtitle_pack.c"
     runtime/src/jukebox.c
     runtime/src/gallery.c
     runtime/src/menu_fade.c

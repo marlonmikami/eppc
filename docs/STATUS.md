@@ -59,6 +59,12 @@ i5-2500 crashed at start). The package carries the graphics code for AVX2 and fo
 picks; older PCs get a clear message; docs/CPU_LEVELS.md. Confirmed 2026-12-22: the player's i5-2500
 runs beta.9 (the owner's word). VirusTotal on the beta.9 zip: 1 of 54 (Bkav Pro, generic name), ignored.
 
+**Movie subtitles (2026-12-21, branch `movie-subtitles`)**: built and tested with s04; the owner
+checks the wording and timing (build/movies/sNN_new_subtitles.mp4, then in the game, per path). The
+text (`subtitles/movie_subtitles.txt`) is not in git; its pack, locked to the disc's movies (2026-12-22),
+is, and unlocks back to the text with the disc; docs/MOVIE_SUBTITLES.md. Also: movies in step
+with their sound, fast forward waits during movies.
+
 **Done (2026-12-21): the credits movies (s10-s15) are no longer blocky**
 (two decoder faults in ipu.c; HISTORY "Blocky credits movies").
 
