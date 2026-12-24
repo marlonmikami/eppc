@@ -26,6 +26,10 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
+**Merged into main (2026-12-24):** `split-graphics-thread`, `vu0-inline`, `pack-native-scale`,
+`movie-subtitles` (merge f875348). Checked: rec17, rec12, rec0 pictures equal to the dist build of
+before; the s05 movie at normal speed: same pictures and subtitle times. Copied to dist.
+
 **Done (2026-12-24, branch `split-graphics-thread`): the graphics work on two cores** (`[Video]
 gs_thread`, on): VIF1+VU1 on the feed thread, the GIF/GS/renderer on a GS thread. The busiest core
 -43 % after an overkill; pictures identical (42 exact replays), thread checker clean. Owner's
