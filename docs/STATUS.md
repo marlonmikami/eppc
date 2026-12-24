@@ -26,23 +26,25 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 ## Resume here
 
-**Merged into main (2026-12-24):** `split-graphics-thread`, `vu0-inline`, `pack-native-scale`,
-`movie-subtitles` (merge f875348). Checked: rec17, rec12, rec0 pictures equal to the dist build of
-before; the s05 movie at normal speed: same pictures and subtitle times. Copied to dist.
+**Merged into main (2026-12-24):** the graphics on two cores, VU0 math, resent microcode, the
+texture pack at native resolution and the movie subtitles (merge f875348; all on main now, the next
+release carries them). Checked: rec17, rec12, rec0 pictures equal to the dist build of before; the
+s05 movie at normal speed: same pictures and subtitle times. In dist. Performance is good on the
+owner's PC and laptop (owner, 2026-12-24); next if ever wanted: the GS thread.
 
-**Done (2026-12-24, branch `split-graphics-thread`): the graphics work on two cores** (`[Video]
+**Done (2026-12-24): the graphics work on two cores** (`[Video]
 gs_thread`, on): VIF1+VU1 on the feed thread, the GIF/GS/renderer on a GS thread. The busiest core
 -43 % after an overkill; pictures identical (42 exact replays), thread checker clean. Owner's
 laptop (5700U): fast forward 15-25 % faster, the busiest graphics core -37 %; the few late frames
 left at the overkill come from the graphics threads (feed and GS thread 20-22 ms each in those
 frames). PERFORMANCE.md, HISTORY "The graphics work on two cores".
 
-**Done (2026-12-24, branch `vu0-inline`): VU0 math on the EE 4 lanes at once** (ps2cpu.h `vu_arith`,
+**Done (2026-12-24): VU0 math on the EE 4 lanes at once** (ps2cpu.h `vu_arith`,
 SSE2, bit-identical to the per-lane rules: tests/vu0_arith_test.c). The EE's own work at the
 overkill -36 % on the desktop, -27 % on the laptop; pictures identical. The late frames there are
 the graphics threads'. HISTORY "VU0 math".
 
-**Done (2026-12-24, branch `vu0-inline`): resent VU1 microcode no longer looked up again** (vif.c
+**Done (2026-12-24): resent VU1 microcode no longer looked up again** (vif.c
 MPG: only a byte that differs marks the code changed; at the overkill 217,000 uploads in 5 s, 3,900
 of them new). Feed thread -21 % at normal speed, -40 % in the heaviest 5 s; pictures identical. The
 GS thread (27-30 G cycles there, unchanged) is now the busier one; its work is spread thin (no
@@ -63,8 +65,8 @@ i5-2500 crashed at start). The package carries the graphics code for AVX2 and fo
 picks; older PCs get a clear message; docs/CPU_LEVELS.md. Confirmed 2026-12-22: the player's i5-2500
 runs beta.9 (the owner's word). VirusTotal on the beta.9 zip: 1 of 54 (Bkav Pro, generic name), ignored.
 
-**Movie subtitles (2026-12-21, branch `movie-subtitles`)**: built and tested with s04; the owner
-checks the wording and timing (build/movies/sNN_new_subtitles.mp4, then in the game, per path). The
+**Done (2026-12-21, on main 2026-12-24): movie subtitles** (F1 > General "Movie subtitles", on;
+s02-s09). The owner likes them (2026-12-24); small wording or timing fixes as they come up. The
 text (`subtitles/movie_subtitles.txt`) is not in git; its pack, locked to the disc's movies (2026-12-22),
 is, and unlocks back to the text with the disc; docs/MOVIE_SUBTITLES.md. Also: movies in step
 with their sound, fast forward waits during movies.
@@ -157,7 +159,7 @@ and an update test over beta.6 (2026-12-16, with a beta.7 test package: saves, s
 shader values kept, no disc image needed).
 
 **Released: 1.0.0-beta.9 (2026-12-21)**: processors without AVX2, the dialogue log, vibration, fade to
-black in battle, fast forward toggle or hold; without the movie subtitles (branch `movie-subtitles`).
+black in battle, fast forward toggle or hold; without the movie subtitles (on main since 2026-12-24).
 
 **Released: 1.0.0-beta.8 (2026-12-19)**: the Jukebox and Improved menuing (the menu work
 above), the F1 menu in the game's look, the Nintendo prompts' one-piece d-pad. 1.0 after the

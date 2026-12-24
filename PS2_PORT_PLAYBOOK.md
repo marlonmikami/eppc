@@ -827,3 +827,12 @@ is now handled.
   attack. `llvm-nm <exe> | grep <helper>` shows such copies; force the inline, then do the lanes
   together (SSE), and keep the per-lane version as the reference for a bit-exact offline test
   with special values (and plant a mistake once to see the test fail).
+- **Games resend what has not changed; compare before invalidating** (2026-12-24): EP uploads its
+  VU1 microcode 217,000 times in 5 s of a 3D attack, 3,900 of them new; each upload rehashed 16 KB
+  to find the recompiled program. Comparing while copying (a changed word marks the code changed)
+  cut the feed thread's work by 21-40 %. Count uploads against real changes (a perf line) before
+  designing a cache around them.
+- **A thread's CPU time is not its work while it paces** (2026-12-24): the hitch line's "thread
+  ran" counted the EE spinning in its frame pacing, and late frames were blamed on the EE; the
+  per-thread breakdown and a profile of each graphics thread (`EP_PROF_THREAD`) named them. Read
+  what a counter includes before ranking threads by it.

@@ -50,6 +50,10 @@ picture (s02-s09), and their sound files are exactly as long as the US ones.
   skips a movie. Fast test runs (`parallel_runs.py --ff` above 1) set `EP_MOVIE_FF=1`: it goes on.
 - `EP_MOVIE_LOG=1` logs each line with the sound's position, and every 2 s how far the picture is
   from the sound (0.1 s ahead all through: it is decoded that early).
+- **Compare subtitle timing at normal speed only** (`--ff 0`). In a fast run the picture goes fast
+  and the sound at its own pace, so which line a screenshot catches varies from build to build (a
+  merge check once showed a line 3 s "late" in fast runs; at normal speed both builds agreed to the
+  hundredth of a second, 2026-12-24).
 
 ## How the text was made
 
