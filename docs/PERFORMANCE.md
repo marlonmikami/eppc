@@ -139,3 +139,20 @@ programs; the game resends the same microcode (217,000 uploads in 5 s, 3,900 cha
 thread is unchanged and now the busier one, its work spread over many functions (gs_hw_prim 6 %,
 copies 4 %, claim 3 %, ...). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
 at once the same exe read 6.2 / 7.1-7.5 instead of 5.0 / 5.5.
+
+## The software renderer on smaller PCs (2026-12-24)
+
+rec0 (the prologue battle with its 3D attack), `EP_RENDERER=software`, the PC's size simulated with
+`EP_CPU_MASK`. Workers: processors - 2, at most 8 (now counted from the processors the game may use).
+
+| processors | workers | normal speed: new pictures a second | fast forward 8x: real time, pictures |
+| --- | --- | --- | --- |
+| 12 (desktop) | 8 | nearly all (few frames skipped) | 23.4 s, 870-990 |
+| 8 | 6 | about 40 | 25.4 s, 735 (4 workers: 378, 2: 164) |
+| 4 | 2 | about 19 | |
+
+The game always runs at full speed; frame skip leaves out what the renderer cannot finish. More
+workers give more pictures on each size. Run one copy at a time (or on separate processors): three
+copies at once on 12 processors made the 8 workers of each wait at barriers (60 s real instead of 23)
+and looked like a stall. Tried: sending consecutive texture uploads to the workers as one job (38 %
+fewer barriers in fast forward): 8 % slower, removed.

@@ -226,6 +226,11 @@ int main(int argc, char **argv) {
         SetCtx set = u32 ? (SetCtx)(void *)GetProcAddress(u32, "SetProcessDpiAwarenessContext") : NULL;
         if (!set || !set((HANDLE)-4 /* DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 */)) SetProcessDPIAware();
     }
+    {   /* EP_CPU_MASK=<hex> (tests): run on those processors only, as a PC with fewer would
+         * (the GS worker count follows the processors the game may use) */
+        const char *m = getenv("EP_CPU_MASK");
+        if (m) SetProcessAffinityMask(GetCurrentProcess(), (DWORD_PTR)strtoull(m, NULL, 16));
+    }
     {   /* started by the settings menu's Restart: wait until the old copy has closed
          * (game.log, the memory cards, the audio device) */
         const char *pid = getenv("EP_RESTART_WAIT");

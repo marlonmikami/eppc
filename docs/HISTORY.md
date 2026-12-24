@@ -2274,3 +2274,16 @@ internal resolution of 2x and above. Fix: it follows the GS only at 2x+ (`follow
 scale goes up, every block is marked changed and the CLUT cache invalidated, so the shadow starts
 clean. Measured: 38 at native with the pack; at 2x the pack is asked for the same pictures as
 before (630 of 656) at the same cost.
+
+## The software renderer "stall" (2026-12-24)
+
+Seen while testing the two graphics cores: with `EP_RENDERER=software` the 8x test runs skipped
+millions of primitives ("GS behind") and the runner called them STUCK. Not a stall: the log's 5 s
+windows are game time (0.6 s real at 8x), the CPU renderer cannot draw 8x, and frame skip shows what
+it finished; at normal speed rec0 plays and draws correctly (screenshots). The extreme numbers came
+from running three copies at once (each with 8 spinning workers on 12 processors). Tried: batching
+consecutive texture uploads into one parallel job (gs.c `trx_submit`): exact (20 new GS dumps of rec12
+and rec17's overkill, 0 workers against 8, identical memory and pictures) but 8 % slower in fast
+forward; removed. Kept: `EP_CPU_MASK` (a smaller PC simulated), the worker count from the game's
+processor affinity, the worker statistics' upload count (it always read 0). Numbers:
+PERFORMANCE.md "The software renderer on smaller PCs".

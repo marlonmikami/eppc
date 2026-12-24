@@ -1260,7 +1260,7 @@ static DWORD WINAPI worker_main(LPVOID arg) {
                 jb->fn(jb->arg);
                 if (InterlockedIncrement(&jb->finished) == g_nworkers) free(jb->arg);
             } else if (jb->type == JOB_PARALLEL) {
-                if (id == 0) g_wstat_serial++;
+                if (id == 0) { g_wstat_serial++; g_wstat_kind[1]++; }   /* uploads, the only parallel jobs */
                 InterlockedIncrement(&jb->arrived);
                 for (int sp = 0; jb->arrived < g_nworkers; sp++) { if (sp < 4000) __builtin_ia32_pause(); else SwitchToThread(); }
                 jb->fnp(jb->arg, id, g_nworkers);
@@ -1292,9 +1292,11 @@ static DWORD WINAPI worker_main(LPVOID arg) {
 
 static void workers_start(void) {
     const char *e = getenv("EP_GS_THREADS");
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    int n = e ? atoi(e) : (int)si.dwNumberOfProcessors - 2;
+    /* the processors this program may use (EP_CPU_MASK, or a player's affinity setting) */
+    DWORD_PTR pm = 0, sm = 0;
+    int procs = GetProcessAffinityMask(GetCurrentProcess(), &pm, &sm) ? __builtin_popcountll((unsigned long long)pm) : 0;
+    if (procs <= 0) { SYSTEM_INFO si; GetSystemInfo(&si); procs = (int)si.dwNumberOfProcessors; }
+    int n = e ? atoi(e) : procs - 2;
     if (n > 8 && !e) n = 8;
     if (n > MAX_WORKERS) n = MAX_WORKERS;
     if (n < 2) n = 0;
