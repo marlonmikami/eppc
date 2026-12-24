@@ -130,12 +130,12 @@ def cpu_level(cc, env):
 
 
 def find_iso():
-    """an image in place_game_iso_here/ (next to the package or the game
-    folder): the first by name, as the runtime does"""
+    """an image (.iso or .chd) in place_game_iso_here/ (next to the package or the
+    game folder): the first by name"""
     for base in (ROOT, os.path.dirname(ROOT)):
         d = os.path.join(base, "place_game_iso_here")
         if os.path.isdir(d):
-            isos = sorted(f for f in os.listdir(d) if f.lower().endswith(".iso"))
+            isos = sorted(f for f in os.listdir(d) if f.lower().endswith((".iso", ".chd")))
             if isos:
                 return os.path.join(d, isos[0])
     return None

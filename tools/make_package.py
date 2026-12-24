@@ -22,7 +22,7 @@ our own code and third-party tools, never anything from the game:
                                  program and data/ here
     <out>/setup/                 what the setup needs (tools/setup.py):
         recomp/                  the recompiler (Python)
-        tools/                   setup.py, extract_disc.py, extract_iso.py, vu1gen.py, game_info.py;
+        tools/                   setup.py, extract_disc.py, extract_iso.py, chd.py, vu1gen.py, game_info.py;
                                  prompt_paste.py, word_paste.py, prompt_sheet.py, bezel_bg.py, png2tim2.py, tim2png.py,
                                  dat_extract.py (the pictures made from the player's disc)
         config/                  code_patches.txt; word_layout.json and its font; prompt_layout.json and prompts/ (each prompt
@@ -121,7 +121,7 @@ def main(argv):
     setup = os.path.join(out, "setup")
     for f in glob.glob(os.path.join(REPO, "recomp", "*.py")):
         copy(f, os.path.join(setup, "recomp", os.path.basename(f)))
-    for f in ["setup.py", "extract_disc.py", "extract_iso.py", "vu1gen.py", "game_info.py",
+    for f in ["setup.py", "extract_disc.py", "extract_iso.py", "chd.py", "vu1gen.py", "game_info.py",
               "prompt_paste.py", "word_paste.py", "prompt_sheet.py", "bezel_bg.py", "png2tim2.py", "tim2png.py", "dat_extract.py"]:
         copy(os.path.join(TOOLS, f), os.path.join(setup, "tools", f))
     for f in ["code_patches.txt", "prompt_layout.json", "word_layout.json", "fonts/BIZUDPGothic-Bold.ttf"]:

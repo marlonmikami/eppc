@@ -158,20 +158,23 @@ static int data_complete(void)
     return exists(a) && exists(b);
 }
 
-/* the first .iso in place_game_iso_here by name (as tools/setup.py and the game do) */
+/* the first .iso or .chd in place_game_iso_here by name (as tools/setup.py does) */
 static int find_iso(wchar_t *out)
 {
+    static const wchar_t *const kinds[] = {L"*.iso", L"*.chd"};
     wchar_t pat[PL], best[MAX_PATH] = L"";
     WIN32_FIND_DATAW fd;
-    swprintf(pat, PL, L"%ls\\place_game_iso_here\\*.iso", g_root);
-    HANDLE h = FindFirstFileW(pat, &fd);
-    if (h == INVALID_HANDLE_VALUE)
-        return 0;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (!best[0] || wcscmp(fd.cFileName, best) < 0))
-            wcscpy(best, fd.cFileName);
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
+    for (int k = 0; k < 2; k++) {
+        swprintf(pat, PL, L"%ls\\place_game_iso_here\\%ls", g_root, kinds[k]);
+        HANDLE h = FindFirstFileW(pat, &fd);
+        if (h == INVALID_HANDLE_VALUE)
+            continue;
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (!best[0] || wcscmp(fd.cFileName, best) < 0))
+                wcscpy(best, fd.cFileName);
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
     if (!best[0])
         return 0;
     swprintf(out, PL, L"%ls\\place_game_iso_here\\%ls", g_root, best);
@@ -185,7 +188,7 @@ static int ask_iso(wchar_t *out)
     if (box(NULL,
             L"The first time it starts, " GAME_PORT_NAME L" builds the game from your own copy of "
             L"Eternal Poison (USA).\n\n"
-            L"No disc image was found in the place_game_iso_here folder. Choose your .iso file "
+            L"No disc image was found in the place_game_iso_here folder. Choose your .iso or .chd file "
             L"in the next window.\n\n"
             L"(With the image in place_game_iso_here, this question is skipped.)",
             g_title, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
@@ -197,7 +200,7 @@ static int pick_iso(wchar_t *out)
 {
     OPENFILENAMEW ofn = {sizeof ofn};
     out[0] = 0;
-    ofn.lpstrFilter = L"Disc images (*.iso)\0*.iso\0All files (*.*)\0*.*\0";
+    ofn.lpstrFilter = L"Disc images (*.iso, *.chd)\0*.iso;*.chd\0All files (*.*)\0*.*\0";
     ofn.lpstrFile = out;
     ofn.nMaxFile = PL;
     ofn.lpstrTitle = L"Choose your Eternal Poison (USA) disc image";

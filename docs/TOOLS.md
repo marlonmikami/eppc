@@ -217,8 +217,9 @@ Mostly from finished investigations; read the code named before relying on one.
 | Tool | What it does | Details |
 | --- | --- | --- |
 | `tools/build_from_iso.sh <iso>` | disc image to a runnable build: executable, recompile, build, extract the data | header |
-| `tools/extract_iso.py <iso> <dir>` | the disc's files plus disc_index.txt, to run without the image | docstring |
-| `tools/extract_disc.py <iso> [dir]` | the disc's files only (`--list`, `--elf-only`) | docstring |
+| `tools/extract_iso.py <iso> <dir>` | the disc's files plus disc_index.txt, to run without the image (.iso or .chd) | docstring |
+| `tools/extract_disc.py <iso> [dir]` | the disc's files only (`--list`, `--elf-only`; .iso or .chd) | docstring |
+| `tools/chd.py <image.chd>` | what a CHD holds (tracks, codecs, hunks by codec); as a module, `open_disc(path).read(lsn, n)` reads 2048-byte sectors of a .chd or .iso (CHD v5, CD and DVD kinds; pure Python) | docstring |
 | `tools/game_info.py <NAME>` | the game's names and numbers from runtime/src/game_info.h, for scripts | docstring |
 | `tools/mcd.py <card.ps2> [--extract dir]` | list or extract the saves in a PCSX2 memory card image | docstring |
 | `tools/gsdump.py <dump.gs.zst ...>` | decompress PCSX2 GS dumps for gsreplay (needs the zstandard package) | docstring |

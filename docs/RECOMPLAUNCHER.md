@@ -11,7 +11,7 @@ backs up their saves. Its rules: https://github.com/elripalda/RecompLauncher/tre
   every release zip has it). Validated against the launcher's schema (recomplauncher.schema.json
   in their docs folder; 0 errors, 2026-12-12). Keep it in step with game.ini keys
   (runtime/src/config.c) when settings are added or renamed.
-  - `inputs.game`: the .iso, checked by serial (`ids: SLUS-21779`; the undub has the same).
+  - `inputs.game`: the .iso or .chd, checked by serial (`ids: SLUS-21779`; the undub has the same).
     No `dumps`: no Redump size / CRC32 verified for it.
   - `prepare`: `Eternal Poison Recomp.exe --prepare --iso=<image>`, `keeps_copy` (an update
     rebuilds from game/data without the disc), `done`: game/<GAME_EXE> and port_version.txt.
@@ -47,7 +47,6 @@ clang there; untested).
 
 ## Not done (their "Recomp Standards")
 
-- CHD disc images (only .iso is read; libchdr, BSD): medium.
 - One data folder (`RECOMPLAUNCHER_DATA` / `{data}`): everything is written in game/ inside the
   install, which the rules allow; moving it is a bigger change and a saves move.
 - Linux / Mac builds; Recomp Achievements.

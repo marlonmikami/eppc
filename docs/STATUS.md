@@ -58,6 +58,12 @@ the menu's until released (runtime/src/pad_combo.c, called in iop_pad.c `pad_rea
 tests/pad_combo_test.c). The game's only Select + Start test is the SoftReset (mask 0x90c, already
 off). Not testable by script (scripted runs ignore the controller): the owner tries it by hand.
 
+**Done (2026-12-24, branch `chd`): CHD disc images** (goals.md "Work with CHD file"). The setup,
+the launcher (its search and its file dialog) and the extractors read a .chd as well as an .iso
+(tools/chd.py, pure Python; CHD v5, chdman's CD and DVD kinds). The owner's CHD: every sector equal
+to the .iso; the package set itself up from it alone and plays (rec17's signature). The game itself
+reads .iso or the data folder (a .chd as `[General] iso` is refused with a message). HISTORY "CHD".
+
 **Checked (2026-12-24, branch `sw-stall`): the software renderer works** (it never stalled: test runs
 in fast forward, three copies at once, starved it). Normal speed: every picture on this PC, about 40
 a second on an 8-thread PC, 19 on a 4-thread one (`EP_CPU_MASK`, new); the game keeps full speed.

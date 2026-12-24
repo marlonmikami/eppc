@@ -315,6 +315,18 @@ static void disc_open(void) {
     g_img = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (g_img == INVALID_HANDLE_VALUE) { ep_log("iso", "cannot open %s", path); return; }
     uint8_t pvd[ISO_SECTOR];
+    {   /* a CHD image: the setup reads it (tools/chd.py) and extracts the data folder */
+        char magic[8] = {0};
+        DWORD got = 0;
+        OVERLAPPED ov = {0};
+        if (ReadFile(g_img, magic, 8, &got, &ov) && got == 8 && !memcmp(magic, "MComprHD", 8)) {
+            ep_log("iso", "%s is a CHD image: the game itself reads .iso images or the data folder; "
+                   "the setup extracts the data folder from a CHD (tools/extract_iso.py)", path);
+            CloseHandle(g_img);
+            g_img = INVALID_HANDLE_VALUE;
+            return;
+        }
+    }
     if (!iso_read_sectors(16, 1, pvd) || memcmp(pvd + 1, "CD001", 5) != 0) {
         ep_log("iso", "%s is not an ISO 9660 image", path);
         CloseHandle(g_img);

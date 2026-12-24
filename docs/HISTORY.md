@@ -2287,3 +2287,21 @@ and rec17's overkill, 0 workers against 8, identical memory and pictures) but 8 
 forward; removed. Kept: `EP_CPU_MASK` (a smaller PC simulated), the worker count from the game's
 processor affinity, the worker statistics' upload count (it always read 0). Numbers:
 PERFORMANCE.md "The software renderer on smaller PCs".
+
+## CHD disc images (2026-12-24)
+
+Goal: "Work with CHD file". The owner's image, `chdman createcd` from the .iso: CHD v5, hunks of 8
+frames of 2448 bytes (2352 + 96 subcode), one MODE1 track; codecs cdlz 85,266 hunks, cdzl 68,338,
+cdfl 1 (hunk 3, sectors 24-31, in the directory area: chdman keeps per hunk whatever came out
+smallest, so a data disc needs the FLAC decoder too), copies of other hunks 105,921.
+- tools/chd.py reads it with Python's own lzma (raw LZMA1, the properties MAME's encoder derives
+  from the hunk size: level 9, dictionary 24,576 for a CD hunk's 18,816 bytes) and zlib (raw
+  deflate), plus a small FLAC decoder and the CD ECC rebuild for sectors chdman stored without it.
+  The map's Huffman table and RLE as MAME writes them. DVD images (createdvd: lzma, zlib, zstd)
+  read the same way; their huff and flac codecs are not read (an error names the codec).
+- Checked: all 2,076,208 sectors equal to the .iso (116 s); extract_iso.py from it: the same index
+  and all 50 files identical to dist/data (60 s); a staged package with only the CHD in
+  place_game_iso_here: `--prepare` found it, built the game (143 s) and the game replayed rec17 with
+  its usual picture signature (e996ce38, 2 runs).
+- The game's own disc reader (iso.c, used without a data folder) stays .iso only; the setup always
+  makes the data folder. A .chd there is refused with a log line saying so.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract the game disc into a folder the program can run from without the ISO.
 
-    python tools/extract_iso.py <image.iso> <out dir (e.g. dist/data)>
+    python tools/extract_iso.py <image.iso or .chd> <out dir (e.g. dist/data)>
 
 Writes every file of the ISO 9660 image under <out dir> with its disc path,
 and <out dir>/disc_index.txt: one line per file or directory,
@@ -13,16 +13,22 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from chd import open_disc, ChdError  # noqa: E402  (a .chd read in place; tools/chd.py)
+
 SECTOR = 2048
+CHUNK = 8192            # sectors per read (16 MB)
 
 
 def main(argv):
     iso_path, out = argv[1], argv[2]
-    iso = open(iso_path, "rb")
+    try:
+        disc = open_disc(iso_path)
+    except ChdError as e:
+        sys.exit(f"{iso_path}: {e}")
 
     def sectors(lsn, count):
-        iso.seek(lsn * SECTOR)
-        return iso.read(count * SECTOR)
+        return disc.read(lsn, count)
 
     pvd = sectors(16, 1)
     if pvd[1:6] != b"CD001":
@@ -65,15 +71,19 @@ def main(argv):
         if os.path.exists(dst) and os.path.getsize(dst) == size:
             done += size
             continue
-        iso.seek(lsn * SECTOR)
         with open(dst + ".part", "wb") as f:
-            left = size
+            left, at = size, lsn
             while left:
-                chunk = iso.read(min(left, 16 << 20))
+                n = min(CHUNK, (left + SECTOR - 1) // SECTOR)
+                try:
+                    chunk = disc.read(at, n)[:left]
+                except ChdError as e:
+                    sys.exit(f"{p}: {e}")
                 if not chunk:
                     sys.exit(f"{p}: image ends early")
                 f.write(chunk)
                 left -= len(chunk)
+                at += n
                 done += len(chunk)
                 print(f"\r{done * 100 // max(total, 1):3d}%  {p[:60]:60s}", end="", flush=True)
         os.replace(dst + ".part", dst)

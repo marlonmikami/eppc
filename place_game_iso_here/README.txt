@@ -1,4 +1,4 @@
-Put your Eternal Poison (USA) disc image (.iso) in this folder, then start
+Put your Eternal Poison (USA) disc image (.iso or .chd) in this folder, then start
 "Eternal Poison Recomp.exe" (next to this folder).
 
 The first start builds the game from the image and copies the game's files into

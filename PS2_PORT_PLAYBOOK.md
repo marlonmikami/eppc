@@ -832,6 +832,11 @@ is now handled.
   to find the recompiled program. Comparing while copying (a changed word marks the code changed)
   cut the feed thread's work by 21-40 %. Count uploads against real changes (a perf line) before
   designing a cache around them.
+- **CHD images: read them in the tools, check every sector** (2026-12-24): players keep PS2 discs as
+  .chd. tools/chd.py (pure Python: lzma, zlib, a small FLAC decoder) reads chdman's CD and DVD kinds,
+  so a setup that extracts the disc needs no C library. A data disc made with `createcd` still had
+  one FLAC hunk, in its directory sectors: chdman keeps per hunk the codec that came out smallest,
+  so support every codec of the header's list. Check a reader against the .iso sector by sector.
 - **A thread's CPU time is not its work while it paces** (2026-12-24): the hitch line's "thread
   ran" counted the EE spinning in its frame pacing, and late frames were blamed on the EE; the
   per-thread breakdown and a profile of each graphics thread (`EP_PROF_THREAD`) named them. Read

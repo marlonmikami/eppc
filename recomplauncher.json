@@ -6,9 +6,9 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image (.iso) of the North American release, serial SLUS-21779. The undub (Undub v1.1a) works too.",
+      "label": "Your disc image (.iso or .chd) of the North American release, serial SLUS-21779. The undub (Undub v1.1a) works too.",
       "help": "The Japanese release (Poison Pink) is not supported. The disc image is only needed once: the game is built from it.",
-      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "formats": [{ "type": "file", "extensions": ["iso", "chd"] }],
       "check": { "ids": ["SLUS-21779"] }
     }
   ],
