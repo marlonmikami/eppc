@@ -28,9 +28,13 @@ update "Where things stand" and "Resume here" whenever a piece lands. Finished i
 
 **Done (2026-12-24, branch `split-graphics-thread`): the graphics work on two cores** (`[Video]
 gs_thread`, on): VIF1+VU1 on the feed thread, the GIF/GS/renderer on a GS thread. The busiest core
--43 % after an overkill; pictures identical (42 exact replays), thread checker clean. Waiting for the
-owner's laptop test (build/wt-main/build/laptop_split: two bats, recording 17 to its first overkill).
-PERFORMANCE.md, HISTORY "The graphics work on two cores".
+-43 % after an overkill; pictures identical (42 exact replays), thread checker clean. Owner's
+laptop (5700U): fast forward 15-25 % faster, the busiest graphics core -37 %; the few late frames
+left at the overkill are the EE's own work (22-23 ms), the next item. PERFORMANCE.md, HISTORY
+"The graphics work on two cores".
+**Open (found 2026-12-24): the software renderer stalls** (`EP_RENDERER=software`, also the dist
+build of 2026-12-23, one graphics core or two): "primitives skipped (GS behind)" grows without end,
+black or frozen picture; the GS workers wait in a serial job. Not the default renderer; not looked into yet.
 
 **Done (2026-12-21): processors without AVX2** (a player's
 i5-2500 crashed at start). The package carries the graphics code for AVX2 and for SSE4.2, the setup

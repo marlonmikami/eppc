@@ -67,7 +67,7 @@ static const Option k_options[] = {
      "hardware: the GS on the graphics card's own drawing hardware (the default; fast, also on laptops; "
      "within a few shades of the exact picture); gpu: on the graphics card, exactly as the PS2 draws "
      "(slower on weak graphics); software: on the processor (the reference)."},
-    {"Video", "fullscreen", "true", NULL,
+    {"Video", "fullscreen", "true", "EP_FULLSCREEN",
      "Start in borderless fullscreen (true/false). F11 or Alt+Enter switch between window and fullscreen."},
     {"Video", "scale", "stretch", NULL,
      "Picture size in the window: stretch = as large as fits in the TV's 4:3 shape (16:9 with widescreen); "
@@ -104,7 +104,7 @@ static const Option k_options[] = {
      "16:9 widescreen: the 3D view shows more at the sides and the picture is shown at 16:9 (true/false). "
      "Movies stay 4:3. From the PCSX2 widescreen patch by Arapapa; screens it does not cover look stretched. "
      "Takes effect at the next start."},
-    {"Video", "vsync", "true", NULL,
+    {"Video", "vsync", "true", "EP_VSYNC",
      "Change the picture only between screen refreshes: no tearing (a line through the picture during movement). "
      "false: slightly less delay, with tearing (true/false)."},
     {"Video", "smooth", "true", NULL,

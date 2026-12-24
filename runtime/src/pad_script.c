@@ -7,6 +7,16 @@
 #include <windows.h>
 #include "runtime.h"
 #include "pad_script.h"
+/* real seconds since the process started (log times are game time) */
+static double real_since_start(void) {
+    FILETIME c, e, k, u, now;
+    if (!GetProcessTimes(GetCurrentProcess(), &c, &e, &k, &u)) return 0;
+    GetSystemTimeAsFileTime(&now);
+    ULARGE_INTEGER a, b;
+    a.LowPart = c.dwLowDateTime; a.HighPart = c.dwHighDateTime;
+    b.LowPart = now.dwLowDateTime; b.HighPart = now.dwHighDateTime;
+    return (double)(b.QuadPart - a.QuadPart) / 1e7;
+}
 
 /* ---- pad scripts (EP_PAD_SCRIPT) and recordings (F9) ---------------------------
  * A script is steps separated by commas; each presses a button:
@@ -300,13 +310,13 @@ uint32_t pad_script_buttons(double now) {
             ep_log("pad", "script step %d: toggle at %.1f s", cur + 1, now);
             if (pad_script_on_toggle) pad_script_on_toggle();
         } else if (st->ps2 == 103) {
-            ep_log("pad", "script step %d: fast forward on/off at %.1f s", cur + 1, now);
+            ep_log("pad", "script step %d: fast forward on/off at %.1f s (real time %.1f s since start)", cur + 1, now, real_since_start());
             if (pad_script_on_ff) pad_script_on_ff();
         } else if (st->ps2 == 102) {
             ep_log("pad", "script step %d: RAM dump at %.1f s", cur + 1, now);
             g_ram_request = 1;
         } else if (st->ps2 == 101) {
-            ep_log("pad", "script step %d: exit at %.1f s", cur + 1, now);
+            ep_log("pad", "script step %d: exit at %.1f s (real time %.1f s since start)", cur + 1, now, real_since_start());
             if (pad_script_on_exit) pad_script_on_exit();
             exit(0);
         } else {

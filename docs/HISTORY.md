@@ -2172,3 +2172,12 @@ Fast forward is faster too: it is bound by the graphics thread. Not covered by t
 graphics threads have the role TC_GFX. The package built from the branch set up from the disc and
 played the overkill replay in both modes.
 
+Laptop (2026-12-24): first a pair of bats (one core / two), then one script running ten
+configurations unattended (`laptop_test_all.bat`: logs, system info before and after, a summary
+with times). The log gained: the real time at the fast-forward and exit steps, the present split
+into waiting for the graphics threads, for the GPU lock and the Direct3D call, and `EP_VSYNC` /
+`EP_FULLSCREEN`. Tried and removed: keeping the graphics threads in one L3 group (and the EE in the
+other): no difference on the 5700U; Windows spreads all three threads over every processor anyway.
+The Direct3D present's waiting varied 12x between two one-core runs (thermal or driver state), so
+it is no measure of the split. Results: PERFORMANCE.md. On the way: the software renderer stalls,
+in the dist build too (STATUS open items).

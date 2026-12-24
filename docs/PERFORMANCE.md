@@ -113,5 +113,16 @@ first overkill (EP_FEED_IN_LOCKSTEP=1, hardware renderer, 2 runs per mode, same 
 | a battle turn | 5.9 | 3.15 | 3.3 |
 
 The busiest core does 43 % less in the heaviest stretch; both together about 7 % more than one
-thread. Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
+thread.
+
+On the owner's laptop (Ryzen 7 5700U, Vega 8, mains, Balanced; 2026-12-24, ten configurations in one
+run of `laptop_test_all.bat`, the same replay): the fast-forward part took 120 and 110 s on one
+core (first and last run), 89-99 s on two; the busiest graphics core did 17.5 G cycles in the 30 s
+at normal speed against 27-29 G. At normal speed every configuration showed all 60 pictures a
+second, with 1-3 late frames at the overkill (32-46 ms on one core, 25-27 ms on two). In those
+frames the EE thread itself ran 22-23 ms, in every configuration: the next limit is the game's own
+code, not the graphics. No difference from keeping both graphics threads in one L3 group (Zen 2 has
+two), from also keeping the EE in the other, from vsync off or from a window. The Vega's GS work:
+5-7 ms a vblank on average, 16 ms at most (EP_GS_STUDY). The exact renderer is GPU-bound there
+(the Direct3D present waits 25 G cycles in 30 s; 5-7 late frames). Waiting for the Direct3D lock: ~20 M cycles. Measure each mode on its own: with four games
 at once the same exe read 6.2 / 7.1-7.5 instead of 5.0 / 5.5.
