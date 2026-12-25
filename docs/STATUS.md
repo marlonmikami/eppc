@@ -168,7 +168,7 @@ recommended graphical settings (PORT_FEATURES.md).
 
 **Towards 1.0.0 (owner, 2026-12-16): no big new features, fixes only.** The owner plays the game
 through this week and the next and reports problems. Before 1.0: that playthrough (the recordings
-only cover the early game) and one install through RecompLauncher (issues 1 and 2). Done: beta.7,
+only cover the early game) and one install through RecompLauncher (not tried yet; issues 1 and 2 closed). Done: beta.7,
 and an update test over beta.6 (2026-12-16, with a beta.7 test package: saves, settings and
 shader values kept, no disc image needed).
 
@@ -228,7 +228,7 @@ background; EP_DISC_DELAY reproduces a busy drive). HISTORY.md, 2026-12-15 entri
 every package, the launcher's windowless `--prepare` step, the zip named ...-Windows-x64.zip.
 Not tried in RecompLauncher itself. GitHub issue 3 asked
 for the file: closed 2026-12-15. Issues 1 and 2 (beta.1 closing after 11 s from RecompLauncher): the
-reporter was asked to try beta.5.
+reporter was asked to try beta.5; no reply, both closed 2026-12-24 (#2 as a duplicate of #1).
 
 **Parked (2026-12-12, owner: no priority): the Japanese disc (Poison Pink, SLPS_258.54,
 VER 1.03; the USA disc is VER 1.00).** Tested: its executable recompiles (14,747 functions
